@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.4](https://github.com/zgeoff/tools/compare/@zgeoff/agent-hooks@0.3.3...@zgeoff/agent-hooks@0.3.4) (2026-11-30)
+
+
+### Features
+
+* **agent-hooks:** count the user's skill folders in the skill gate ([#788](https://github.com/zgeoff/tools/issues/788)) ([5438063](https://github.com/zgeoff/tools/commit/5438063d6737438dcc8b61211c7a99f95c6e2399))
+
 ## [0.3.3](https://github.com/zgeoff/tools/compare/@zgeoff/agent-hooks@0.3.2...@zgeoff/agent-hooks@0.3.3) (2026-11-28)
 
 
