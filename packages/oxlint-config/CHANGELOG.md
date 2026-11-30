@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.1](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.13.0...@zgeoff/oxlint-config@0.13.1) (2026-11-30)
+
+
+### Features
+
+* **oxlint-config:** recognise playwright and storyboard tests ([#803](https://github.com/zgeoff/tools/issues/803)) ([9b82553](https://github.com/zgeoff/tools/commit/9b82553d8bf98c2b360df9d21b8d0c6fa85b5575))
+
 ## [0.13.0](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.12.1...@zgeoff/oxlint-config@0.13.0) (2026-11-30)
 
 
