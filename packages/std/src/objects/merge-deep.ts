@@ -13,9 +13,6 @@ type IsUnion<T, Whole = T> = T extends unknown ? ([Whole] extends [T] ? false : 
 
 type MergeableMember<T> = T extends WholeValue ? never : T extends object ? T : never;
 
-// not a bare `keyof T`, which would make the mapped type distribute over the union
-type KeyOf<T> = Extract<keyof T, PropertyKey>;
-
 type IsEqual<A, B> =
   (<X>() => X extends A ? 1 : 2) extends <X>() => X extends B ? 1 : 2 ? true : false;
 
@@ -25,17 +22,35 @@ type IsSharedKey<T, K extends PropertyKey, Whole = T> = T extends unknown
     : false
   : never;
 
-// A union takes a narrower patch than one type does, so a patch cannot switch its member.
+// A union takes a narrower patch than one type does, so a patch cannot switch its member. When a
+// member is no object, the value may be that member at run time, so an object takes a whole value
+// there, one that also keeps to the shared keys.
 export type PartialDeep<T> =
   IsUnion<T> extends true
     ? [Exclude<T, MergeableMember<T>>] extends [never]
-      ? { [K in KeyOf<T>]?: [IsSharedKey<T, K>] extends [true] ? PartialDeep<T[K]> : never }
-      : T
+      ? PartialUnionMembers<T>
+      :
+          | Exclude<T, MergeableMember<T>>
+          | (MergeableMember<T> & PartialUnionMembers<MergeableMember<T>>)
     : T extends WholeValue
       ? T
       : T extends object
         ? { [K in keyof T]?: PartialDeep<T[K]> }
         : T;
+
+// A key that the members do not share, or share with other types, takes no value, so a whole member
+// cannot replace another, which run time would merge into it.
+type PartialUnionMembers<M> = [M] extends [never]
+  ? never
+  : {
+      [K in AllKeys<M>]?: [IsSharedKey<M, K>] extends [true]
+        ? PartialDeep<SharedValue<M, K>>
+        : never;
+    };
+
+type AllKeys<M> = M extends unknown ? Extract<keyof M, PropertyKey> : never;
+
+type SharedValue<M, K extends PropertyKey> = K extends keyof M ? M[K] : never;
 
 export function mergeDeep<T extends object>(base: T, patch: PartialDeep<T>): T {
   return mergeValues(base, patch) as T;

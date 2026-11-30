@@ -39,6 +39,7 @@ function checkStatements(context, statements) {
     )
     .map((statement) => ({
       name: statement.id.name,
+      group: statement.id.name,
       returnType: statement.returnType,
       isImplementation: statement.type === 'FunctionDeclaration' && statement.body !== null,
     }));
@@ -63,7 +64,7 @@ function reportLaunders(context, signatures) {
     const type = looseKeywords.get(implementation.returnType?.typeAnnotation?.type);
 
     const overloads = signatures.filter(
-      (signature) => !signature.isImplementation && signature.name === implementation.name,
+      (signature) => !signature.isImplementation && signature.group === implementation.group,
     );
 
     if (type !== undefined && overloads.some((overload) => hasOtherReturnType(overload))) {
@@ -81,15 +82,34 @@ function hasOtherReturnType(overload) {
 
   return annotation !== undefined && !looseKeywords.has(annotation.type);
 }
+
+// a static method and an instance method of one name are separate sets
 function checkMethods(context, members) {
   const methods = members
-    .filter((member) => member.type === 'MethodDefinition' && !member.computed)
-    .filter((member) => member.key.type === 'Identifier')
+    .filter((member) => member.type === 'MethodDefinition')
+    .filter((member) => readMethodName(member) !== null)
     .map((member) => ({
-      name: member.key.name,
+      name: readMethodName(member),
+      group: `${member.static ? 'static ' : ''}${readMethodName(member)}`,
       returnType: member.value.returnType,
       isImplementation: member.value.body !== null && member.value.body !== undefined,
     }));
 
   reportLaunders(context, methods);
+}
+
+// `pour`, `'pour'` and `['pour']` name one method
+function readMethodName(member) {
+  if (member.key.type === 'Identifier' && !member.computed) {
+    return member.key.name;
+  }
+
+  if (member.key.type === 'Literal' && typeof member.key.value === 'string') {
+    return member.key.value;
+  }
+
+  const isPlainTemplate =
+    member.key.type === 'TemplateLiteral' && member.key.expressions.length === 0;
+
+  return member.computed && isPlainTemplate ? member.key.quasis[0].value.cooked : null;
 }

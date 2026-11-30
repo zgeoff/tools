@@ -10,7 +10,7 @@ export interface LintOverridesCheckOptions {
   readonly runProgram: RunProgram;
 }
 
-const configPattern = /^\.?oxlintrc(?:\.[\w-]+)?\.jsonc?$/u;
+const configPattern = /^\.?oxlintrc(?:\.[\w-]+)*\.jsonc?$/u;
 
 // The check reads the files as HEAD holds them, so a push checks what it sends.
 export function runLintOverridesCheck(

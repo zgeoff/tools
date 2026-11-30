@@ -13,23 +13,23 @@ export type ExactOptional<T extends object> = T extends unknown
     >
   : never;
 
-type IsEqual<A, B> =
-  (<X>() => X extends A ? 1 : 2) extends <X>() => X extends B ? 1 : 2 ? true : false;
+// The copy keeps the prototype of the input, so a method or an accessor that a class defines stays
+// on it. The copy holds no `#private` field of the input, so an accessor that reads one throws.
+export function toExactOptional<T extends object>(value: T): ExactOptional<T> {
+  const copy: object = Object.create(Reflect.getPrototypeOf(value));
 
-// The copy holds the own enumerable keys, so a getter that sits on a prototype is lost. A getter
-// reads as a readonly key, and a type cannot tell a prototype's getter from an own readonly field,
-// so the input may hold no readonly key.
-type HasReadonlyKey<T> = {
-  [K in keyof T]-?: IsEqual<Pick<T, K>, { -readonly [Q in K]: T[Q] }> extends true ? never : K;
-}[keyof T];
+  for (const key of Reflect.ownKeys(value)) {
+    const entry: unknown = Reflect.get(value, key);
 
-type PlainObject<T> = T extends unknown ? ([HasReadonlyKey<T>] extends [never] ? T : never) : never;
+    if (Object.prototype.propertyIsEnumerable.call(value, key) && entry !== undefined) {
+      Object.defineProperty(copy, key, {
+        value: entry,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+    }
+  }
 
-export function toExactOptional<T extends object>(value: T & PlainObject<T>): ExactOptional<T> {
-  const entries = Reflect.ownKeys(value)
-    .filter((key) => Object.prototype.propertyIsEnumerable.call(value, key))
-    .map((key): [PropertyKey, unknown] => [key, Reflect.get(value, key)])
-    .filter(([, entry]) => entry !== undefined);
-
-  return Object.fromEntries(entries) as ExactOptional<T>;
+  return copy as ExactOptional<T>;
 }

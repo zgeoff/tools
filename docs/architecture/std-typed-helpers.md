@@ -60,9 +60,9 @@ const settings = mergeDeep(defaultSettings, { theme: { size: 14 } });
 ## `toExactOptional`
 
 Returns a copy of an object without the keys whose value is `undefined`, typed as
-`ExactOptional<T>`. The copy holds own enumerable keys, so a getter on a prototype, such as a class
-instance's, is lost. A getter reads as a readonly key, so the type refuses an input that has a
-readonly key.
+`ExactOptional<T>`. The copy holds the own enumerable keys and the prototype of the input, so the
+methods and accessors of a class instance stay. A class that keeps state in `#private` fields cannot
+be copied, since the copy holds none of them.
 
 ```ts
 import { toExactOptional } from '@zgeoff/std';

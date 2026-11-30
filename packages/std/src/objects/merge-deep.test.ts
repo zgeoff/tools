@@ -258,3 +258,22 @@ test('it merges a shared key and a whole value at run time', () => {
     name: 'tall mug',
   });
 });
+
+interface Latte {
+  kind: 'tea';
+  leaves?: never;
+  beans: string;
+}
+
+interface Lid {
+  brew: Tea | Latte | undefined;
+}
+
+test('it refuses a whole member over a union that holds undefined', () => {
+  expectTypeOf<{ brew: Latte }>().not.toExtend<PartialDeep<Lid>>();
+});
+
+test('it takes undefined, and refuses a partial patch, for a union that holds undefined', () => {
+  expectTypeOf<{ brew: undefined }>().toExtend<PartialDeep<Lid>>();
+  expectTypeOf<{ brew: { kind: 'tea' } }>().not.toExtend<PartialDeep<Lid>>();
+});

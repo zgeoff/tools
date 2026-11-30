@@ -29,8 +29,10 @@ const options: { label?: string; retries: number } = toExactOptional({ label, re
 ```
 
 Own enumerable keys are copied, symbols included, as an object spread would. `null` values stay,
-falsy values such as `0` and `''` stay, and the input object is left untouched. A union input maps
-member by member, so each member keeps its own keys.
+falsy values such as `0` and `''` stay, and the input object is left untouched. The copy keeps the
+prototype of the input, so a class instance keeps its methods and accessors; one that keeps state in
+`#private` fields cannot be copied. A union input maps member by member, so each member keeps its
+own keys.
 
 ### `isRecord`
 

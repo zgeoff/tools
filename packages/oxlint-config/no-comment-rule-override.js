@@ -44,7 +44,7 @@ const noCommentRuleOverride = {
 
 export default noCommentRuleOverride;
 
-const configPattern = /^\.oxlintrc(?:\.[\w-]+)?\.jsonc?$/u;
+const configPattern = /^\.oxlintrc(?:\.[\w-]+)*\.jsonc?$/u;
 
 const skippedFolders = new Set(['node_modules', '.git', '.worktrees']);
 
@@ -64,7 +64,7 @@ function loadOverrides(root, folder = root) {
 
     const path = join(folder, entry.name);
     const keys = new Set(
-      collectRuleKeys(readConfig(path), probeToolsRepo(root)).filter((key) =>
+      readConfigRuleKeys(readConfig(path), probeToolsRepo(root)).filter((key) =>
         lockedKeyPattern.test(key),
       ),
     );
@@ -73,30 +73,39 @@ function loadOverrides(root, folder = root) {
   });
 }
 
+// oxlint reads the rules of the config root and of each override, and no `rules` key deeper, such as
+// one under `settings`
+function readConfigRuleKeys(config, isHelperRepo) {
+  if (!isObject(config)) {
+    return [];
+  }
+
+  const overrides = Array.isArray(config.overrides) ? config.overrides.filter(isObject) : [];
+
+  return [
+    ...readRuleKeys(config.rules, false),
+    ...overrides.flatMap((override) =>
+      readRuleKeys(override.rules, isHelperRepo && isStdHelperFiles(override.files)),
+    ),
+  ];
+}
+
+function isObject(value) {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 // the one switch-off a repo may keep: the tools repo turns the assertion rule off for the files of
 // @zgeoff/std that hold the typed helpers
 const helperRule = 'typescript/consistent-type-assertions';
 
-function collectRuleKeys(value, isHelperRepo) {
-  if (Array.isArray(value)) {
-    return value.flatMap((item) => collectRuleKeys(item, isHelperRepo));
-  }
-
-  if (typeof value !== 'object' || value === null) {
+function readRuleKeys(rules, isHelperOverride) {
+  if (!isObject(rules)) {
     return [];
   }
 
-  const isHelperOverride = isHelperRepo && isStdHelperFiles(value.files);
-
-  return Object.entries(value).flatMap(([key, item]) =>
-    key === 'rules' && typeof item === 'object' && item !== null && !Array.isArray(item)
-      ? Object.entries(item)
-          .filter(
-            ([rule, setting]) => !(isHelperOverride && rule === helperRule && setting === 'off'),
-          )
-          .map(([rule]) => rule)
-      : collectRuleKeys(item, isHelperRepo),
-  );
+  return Object.entries(rules)
+    .filter(([rule, setting]) => !(isHelperOverride && rule === helperRule && setting === 'off'))
+    .map(([rule]) => rule);
 }
 
 function isStdHelperFiles(files) {

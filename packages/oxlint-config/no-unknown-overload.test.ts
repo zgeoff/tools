@@ -27,6 +27,26 @@ test.each([
     'export class PourError extends Error {\n  pour(cup: string): string;\n  pour(cup: unknown): unknown {\n    return cup;\n  }\n}\n',
     'unknown',
   ],
+  [
+    'a quoted class method',
+    "export class PourError extends Error {\n  'pour'(cup: string): string;\n  'pour'(cup: unknown): unknown {\n    return cup;\n  }\n}\n",
+    'unknown',
+  ],
+  [
+    'a computed class method named by a string',
+    "export class PourError extends Error {\n  ['pour'](cup: string): string;\n  ['pour'](cup: unknown): unknown {\n    return cup;\n  }\n}\n",
+    'unknown',
+  ],
+  [
+    'a class method named by a string and by a name',
+    "export class PourError extends Error {\n  pour(cup: string): string;\n  ['pour'](cup: unknown): unknown {\n    return cup;\n  }\n}\n",
+    'unknown',
+  ],
+  [
+    'a static class method',
+    'export class PourError extends Error {\n  static pour(cup: string): string;\n  static pour(cup: unknown): unknown {\n    return cup;\n  }\n}\n',
+    'unknown',
+  ],
 ])('it reports an overload set in %s whose implementation returns %s', async (_, source, type) => {
   const result = await runLint(source, { 'zgeoff/no-unknown-overload': 'error' });
 
@@ -61,6 +81,10 @@ test.each([
   [
     'overloads of another name',
     'function pour(cup: string): string;\nfunction drain(cup: unknown): unknown {\n  return cup;\n}\n',
+  ],
+  [
+    'an instance method whose static namesake has the overloads',
+    'export class PourError extends Error {\n  static pour(cup: string): string;\n  static pour(cup: number): string;\n  static pour(cup: string | number): string {\n    return String(cup);\n  }\n  pour(cup: unknown): unknown {\n    return cup;\n  }\n}\n',
   ],
 ])('it leaves %s alone', async (_, source) => {
   const result = await runLint(source, { 'zgeoff/no-unknown-overload': 'error' });

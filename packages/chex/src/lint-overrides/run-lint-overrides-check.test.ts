@@ -221,6 +221,45 @@ test('it reports the helper rule at a warning in the tools repo', async () => {
   expect(findings).toHaveLength(1);
 });
 
+test('it reads a config file that holds more than one dotted suffix', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({
+    '.oxlintrc.ci.strict.json': '{ "rules": { "zgeoff/no-class": "off" } }\n',
+  });
+
+  const findings = await ctx.runCheck();
+
+  expect(findings.map((finding) => finding.path)).toStrictEqual(['.oxlintrc.ci.strict.json']);
+});
+
+test('it leaves alone a rules key that sits below the settings of a config', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({
+    '.oxlintrc.json':
+      '{ "settings": { "custom": { "rules": { "zgeoff/no-class": "off" } } }, "overrides": [{ "files": ["*.ts"], "settings": { "rules": { "zgeoff/no-class": "off" } } }] }\n',
+  });
+
+  const findings = await ctx.runCheck();
+
+  expect(findings).toStrictEqual([]);
+});
+
+test('it reports the helper rule set to off in an array, for the std helper files of the tools repo', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({
+    'package.json': '{"name":"tools"}',
+    'packages/std/package.json': '{"name":"@zgeoff/std"}',
+    '.oxlintrc.json': ctx.buildHelperOverride(undefined, undefined, '["off"]'),
+  });
+
+  const findings = await ctx.runCheck();
+
+  expect(findings).toHaveLength(1);
+});
+
 test('it reads the files as HEAD holds them, not the working tree', async () => {
   const ctx = await setupTest();
 
