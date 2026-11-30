@@ -3845,6 +3845,20 @@ test('it keeps the banned names when a config sets only allowedKeys', async () =
   expect(result.stdout).toInclude('Rename `mgr` to `manager`');
 });
 
+test('it passes a key that a configured module entry names', async () => {
+  const result = await runLint(
+    "import { send } from 'courier';\n\nexport const parcel = send({ dest: 'depot' });\n",
+    {
+      'zgeoff/no-abbreviated-names': [
+        'error',
+        { allowedKeys: [{ key: 'dest', module: 'courier' }] },
+      ],
+    },
+  );
+
+  expect(result.exitCode).toBe(0);
+});
+
 test('it keeps the xstate src key when a config sets other allowedKeys', async () => {
   const result = await runLint(
     "import { createMachine } from 'xstate';\n\nexport const machine = createMachine({ invoke: { src: 'count' } });\n",

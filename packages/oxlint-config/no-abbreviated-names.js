@@ -18,7 +18,7 @@ const defaultNames = Object.fromEntries([
   ['ms', 'a name for the value with `Ms` as its unit suffix, such as `timeoutMs`'],
 ]);
 
-// keys that a library fixes in every repo; a config's `allowedKeys` adds to them
+// keys that a library fixes in every repo that uses it
 const defaultAllowedKeys = [{ key: 'src', module: 'xstate' }];
 
 const noAbbreviatedNames = {
