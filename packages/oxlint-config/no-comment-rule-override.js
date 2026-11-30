@@ -95,10 +95,17 @@ function readConfig(path) {
   }
 }
 
-// drops the comments and the trailing commas that oxlint accepts and JSON does not
+// drops the comments, then the trailing commas that oxlint accepts and JSON does not; a comment
+// between a comma and its bracket hides the comma from a one-pass strip
 function buildCleanText(text) {
+  const withoutComments = stripOutsideStrings(text, /\/\/[^\n]*|\/\*[\s\S]*?\*\//gu);
+
+  return stripOutsideStrings(withoutComments, /,(?=\s*[}\]])/gu);
+}
+
+function stripOutsideStrings(text, pattern) {
   return text.replaceAll(
-    /(?<string>"(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\/|,(?=\s*[}\]])/gu,
+    new RegExp(String.raw`(?<string>"(?:\\.|[^"\\])*")|${pattern.source}`, 'gu'),
     (...match) => match.at(-1).string ?? '',
   );
 }

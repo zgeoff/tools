@@ -49,7 +49,7 @@ async function setupTest() {
     otherDatabase.close();
   });
 
-  const otherSeed = buildSeeder({ auth: server.auth, database: otherDatabase });
+  const seed = buildSeeder({ auth: server.auth, database: serverDatabase, otherDatabase });
   const CountSchema = z.object({ total: z.number() });
 
   const sendToken = (fields: Record<string, string>, headers: Record<string, string> = {}) =>
@@ -61,6 +61,7 @@ async function setupTest() {
   return {
     ...server,
     other,
+    seed,
     sendToken,
     refresh: (clientID: string, refreshToken: string) =>
       sendToken({ grant_type: 'refresh_token', client_id: clientID, refresh_token: refreshToken }),
@@ -75,7 +76,7 @@ async function setupTest() {
         if (!hasRun && pattern.test(statement)) {
           hasRun = true;
 
-          otherSeed.removedGrant(grantID);
+          seed.removedGrant(grantID);
         }
       });
 

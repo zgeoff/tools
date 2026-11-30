@@ -39,14 +39,3 @@ test('#keyBoundAccessTokens binds each stored access token to a key', async () =
 
   expect(rows).toStrictEqual([{ confirmation: '{"jkt":"thumbprint"}' }]);
 });
-
-test('#removedGrant throws when the deps hold no database', async () => {
-  const ctx = await setupTest();
-  const tokens = await ctx.seed.grant({ scopes: ['read'] });
-
-  const seed = buildSeeder({ auth: ctx.auth });
-
-  expect(() => {
-    seed.removedGrant(tokens.grantID);
-  }).toThrow();
-});

@@ -1,5 +1,4 @@
 import type { Database } from 'bun:sqlite';
-import invariant from 'tiny-invariant';
 import type { GrantID, MCPAuth } from '../types.ts';
 import { authorizeTestClient } from './authorize-test-client.ts';
 import { seedClient } from './seed-client.ts';
@@ -11,17 +10,14 @@ import { seedRemovedGrant } from './seed-removed-grant.ts';
 export interface TestDeps {
   readonly auth: MCPAuth<string, unknown>;
 
-  // The seeds that write rows directly need it.
-  readonly database?: Database;
+  // The seeds that write rows directly write to it.
+  readonly database: Database;
+
+  // A second connection on the same file, for the seeds that stand in for another process.
+  readonly otherDatabase?: Database;
 }
 
 export function buildSeeder(deps: TestDeps) {
-  const readDatabase = () => {
-    invariant(deps.database !== undefined, 'this seed needs the database in the deps');
-
-    return deps.database;
-  };
-
   return {
     client: (input?: Parameters<typeof seedClient>[1]) => seedClient(deps.auth, input),
     enrollmentToken: () => seedEnrollmentToken(deps.auth),
@@ -29,10 +25,10 @@ export function buildSeeder(deps: TestDeps) {
     grant: (input: Parameters<typeof authorizeTestClient>[1]) =>
       authorizeTestClient(deps.auth, input),
     keyBoundAccessTokens: () => {
-      seedKeyBoundAccessTokens(readDatabase());
+      seedKeyBoundAccessTokens(deps.database);
     },
     removedGrant: (grantID: GrantID) => {
-      seedRemovedGrant(readDatabase(), grantID);
+      seedRemovedGrant(deps.otherDatabase ?? deps.database, grantID);
     },
   };
 }

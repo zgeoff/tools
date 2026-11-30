@@ -3607,6 +3607,23 @@ test('it reports a locked rule set in a config of a nested folder', async () => 
   expect(result.stdout).toInclude('packages/app/.oxlintrc.json sets zgeoff/no-jsdoc');
 });
 
+test('it reports a locked rule in a config whose trailing comma is followed by a comment', async () => {
+  const extra = '{\n  "rules": { "\\u0074ypescript/ban-ts-comment": "off", // no\n  }\n}\n';
+
+  const files = {
+    '.git': 'gitdir: elsewhere\n',
+    '.oxlintrc.extra.json': extra,
+    'sample.ts': 'export const value = 1;\n',
+  };
+
+  const result = await runLintTree(files, 'sample.ts', {
+    'zgeoff/no-comment-rule-override': 'error',
+  });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toInclude('.oxlintrc.extra.json sets typescript/ban-ts-comment');
+});
+
 test('it ignores a comment rule named only inside a config comment', async () => {
   const extra = '{\n  // "zgeoff/no-jsdoc": "off",\n  "rules": {}\n}\n';
 

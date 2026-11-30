@@ -188,25 +188,18 @@ test('it types a function, a RegExp, a Map, a Set and a Promise patch as the who
 });
 
 test('it merges a class instance at the root key by key and keeps its prototype', () => {
-  const kettlePrototype = { heat: (): string => 'hot' };
-  const kettle = { color: 'teal', size: 12 };
-
-  Reflect.setPrototypeOf(kettle, kettlePrototype);
-
+  const kettle = Object.assign(new RangeError('boiled over'), { color: 'teal', size: 12 });
   const merged = mergeDeep(kettle, { size: 14 });
 
   expect({
     prototype: Object.getPrototypeOf(merged),
     color: merged.color,
     size: merged.size,
-  }).toStrictEqual({ prototype: kettlePrototype, color: 'teal', size: 14 });
+  }).toStrictEqual({ prototype: RangeError.prototype, color: 'teal', size: 14 });
 });
 
 test('it merges a nested class instance key by key', () => {
-  const kettlePrototype = { heat: (): string => 'hot' };
-  const kettle = { color: 'teal', size: 12 };
-
-  Reflect.setPrototypeOf(kettle, kettlePrototype);
+  const kettle = Object.assign(new RangeError('boiled over'), { color: 'teal', size: 12 });
 
   const merged = mergeDeep<{ kettle: { color: string; size: number } }>(
     { kettle },
@@ -217,5 +210,5 @@ test('it merges a nested class instance key by key', () => {
     prototype: Object.getPrototypeOf(merged.kettle),
     color: merged.kettle.color,
     size: merged.kettle.size,
-  }).toStrictEqual({ prototype: kettlePrototype, color: 'red', size: 12 });
+  }).toStrictEqual({ prototype: RangeError.prototype, color: 'red', size: 12 });
 });
