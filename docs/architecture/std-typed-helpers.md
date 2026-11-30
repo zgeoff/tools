@@ -1,14 +1,22 @@
 # std typed helpers
 
-The typed helpers are the helpers in `@zgeoff/std` that each hold at most the one type assertion
-that their job needs (`pick` holds none), as the
-[Typed helpers](../../packages/std/README.md#typed-helpers) section of the package README states.
-The assertion is a plain `as`, and the oxlint config of the tools repo turns the assertion rule off
-for these files only. Each helper's type claims no more than its run time gives, with two kinds of
-exception. A brand and xstate's `types` value exist only in types, so no value can contradict them.
-A type that the caller names, as with `toRows` and `buildPathProxy`, is the caller's claim about
-values it vouches for, and the helper cannot check it. Where a type can tell a bad input apart, the
-helper's type refuses it; where only the run time can, as with `toExactOptional`, the helper throws.
+Each typed helper in `@zgeoff/std` holds at most the one type assertion its job needs, and `pick`
+holds none, as in the [Typed helpers](../../packages/std/README.md#typed-helpers) section of the
+package README. The assertion is a plain `as`, and the tools repo's oxlint config turns the
+assertion rule off for these files only. Nothing in a helper's type goes beyond what the helper does
+at run time, except in these cases:
+
+- A brand and xstate's `types` value exist only in types, so no value can contradict them.
+- With `toRows` and `buildPathProxy`, the caller names the type and vouches that the values match
+  it, and no check at run time can prove that. Where the shape is concrete, `buildPathProxy` also
+  checks at compile time that the proxy can return it.
+- `toExactOptional` cannot detect a class instance given a `null` prototype, as
+  [its section](#toexactoptional) explains.
+
+When TypeScript can tell a bad input apart by its type, the call fails the type check. A call to
+`buildPathProxy` with a bad shape still compiles, and its result is typed `never`. When only a check
+at run time can tell a bad input apart, as with `toExactOptional`, the helper throws, except on a
+class instance given a `null` prototype.
 
 ## `machineTypes`
 
@@ -71,9 +79,21 @@ node. A getter that reads through runs with the node as `this`.
 
 Pass the shape, such as a recursive mapped type over an API contract, and the leaf type as the two
 type arguments. The helper asserts the shape with its one `as`, since no check at run time can prove
-it. The `PathShape` bound refuses a shape with a key the proxy cannot return: a leaf key typed
-narrower than the leaf types it, or a child key typed as a function or as a value that is not an
-object. A shape that is itself a function is refused too.
+it. The return type is `never` for a shape that the proxy cannot return:
+
+- a root that is a function, a constructor or not an object;
+- a key that the leaf holds, its inherited names included, typed narrower than the leaf types it;
+- any other key that is a symbol, or that is typed as a function, a constructor or a value that is
+  not an object;
+- a union with any member that breaks these rules.
+
+The type check fails when you read a key of a `never` result, but the call still returns a proxy at
+run time. Assigning the `never` to a variable typed with the shape passes, so read the result once
+in a test. TypeScript checks the shape only where it is concrete. Inside a generic function, the
+return type stays unresolved and passes as the shape, so test the function with a concrete shape.
+The helper checks the shape in its return type because TypeScript checks a bound before it resolves
+the shape, so a bound would refuse a valid generic shape. A call with no type arguments returns
+`never`.
 
 ```ts
 import { buildPathProxy } from '@zgeoff/std';

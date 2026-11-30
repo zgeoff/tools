@@ -1,4 +1,4 @@
-export { buildPathProxy, type PathShape } from './objects/build-path-proxy.ts';
+export { buildPathProxy, type CheckedPathShape } from './objects/build-path-proxy.ts';
 export { type Clock, systemClock } from './clock/system-clock.ts';
 export { isOneOf } from './guards/is-one-of.ts';
 export { isRecord } from './guards/is-record.ts';
