@@ -3,6 +3,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
+import { buildRepoOptionCases } from './src/test-utils/build-repo-option-cases.ts';
+import { runLintExtendingShared } from './src/test-utils/run-lint-extending-shared.ts';
 import { runOxlint } from './src/test-utils/run-oxlint.ts';
 
 async function setupTest() {
@@ -418,3 +420,16 @@ test.each([
 
   expect(run.stdout.includes('import(no-namespace)')).toBe(expected);
 });
+
+test.each(buildRepoOptionCases())(
+  'it lints $title in a repo that extends the shared config',
+  async (row) => {
+    const run = await runLintExtendingShared(row.files, row.target, { [row.rule]: row.setting });
+
+    const expected = row.reports
+      ? { exitCode: 1, stdout: expect.stringContaining(`zgeoff(${row.rule.slice(7)})`) }
+      : { exitCode: 0, stdout: '' };
+
+    expect(run).toStrictEqual(expected);
+  },
+);

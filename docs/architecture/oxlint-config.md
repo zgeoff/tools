@@ -93,6 +93,13 @@ comment and type-assertion rules, so a repo config cannot turn either off. It re
 `.oxlintrc*.json` in the repo, in any folder below the root, as parsed JSON, so an escaped key such
 as `\u0074ypescript/ban-ts-comment` counts.
 
+## Repo options
+
+A repo sets a rule's options, such as `loaderFiles`, `exemptNames` or `lanes`, in the root `rules`
+of its config or in an override, and the option takes effect in both places. The shared config sets
+only `max-consecutive-line-comments` with an option, so it never replaces a repo's options. A test
+in `oxlintrc.test.ts` runs oxlint over a repo that extends the shared config for each option.
+
 ## Refused settings
 
 A repo config may not switch off or weaken a house rule. `chex lint-overrides` reads every
@@ -106,8 +113,8 @@ a number, or the first element of an array:
 Each report gives the file, the line and the rule, and tells the agent to fix the code, or to use
 the rule's exemption option where it has one. The check has the one exception that
 [Type assertions](#type-assertions) names. The `chex-lint-overrides` job of the
-[pre-push baseline](./pre-push-baseline.md) runs it. A slow test gets fixed or moves to a slower
-lane, and no setting exempts it.
+[pre-push baseline](./pre-push-baseline.md) runs it. Rewrite a slow test to finish within its lane's
+limit; no setting exempts it.
 
 ## `zgeoff/no-jsdoc` and `zgeoff/max-consecutive-line-comments`
 

@@ -1,6 +1,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import buildLaneLimits from './build-lane-limits.js';
+import isStoryboardSuite from './is-storyboard-suite.js';
 import resolveRepoRoot from './resolve-repo-root.js';
 import resolveSuiteDirectory from './resolve-suite-directory.js';
 
@@ -52,6 +53,10 @@ export default function buildTestBesideModule(rigLanes) {
           const root = resolveRepoRoot(filename) ?? context.cwd;
 
           if (resolveSuiteDirectory(root, filename) !== null) {
+            return;
+          }
+
+          if (isStoryboardSuite(context.sourceCode.ast)) {
             return;
           }
 
