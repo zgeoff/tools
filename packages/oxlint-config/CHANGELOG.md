@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.1](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.12.0...@zgeoff/oxlint-config@0.12.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **oxlint-config:** keep the xstate src key beside repo allowed keys ([#794](https://github.com/zgeoff/tools/issues/794)) ([ed77c5c](https://github.com/zgeoff/tools/commit/ed77c5c98267f194dbe9f06ed5cfe864ebc668a8))
+
 ## [0.12.0](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.11.4...@zgeoff/oxlint-config@0.12.0) (2026-11-30)
 
 
