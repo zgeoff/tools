@@ -1,10 +1,11 @@
 # oxlint-config code-style rules
 
-Six rules of the `zgeoff/*` plugin in `@zgeoff/oxlint-config` check the code-style skill's
+Seven rules of the `zgeoff/*` plugin in `@zgeoff/oxlint-config` check the code-style skill's
 conventions for names and module layout. `zgeoff/function-verb` and `zgeoff/verb-contract` check
 function names against the skill's role table, `zgeoff/module-order` checks the order of a file's
 declarations, `zgeoff/file-named-for-export` checks that a file is named for its main export,
-`zgeoff/no-abbreviated-names` checks value names, and `zgeoff/no-class` bans classes. The
+`zgeoff/no-abbreviated-names` checks value names, `zgeoff/no-class` bans classes, and
+`zgeoff/no-destructured-params` bans destructured parameters. The
 [config overview](./oxlint-config.md) covers the rest of the config.
 
 ## File names
@@ -202,3 +203,19 @@ class declaration and class expression, in test files too. A custom error stays 
 `extends` clause holds `Error` or another name that ends in `Error`, bare or as a member such as
 `errors.BrewError`. It does not check the name of the class itself, and it reports a superclass
 reached through a computed member, such as `errors['BrewError']`.
+
+## `zgeoff/no-destructured-params`
+
+The rule reports every destructured parameter, including one with a default. Playwright reads a
+test's fixture names from the destructure pattern of its callback's first parameter, so the rule
+exempts that one parameter, with no option to widen it. The exemption covers the first parameter of
+a function passed to `test(...)`, to `test.<member>(...)` for `only`, `skip`, `fixme`, `slow`,
+`fail`, `step`, `describe`, `serial`, `parallel` and the four hooks, and a fixture's function in the
+object passed to `test.extend(...)`, bare or as the first element of a `[fixture, options]` tuple.
+
+A `test` is Playwright's when the file imports it, under any name, from `@playwright/test`, or from
+a relative module that exports a `test` built with `.extend(...)` on a `test` it imports from
+`@playwright/test`. The rule reads that module from disk and caches the answer per file path. A
+`const` built by `.extend(...)` on a Playwright test in the same file counts too. The rule still
+reports the second parameter of a Playwright callback, a destructure inside the callback's body, and
+a `test` from any other module, such as `bun:test`.
