@@ -31,7 +31,7 @@
     },
     "packages/agent-hooks": {
       "name": "@zgeoff/agent-hooks",
-      "version": "0.3.5",
+      "version": "0.3.6",
       "bin": {
         "agent-hooks": "./dist/cli.js",
       },
@@ -66,7 +66,7 @@
     },
     "packages/bun-test-react": {
       "name": "@zgeoff/bun-test-react",
-      "version": "0.2.4",
+      "version": "0.3.0",
       "dependencies": {
         "@happy-dom/global-registrator": "catalog:",
         "@testing-library/jest-dom": "catalog:",
@@ -95,7 +95,7 @@
     },
     "packages/chex": {
       "name": "@zgeoff/chex",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "bin": {
         "chex": "./src/cli.ts",
       },
@@ -136,7 +136,7 @@
     },
     "packages/diet": {
       "name": "@zgeoff/diet",
-      "version": "0.3.4",
+      "version": "0.3.5",
       "bin": {
         "diet": "./diet.sh",
       },
@@ -166,7 +166,7 @@
     },
     "packages/kysely-bun-sqlite": {
       "name": "@zgeoff/kysely-bun-sqlite",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "dependencies": {
         "@zgeoff/std": "workspace:*",
       },
@@ -182,7 +182,7 @@
     },
     "packages/mcp-auth": {
       "name": "@zgeoff/mcp-auth",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "dependencies": {
         "@better-auth/mcp": "catalog:",
         "@better-auth/oauth-provider": "catalog:",
@@ -225,7 +225,7 @@
     },
     "packages/oxlint-config": {
       "name": "@zgeoff/oxlint-config",
-      "version": "0.12.1",
+      "version": "0.13.0",
       "dependencies": {
         "@stylistic/eslint-plugin": "catalog:",
       },
@@ -253,7 +253,7 @@
     },
     "packages/rig": {
       "name": "@zgeoff/rig",
-      "version": "0.3.4",
+      "version": "0.3.5",
       "bin": {
         "rig": "./src/cli.ts",
       },
@@ -275,7 +275,7 @@
     },
     "packages/skill-gate": {
       "name": "@zgeoff/skill-gate",
-      "version": "0.2.39",
+      "version": "0.2.40",
       "dependencies": {
         "@zgeoff/agent-hooks": "workspace:*",
       },
@@ -287,7 +287,7 @@
     },
     "packages/std": {
       "name": "@zgeoff/std",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "devDependencies": {
         "@types/bun": "catalog:",
         "tsrs": "catalog:",
@@ -298,7 +298,7 @@
     },
     "packages/storyboard": {
       "name": "@zgeoff/storyboard",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "bin": {
         "storyboard": "./src/cli.ts",
       },
@@ -324,7 +324,7 @@
     },
     "packages/testing": {
       "name": "@zgeoff/testing",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "dependencies": {
         "@zgeoff/std": "workspace:*",
         "bun-pty": "catalog:",
@@ -347,7 +347,7 @@
     },
     "packages/tsconfig": {
       "name": "@zgeoff/tsconfig",
-      "version": "3.0.0",
+      "version": "4.0.0",
       "dependencies": {
         "@tsconfig/strictest": "catalog:",
       },
