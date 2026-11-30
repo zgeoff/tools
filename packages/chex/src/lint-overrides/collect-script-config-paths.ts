@@ -5,9 +5,8 @@ import type { JSONCNode } from './parse-jsonc-tree.ts';
 import { parseShellCommands } from './parse-shell-commands.ts';
 import type { ConfigReference } from './types.ts';
 
-// The files that the scripts of a package.json pass to oxlint with `-c` or `--config`. A relative
-// path counts against the folder of the package.json, and against the folder that an earlier `cd`
-// of the script moved to.
+// npm runs a script from its package.json's folder, so a relative path resolves there, or in the
+// folder an earlier `cd` in the same script moved to.
 export function collectScriptConfigPaths(path: string, root: JSONCNode): ConfigReference[] {
   return collectScripts(root).flatMap((script) => {
     const folders = { current: posix.dirname(path) };
