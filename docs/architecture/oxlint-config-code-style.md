@@ -209,10 +209,10 @@ reached through a computed member, such as `errors['BrewError']`.
 The rule reports each object-pattern parameter, including one with a default. It skips array
 patterns and destructuring assignments.
 
-The rule exempts the first parameter of a Playwright callback, and only in the calls below. No
-option widens the exemption. Playwright reads a test's fixture names from the object pattern of that
-parameter. A default value on it, or a rest element in it, loses the exemption, since Playwright
-rejects both.
+Playwright reads a test's fixture names from the object pattern of the callback's first parameter,
+and it rejects a whole parameter, a default value or a rest element there. So the rule exempts that
+first parameter in the calls below. The exemption is fixed, and no option widens it. A default value
+or a rest element on the parameter loses it.
 
 The exemption covers the callback that Playwright fills with fixtures:
 
@@ -238,11 +238,12 @@ A `test` is Playwright's when it resolves, through the file's scopes, to one of 
   from `@playwright/test`.
 
 A `const` built by `.extend(...)` in the same file is not Playwright's, and neither is a parameter
-that shadows the import, a `let` or a `var`. The rule parses the relative module from disk with
-`oxc-parser` and caches the answer per module path. A cached answer is reused only while the file's
-modification time is unchanged. It counts only top-level forms of the module. A path that names no
-readable file, a symlink, a file whose real path lies outside the checkout, and a file over 1 MiB
-count as no module.
+that shadows the import, a `let` or a `var`.
 
-The rule still reports the second parameter of a Playwright callback, the object-pattern parameters
-of a function declared inside the callback, and a `test` from any other module, such as `bun:test`.
+The rule reads the relative module from disk, parses it with `oxc-parser` and caches the answer per
+module path. It reuses a cached answer only while the file's modification time is unchanged, and it
+counts only top-level forms of the module. A path that names no readable file, a symlink, a file
+whose real path lies outside the checkout, and a file over the size limit count as no module.
+
+The rule still reports the object-pattern parameters of a function declared inside the callback, and
+a `test` from any other module, such as `bun:test`.
