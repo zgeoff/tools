@@ -190,9 +190,9 @@ it. An entry has the key and one scope:
 
 - `{ "key": "src", "module": "xstate" }` exempts the key only inside the arguments of a call whose
   callee, or the root of whose member chain, is a binding imported from that module, such as
-  `setup({ … }).createMachine({ … })`, or inside the type arguments of a type imported from it. The
-  rule still reports the key everywhere else in the file. The shared config ships this entry for
-  xstate's invoke `src`.
+  `setup({ … }).createMachine({ … })`, or inside the type arguments of a type imported from it.
+  Outside that scope, the rule reports the key unless another entry covers it. The rule always
+  carries this entry for xstate's invoke `src`, and adds the entries from a repo's config beside it.
 - `{ "key": "src", "files": ["policy/**"] }` exempts the key in every file that matches a glob
   relative to the repo root, for a wire or stored format that fixes it.
 

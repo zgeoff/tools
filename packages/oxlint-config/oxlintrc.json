@@ -59,15 +59,10 @@
       "error",
       { "min": 2, "exceptions": ["x", "y", "z", "$", "_"], "checkGeneric": false }
     ],
-    // the rule holds the banned abbreviations as its default `names`, so a
-    // repo config that sets only `allowedKeys` keeps them
-    "zgeoff/no-abbreviated-names": [
-      "error",
-      {
-        // xstate fixes `src` as the key of an invoke, and in its actor types
-        "allowedKeys": [{ "key": "src", "module": "xstate" }]
-      }
-    ],
+    // the rule holds the banned abbreviations as its default `names`, and
+    // always allows xstate's invoke `src`, so a repo config that sets
+    // `allowedKeys` keeps both
+    "zgeoff/no-abbreviated-names": "error",
 
     // enforced comment style — line comments unless JSDoc or exclamation
     "@stylistic/multiline-comment-style": [

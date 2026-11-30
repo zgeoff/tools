@@ -18,6 +18,9 @@ const defaultNames = Object.fromEntries([
   ['ms', 'a name for the value with `Ms` as its unit suffix, such as `timeoutMs`'],
 ]);
 
+// keys that a library fixes in every repo that uses it
+const defaultAllowedKeys = [{ key: 'src', module: 'xstate' }];
+
 const noAbbreviatedNames = {
   meta: {
     type: 'suggestion',
@@ -85,7 +88,7 @@ const noAbbreviatedNames = {
     };
 
     const path = resolveRepoPath(context.physicalFilename, context.cwd).split(sep).join('/');
-    const allowedKeys = (context.options[0]?.allowedKeys ?? []).filter(
+    const allowedKeys = [...defaultAllowedKeys, ...(context.options[0]?.allowedKeys ?? [])].filter(
       (entry) => entry.files === undefined || makeGlobMatcher(entry.files)(path),
     );
 
