@@ -52,10 +52,13 @@ declarations, one `setupTest` function declaration, and statements that call `te
 holds the three ways out of a helper: inline it, swap it for a registered matcher, or move it to the
 shared test utils with tests of its own.
 
-The rule counts two more calls as test calls. Any call on Playwright's `test` passes, such as
-`test.use(...)` or `test.skip(...)`, when `test` comes from `@playwright/test` or from a relative
-module that builds it with `.extend(...)`. So does `describeSceneChecks(...)` imported from
-`@zgeoff/storyboard/checks`. A call of any other function still reports.
+The rule counts two more calls as test calls. A call of `test`, `test.use`, `test.describe`,
+`test.describe.configure`, `test.describe.serial`, `test.describe.parallel`, a hook,
+`test.setTimeout`, `test.slow`, `test.fail` or `test.fixme` passes when `test` is imported from
+`@playwright/test` or from a relative module that builds it with `.extend(...)`. A call of
+`test.only`, `test.skip` or `test.expect` on it still reports, and so does a Playwright `test` that
+the file builds itself. A call of `describeSceneChecks(...)` imported from
+`@zgeoff/storyboard/checks` passes too. A call of any other function still reports.
 
 A module-level call of `test.skip`, `test.todo`, `test.only` or `test.failing`, in any chain of
 modifiers, reports with a message that names `test.skipIf(<condition>)`, the one skip the testing

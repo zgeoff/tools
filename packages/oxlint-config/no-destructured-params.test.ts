@@ -73,10 +73,6 @@ test.each([
     "import { test } from '@playwright/test';\n\ntest.beforeEach(async ({ page }) => {\n  await page.goto('/');\n});\n",
   ],
   [
-    'a callback of test.beforeEach.only',
-    "import { test } from '@playwright/test';\n\ntest.beforeEach.only(async ({ page }) => {\n  await page.goto('/');\n});\n",
-  ],
-  [
     'a callback of test.afterEach',
     "import { test } from '@playwright/test';\n\ntest.afterEach(async ({ page }) => {\n  await page.close();\n});\n",
   ],
@@ -87,6 +83,22 @@ test.each([
   [
     'a callback of test.afterAll',
     "import { test } from '@playwright/test';\n\ntest.afterAll(async ({ browser }) => {\n  await browser.close();\n});\n",
+  ],
+  [
+    'a callback of test.fail.only',
+    "import { test } from '@playwright/test';\n\ntest.fail.only('it brews', async ({ page }) => {\n  await page.goto('/');\n});\n",
+  ],
+  [
+    'a callback of test with details',
+    "import { test } from '@playwright/test';\n\ntest('it brews', { tag: '@slow' }, async ({ page }) => {\n  await page.goto('/');\n});\n",
+  ],
+  [
+    'a callback of test.skip with a title',
+    "import { test } from '@playwright/test';\n\ntest.skip('it brews', async ({ page }) => {\n  await page.goto('/');\n});\n",
+  ],
+  [
+    'a callback of a hook with a title',
+    "import { test } from '@playwright/test';\n\ntest.beforeEach('open the page', async ({ page }) => {\n  await page.goto('/');\n});\n",
   ],
   [
     'a callback wrapped in satisfies',
@@ -101,24 +113,8 @@ test.each([
     "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({\n  kettle: [\n    async ({ page }, use) => {\n      await use(page);\n    },\n    { auto: true },\n  ],\n});\n",
   ],
   [
-    'a fixture of an extend chained on another extend',
-    "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({}).extend({\n  kettle: async ({ page }, use) => {\n    await use(page);\n  },\n});\n",
-  ],
-  [
     'a fixture in an object wrapped in satisfies',
     "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({\n  kettle: async ({ page }, use) => {\n    await use(page);\n  },\n} satisfies Record<string, unknown>);\n",
-  ],
-  [
-    'a fixture in a later argument of extend',
-    "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({}, {\n  kettle: async ({ page }, use) => {\n    await use(page);\n  },\n});\n",
-  ],
-  [
-    'a callback of a test with a type annotation',
-    "import { test as base } from '@playwright/test';\n\nconst spec: typeof base = base.extend({});\n\nspec('it brews', async ({ page }) => {\n  await page.goto('/');\n});\n",
-  ],
-  [
-    'a callback of a test built by extend in the same file',
-    "import { test as base } from '@playwright/test';\n\nconst spec = base.extend({});\n\nspec('it brews', async ({ page }) => {\n  await page.goto('/');\n});\n",
   ],
 ])('it accepts %s', async (_, source) => {
   const ctx = setupTest();
@@ -196,6 +192,61 @@ test.each([
     'a destructure in a function a Playwright callback passes on',
     "import { test } from '@playwright/test';\n\ntest('it brews', async (page) => {\n  await page.goto(String(['/'].map(({ cup }) => cup)));\n});\n",
     '4:37',
+  ],
+  [
+    'a callback of test.beforeEach.only',
+    "import { test } from '@playwright/test';\n\ntest.beforeEach.only(async ({ page }) => {\n  await page.goto('/');\n});\n",
+    '3:29',
+  ],
+  [
+    'a callback of test.slow after a title',
+    "import { test } from '@playwright/test';\n\ntest.slow('brew', async ({ page }) => {\n  await page.goto('/');\n});\n",
+    '3:26',
+  ],
+  [
+    'a second callback after the test body',
+    "import { test } from '@playwright/test';\n\ntest('it brews', async () => {}, async ({ page }) => {\n  await page.goto('/');\n});\n",
+    '3:41',
+  ],
+  [
+    'a callback before the test body',
+    "import { test } from '@playwright/test';\n\ntest('it brews', async ({ page }) => {\n  await page.goto('/');\n}, async () => {});\n",
+    '3:25',
+  ],
+  [
+    'a fixture in a later argument of extend',
+    "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({}, {\n  kettle: async ({ page }, use) => {\n    await use(page);\n  },\n});\n",
+    '4:18',
+  ],
+  [
+    'a fixture in a tuple of one element',
+    "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({\n  kettle: [async ({ page }, use) => {\n    await use(page);\n  }],\n});\n",
+    '4:19',
+  ],
+  [
+    'a fixture written as a setter',
+    "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({\n  set kettle({ page }) {\n    page.reload();\n  },\n});\n",
+    '4:14',
+  ],
+  [
+    'a rest element in a Playwright callback',
+    "import { test } from '@playwright/test';\n\ntest('it brews', async ({ ...fixtures }) => {\n  await fixtures.page.goto('/');\n});\n",
+    '3:25',
+  ],
+  [
+    'a fixture of an extend chained on another extend',
+    "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({}).extend({\n  kettle: async ({ page }, use) => {\n    await use(page);\n  },\n});\n",
+    '4:18',
+  ],
+  [
+    'a callback of a test with a type annotation',
+    "import { test as base } from '@playwright/test';\n\nconst spec: typeof base = base.extend({});\n\nspec('it brews', async ({ page }) => {\n  await page.goto('/');\n});\n",
+    '5:25',
+  ],
+  [
+    'a callback of a test built by extend in the same file',
+    "import { test as base } from '@playwright/test';\n\nconst spec = base.extend({});\n\nspec('it brews', async ({ page }) => {\n  await page.goto('/');\n});\n",
+    '5:25',
   ],
   [
     'a callback of test.step',

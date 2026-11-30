@@ -210,27 +210,35 @@ The rule reports each object-pattern parameter, including one with a default. It
 patterns and destructuring assignments.
 
 Playwright reads a test's fixture names from the object pattern of its callback's first parameter,
-so the rule exempts that one parameter, and only in the calls below. No option widens the exemption,
-and a default value on that parameter loses it, since Playwright rejects one.
+so the rule exempts that one parameter, and only in the calls below. No option widens the exemption.
+A default value on that parameter, or a rest element in it, loses the exemption, since Playwright
+rejects both.
 
-The exemption covers the first parameter of a function passed to `test(...)` or to
-`test.<member>(...)`. The members are `only`, `skip`, `fixme`, `slow`, `fail` and the four hooks,
-and they chain, as in `test.beforeEach.only(...)`. Playwright passes no fixtures to the callback of
-`test.step` or `test.describe`, so those stay reported. The exemption also covers a fixture's
-function in an object passed to `test.extend(...)`, bare or as the first element of a
-`[fixture, options]` tuple. A `satisfies`, `as` or non-null wrapper around the function or the
-object changes nothing.
+The exemption covers the callback that Playwright fills with fixtures:
 
-A `test` is Playwright's when it resolves, through the file's scopes, to one of these bindings:
+- the body of `test(title, body)` or `test(title, details, body)`, and of `test.only`,
+  `test.fail.only`, `test.skip`, `test.fixme` and `test.fail` in the same shape;
+- the condition in the first argument of `test.skip`, `test.fixme`, `test.fail` and `test.slow`;
+- the last argument of `test.beforeEach`, `test.afterEach`, `test.beforeAll` and `test.afterAll`,
+  with or without a title;
+- the first argument of `test.extend(...)`, as a fixture's function, bare or as the first element of
+  a `[fixture, options]` tuple, written as a plain property rather than a getter or setter.
 
-- an import of `test` from `@playwright/test`, under any local name;
-- an import of `test` from a relative module that exports a `test` built by `.extend(...)` on a
-  `test` it imports from `@playwright/test`;
-- a `const` in the same file built by `.extend(...)` on a Playwright `test`.
+A callback in any other position still reports, such as a second callback after the test body.
+Playwright passes no fixtures to the callback of `test.step` or `test.describe`, so those stay
+reported. A `satisfies`, `as` or non-null wrapper around the function or the object changes nothing.
 
-A parameter that shadows the import, a `let` or a `var`, and a name destructured from an extend are
-not Playwright's. The rule reads the relative module from disk and caches the answer per file until
-its modification time changes. A relative path that names no readable file counts as no module.
+A `test` is Playwright's when it resolves, through the file's scopes, to one of these imports:
+
+- `test` from `@playwright/test`, under any local name;
+- `test` from a relative module that exports a `test` built by `.extend(...)` on a `test` it imports
+  from `@playwright/test`.
+
+A `const` built by `.extend(...)` in the same file is not Playwright's, and neither is a parameter
+that shadows the import, a `let` or a `var`. The rule parses the relative module from disk with
+`oxc-parser` and caches the answer per file until its modification time changes. It counts only
+top-level forms of the module. A path that names no readable file, a symlink and a file over 1 MiB
+count as no module.
 
 The rule still reports the second parameter of a Playwright callback, the object-pattern parameters
 of a function declared inside the callback, and a `test` from any other module, such as `bun:test`.

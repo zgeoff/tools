@@ -13,7 +13,10 @@ const noDestructuredParams = {
     const reportParams = (node) => {
       for (const [index, param] of node.params.entries()) {
         const isFixtureParam =
-          index === 0 && param.type === 'ObjectPattern' && probePlaywrightCallback(context, node);
+          index === 0 &&
+          param.type === 'ObjectPattern' &&
+          !param.properties.some((property) => property.type === 'RestElement') &&
+          probePlaywrightCallback(context, node);
 
         if (isDestructured(param) && !isFixtureParam) {
           context.report({ node: param, messageId: 'destructured' });
@@ -36,7 +39,7 @@ function probePlaywrightCallback(context, fn) {
   const parent = callback.parent;
 
   if (parent.type === 'CallExpression' && parent.arguments.includes(callback)) {
-    return probeTestCall(context, parent.callee);
+    return probeTestCall(context, parent, callback);
   }
 
   return probeFixtureValue(context, callback);
@@ -58,31 +61,41 @@ function toOuterExpression(node) {
     : node;
 }
 
-const testMembers = new Set([
-  'only',
-  'skip',
-  'fixme',
-  'slow',
-  'fail',
-  'beforeEach',
-  'afterEach',
-  'beforeAll',
-  'afterAll',
+// where each form of Playwright's test API takes the function that receives fixtures: the last
+// argument of a test or a hook, or the first argument of a `(condition, description)` call
+const callbackPositions = new Map([
+  ['', isTestBody],
+  ['only', isTestBody],
+  ['fail.only', isTestBody],
+  ['skip', (call, index) => isTestBody(call, index) || isCondition(call, index)],
+  ['fixme', (call, index) => isTestBody(call, index) || isCondition(call, index)],
+  ['fail', (call, index) => isTestBody(call, index) || isCondition(call, index)],
+  ['slow', isCondition],
+  ['beforeEach', isHookBody],
+  ['afterEach', isHookBody],
+  ['beforeAll', isHookBody],
+  ['afterAll', isHookBody],
 ]);
 
-function probeTestCall(context, callee) {
-  const target = toInnerExpression(callee);
+function probeTestCall(context, call, fn) {
+  const members = [];
+  let target = toInnerExpression(call.callee);
 
-  if (target.type === 'Identifier') {
-    return probePlaywrightTest(context, target);
-  }
-
-  return (
+  while (
     target.type === 'MemberExpression' &&
     !target.computed &&
-    target.property.type === 'Identifier' &&
-    testMembers.has(target.property.name) &&
-    probeTestCall(context, target.object)
+    target.property.type === 'Identifier'
+  ) {
+    members.unshift(target.property.name);
+    target = toInnerExpression(target.object);
+  }
+
+  const isCallbackPosition = callbackPositions.get(members.join('.'));
+
+  return (
+    isCallbackPosition !== undefined &&
+    isCallbackPosition(call, call.arguments.indexOf(fn)) &&
+    probePlaywrightTest(context, target)
   );
 }
 
@@ -90,18 +103,37 @@ function toInnerExpression(node) {
   return wrapperTypes.has(node.type) ? toInnerExpression(node.expression) : node;
 }
 
+function isTestBody(call, index) {
+  return (
+    (index === 1 && call.arguments.length === 2) ||
+    (index === 2 &&
+      call.arguments.length === 3 &&
+      toInnerExpression(call.arguments[1]).type === 'ObjectExpression')
+  );
+}
+
+function isCondition(call, index) {
+  return index === 0 && call.arguments.length <= 2;
+}
+
+function isHookBody(call, index) {
+  return index === call.arguments.length - 1 && index <= 1;
+}
+
 function probeFixtureValue(context, fn) {
-  const entry =
-    fn.parent.type === 'ArrayExpression' && fn.parent.elements[0] === fn
-      ? toOuterExpression(fn.parent)
-      : fn;
+  const isTuple =
+    fn.parent.type === 'ArrayExpression' &&
+    fn.parent.elements.length === 2 &&
+    fn.parent.elements[0] === fn;
+  const entry = isTuple ? toOuterExpression(fn.parent) : fn;
   const property = entry.parent;
 
-  if (property.type !== 'Property' || property.value !== entry) {
-    return false;
-  }
-
-  if (property.parent.type !== 'ObjectExpression') {
+  if (
+    property.type !== 'Property' ||
+    property.value !== entry ||
+    property.kind !== 'init' ||
+    property.parent.type !== 'ObjectExpression'
+  ) {
     return false;
   }
 
@@ -110,20 +142,20 @@ function probeFixtureValue(context, fn) {
 
   return (
     call.type === 'CallExpression' &&
-    call.arguments.includes(fixtures) &&
-    probePlaywrightExtendCall(context, call)
+    call.arguments[0] === fixtures &&
+    probePlaywrightExtend(context, call.callee)
   );
 }
 
-function probePlaywrightExtendCall(context, call) {
-  const callee = toInnerExpression(call.callee);
+function probePlaywrightExtend(context, callee) {
+  const target = toInnerExpression(callee);
 
   return (
-    callee.type === 'MemberExpression' &&
-    !callee.computed &&
-    callee.property.type === 'Identifier' &&
-    callee.property.name === 'extend' &&
-    probePlaywrightTest(context, callee.object)
+    target.type === 'MemberExpression' &&
+    !target.computed &&
+    target.property.type === 'Identifier' &&
+    target.property.name === 'extend' &&
+    probePlaywrightTest(context, target.object)
   );
 }
 

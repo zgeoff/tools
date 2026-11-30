@@ -900,7 +900,7 @@ test('it accepts a mod check file whose test comes from claude-code/testing', as
 test.each([
   [
     'a test and a modifier from @playwright/test',
-    "import { test } from '@playwright/test';\n\ntest.use({ locale: 'fr' });\n\ntest.describe.configure({ mode: 'serial' });\n\ntest.skip(({ browserName }) => browserName === 'webkit', 'no kettle');\n\ntest('it pours', async ({ page }) => {\n  await page.goto('/');\n});\n",
+    "import { test } from '@playwright/test';\n\ntest.use({ locale: 'fr' });\n\ntest.describe.configure({ mode: 'serial' });\n\ntest.fixme(({ browserName }) => browserName === 'webkit', 'no kettle');\n\ntest('it pours', async ({ page }) => {\n  await page.goto('/');\n});\n",
     {},
   ],
   [
@@ -931,7 +931,10 @@ test.each([
     'zgeoff/setup-test-only': 'error',
   });
 
-  expect(result.stdout).not.toInclude('setup-test-only');
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: expect.not.stringContaining('setup-test-only'),
+  });
 });
 
 test.each([
@@ -948,6 +951,26 @@ test.each([
   [
     'a test call beside a Playwright test import from a module that only re-exports',
     "import { test } from './plain';\n\ntest.use({ locale: 'fr' });\n",
+    '3:1',
+  ],
+  [
+    'test.only on a Playwright test',
+    "import { test } from '@playwright/test';\n\ntest.only('it pours', async ({ page }) => {\n  await page.goto('/');\n});\n",
+    '3:1',
+  ],
+  [
+    'test.skip on a Playwright test',
+    "import { test } from '@playwright/test';\n\ntest.skip('it pours', async ({ page }) => {\n  await page.goto('/');\n});\n",
+    '3:1',
+  ],
+  [
+    'a matcher call on a Playwright test',
+    "import { test } from '@playwright/test';\n\ntest.expect(1).toBe(1);\n",
+    '3:1',
+  ],
+  [
+    'a call of a Playwright test that the file builds with extend',
+    "import { test as base } from '@playwright/test';\n\nconst spec = base.extend({});\n\nspec.use({ locale: 'fr' });\n",
     '3:1',
   ],
   [

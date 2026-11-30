@@ -1,18 +1,15 @@
 import { expect, test } from 'bun:test';
-import { utimes, writeFile } from 'node:fs/promises';
+import { symlink, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import probePlaywrightTestExport from './probe-playwright-test-export.js';
 import { createLintTree } from './src/test-utils/create-lint-tree.ts';
 import type { FileTree } from './src/test-utils/create-lint-tree.ts';
 
-async function setupTest(files: FileTree) {
-  const directory = await createLintTree(files, {});
-
-  const spec = join(directory, 'brew.spec.ts');
-
+function setupTest() {
   return {
-    directory,
-    probe: (specifier: string) => probePlaywrightTestExport(spec, specifier),
+    createTree: (files: FileTree) => createLintTree(files, {}),
+    probe: (directory: string, specifier: string) =>
+      probePlaywrightTestExport(join(directory, 'brew.spec.ts'), specifier),
   };
 }
 
@@ -158,31 +155,134 @@ test.each([
     './fixtures',
     false,
   ],
+  [
+    'an extend call that holds another value',
+    {
+      'fixtures.ts':
+        "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({}) && other;\n",
+    },
+    './fixtures',
+    false,
+  ],
+  [
+    'a fake export inside a template string',
+    {
+      'fixtures.ts':
+        "import { test as base } from '@playwright/test';\n\nexport const test = other;\n\nexport const text = `\nexport const test = base.extend({});\n`;\n",
+    },
+    './fixtures',
+    false,
+  ],
+  [
+    'an indented top-level export',
+    {
+      'fixtures.ts':
+        "import { test as base } from '@playwright/test';\n\n  export const test = base.extend({});\n",
+    },
+    './fixtures',
+    true,
+  ],
+  [
+    'an export after a brace in a regular expression',
+    {
+      'fixtures.ts':
+        "import { test as base } from '@playwright/test';\n\nconst pattern = /\\{/u;\n\nexport const test = base.extend({});\n",
+    },
+    './fixtures',
+    true,
+  ],
+  [
+    'an extend call whose type arguments hold a function type',
+    {
+      'fixtures.ts':
+        "import { test as base } from '@playwright/test';\n\nexport const test = base.extend<{ kettle: () => string }>({});\n",
+    },
+    './fixtures',
+    true,
+  ],
   ['a missing module', { 'other.ts': 'export const test = 1;\n' }, './fixtures', false],
 ])('it answers for %s', async (_, files, specifier, expected) => {
-  const ctx = await setupTest(files);
+  const ctx = setupTest();
 
-  expect(ctx.probe(specifier)).toBe(expected);
+  const directory = await ctx.createTree(files);
+
+  expect(ctx.probe(directory, specifier)).toBe(expected);
 });
 
 test('it answers false for a path too long for the file system', async () => {
-  const ctx = await setupTest({});
+  const ctx = setupTest();
 
-  expect(ctx.probe(`./${'a'.repeat(5000)}`)).toBeFalse();
+  const directory = await ctx.createTree({});
+
+  expect(ctx.probe(directory, `./${'a'.repeat(5000)}`)).toBeFalse();
 });
 
-test('it answers again after the module changes', async () => {
-  const ctx = await setupTest({ 'fixtures.ts': 'export const test = 1;\n' });
+test('it answers false for a module past the size limit', async () => {
+  const ctx = setupTest();
 
-  const file = join(ctx.directory, 'fixtures.ts');
-  const before = ctx.probe('./fixtures');
+  const directory = await ctx.createTree({
+    'fixtures.ts': `import { test as base } from '@playwright/test';\n\nexport const test = base.extend({});\n// ${'a'.repeat(1_048_576)}\n`,
+  });
+
+  expect(ctx.probe(directory, './fixtures')).toBeFalse();
+});
+
+test('it answers false for a module that is a symlink', async () => {
+  const ctx = setupTest();
+
+  const directory = await ctx.createTree({
+    'real.ts':
+      "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({});\n",
+  });
+
+  await symlink(join(directory, 'real.ts'), join(directory, 'fixtures.ts'));
+
+  expect(ctx.probe(directory, './fixtures')).toBeFalse();
+});
+
+test('it answers from the cache while the modification time stays', async () => {
+  const ctx = setupTest();
+
+  const directory = await ctx.createTree({
+    'fixtures.ts':
+      "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({});\n",
+  });
+
+  const file = join(directory, 'fixtures.ts');
+
+  await utimes(file, new Date(1_700_000_000_000), new Date(1_700_000_000_000));
+
+  const before = ctx.probe(directory, './fixtures');
+
+  await writeFile(file, 'export const test = 1;\n');
+  await utimes(file, new Date(1_700_000_000_000), new Date(1_700_000_000_000));
+
+  expect({ before, after: ctx.probe(directory, './fixtures') }).toStrictEqual({
+    before: true,
+    after: true,
+  });
+});
+
+test('it answers again after the modification time changes', async () => {
+  const ctx = setupTest();
+
+  const directory = await ctx.createTree({ 'fixtures.ts': 'export const test = 1;\n' });
+
+  const file = join(directory, 'fixtures.ts');
+
+  await utimes(file, new Date(1_700_000_000_000), new Date(1_700_000_000_000));
+
+  const before = ctx.probe(directory, './fixtures');
 
   await writeFile(
     file,
     "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({});\n",
   );
 
-  await utimes(file, new Date(Date.now() + 60_000), new Date(Date.now() + 60_000));
+  await utimes(file, new Date(1_700_000_060_000), new Date(1_700_000_060_000));
 
-  expect({ before, after: ctx.probe('./fixtures') }).toStrictEqual({ before: false, after: true });
+  expect({ before, after: ctx.probe(directory, './fixtures') }).toStrictEqual({
+    before: false,
+    after: true,
+  });
 });

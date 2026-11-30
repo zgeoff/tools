@@ -1,6 +1,7 @@
-import { readFileSync, statSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
-import buildCodeWithoutComments from './build-code-without-comments.js';
+import { parseSync } from 'oxc-parser';
+import getImportedName from './get-imported-name.js';
 
 const answers = new Map();
 
@@ -18,18 +19,21 @@ export default function probePlaywrightTestExport(filename, specifier) {
   }
 
   const text = readModuleText(module.file);
-  const answer = text !== null && isExportedExtendedTest(buildCodeWithoutComments(text));
+  const answer = text !== null && isExportedExtendedTest(parseSync(module.file, text).program);
 
   answers.set(module.file, { mtimeMs: module.mtimeMs, answer });
 
   return answer;
 }
 
+// a module past this size is no fixture module, and reading it would cost more than the lint run
+const maxModuleBytes = 1_048_576;
+
 function readModuleFile(base) {
   for (const candidate of buildCandidates(base)) {
     const stats = readStats(candidate);
 
-    if (stats?.isFile()) {
+    if (stats?.isFile() && stats.size <= maxModuleBytes) {
       return { file: candidate, mtimeMs: stats.mtimeMs };
     }
   }
@@ -60,10 +64,11 @@ function buildCandidates(base) {
   ];
 }
 
-// a path that is missing, too long or unreadable is no module, and must not stop the lint run
+// lstat leaves a symlink out, since its target may sit outside the checkout; a path that is
+// missing, too long or unreadable is no module, and must not stop the lint run
 function readStats(path) {
   try {
-    return statSync(path, { throwIfNoEntry: false }) ?? null;
+    return lstatSync(path, { throwIfNoEntry: false }) ?? null;
   } catch {
     return null;
   }
@@ -77,92 +82,109 @@ function readModuleText(file) {
   }
 }
 
-const playwrightImport = /\bimport\s*\{(?<names>[^}]*)\}\s*from\s*['"]@playwright\/test['"]/gu;
-const exportedConst = /^export\s+const\s+test\b/gmu;
-const exportList = /^export\s*\{(?<names>[^}]*)\}(?!\s*from\b)/gmu;
+function isExportedExtendedTest(program) {
+  const bases = new Set();
+  const extended = new Set();
+  const exported = new Set();
 
-// an oxlint plugin has no parser, so this reads the top-level forms of the module as text
-function isExportedExtendedTest(code) {
-  const depths = measureBraceDepths(code);
-  const matchTopLevel = (pattern) =>
-    code.matchAll(pattern).filter((match) => depths[match.index] === 0);
-  const bases = new Set(
-    matchTopLevel(playwrightImport).flatMap((match) => collectTestAliases(match.groups.names)),
-  );
-  const locals = [
-    ...(matchTopLevel(exportedConst).some(() => true) ? ['test'] : []),
-    ...matchTopLevel(exportList).flatMap((match) => collectExportedLocals(match.groups.names)),
-  ];
+  for (const statement of program.body) {
+    collectPlaywrightAliases(statement, bases);
+    collectExtendedNames(statement, bases, extended);
+    collectExportedNames(statement, exported);
+  }
 
-  return locals.some((local) => isExtendedFrom(code, depths, local, bases));
+  return [...exported].some((name) => extended.has(name));
 }
 
-const quotes = new Set(['"', "'", '`']);
+function collectPlaywrightAliases(statement, bases) {
+  if (
+    statement.type !== 'ImportDeclaration' ||
+    statement.importKind === 'type' ||
+    statement.source.value !== '@playwright/test'
+  ) {
+    return;
+  }
 
-// the number of braces open before each character, so a form inside a function or a block is not
-// mistaken for a top-level one; a string is skipped whole, since braces in it open nothing
-function measureBraceDepths(code) {
-  const depths = Array.from({ length: code.length }, () => 0);
-  let depth = 0;
-  let index = 0;
-
-  while (index < code.length) {
-    const char = code[index];
-
-    if (quotes.has(char)) {
-      const end = findStringEnd(code, index);
-
-      depths.fill(depth, index, end);
-      index = end;
-    } else {
-      depth += char === '{' ? 1 : 0;
-      depth -= char === '}' ? 1 : 0;
-      depths[index] = char === '{' ? depth - 1 : depth;
-      index += 1;
+  for (const specifier of statement.specifiers) {
+    if (
+      specifier.type === 'ImportSpecifier' &&
+      specifier.importKind !== 'type' &&
+      getImportedName(specifier) === 'test'
+    ) {
+      bases.add(specifier.local.name);
     }
   }
-
-  return depths;
 }
 
-function findStringEnd(code, start) {
-  let index = start + 1;
+function collectExtendedNames(statement, bases, extended) {
+  const declaration =
+    statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
 
-  while (index < code.length && code[index] !== code[start]) {
-    index += code[index] === '\\' ? 2 : 1;
+  if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') {
+    return;
   }
 
-  return Math.min(index + 1, code.length);
+  for (const declarator of declaration.declarations) {
+    if (declarator.id.type === 'Identifier' && isExtendOf(declarator.init, bases)) {
+      extended.add(declarator.id.name);
+    }
+  }
 }
 
-function collectTestAliases(list) {
-  return list
-    .split(',')
-    .map((specifier) => specifier.trim().split(/\s+as\s+/u))
-    .filter((names) => names[0] === 'test')
-    .map((names) => names.at(-1));
-}
+function isExtendOf(expression, bases) {
+  const call = toInnerExpression(expression);
 
-function collectExportedLocals(list) {
-  return list
-    .split(',')
-    .map((specifier) => specifier.trim())
-    .filter((specifier) => !/^type\s/u.test(specifier))
-    .map((specifier) => specifier.split(/\s+as\s+/u))
-    .filter((names) => names.at(-1) === 'test')
-    .map((names) => names[0]);
-}
-
-function isExtendedFrom(code, depths, local, bases) {
-  if (!/^\w+$/u.test(local)) {
+  if (call?.type !== 'CallExpression') {
     return false;
   }
 
-  const declaration = new RegExp(
-    `^(?:export\\s+)?const\\s+${local}\\b\\s*(?::[^=]+)?=\\s*(?<base>\\w+)\\s*\\.extend\\s*(?:<[^(]*>)?\\s*\\(`,
-    'gmu',
-  );
-  const base = code.matchAll(declaration).find((match) => depths[match.index] === 0)?.groups.base;
+  const callee = toInnerExpression(call.callee);
 
-  return base !== undefined && bases.has(base);
+  return (
+    callee.type === 'MemberExpression' &&
+    !callee.computed &&
+    callee.property.name === 'extend' &&
+    toInnerExpression(callee.object).type === 'Identifier' &&
+    bases.has(toInnerExpression(callee.object).name)
+  );
+}
+
+const wrapperTypes = new Set([
+  'TSAsExpression',
+  'TSSatisfiesExpression',
+  'TSNonNullExpression',
+  'TSTypeAssertion',
+  'ParenthesizedExpression',
+]);
+
+function toInnerExpression(node) {
+  return node !== null && wrapperTypes.has(node.type) ? toInnerExpression(node.expression) : node;
+}
+
+function collectExportedNames(statement, exported) {
+  if (statement.type !== 'ExportNamedDeclaration' || statement.exportKind === 'type') {
+    return;
+  }
+
+  if (statement.declaration?.type === 'VariableDeclaration') {
+    for (const declarator of statement.declaration.declarations) {
+      if (declarator.id.type === 'Identifier' && declarator.id.name === 'test') {
+        exported.add('test');
+      }
+    }
+  }
+
+  if (statement.source !== null) {
+    return;
+  }
+
+  for (const specifier of statement.specifiers) {
+    if (specifier.exportKind !== 'type' && toModuleName(specifier.exported) === 'test') {
+      exported.add(specifier.local.name);
+    }
+  }
+}
+
+function toModuleName(node) {
+  return node.type === 'Identifier' ? node.name : node.value;
 }

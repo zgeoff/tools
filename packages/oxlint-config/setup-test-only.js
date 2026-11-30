@@ -252,22 +252,38 @@ function isTestRunner(node, testNames) {
   return testNames.has(current.name);
 }
 
+const playwrightModifiers = new Set([
+  'use',
+  'describe',
+  'configure',
+  'serial',
+  'parallel',
+  'beforeEach',
+  'afterEach',
+  'beforeAll',
+  'afterAll',
+  'setTimeout',
+  'slow',
+  'fail',
+  'fixme',
+]);
+
 function isForeignTestCall(statement, foreignCalls) {
   if (statement.type !== 'ExpressionStatement' || statement.expression.type !== 'CallExpression') {
     return false;
   }
 
   let current = statement.expression.callee;
+  let isDirect = true;
 
-  while (current.type === 'CallExpression' || current.type === 'MemberExpression') {
-    if (current.type === 'MemberExpression' && current.computed) {
+  while (current.type === 'MemberExpression') {
+    if (current.computed || !playwrightModifiers.has(current.property.name)) {
       return false;
     }
 
-    current = current.type === 'CallExpression' ? current.callee : current.object;
+    isDirect = false;
+    current = current.object;
   }
-
-  const isDirect = current === statement.expression.callee;
 
   return (
     current.type === 'Identifier' &&

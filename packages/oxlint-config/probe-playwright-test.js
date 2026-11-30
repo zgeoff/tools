@@ -1,23 +1,24 @@
 import findVariable from './find-variable.js';
+import getImportedName from './get-imported-name.js';
 import probePlaywrightTestExport from './probe-playwright-test-export.js';
 
-// true when the expression is Playwright's `test`: an identifier bound to one, or an `.extend(...)`
-// call on one; a relative module is read from disk, and its answer is cached per path
+// true when the expression is an identifier bound to Playwright's `test`, imported from
+// `@playwright/test` or from a relative module that exports a `test` built by Playwright's
+// `.extend(...)`; the module is read from disk, and its answer is cached per path
 export default function probePlaywrightTest(context, expression) {
-  return probeTest(context, expression, new Set());
-}
-
-function probeTest(context, expression, visited) {
   const node = toInnerExpression(expression);
 
-  if (node.type === 'Identifier') {
-    return probeBinding(context, node, visited);
+  if (node.type !== 'Identifier') {
+    return false;
   }
 
+  const variable = findVariable(context, node);
+
   return (
-    node.type === 'CallExpression' &&
-    probeExtend(toInnerExpression(node.callee)) &&
-    probeTest(context, toInnerExpression(node.callee).object, visited)
+    variable !== null &&
+    variable.defs.length === 1 &&
+    variable.defs[0].type === 'ImportBinding' &&
+    probeImportedTest(context, variable.defs[0])
   );
 }
 
@@ -33,31 +34,6 @@ function toInnerExpression(node) {
   return wrapperTypes.has(node.type) ? toInnerExpression(node.expression) : node;
 }
 
-function probeBinding(context, identifier, visited) {
-  const variable = findVariable(context, identifier);
-
-  if (variable === null || variable.defs.length !== 1 || visited.has(variable)) {
-    return false;
-  }
-
-  visited.add(variable);
-
-  const [definition] = variable.defs;
-
-  if (definition.type === 'ImportBinding') {
-    return probeImportedTest(context, definition);
-  }
-
-  return (
-    definition.type === 'Variable' &&
-    definition.parent.kind === 'const' &&
-    definition.node.id.type === 'Identifier' &&
-    definition.node.init !== null &&
-    toInnerExpression(definition.node.init).type === 'CallExpression' &&
-    probeTest(context, definition.node.init, visited)
-  );
-}
-
 const playwrightSource = '@playwright/test';
 
 function probeImportedTest(context, definition) {
@@ -70,23 +46,8 @@ function probeImportedTest(context, definition) {
     declaration.importKind !== 'type' &&
     specifier.type === 'ImportSpecifier' &&
     specifier.importKind !== 'type' &&
-    readImportedName(specifier) === 'test' &&
+    getImportedName(specifier) === 'test' &&
     (source === playwrightSource ||
       (isLocal && probePlaywrightTestExport(context.physicalFilename, source)))
-  );
-}
-
-function readImportedName(specifier) {
-  return specifier.imported.type === 'Identifier'
-    ? specifier.imported.name
-    : specifier.imported.value;
-}
-
-function probeExtend(callee) {
-  return (
-    callee.type === 'MemberExpression' &&
-    !callee.computed &&
-    callee.property.type === 'Identifier' &&
-    callee.property.name === 'extend'
   );
 }
