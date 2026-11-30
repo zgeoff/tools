@@ -106,7 +106,8 @@
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "tsrs": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "zod": "catalog:"
   },
   "overrides": {
     "@mswjs/interceptors": "catalog:"

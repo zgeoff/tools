@@ -6,6 +6,7 @@ export const checkNames = [
   'commits',
   'local-paths',
   'test-timeouts',
+  'lint-overrides',
   'test-layout',
   'workflows',
   'dependency-gates',

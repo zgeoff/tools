@@ -84,7 +84,14 @@ test('it passes a push that clears every job, runs each repo check through chex 
   const ctx = await setupTest();
 
   await createChexBaselineRepo(ctx.worktree, ctx.install, {
-    realChecks: ['uncommitted', 'commits', 'local-paths', 'test-timeouts', 'dependency-gates'],
+    realChecks: [
+      'uncommitted',
+      'commits',
+      'local-paths',
+      'test-timeouts',
+      'lint-overrides',
+      'dependency-gates',
+    ],
     scripts: { 'format:check': 'true', typecheck: 'true', 'check:docs': 'true' },
     files: { 'fixture.ts': 'export {};\n' },
     rig: 'git init --quiet sandbox',
@@ -108,6 +115,7 @@ test('it passes a push that clears every job, runs each repo check through chex 
     'cleared: commits',
     'cleared: local-paths',
     'cleared: test-timeouts',
+    'cleared: lint-overrides',
     'cleared: dependency-gates',
   ]);
 

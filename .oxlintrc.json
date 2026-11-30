@@ -9,19 +9,17 @@
   },
   "overrides": [
     {
-      // oxlint runs a plugin under Node, where import.meta.resolve takes no parent URL, so the
-      // plugin resolves the repo's @zgeoff/rig with createRequire
-      "files": ["packages/oxlint-config/plugin.js"],
-      "rules": { "zgeoff/no-require": "off" }
-    },
-    {
-      // each of these tests spans files that share no module name
+      // Type assertions live only in the @zgeoff/std helpers for brands, phantom types and generic
+      // objects; every other file refuses them, with no override
       "files": [
-        "packages/tsconfig/configs.test.ts",
-        "scripts/bun-checks-workflow.test.ts",
-        "scripts/main-workflow.test.ts"
+        "packages/std/src/objects/merge-deep.ts",
+        "packages/std/src/types/machine-types.ts",
+        "packages/std/src/types/to-exact-optional.ts",
+        "packages/std/src/types/to-readonly-deep.ts",
+        "packages/std/src/types/to-rows.ts",
+        "packages/std/src/types/to-tagged.ts"
       ],
-      "rules": { "zgeoff/test-beside-module": "off" }
+      "rules": { "typescript/consistent-type-assertions": "off" }
     },
     {
       // the JSX transform loads these two files by name
@@ -40,12 +38,6 @@
       // Kysely's Driver interface fixes these method names
       "files": ["packages/kysely-bun-sqlite/src/build-bun-sqlite-driver.ts"],
       "rules": { "zgeoff/function-verb": ["error", { "exemptNames": ["executeQuery"] }] }
-    },
-    {
-      // @zgeoff/testing depends on @zgeoff/std, so std cannot import the kit without a cycle;
-      // its test helpers stay local copies of the kit's
-      "files": ["packages/std/src/test-utils/**"],
-      "rules": { "zgeoff/use-testing-kit": "off" }
     }
   ]
 }

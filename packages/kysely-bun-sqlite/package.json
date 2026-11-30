@@ -27,6 +27,9 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "typecheck": "tsrs --fast"
   },
+  "dependencies": {
+    "@zgeoff/std": "workspace:*"
+  },
   "devDependencies": {
     "@types/bun": "catalog:",
     "kysely": "catalog:",

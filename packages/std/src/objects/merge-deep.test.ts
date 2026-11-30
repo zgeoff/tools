@@ -215,3 +215,65 @@ test('it merges a nested class instance key by key', () => {
     size: merged.kettle.size,
   }).toStrictEqual({ prototype: RangeError.prototype, color: 'red', size: 12 });
 });
+
+interface Tea {
+  kind: 'tea';
+  leaves: number;
+}
+
+interface Coffee {
+  kind: 'coffee';
+  beans: string;
+}
+
+interface Cup {
+  brew: Tea | Coffee;
+  lid: { color: string; size: number } | undefined;
+  name: string;
+}
+
+test('it refuses a patch that switches the member of a union', () => {
+  expectTypeOf<{ brew: { kind: 'coffee' } }>().not.toExtend<PartialDeep<Cup>>();
+});
+
+test('it takes a patch of a key that every member of a union shares with one type', () => {
+  expectTypeOf<{ name: string; brew: Record<string, never> }>().toExtend<PartialDeep<Cup>>();
+});
+
+test('it refuses a partial patch over a value that may be undefined', () => {
+  expectTypeOf<{ lid: { color: string } }>().not.toExtend<PartialDeep<Cup>>();
+});
+
+test('it takes a whole value for a key that may be undefined', () => {
+  expectTypeOf<{ lid: { color: string; size: number } }>().toExtend<PartialDeep<Cup>>();
+});
+
+test('it merges a shared key and a whole value at run time', () => {
+  const base: Cup = { brew: { kind: 'tea', leaves: 3 }, lid: undefined, name: 'mug' };
+  const merged = mergeDeep(base, { name: 'tall mug', lid: { color: 'red', size: 2 } });
+
+  expect(merged).toStrictEqual({
+    brew: { kind: 'tea', leaves: 3 },
+    lid: { color: 'red', size: 2 },
+    name: 'tall mug',
+  });
+});
+
+interface Latte {
+  kind: 'tea';
+  leaves?: never;
+  beans: string;
+}
+
+interface Lid {
+  brew: Tea | Latte | undefined;
+}
+
+test('it refuses a whole member over a union that holds undefined', () => {
+  expectTypeOf<{ brew: Latte }>().not.toExtend<PartialDeep<Lid>>();
+});
+
+test('it takes undefined, and refuses a partial patch, for a union that holds undefined', () => {
+  expectTypeOf<{ brew: undefined }>().toExtend<PartialDeep<Lid>>();
+  expectTypeOf<{ brew: { kind: 'tea' } }>().not.toExtend<PartialDeep<Lid>>();
+});

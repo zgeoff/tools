@@ -30,6 +30,7 @@
     "no-rule-disable.js",
     "locked-rules.js",
     "no-hidden-cast.js",
+    "no-unknown-overload.js",
     "build-test-beside-module.js",
     "no-file-snapshot.js",
     "setup-test-only.js",
@@ -62,6 +63,9 @@
     "is-in-any-zone.js",
     "collect-zone-names.js",
     "resolve-repo-root.js",
+    "resolve-from-parent.js",
+    "std-helper-paths.js",
+    "std-helper-paths.d.ts",
     "load-workspace-manifests.js",
     "get-zone-options.js",
     "make-glob-matcher.js",
@@ -100,6 +104,10 @@
     "./oxlintrc.json": "./oxlintrc.json",
     "./react.json": "./react.json",
     "./plugin": "./plugin.js",
+    "./std-helper-paths": {
+      "types": "./std-helper-paths.d.ts",
+      "default": "./std-helper-paths.js"
+    },
     "./import-zones": {
       "types": "./import-zones/index.d.ts",
       "default": "./import-zones/index.js"

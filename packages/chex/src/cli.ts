@@ -8,6 +8,7 @@ import { runChex } from './cli/run-chex.ts';
 import { runCommitsCommand } from './commits/run-commits-check.ts';
 import { runDependencyGatesCommand } from './dependency-gates/run-dependency-gates-check.ts';
 import { runInit } from './init/run-init.ts';
+import { runLintOverridesCommand } from './lint-overrides/run-lint-overrides-check.ts';
 import { runLocalPathsCommand } from './local-paths/run-local-paths-check.ts';
 import { writeTextFile } from './output/write-text-file.ts';
 import { runPrBodyCheck } from './pr-body/run-pr-body-check.ts';
@@ -24,6 +25,7 @@ process.exitCode = await runChex(process.argv.slice(2), {
       commits: runCommitsCommand,
       'local-paths': runLocalPathsCommand,
       'test-timeouts': runTestTimeoutsCommand,
+      'lint-overrides': runLintOverridesCommand,
       'test-layout': runTestLayoutCommand,
       workflows: runWorkflowsCommand,
       'dependency-gates': runDependencyGatesCommand,

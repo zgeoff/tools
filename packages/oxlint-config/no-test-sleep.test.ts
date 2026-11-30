@@ -51,7 +51,7 @@ test.each([
 test.each([
   'advance a fake clock (`createFakeClock` and `runClockUntil` from `@zgeoff/testing/clock`)',
   'wait on a later event that proves it did not',
-  'add a file override of this rule to the repo `.oxlintrc.json`',
+  'poll its output inside a wait helper',
 ])('it tells the agent to %s', async (fix) => {
   const source =
     "import { test } from 'bun:test';\n\ntest('it brews', async () => {\n  await Bun.sleep(50);\n});\n";

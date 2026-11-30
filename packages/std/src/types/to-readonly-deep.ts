@@ -11,10 +11,6 @@ export type ReadonlyDeep<T> = T extends OpaqueValue
         ? { readonly [K in keyof T]: ReadonlyDeep<T[K]> }
         : T;
 
-// The exported signature states the conditional type, which TypeScript cannot resolve inside the
-// generic.
-export function toReadonlyDeep<T>(value: T): ReadonlyDeep<T>;
-
-export function toReadonlyDeep(value: unknown): unknown {
-  return value;
+export function toReadonlyDeep<T>(value: T): ReadonlyDeep<T> {
+  return value as ReadonlyDeep<T>;
 }

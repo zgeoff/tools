@@ -29,8 +29,10 @@ const options: { label?: string; retries: number } = toExactOptional({ label, re
 ```
 
 Own enumerable keys are copied, symbols included, as an object spread would. `null` values stay,
-falsy values such as `0` and `''` stay, and the input object is left untouched. A union input maps
-member by member, so each member keeps its own keys.
+falsy values such as `0` and `''` stay, and the input object is left untouched. The copy keeps the
+prototype of the input, so a class instance keeps its methods and accessors; one that keeps state in
+`#private` fields cannot be copied. A union input maps member by member, so each member keeps its
+own keys.
 
 ### `isRecord`
 
@@ -89,9 +91,10 @@ covers the rest.
 
 ## Typed helpers
 
-Each typed helper states, in an overload, a type that TypeScript cannot prove inside the generic, so
-code that calls the helper needs no type assertion of its own. `toExactOptional` does the same.
+Each typed helper holds at most the one type assertion that its job needs, so code that calls the
+helper needs none of its own, and it refuses by type the inputs for which that assertion would be
+false.
 
-The typed helpers are `machineTypes`, `pick`, `mergeDeep`, `toTagged` and `toReadonlyDeep`.
-[The std typed helpers doc](../../docs/architecture/std-typed-helpers.md) describes each one, with
-an example.
+The typed helpers are `machineTypes`, `pick`, `mergeDeep`, `toExactOptional`, `toReadonlyDeep`,
+`toRows` and `toTagged`. [The std typed helpers doc](../../docs/architecture/std-typed-helpers.md)
+describes each one, with an example.

@@ -99,3 +99,61 @@ test('it keeps each member of a union input with its own keys', () => {
 
   expect(result).toStrictEqual([{ kind: 'circle' }, { kind: 'square', side: 2 }]);
 });
+
+test('it takes a type whose keys are readonly', () => {
+  interface Label {
+    readonly text: string | undefined;
+  }
+
+  expectTypeOf(toExactOptional<Label>).parameters.toEqualTypeOf<[Label]>();
+});
+
+test('it keeps the prototype, the methods and the accessor of a class instance, and drops its undefined key', () => {
+  class LabelError extends Error {
+    override name = 'LabelError';
+
+    text: string | undefined = 'x';
+
+    note: string | undefined = undefined;
+
+    get shout(): string {
+      return `${this.text}!`;
+    }
+
+    set shout(next: string) {
+      this.text = next;
+    }
+
+    describe(): string {
+      return `${this.name}:${this.text}`;
+    }
+  }
+
+  const result = toExactOptional(new LabelError());
+
+  result.shout = 'y';
+
+  expect({
+    prototype: Reflect.getPrototypeOf(result),
+    keys: Reflect.ownKeys(result),
+    shout: result.shout,
+    described: result.describe(),
+  }).toStrictEqual({
+    prototype: LabelError.prototype,
+    keys: ['name', 'text'],
+    shout: 'y!',
+    described: 'LabelError:y',
+  });
+});
+
+test('it keeps a getter that sits on the prototype of its input', () => {
+  const input: object = {};
+
+  Reflect.setPrototypeOf(input, {
+    get text() {
+      return 'x';
+    },
+  });
+
+  expect(Reflect.get(toExactOptional(input), 'text')).toBe('x');
+});

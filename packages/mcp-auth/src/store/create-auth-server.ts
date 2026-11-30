@@ -3,7 +3,6 @@ import { mcp } from '@better-auth/mcp';
 import { oauthProvider } from '@better-auth/oauth-provider';
 import type { OAuthOptions, Scope as ProviderScope } from '@better-auth/oauth-provider';
 import { betterAuth } from 'better-auth';
-import type { BetterAuthPlugin } from 'better-auth';
 import type { Kysely } from 'kysely';
 import type { MCPAuthPaths } from '../types.ts';
 import { deriveTokenHash } from '../utils/derive-token-hash.ts';
@@ -86,19 +85,8 @@ export function createAuthServer(options: AuthServerOptions) {
         lastUsedAt: { type: 'date', required: false, input: false },
       },
     },
-
-    // The provider's endpoint types do not satisfy the plugin type under
-    // exactOptionalPropertyTypes.
-    plugins: [toBetterAuthPlugin(provider), createGrantPlugin()],
+    plugins: [provider, createGrantPlugin()],
   });
-}
-
-// The exported signature states the type that better-auth takes; the implementation passes the
-// provider on as it is.
-function toBetterAuthPlugin(plugin: ReturnType<typeof oauthProvider>): BetterAuthPlugin;
-
-function toBetterAuthPlugin(plugin: unknown): unknown {
-  return plugin;
 }
 
 export type AuthServer = ReturnType<typeof createAuthServer>;

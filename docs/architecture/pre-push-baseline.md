@@ -36,6 +36,7 @@ when the branch changes a file that matches their glob, and the other jobs run o
 | chex-commits          | `chex commits --pushed-refs`             | the pushed commits           |
 | chex-local-paths      | `chex local-paths --pushed-refs`         | the pushed commits           |
 | chex-test-timeouts    | `chex test-timeouts`                     | the files `HEAD` holds       |
+| chex-lint-overrides   | `chex lint-overrides`                    | the files `HEAD` holds       |
 | chex-dependency-gates | `chex dependency-gates`                  | the working tree             |
 | chex-typecheck        | the repo's `typecheck` script            | the whole tree               |
 | chex-test             | `rig related`                            | the changed code files       |
@@ -54,11 +55,12 @@ leaves unchanged passes. A deleted path that a folder link on disk reaches, such
 `.claude/skills` link to `.agents/skills`, passes: git tracks no file beyond a link.
 
 A check whose program the machine lacks, such as `shfmt` or `actionlint`, prints a notice and
-passes, because CI installs the program and runs the check. The commits and local-paths checks read
-the commits that each pushed ref sends, from the ref lines that git hands the hook on stdin. A ref
-that the push creates sends the commits that origin's default branch lacks, a ref that it updates
-leaves out the remote ref's commit too, and a ref that it deletes sends none. Run outside a push, as
-in CI, the two checks read the branch's commits.
+passes, because CI installs the program and runs the check. The workflow lint below is the
+exception: it still runs without actionlint. The commits and local-paths checks read the commits
+that each pushed ref sends, from the ref lines that git hands the hook on stdin. A ref that the push
+creates sends the commits that origin's default branch lacks, a ref that it updates leaves out the
+remote ref's commit too, and a ref that it deletes sends none. Run outside a push, as in CI, the two
+checks read the branch's commits.
 
 The workflows check ignores one actionlint error, on the `queue` key of `concurrency`: GitHub
 documents the key, and the pinned actionlint rejects it. The ignore lapses on an expiry date that
@@ -68,8 +70,8 @@ until an actionlint release that knows the key replaces the ignore.
 The workflow lint checks the rules that the ci-design skill's
 [Step scripts](https://github.com/zgeoff/skills/blob/main/skills/ci-design/SKILL.md#step-scripts)
 section lists, over the changed files under `.github/workflows/` and `sync/src/workflow-callers/`,
-where tools keeps the callers it delivers. It runs when the machine lacks actionlint or actionlint
-fails, and it prints each fault and fails the push.
+where tools keeps the callers it delivers. It runs even when the machine lacks actionlint or
+actionlint fails, and it prints each fault and fails the push.
 
 Each job runs its command under [`diet`](./memory-caps.md), so in a
 [mode](./memory-caps.md#the-modes) that caps, a job that outgrows the host fails alone, and every

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import benchShape from './bench-shape.js';
 import buildMaxTestTimeout from './build-max-test-timeout.js';
 import buildSeedOnly from './build-seed-only.js';
@@ -21,8 +21,10 @@ import noRequire from './no-require.js';
 import noRestrictedWords from './no-restricted-words.js';
 import noRuleDisable from './no-rule-disable.js';
 import noTestSleep from './no-test-sleep.js';
+import noUnknownOverload from './no-unknown-overload.js';
 import readFolderSources from './read-folder-sources.js';
 import readRigLanes from './read-rig-lanes.js';
+import resolveFromParent from './resolve-from-parent.js';
 import resolveRepoRoot from './resolve-repo-root.js';
 import setupTestOnly from './setup-test-only.js';
 import testBesideSeed from './test-beside-seed.js';
@@ -38,7 +40,8 @@ const rigLanes = await readRigLanes(process.cwd(), {
 
   // The parser comes from the @zgeoff/rig that the repo's rig.config.ts imports, so both read one
   // version of the resolved table. A bare import would resolve from this package's folder instead.
-  resolveRepoRig: (root) => createRequire(join(root, 'package.json')).resolve('@zgeoff/rig'),
+  resolveRepoRig: (root) =>
+    resolveFromParent('@zgeoff/rig', pathToFileURL(join(root, 'package.json')).href),
 });
 
 const plugin = {
@@ -120,6 +123,7 @@ const plugin = {
     ),
     'no-class': noClass,
     'no-hidden-cast': noHiddenCast,
+    'no-unknown-overload': noUnknownOverload,
     'no-jsdoc': noJSDoc,
     'max-consecutive-line-comments': maxConsecutiveLineComments,
     'no-comment-rule-override': noCommentRuleOverride,

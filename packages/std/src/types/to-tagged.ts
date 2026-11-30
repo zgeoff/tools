@@ -16,10 +16,7 @@ type TaggedSource<T> = [TagKey<T>] extends [never]
     ? Untagged<T>
     : never;
 
-// The exported signature states the tagged type; the implementation hands the value on, since a
-// tagged value has no runtime form.
-export function toTagged<T extends TaggedBase>(value: TaggedSource<T>): T;
-
-export function toTagged(value: unknown): unknown {
-  return value;
+// A tagged value has no run-time form, so the value passes through.
+export function toTagged<T extends TaggedBase>(value: TaggedSource<T>): T {
+  return value as TaggedBase as T;
 }

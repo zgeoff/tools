@@ -9,18 +9,50 @@ type WholeValue =
   | ReadonlySet<unknown>
   | Promise<unknown>;
 
-export type PartialDeep<T> = T extends WholeValue
-  ? T
-  : T extends object
-    ? { [K in keyof T]?: PartialDeep<T[K]> }
-    : T;
+type IsUnion<T, Whole = T> = T extends unknown ? ([Whole] extends [T] ? false : true) : never;
 
-// The exported signature states that a deep partial merged over T gives T, which TypeScript cannot
-// prove.
-export function mergeDeep<T extends object>(base: T, patch: PartialDeep<T>): T;
+type MergeableMember<T> = T extends WholeValue ? never : T extends object ? T : never;
 
-export function mergeDeep(base: object, patch: object): unknown {
-  return mergeValues(base, patch);
+type IsEqual<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+
+type IsSharedKey<T, K extends PropertyKey, Whole = T> = T extends unknown
+  ? K extends keyof T
+    ? IsEqual<T[K], Whole[K & keyof Whole]>
+    : false
+  : never;
+
+// A union takes a narrower patch than one type does, so a patch cannot switch its member. When a
+// member is no object, the value may be that member at run time, so an object takes a whole value
+// there, one that also keeps to the shared keys.
+export type PartialDeep<T> =
+  IsUnion<T> extends true
+    ? [Exclude<T, MergeableMember<T>>] extends [never]
+      ? PartialUnionMembers<T>
+      :
+          | Exclude<T, MergeableMember<T>>
+          | (MergeableMember<T> & PartialUnionMembers<MergeableMember<T>>)
+    : T extends WholeValue
+      ? T
+      : T extends object
+        ? { [K in keyof T]?: PartialDeep<T[K]> }
+        : T;
+
+// A key that the members do not share, or share with other types, takes no value, so a whole member
+// cannot replace another, which run time would merge into it.
+type PartialUnionMembers<M> = [M] extends [never]
+  ? never
+  : {
+      [K in AllKeys<M>]?: [IsSharedKey<M, K>] extends [true]
+        ? PartialDeep<SharedValue<M, K>>
+        : never;
+    };
+
+type AllKeys<M> = M extends unknown ? Extract<keyof M, PropertyKey> : never;
+
+type SharedValue<M, K extends PropertyKey> = K extends keyof M ? M[K] : never;
+
+export function mergeDeep<T extends object>(base: T, patch: PartialDeep<T>): T {
+  return mergeValues(base, patch) as T;
 }
 
 function mergeValues(base: unknown, patch: unknown): unknown {

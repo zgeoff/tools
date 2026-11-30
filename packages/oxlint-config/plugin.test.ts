@@ -3534,6 +3534,96 @@ test.each([
   expect(result.stdout).toInclude(`.oxlintrc.casts.json sets ${rule}`);
 });
 
+test.each([
+  {
+    title: 'the tools repo',
+    repoName: 'tools',
+    helperFiles: ['packages/std/src/types/to-tagged.ts'],
+    rule: 'typescript/consistent-type-assertions',
+    expectedExitCode: 0,
+  },
+  {
+    title: 'another repo',
+    repoName: 'kettle',
+    helperFiles: ['packages/std/src/types/to-tagged.ts'],
+    rule: 'typescript/consistent-type-assertions',
+    expectedExitCode: 1,
+  },
+  {
+    title: 'the tools repo, for a file beside the helpers',
+    repoName: 'tools',
+    helperFiles: ['packages/std/src/types/to-tagged.ts', 'packages/std/src/index.ts'],
+    rule: 'typescript/consistent-type-assertions',
+    expectedExitCode: 1,
+  },
+  {
+    title: 'the tools repo, for a glob',
+    repoName: 'tools',
+    helperFiles: ['packages/std/src/**'],
+    rule: 'typescript/consistent-type-assertions',
+    expectedExitCode: 1,
+  },
+  {
+    title: 'the tools repo, for another locked rule',
+    repoName: 'tools',
+    helperFiles: ['packages/std/src/types/to-tagged.ts'],
+    rule: 'zgeoff/no-hidden-cast',
+    expectedExitCode: 1,
+  },
+])('it handles the std helper override of $title', async (row) => {
+  const override = `{\n  "overrides": [{ "files": ${JSON.stringify(row.helperFiles)}, "rules": { "${row.rule}": "off" } }]\n}\n`;
+
+  const files = {
+    '.git': 'gitdir: elsewhere\n',
+    'package.json': JSON.stringify({ name: row.repoName }),
+    'packages/std/package.json': '{"name":"@zgeoff/std"}',
+    '.oxlintrc.helpers.json': override,
+    'sample.ts': 'export const value = 1;\n',
+  };
+
+  const result = await runLintTree(files, 'sample.ts', {
+    'zgeoff/no-comment-rule-override': 'error',
+  });
+
+  expect(result.exitCode).toBe(row.expectedExitCode);
+});
+
+test.each([
+  {
+    title: 'a rules key below the settings of a config',
+    file: '.oxlintrc.helpers.json',
+    config: '{ "settings": { "custom": { "rules": { "zgeoff/no-hidden-cast": "off" } } } }\n',
+    expectedExitCode: 0,
+  },
+  {
+    title: 'a config file that holds more than one dotted suffix',
+    file: '.oxlintrc.ci.strict.json',
+    config: '{ "rules": { "zgeoff/no-hidden-cast": "off" } }\n',
+    expectedExitCode: 1,
+  },
+  {
+    title: 'the helper rule set to off in an array, for the std helper files',
+    file: '.oxlintrc.helpers.json',
+    config:
+      '{ "overrides": [{ "files": ["packages/std/src/types/to-tagged.ts"], "rules": { "typescript/consistent-type-assertions": ["off"] } }] }\n',
+    expectedExitCode: 1,
+  },
+])('it handles $title', async (row) => {
+  const files = {
+    '.git': 'gitdir: elsewhere\n',
+    'package.json': JSON.stringify({ name: 'tools' }),
+    'packages/std/package.json': '{"name":"@zgeoff/std"}',
+    [row.file]: row.config,
+    'sample.ts': 'export const value = 1;\n',
+  };
+
+  const result = await runLintTree(files, 'sample.ts', {
+    'zgeoff/no-comment-rule-override': 'error',
+  });
+
+  expect(result.exitCode).toBe(row.expectedExitCode);
+});
+
 test('it ignores a rule whose name only ends in a locked rule name', async () => {
   const extra = '{\n  "rules": { "acme/strict-no-hidden-cast": "off" }\n}\n';
 

@@ -21,20 +21,10 @@ root (a directory that holds a `package.json`), and every package whose director
 `-e2e`. An `integration/` directory gets no exemption, because `chex test-layout` fails it. A test
 that sits in the repo root itself needs no module, because it checks the repo's config files, such
 as `agent-hook-entries.test.ts`; a name with a suffix that is not a lane still needs its module
-there. Exempt any other test with a file override of the rule in the repo's `.oxlintrc.json`, with a
-comment that states the reason:
-
-```jsonc
-{
-  "overrides": [
-    {
-      // tests base.json and react.json together
-      "files": ["packages/tsconfig/configs.test.ts"],
-      "rules": { "zgeoff/test-beside-module": "off" },
-    },
-  ],
-}
-```
+there. Move any other test beside a module it tests, or split it into one test file per module.
+`chex lint-overrides` refuses a repo config that turns the rule off; the `lanes` option below is the
+only setting a repo adds. A test that spans files that share no module name sits in the repo root,
+as above, or beside the module it tests the most.
 
 A lane suite, such as `<name>.browser.test.ts`, tests the same module as `<name>.test.ts` and needs
 only `<name>.<ext>`; the suffix lets the repo's test script run the suite in its own lane. The rule
@@ -143,10 +133,11 @@ in milliseconds, and an entry adds a project lane or changes the limit of a stan
 The option also takes a list of lane names. Each listed lane that is not standard gets the limit of
 the `e2e` lane, so a config that lists lane names keeps passing lint until it states each limit.
 
-Exempt a test over its lane's limit with a file override of `zgeoff/max-test-timeout` in the repo's
-`.oxlintrc.json`, with a comment that gives `floor:` and the evidence that the time cannot move. An
-inline disable of the rule is refused by
-[`zgeoff/no-rule-disable`](./oxlint-config.md#inline-disables), and no ticket replaces the evidence.
+To fix a test over its lane's limit, find its cause in the "Slow tests" section of the testing
+skill, then rewrite the test or split it into tests that each finish within the limit. Never move it
+to another lane: only the owner may raise a lane's limit. `chex lint-overrides` refuses a repo
+config that turns the rule off, and the `lanes` option is the only setting a repo adds.
+[`zgeoff/no-rule-disable`](./oxlint-config.md#inline-disables) refuses an inline disable.
 
 ### The test timeout check
 
@@ -163,9 +154,6 @@ reads them as `HEAD` holds them, as the `test-timeouts` job before a push and th
   `bun --no-env-file test`. A newline or an operator such as `&&` ends a command, and a command
   named `echo` or `printf`, quoted or bare, runs no `bun test`;
 - each `bunfig.toml` whose `[test] timeout` is above the limit of its directory's lane;
-- each setting in an oxlint config, at any depth of the tree, that turns `zgeoff/max-test-timeout`
-  off or down to a warning, unless a comment on its line, directly above it, or directly above its
-  override gives a `floor:`. Such a setting escapes the limits.
 
 A `test:<lane>` script gets the limit of its lane, and every other script gets the unit limit. The
 check exempts the `test:related` script, which runs the shared related-test runner.
@@ -212,9 +200,8 @@ template literal. A file that imports another runner, or only types from `bun:te
 Wait on a condition in a test, as the testing skill requires. The message names the fix for each
 case: advance a fake clock (`createFakeClock` and `runClockUntil` from `@zgeoff/testing/clock`) to
 test an elapsed time, wait on a later event that proves an earlier one never came, and, where a real
-process fixes the time (an end-to-end test of a VM), a file override of the rule in the repo's
-`.oxlintrc.json` with a comment that gives the reason. In a `<name>.test.ts` or `<name>.test.tsx`
-file, lane suites included, the rule reports:
+process fixes the time (an end-to-end test of a VM), poll the process's output inside a wait helper.
+In a `<name>.test.ts` or `<name>.test.tsx` file, lane suites included, the rule reports:
 
 - `Bun.sleep` and `Bun.sleepSync`;
 - the `sleep` and `sleepSync` of the `bun` module, and the `setTimeout` of `node:timers/promises` or
@@ -242,9 +229,9 @@ the package is not installed, the rule reports nothing. The rule reports:
 - an import of `setupServer` from `msw/node`, and any import from `@mswjs/interceptors/fetch`, in
   any file. The message points at `createTestNetwork` from `@zgeoff/testing/fetch`.
 
-The kit's own package is exempt, since a kit file is where the export lives. `@zgeoff/std` cannot
-import the kit, because the kit depends on std, so this repo turns the rule off for
-`packages/std/src/test-utils/`.
+The rule skips the kit's own package, since a kit file is where the export lives. It also skips each
+package that the installed kit's `package.json` names in any dependency field, such as
+`@zgeoff/std`, because that package could import the kit only through a dependency cycle.
 
 ## `zgeoff/bench-shape`
 

@@ -28,11 +28,18 @@ fails: `x as T`, `<T>x` and `x as unknown as T`. `as const` and `satisfies` pass
 claims a type the checker cannot prove. `typescript/no-unsafe-type-assertion` is off, because the
 ban reports every assertion that rule checks.
 
-Replace an assertion with a type guard, a type annotation, `satisfies`, or a typed helper from
-`@zgeoff/std`. Where none of those works inside a generic, write an overload: the exported signature
-states the precise type, and the implementation signature takes and returns `unknown` or a wide
-type, so the file holds no assertion. A disable comment cannot keep an assertion, because
-[`zgeoff/no-rule-disable`](#inline-disables) refuses it.
+Replace an assertion with a type guard, a type annotation, `satisfies`, a schema parse or a typed
+helper from `@zgeoff/std`. A type assertion lives only in the `@zgeoff/std` helpers for brands,
+phantom types and generic objects, and the tools repo alone turns the rule off, for the files of
+those helpers. Every other file refuses an assertion, with no override. A disable comment cannot
+keep an assertion, because [`zgeoff/no-rule-disable`](#inline-disables) refuses it.
+
+`zgeoff/no-unknown-overload` reports an overload set whose implementation signature returns
+`unknown` or `any` while an overload states another return type. Such a set claims a type that the
+body never proves, which an assertion would do in the open. Write one honestly typed signature, or
+call a `@zgeoff/std` helper. oxlint and typescript-eslint hold no rule that compares an
+implementation's return type with its overloads'. The rule reads function declarations, exported and
+default-exported ones, nested ones, and class methods.
 
 `zgeoff/no-hidden-cast` reports a claim of a type that has no `as` for the ban to see:
 
@@ -47,7 +54,10 @@ name and a type argument is reported too. Read such a value as `unknown` and par
 query through Kysely over declared table types.
 
 Every repo runs both rules as this config ships them. `zgeoff/no-comment-rule-override` reports a
-`.oxlintrc*.json` that sets either rule under any plugin prefix.
+`.oxlintrc*.json` that sets either rule under any plugin prefix, with one exception: in the tools
+repo, an override whose `files` list only the `@zgeoff/std` helper files may turn
+`typescript/consistent-type-assertions` off. `chex lint-overrides` keeps the same exception, and a
+test holds the two lists of helper files equal.
 
 ## Inline disables
 
@@ -65,11 +75,11 @@ that sits on the lines a block-comment disable covers, and the message gives the
 comment. The message tells the agent to fix the code. For a rule with an exemption option, it names
 the option: `allowedKeys` of `zgeoff/no-abbreviated-names`, `loaderFiles` of
 `zgeoff/file-named-for-export`, and `exemptNames` of `zgeoff/function-verb` and
-`zgeoff/verb-contract`. For `zgeoff/max-test-timeout`, it names an override in the repo's
-`.oxlintrc.json` with a comment that gives `floor:` and the evidence. For a rule that
-`zgeoff/no-comment-rule-override` locks, it names no exemption, since none exists. For any other
-rule, it names an override of the rule for the file in the repo's `.oxlintrc.json`, with a comment
-that gives the reason.
+`zgeoff/verb-contract`. For `zgeoff/max-test-timeout`, it names the causes in the "Slow tests"
+section of the testing skill, and a rewrite or split of the test. For `zgeoff/import-zones`, it
+names the `ignore` option of the entry that reports. For every other rule, it names no exemption,
+since none exists. No `zgeoff/*` rule message suggests an override or any other way to switch the
+rule off.
 
 oxlint has no built-in for the disable half: it has no `eslint-comments` plugin and no
 `no-restricted-disable` rule, and its `options` take no `noInlineConfig`. The built-in
@@ -82,6 +92,22 @@ test states its expectation with `expectTypeOf` from `bun:test`, such as
 comment and type-assertion rules, so a repo config cannot turn either off. It reads every
 `.oxlintrc*.json` in the repo, in any folder below the root, as parsed JSON, so an escaped key such
 as `\u0074ypescript/ban-ts-comment` counts.
+
+## Refused settings
+
+A repo config may not switch off or weaken a house rule. `chex lint-overrides` reads every
+`.oxlintrc*.json` at any depth, as `HEAD` holds it, and reports each setting in `rules` or in any
+`overrides[].rules` that sets one of these rules to `off`, `warn`, `allow`, `0` or `1`, as a string,
+a number, or the first element of an array:
+
+- every `zgeoff/*` rule;
+- `consistent-type-assertions` and `ban-ts-comment`, under any plugin prefix or none.
+
+Each report gives the file, the line and the rule, and tells the agent to fix the code, or to use
+the rule's exemption option where it has one. The check has the one exception that
+[Type assertions](#type-assertions) names. The `chex-lint-overrides` job of the
+[pre-push baseline](./pre-push-baseline.md) runs it. A slow test gets fixed or moves to a slower
+lane, and no setting exempts it.
 
 ## `zgeoff/no-jsdoc` and `zgeoff/max-consecutive-line-comments`
 
@@ -131,16 +157,16 @@ oxlint takes no `extends` inside `overrides`, so the overlay applies to the whol
 Off unless a repo configures it. The `words` option lists the words to keep out of the text of a
 file: string literals, template text and comments. A word matches whole and without case, so `imp`
 reports `'IMP daemon'` and `'imp-e2e'` but not `'impl'` or `'imp_name'`. Identifiers are code, not
-text, and the rule never reads them. Scope the rule to a path with `overrides`, and turn it off for
-the paths that may name the words:
+text, and the rule never reads them. Turn the rule on in an `overrides` entry for the paths that
+must keep the words out, since a repo config may not turn a `zgeoff/*` rule off:
 
 ```jsonc
 {
-  "rules": {
-    "zgeoff/no-restricted-words": ["error", { "words": ["imp", "impd"] }],
-  },
   "overrides": [
-    { "files": ["packages/execution/**"], "rules": { "zgeoff/no-restricted-words": "off" } },
+    {
+      "files": ["packages/billing/**"],
+      "rules": { "zgeoff/no-restricted-words": ["error", { "words": ["imp", "impd"] }] },
+    },
   ],
 }
 ```

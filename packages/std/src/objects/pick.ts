@@ -1,10 +1,23 @@
-// The exported signature states the picked type, which Object.fromEntries loses inside a generic.
-export function pick<T extends object, K extends keyof T>(value: T, keys: readonly K[]): Pick<T, K>;
+// A key list typed as a union can hold fewer keys than the union names, so each picked key is
+// optional.
+export function pick<T extends object, K extends keyof T>(
+  value: T,
+  keys: readonly K[],
+): Partial<Pick<T, K>> {
+  const picked: Partial<Pick<T, K>> = {};
 
-export function pick(value: object, keys: readonly PropertyKey[]): object {
-  const entries = keys
-    .filter((key) => key in value)
-    .map((key): [PropertyKey, unknown] => [key, Reflect.get(value, key)]);
+  for (const key of keys) {
+    // an assignment to a `__proto__` key calls the inherited setter and
+    // replaces the prototype, so each key is defined as an own data property
+    if (key in value) {
+      Object.defineProperty(picked, key, {
+        value: value[key],
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+    }
+  }
 
-  return Object.fromEntries(entries);
+  return picked;
 }

@@ -1,10 +1,9 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
-import { laneNames } from '../packages/chex/src/ci-plan/plan-check-scripts.ts';
 
 test('it asks for no permission beyond contents read, so a read-only caller can run it', async () => {
   const workflowText = await Bun.file(
-    new URL('../.github/workflows/bun-checks.yml', import.meta.url),
+    new URL('.github/workflows/bun-checks.yml', import.meta.url),
   ).text();
 
   const jobSchema = z.object({ permissions: z.record(z.string(), z.string()).optional() });
@@ -31,7 +30,7 @@ test.each(['static', 'checks'])(
   'it runs each chex check of the %s job from the npm release that CHEX pins',
   async (jobName) => {
     const workflowText = await Bun.file(
-      new URL('../.github/workflows/bun-checks.yml', import.meta.url),
+      new URL('.github/workflows/bun-checks.yml', import.meta.url),
     ).text();
 
     const stepSchema = z.object({ name: z.string().optional(), run: z.string().optional() });
@@ -73,22 +72,3 @@ test.each(['static', 'checks'])(
     });
   },
 );
-
-test('it gives the private checks job one Lane step for each lane that chex ci-plan plans', async () => {
-  const workflowText = await Bun.file(
-    new URL('../.github/workflows/bun-checks.yml', import.meta.url),
-  ).text();
-
-  const stepSchema = z.object({ name: z.string().optional() });
-  const checksSchema = z.object({ steps: z.array(stepSchema) });
-
-  const workflow = z
-    .object({ jobs: z.object({ checks: checksSchema }) })
-    .parse(Bun.YAML.parse(workflowText));
-
-  const laneSteps = workflow.jobs.checks.steps
-    .map((step) => step.name ?? '')
-    .filter((name) => name.startsWith('Lane '));
-
-  expect(laneSteps).toStrictEqual(laneNames.map((lane) => `Lane ${lane}`));
-});

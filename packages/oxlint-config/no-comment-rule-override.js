@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import lockedRules from './locked-rules.js';
 import resolveRepoRoot from './resolve-repo-root.js';
+import stdHelperPaths from './std-helper-paths.js';
 
 // a report on one file per repo shows once per run, and an editor's
 // language server keeps it on that file across edits
@@ -43,7 +44,7 @@ const noCommentRuleOverride = {
 
 export default noCommentRuleOverride;
 
-const configPattern = /^\.oxlintrc(?:\.[\w-]+)?\.jsonc?$/u;
+const configPattern = /^\.oxlintrc(?:\.[\w-]+)*\.jsonc?$/u;
 
 const skippedFolders = new Set(['node_modules', '.git', '.worktrees']);
 
@@ -63,26 +64,55 @@ function loadOverrides(root, folder = root) {
 
     const path = join(folder, entry.name);
     const keys = new Set(
-      collectRuleKeys(readConfig(path)).filter((key) => lockedKeyPattern.test(key)),
+      readConfigRuleKeys(readConfig(path), probeToolsRepo(root)).filter((key) =>
+        lockedKeyPattern.test(key),
+      ),
     );
 
     return [...keys].map((rule) => ({ config: relative(root, path), rule }));
   });
 }
 
-function collectRuleKeys(value) {
-  if (Array.isArray(value)) {
-    return value.flatMap((item) => collectRuleKeys(item));
-  }
-
-  if (typeof value !== 'object' || value === null) {
+// oxlint reads the rules of the config root and of each override, and no `rules` key deeper, such as
+// one under `settings`
+function readConfigRuleKeys(config, isHelperRepo) {
+  if (!isObject(config)) {
     return [];
   }
 
-  return Object.entries(value).flatMap(([key, item]) =>
-    key === 'rules' && typeof item === 'object' && item !== null && !Array.isArray(item)
-      ? Object.keys(item)
-      : collectRuleKeys(item),
+  const overrides = Array.isArray(config.overrides) ? config.overrides.filter(isObject) : [];
+
+  return [
+    ...readRuleKeys(config.rules, false),
+    ...overrides.flatMap((override) =>
+      readRuleKeys(override.rules, isHelperRepo && isStdHelperFiles(override.files)),
+    ),
+  ];
+}
+
+function isObject(value) {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+// the one switch-off a repo may keep: the tools repo turns the assertion rule off for the files of
+// @zgeoff/std that hold the typed helpers
+const helperRule = 'typescript/consistent-type-assertions';
+
+function readRuleKeys(rules, isHelperOverride) {
+  if (!isObject(rules)) {
+    return [];
+  }
+
+  return Object.entries(rules)
+    .filter(([rule, setting]) => !(isHelperOverride && rule === helperRule && setting === 'off'))
+    .map(([rule]) => rule);
+}
+
+function isStdHelperFiles(files) {
+  return (
+    Array.isArray(files) &&
+    files.length > 0 &&
+    files.every((file) => typeof file === 'string' && stdHelperPaths.includes(file))
   );
 }
 
@@ -108,4 +138,19 @@ function stripOutsideStrings(text, pattern) {
     new RegExp(String.raw`(?<string>"(?:\\.|[^"\\])*")|${pattern.source}`, 'gu'),
     (...match) => match.at(-1).string ?? '',
   );
+}
+
+function probeToolsRepo(root) {
+  return (
+    readManifestName(join(root, 'package.json')) === 'tools' &&
+    readManifestName(join(root, 'packages', 'std', 'package.json')) === '@zgeoff/std'
+  );
+}
+
+function readManifestName(path) {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')).name;
+  } catch {
+    return null;
+  }
 }

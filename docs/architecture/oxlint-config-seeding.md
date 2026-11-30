@@ -53,20 +53,8 @@ reader of another build's file makes tables with the real names. The rule reads 
 `IF NOT EXISTS`, and a `createTable` call whose first argument is a string literal.
 
 A test of storage code whose table the file does not create, such as one that opens a database file
-kept in the repo, takes a file override of the rule in the repo's `.oxlintrc.json`, with a comment
-that gives the case as its reason:
-
-```jsonc
-{
-  "overrides": [
-    {
-      // tests the file reader, whose product is storage
-      "files": ["src/read-ledger.test.ts"],
-      "rules": { "zgeoff/seed-only": "off" },
-    },
-  ],
-}
-```
+kept in the repo, makes the tables it needs in the test, or reads the file through the module that
+owns it. No override of the rule exists: a repo config that sets it is refused.
 
 The rule finds a table's owner by the table's name, so outside a seed it reports a table name that
 is not a string literal, such as a variable or an interpolation in the statement. The rule reads a
