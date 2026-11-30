@@ -72,8 +72,9 @@ Each entry has a `name`, which starts its report, an optional `reason`, which en
 }
 ```
 
-Exempt a known violation with a file override of `zgeoff/import-zones` in the repo's
-`.oxlintrc.json`, with a comment that gives the reason. An inline disable of the rule is refused by
+Exempt a known violation with the `ignore` option of the entry that reports it, and give the entry a
+`reason`. A file override of the rule and an inline disable are refused by
+[`zgeoff/no-comment-rule-override`](./oxlint-config.md#type-assertions) and
 [`zgeoff/no-rule-disable`](./oxlint-config.md#inline-disables). An unzoned report sits on the first
 statement of the file.
 

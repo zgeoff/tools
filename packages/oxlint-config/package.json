@@ -30,6 +30,7 @@
     "no-rule-disable.js",
     "locked-rules.js",
     "no-hidden-cast.js",
+    "no-unknown-overload.js",
     "build-test-beside-module.js",
     "no-file-snapshot.js",
     "setup-test-only.js",

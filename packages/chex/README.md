@@ -70,8 +70,7 @@ under `docs/`, each spike's `results.md`, and the Markdown under `.agents/skills
 stdin, as a pre-push hook gets them; without it, `commits` and `local-paths` read the branch's
 commits since its base.
 
-Some docs checks skip files whether or not you name paths, and a path you name never brings a
-skipped file back:
+Some docs checks skip files even when you name them:
 
 - `prose` needs `perl` and a `git` with PCRE, and fails with exit 2 when it lacks one.
 - `prose` skips the `docs-writing`, `project-docs-writing`, `skill-writing` and `deslop` skills

@@ -21,6 +21,7 @@ import noRequire from './no-require.js';
 import noRestrictedWords from './no-restricted-words.js';
 import noRuleDisable from './no-rule-disable.js';
 import noTestSleep from './no-test-sleep.js';
+import noUnknownOverload from './no-unknown-overload.js';
 import readFolderSources from './read-folder-sources.js';
 import readRigLanes from './read-rig-lanes.js';
 import resolveFromParent from './resolve-from-parent.js';
@@ -122,6 +123,7 @@ const plugin = {
     ),
     'no-class': noClass,
     'no-hidden-cast': noHiddenCast,
+    'no-unknown-overload': noUnknownOverload,
     'no-jsdoc': noJSDoc,
     'max-consecutive-line-comments': maxConsecutiveLineComments,
     'no-comment-rule-override': noCommentRuleOverride,

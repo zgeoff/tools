@@ -90,10 +90,10 @@ The plugin is addressable on its own at `@zgeoff/oxlint-config/plugin` for confi
 
 ## Configuration
 
-Every rule runs as the config ships it, and `zgeoff/no-comment-rule-override` keeps a repo from
-loosening the comment, type-assertion and inline-disable rules. `zgeoff/no-restricted-words` and
-`zgeoff/import-zones` stay off until a repo configures them;
-[the config overview](../../docs/architecture/oxlint-config.md) holds their options.
+Every rule runs as the config ships it, and `chex lint-overrides` fails any setting that turns a
+`zgeoff/*` rule off or down. `zgeoff/no-restricted-words` and `zgeoff/import-zones` stay off until a
+repo configures them; [the config overview](../../docs/architecture/oxlint-config.md) holds their
+options.
 
 ## Documentation
 
