@@ -108,6 +108,15 @@ test.each([
     false,
   ],
   [
+    'a nested extended test beside a test re-exported from another module',
+    {
+      'fixtures.ts':
+        "import { test } from './other';\n\nfunction build() {\nconst test = base.extend({});\n\n  return test;\n}\n\nexport { test };\n",
+    },
+    './fixtures',
+    false,
+  ],
+  [
     'an extend that is read and not called',
     {
       'fixtures.ts':

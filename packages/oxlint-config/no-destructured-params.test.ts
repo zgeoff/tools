@@ -69,22 +69,6 @@ test.each([
     "import { test } from '@playwright/test';\n\ntest.fail(({ browserName }) => browserName === 'webkit', 'broken in webkit');\n",
   ],
   [
-    'a callback of test.step',
-    "import { test } from '@playwright/test';\n\ntest.step('pour', async ({ page }) => {\n  await page.goto('/');\n});\n",
-  ],
-  [
-    'a callback of test.describe',
-    "import { test } from '@playwright/test';\n\ntest.describe('brewing', ({ browserName }) => {\n  test.skip(browserName === 'webkit');\n});\n",
-  ],
-  [
-    'a callback of test.describe.serial',
-    "import { test } from '@playwright/test';\n\ntest.describe.serial('brewing', ({ browserName }) => {\n  test.skip(browserName === 'webkit');\n});\n",
-  ],
-  [
-    'a callback of test.describe.parallel',
-    "import { test } from '@playwright/test';\n\ntest.describe.parallel('brewing', ({ browserName }) => {\n  test.skip(browserName === 'webkit');\n});\n",
-  ],
-  [
     'a callback of test.beforeEach',
     "import { test } from '@playwright/test';\n\ntest.beforeEach(async ({ page }) => {\n  await page.goto('/');\n});\n",
   ],
@@ -199,7 +183,7 @@ test.each([
     '3:35',
   ],
   [
-    'the second parameter of a fixture',
+    'the third parameter of a fixture',
     "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({\n  kettle: async ({ page }, use, { info }) => {\n    await use([page, info]);\n  },\n});\n",
     '4:33',
   ],
@@ -212,6 +196,26 @@ test.each([
     'a destructure in a function a Playwright callback passes on',
     "import { test } from '@playwright/test';\n\ntest('it brews', async (page) => {\n  await page.goto(String(['/'].map(({ cup }) => cup)));\n});\n",
     '4:37',
+  ],
+  [
+    'a callback of test.step',
+    "import { test } from '@playwright/test';\n\ntest.step('pour', async ({ page }) => {\n  await page.goto('/');\n});\n",
+    '3:26',
+  ],
+  [
+    'a callback of test.describe',
+    "import { test } from '@playwright/test';\n\ntest.describe('brewing', ({ browserName }) => {\n  test.skip(browserName === 'webkit');\n});\n",
+    '3:27',
+  ],
+  [
+    'a callback of test.describe.serial',
+    "import { test } from '@playwright/test';\n\ntest.describe.serial('brewing', ({ browserName }) => {\n  test.skip(browserName === 'webkit');\n});\n",
+    '3:34',
+  ],
+  [
+    'a callback of test.describe.parallel',
+    "import { test } from '@playwright/test';\n\ntest.describe.parallel('brewing', ({ browserName }) => {\n  test.skip(browserName === 'webkit');\n});\n",
+    '3:36',
   ],
   [
     'a callback of a computed member of test',

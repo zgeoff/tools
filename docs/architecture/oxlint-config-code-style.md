@@ -208,15 +208,16 @@ reached through a computed member, such as `errors['BrewError']`.
 
 The rule reports each object-pattern parameter, including one with a default. It skips array
 patterns and destructuring assignments. Playwright reads a test's fixture names from the object
-pattern of its callback's first parameter, so the rule exempts that parameter, and no option widens
-the exemption. A default value on that parameter loses the exemption, since Playwright rejects it.
+pattern of its callback's first parameter, so the rule exempts that parameter. No option widens the
+exemption. A default value on that parameter loses the exemption, since Playwright rejects it.
 
 The exemption covers the first parameter of a function passed to `test(...)` or to
-`test.<member>(...)`. The members are `only`, `skip`, `fixme`, `slow`, `fail`, `step`, `describe`,
-`serial`, `parallel` and the four hooks, and they chain, as in `test.describe.parallel(...)`. It
-also covers a fixture's function in an object passed to `test.extend(...)`, bare or as the first
-element of a `[fixture, options]` tuple. A `satisfies`, `as` or non-null wrapper around the function
-or the object changes nothing.
+`test.<member>(...)`. The members are `only`, `skip`, `fixme`, `slow`, `fail` and the four hooks,
+and they chain, as in `test.beforeEach.only(...)`. Playwright passes no fixtures to the callback of
+`test.step` or `test.describe`, so those stay reported. The exemption also covers a fixture's
+function in an object passed to `test.extend(...)`, bare or as the first element of a
+`[fixture, options]` tuple. A `satisfies`, `as` or non-null wrapper around the function or the
+object changes nothing.
 
 A `test` is Playwright's when it resolves, through the file's scopes, to one of these bindings:
 
@@ -229,5 +230,5 @@ A parameter that shadows the import, a `let` or a `var`, and a name destructured
 not Playwright's. The rule reads the relative module from disk and caches the answer per file until
 its modification time changes. A relative path that names no readable file counts as no module.
 
-The rule still reports the second parameter of a Playwright callback, a function declared inside the
-callback, and a `test` from any other module, such as `bun:test`.
+The rule still reports the second parameter of a Playwright callback, the object-pattern parameters
+of a function declared inside the callback, and a `test` from any other module, such as `bun:test`.

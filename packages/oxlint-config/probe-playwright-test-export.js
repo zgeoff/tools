@@ -78,20 +78,61 @@ function readModuleText(file) {
 }
 
 const playwrightImport = /\bimport\s*\{(?<names>[^}]*)\}\s*from\s*['"]@playwright\/test['"]/gu;
-const exportedConst = /^export\s+const\s+test\b/mu;
+const exportedConst = /^export\s+const\s+test\b/gmu;
 const exportList = /^export\s*\{(?<names>[^}]*)\}(?!\s*from\b)/gmu;
 
 // an oxlint plugin has no parser, so this reads the top-level forms of the module as text
 function isExportedExtendedTest(code) {
+  const depths = measureBraceDepths(code);
+  const matchTopLevel = (pattern) =>
+    code.matchAll(pattern).filter((match) => depths[match.index] === 0);
   const bases = new Set(
-    code.matchAll(playwrightImport).flatMap((match) => collectTestAliases(match.groups.names)),
+    matchTopLevel(playwrightImport).flatMap((match) => collectTestAliases(match.groups.names)),
   );
   const locals = [
-    ...(exportedConst.test(code) ? ['test'] : []),
-    ...code.matchAll(exportList).flatMap((match) => collectExportedLocals(match.groups.names)),
+    ...(matchTopLevel(exportedConst).some(() => true) ? ['test'] : []),
+    ...matchTopLevel(exportList).flatMap((match) => collectExportedLocals(match.groups.names)),
   ];
 
-  return locals.some((local) => isExtendedFrom(code, local, bases));
+  return locals.some((local) => isExtendedFrom(code, depths, local, bases));
+}
+
+const quotes = new Set(['"', "'", '`']);
+
+// the number of braces open before each character, so a form inside a function or a block is not
+// mistaken for a top-level one; a string is skipped whole, since braces in it open nothing
+function measureBraceDepths(code) {
+  const depths = Array.from({ length: code.length }, () => 0);
+  let depth = 0;
+  let index = 0;
+
+  while (index < code.length) {
+    const char = code[index];
+
+    if (quotes.has(char)) {
+      const end = findStringEnd(code, index);
+
+      depths.fill(depth, index, end);
+      index = end;
+    } else {
+      depth += char === '{' ? 1 : 0;
+      depth -= char === '}' ? 1 : 0;
+      depths[index] = char === '{' ? depth - 1 : depth;
+      index += 1;
+    }
+  }
+
+  return depths;
+}
+
+function findStringEnd(code, start) {
+  let index = start + 1;
+
+  while (index < code.length && code[index] !== code[start]) {
+    index += code[index] === '\\' ? 2 : 1;
+  }
+
+  return Math.min(index + 1, code.length);
 }
 
 function collectTestAliases(list) {
@@ -112,16 +153,16 @@ function collectExportedLocals(list) {
     .map((names) => names[0]);
 }
 
-function isExtendedFrom(code, local, bases) {
+function isExtendedFrom(code, depths, local, bases) {
   if (!/^\w+$/u.test(local)) {
     return false;
   }
 
   const declaration = new RegExp(
     `^(?:export\\s+)?const\\s+${local}\\b\\s*(?::[^=]+)?=\\s*(?<base>\\w+)\\s*\\.extend\\s*(?:<[^(]*>)?\\s*\\(`,
-    'mu',
+    'gmu',
   );
-  const base = declaration.exec(code)?.groups.base;
+  const base = code.matchAll(declaration).find((match) => depths[match.index] === 0)?.groups.base;
 
   return base !== undefined && bases.has(base);
 }
