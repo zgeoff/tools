@@ -76,7 +76,7 @@ comment. The message tells the agent to fix the code. For a rule with an exempti
 the option: `allowedKeys` of `zgeoff/no-abbreviated-names`, `loaderFiles` of
 `zgeoff/file-named-for-export`, and `exemptNames` of `zgeoff/function-verb` and
 `zgeoff/verb-contract`. For `zgeoff/max-test-timeout`, it names the causes in the "Slow tests"
-section of the testing skill, and a slower lane in `rig.config.ts`. For `zgeoff/import-zones`, it
+section of the testing skill, and a rewrite or split of the test. For `zgeoff/import-zones`, it
 names the `ignore` option of the entry that reports. For every other rule, it names no exemption,
 since none exists. No `zgeoff/*` rule message suggests an override or any other way to switch the
 rule off.

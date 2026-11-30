@@ -124,7 +124,7 @@ test('it reports a rule that a second config file turns down, and names the opti
     {
       path: '.oxlintrc.json',
       message:
-        'line 1 sets zgeoff/max-test-timeout to off; fix the slow test, or move it to a slower lane in rig.config.ts; delete the setting',
+        "line 1 sets zgeoff/max-test-timeout to off; fix the slow test, or rewrite or split it to finish within its lane's limit; delete the setting",
     },
   ]);
 });

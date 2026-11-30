@@ -134,9 +134,10 @@ The option also takes a list of lane names. Each listed lane that is not standar
 the `e2e` lane, so a config that lists lane names keeps passing lint until it states each limit.
 
 Fix a test over its lane's limit from the causes in the "Slow tests" section of the testing skill,
-or move it to a slower lane in `rig.config.ts`. `chex lint-overrides` refuses a repo config that
-turns the rule off, and the `lanes` option is the only setting a repo adds. An inline disable is
-refused by [`zgeoff/no-rule-disable`](./oxlint-config.md#inline-disables).
+or rewrite it or split it into tests that each finish within the limit. Never move it to another
+lane: the owner alone decides to raise a lane's limit. `chex lint-overrides` refuses a repo config
+that turns the rule off, and the `lanes` option is the only setting a repo adds. An inline disable
+is refused by [`zgeoff/no-rule-disable`](./oxlint-config.md#inline-disables).
 
 ### The test timeout check
 

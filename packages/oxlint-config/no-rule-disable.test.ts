@@ -208,8 +208,8 @@ test('it still reports a disable that sits under a file-level disable of the rul
 test.each([
   ['zgeoff/no-jsdoc', 'Fix the code: no override or option exempts this rule.'],
   ['zgeoff/no-hidden-cast', 'Fix the code: no override or option exempts this rule.'],
-  ['zgeoff/max-test-timeout', 'move the test to a slower lane in `rig.config.ts`'],
-])('it points a disable of %s at a fix in the code or the lane', async (rule, fix) => {
+  ['zgeoff/max-test-timeout', 'split it into tests that each finish within the limit'],
+])('it points a disable of %s at a fix in the code', async (rule, fix) => {
   const result = await runLintTree(
     { 'sample.ts': `// oxlint-disable ${rule}\nexport const value = 1;\n` },
     'sample.ts',

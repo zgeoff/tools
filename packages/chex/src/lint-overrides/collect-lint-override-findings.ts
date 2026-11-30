@@ -125,6 +125,6 @@ function pickFix(rule: string): string {
   }
 
   return rule === 'zgeoff/max-test-timeout'
-    ? 'fix the slow test, or move it to a slower lane in rig.config.ts; delete the setting'
+    ? "fix the slow test, or rewrite or split it to finish within its lane's limit; delete the setting"
     : 'fix the code and delete the setting: no override exempts this rule';
 }

@@ -90,7 +90,7 @@ const optionFixes = new Map([
 ]);
 
 const timeoutFix =
-  'Fix the slow test: find its cause in the "Slow tests" section of the testing skill, or move the test to a slower lane in `rig.config.ts`.';
+  'Fix the slow test: find its cause in the "Slow tests" section of the testing skill, and rewrite the test or split it into tests that each finish within the limit.';
 
 const typeFix =
   'Fix the types with a type guard, an annotation, `satisfies`, a schema parse or a `@zgeoff/std` helper. In a type test, use `expectTypeOf`.';
