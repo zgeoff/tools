@@ -15,9 +15,12 @@ export type PartialDeep<T> = T extends WholeValue
     ? { [K in keyof T]?: PartialDeep<T[K]> }
     : T;
 
-export function mergeDeep<T extends object>(base: T, patch: PartialDeep<T>): T {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- approved GEO-1460: TypeScript cannot prove that a deep partial merged over T gives T
-  return mergeValues(base, patch) as T;
+// The exported signature states that a deep partial merged over T gives T, which TypeScript cannot
+// prove.
+export function mergeDeep<T extends object>(base: T, patch: PartialDeep<T>): T;
+
+export function mergeDeep(base: object, patch: object): unknown {
+  return mergeValues(base, patch);
 }
 
 function mergeValues(base: unknown, patch: unknown): unknown {

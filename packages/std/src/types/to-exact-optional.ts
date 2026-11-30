@@ -13,12 +13,14 @@ export type ExactOptional<T extends object> = T extends unknown
     >
   : never;
 
-export function toExactOptional<T extends object>(value: T): ExactOptional<T> {
+// The exported signature states the result type, which Object.fromEntries loses inside a generic.
+export function toExactOptional<T extends object>(value: T): ExactOptional<T>;
+
+export function toExactOptional(value: object): object {
   const entries = Reflect.ownKeys(value)
     .filter((key) => Object.prototype.propertyIsEnumerable.call(value, key))
     .map((key): [PropertyKey, unknown] => [key, Reflect.get(value, key)])
     .filter(([, entry]) => entry !== undefined);
 
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- approved GEO-1460: Object.fromEntries loses key types inside a generic
-  return Object.fromEntries(entries) as ExactOptional<T>;
+  return Object.fromEntries(entries);
 }

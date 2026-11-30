@@ -1,7 +1,7 @@
-// oxlint-disable max-classes-per-file -- setup-test-only bans a module-level class, so each class-instance test declares its own
-import { expect, test } from 'bun:test';
+import { expect, expectTypeOf, test } from 'bun:test';
 import { isRecord } from '../guards/is-record.ts';
 import { mergeDeep } from './merge-deep.ts';
+import type { PartialDeep } from './merge-deep.ts';
 
 interface Settings {
   readonly theme: { readonly color: string; readonly size: number };
@@ -116,17 +116,9 @@ test('it merges a symbol key', () => {
 });
 
 test('it refuses an explicit undefined for a key whose type lacks it', () => {
-  const base: Settings = {
-    theme: { color: 'teal', size: 12 },
-    tags: ['work', 'home'],
-    createdAt: new Date('2026-01-01'),
-    note: 'draft',
-  };
-
-  // @ts-expect-error -- `theme` does not admit undefined
-  const merged = mergeDeep(base, { theme: undefined });
-
-  expect(merged.theme).toBeUndefined();
+  expectTypeOf<Parameters<typeof mergeDeep<Settings>>[1]>().toEqualTypeOf<PartialDeep<Settings>>();
+  expectTypeOf<{ theme: undefined }>().not.toExtend<PartialDeep<Settings>>();
+  expectTypeOf<{ note: undefined }>().toExtend<PartialDeep<Settings>>();
 });
 
 test('it keeps a __proto__ key of the patch as an own key and leaves the prototype alone', () => {
@@ -188,65 +180,38 @@ test('it replaces a function, a RegExp, a Map, a Set and a Promise whole', () =>
 });
 
 test('it types a function, a RegExp, a Map, a Set and a Promise patch as the whole value', () => {
-  const toolbox: Toolbox = {
-    format: (value) => value.toFixed(1),
-    pattern: /^tool-/u,
-    owners: new Map([['wrench', { name: 'Ada', city: 'Hobart' }]]),
-    labels: new Set(['steel']),
-    ready: Promise.resolve(1),
-  };
-
-  // @ts-expect-error -- a Map patch is a whole Map, not a partial of one
-  const mapPatch = mergeDeep(toolbox, { owners: { size: 1 } });
-
-  // @ts-expect-error -- a RegExp patch is a whole RegExp, not a partial of one
-  const patternPatch = mergeDeep(toolbox, { pattern: { source: 'x' } });
-
-  // @ts-expect-error -- a Set patch is a whole Set, not a partial of one
-  const setPatch = mergeDeep(toolbox, { labels: { size: 1 } });
-
-  // @ts-expect-error -- a Promise patch is a whole Promise, not a partial of one
-  const promisePatch = mergeDeep(toolbox, { ready: { catch: undefined } });
-
-  // @ts-expect-error -- a function patch is a whole function, not a partial of one
-  const formatPatch = mergeDeep(toolbox, { format: { length: 1 } });
-
-  expect([mapPatch, patternPatch, setPatch, promisePatch, formatPatch]).toHaveLength(5);
+  expectTypeOf<{ owners: { size: number } }>().not.toExtend<PartialDeep<Toolbox>>();
+  expectTypeOf<{ pattern: { source: string } }>().not.toExtend<PartialDeep<Toolbox>>();
+  expectTypeOf<{ labels: { size: number } }>().not.toExtend<PartialDeep<Toolbox>>();
+  expectTypeOf<{ ready: { catch: undefined } }>().not.toExtend<PartialDeep<Toolbox>>();
+  expectTypeOf<{ format: { length: number } }>().not.toExtend<PartialDeep<Toolbox>>();
 });
 
 test('it merges a class instance at the root key by key and keeps its prototype', () => {
-  // oxlint-disable-next-line zgeoff/no-class -- the merge must keep a class instance's fields and prototype
-  class Kettle {
-    color = 'teal';
-
-    size = 12;
-  }
-
-  const merged = mergeDeep(new Kettle(), { size: 14 });
+  const kettle = Object.assign(new RangeError('boiled over'), { color: 'teal', size: 12 });
+  const merged = mergeDeep(kettle, { size: 14 });
+  const prototype: unknown = Object.getPrototypeOf(merged);
 
   expect({
-    isKettle: merged instanceof Kettle,
+    prototype,
     color: merged.color,
     size: merged.size,
-  }).toStrictEqual({ isKettle: true, color: 'teal', size: 14 });
+  }).toStrictEqual({ prototype: RangeError.prototype, color: 'teal', size: 14 });
 });
 
 test('it merges a nested class instance key by key', () => {
-  // oxlint-disable-next-line zgeoff/no-class -- the merge must keep a class instance's fields and prototype
-  class Kettle {
-    color = 'teal';
+  const kettle = Object.assign(new RangeError('boiled over'), { color: 'teal', size: 12 });
 
-    size = 12;
-  }
-
-  const merged = mergeDeep<{ kettle: Kettle }>(
-    { kettle: new Kettle() },
+  const merged = mergeDeep<{ kettle: { color: string; size: number } }>(
+    { kettle },
     { kettle: { color: 'red' } },
   );
 
+  const prototype: unknown = Object.getPrototypeOf(merged.kettle);
+
   expect({
-    isKettle: merged.kettle instanceof Kettle,
+    prototype,
     color: merged.kettle.color,
     size: merged.kettle.size,
-  }).toStrictEqual({ isKettle: true, color: 'red', size: 12 });
+  }).toStrictEqual({ prototype: RangeError.prototype, color: 'red', size: 12 });
 });

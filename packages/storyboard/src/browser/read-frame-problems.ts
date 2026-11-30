@@ -1,8 +1,11 @@
 import { runInPage } from '@zgeoff/rig';
 import { z } from 'zod';
 import { collectSVGElements, parseSVG } from '../utils/parse-svg.ts';
-import { compareFrames, loadSVG, readPageProblems, showFrame } from './page-functions.ts';
+import { compareFrames } from './compare-frames.ts';
+import { loadSVG } from './load-svg.ts';
 import { parseViewSize } from './parse-view-size.ts';
+import { readPageProblems } from './read-page-problems.ts';
+import { showFrame } from './show-frame.ts';
 
 // A hard cut before the loop's end, which the last frame is compared at.
 const HARD_CUT_S = 0.03;

@@ -5,8 +5,6 @@ import { isSQLQueryBinding } from './is-sql-query-binding.ts';
 import type { SQLQueryBinding } from './is-sql-query-binding.ts';
 import { toQueryRows } from './to-query-rows.ts';
 
-// oxlint-disable zgeoff/function-verb -- Kysely's Driver interface fixes the method names
-
 // Kysely's RuntimeDriver serializes the connection: SqliteAdapter reports no
 // support for multiple connections, so RuntimeDriver holds a mutex from each
 // acquire to its release.

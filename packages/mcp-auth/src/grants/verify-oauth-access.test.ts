@@ -1,6 +1,7 @@
 import { expect, onTestFinished, setSystemTime, test } from 'bun:test';
 import { z } from 'zod';
 import { authorizeTestClient } from '../test-utils/authorize-test-client.ts';
+import { buildSeeder } from '../test-utils/build-seeder.ts';
 import { openTestAuth } from '../test-utils/open-test-auth.ts';
 import type { GrantCheck, GrantLimits, StoredGrant } from '../types.ts';
 
@@ -31,6 +32,7 @@ async function setupTest() {
 
   return {
     ...server,
+    seed: buildSeeder(server),
     checked,
     decide: (next: GrantCheck | Error) => {
       verdict = next;
@@ -167,8 +169,7 @@ test('#verifyOAuthAccess returns null for a token bound to a key', async () => {
   const ctx = await setupTest();
   const tokens = await ctx.authorize(['read']);
 
-  // oxlint-disable-next-line zgeoff/seed-only -- the token route drops DPoP, so no code of the core makes a key-bound token
-  ctx.database.run('update oauthAccessToken set confirmation = ?', ['{"jkt":"thumbprint"}']);
+  ctx.seed.keyBoundAccessTokens();
 
   const access = await ctx.auth.verify(tokens.accessToken);
 

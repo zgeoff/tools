@@ -1,4 +1,3 @@
-// oxlint-disable zgeoff/test-beside-module -- a repo fact test of .github/workflows/bun-checks.yml, which bun test never reads in its hidden folder
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
 import { laneNames } from '../packages/chex/src/ci-plan/plan-check-scripts.ts';

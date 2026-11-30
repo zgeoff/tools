@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, expectTypeOf, test } from 'bun:test';
 import { toExactOptional } from './to-exact-optional.ts';
 
 test('it drops the keys whose value is undefined', () => {
@@ -50,11 +50,12 @@ test('it types undefined-admitting keys as optional without undefined', () => {
   const input: { label: string | undefined; count: number } = { label: 'x', count: 1 };
   const result: { label?: string; count: number } = toExactOptional(input);
 
-  // @ts-expect-error -- `label` is optional in the result, so it no longer fits a required key
-  const required: { label: string | undefined; count: number } = toExactOptional(input);
+  expectTypeOf(toExactOptional(input)).not.toExtend<{
+    label: string | undefined;
+    count: number;
+  }>();
 
   expect(result).toStrictEqual({ label: 'x', count: 1 });
-  expect(required).toStrictEqual({ label: 'x', count: 1 });
 });
 
 test('it types an optional input key as optional without undefined', () => {

@@ -1,6 +1,7 @@
 /* @jsxImportSource @zgeoff/storyboard */
-import { expect, test } from 'bun:test';
+import { expect, expectTypeOf, test } from 'bun:test';
 import { buildSceneKit } from './components/build-scene-kit.ts';
+import type { JSX } from './jsx-runtime.ts';
 import { defineTokens } from './tokens/define-tokens.ts';
 
 function setupTest() {
@@ -21,10 +22,8 @@ function setupTest() {
 test('it rejects, at type check, a token name that the scene does not define', () => {
   const ctx = setupTest();
 
-  // @ts-expect-error -- 'nothing' is no base token and no token of this scene
-  const color = ctx.kit.getColor('nothing');
-
-  expect(color).toMatchObject({ name: 'nothing' });
+  expectTypeOf<'nothing'>().not.toExtend<Parameters<typeof ctx.kit.getColor>[0]>();
+  expectTypeOf<'sky'>().toExtend<Parameters<typeof ctx.kit.getColor>[0]>();
 });
 
 test('it accepts, at type check, a token name that the scene defines', () => {
@@ -37,29 +36,18 @@ test('it rejects, at type check, a Line sent to a host of another kind', () => {
   const ctx = setupTest();
   const note = ctx.note({ title: 'n' });
 
-  // @ts-expect-error -- a Line writes to a terminal, and a note is another kind of host
-  const line = <ctx.kit.Line on={note}>hello</ctx.kit.Line>;
-
-  expect(line).toBeDefined();
+  expectTypeOf(note).not.toExtend<Parameters<typeof ctx.kit.Line>[0]['on']>();
+  expectTypeOf(ctx.terminal).toExtend<Parameters<typeof ctx.kit.Line>[0]['on']>();
 });
 
 test('it rejects, at type check, an animate element in JSX', () => {
-  // @ts-expect-error -- the element types leave out animate, so only Animate and Ambient make SMIL
-  const element = <animate attributeName="opacity" />;
-
-  expect(element).toBeDefined();
+  expectTypeOf<JSX.IntrinsicElements>().not.toHaveProperty('animate');
 });
 
 test('it rejects, at type check, an animateTransform element in JSX', () => {
-  // @ts-expect-error -- the element types leave out animateTransform
-  const element = <animateTransform attributeName="transform" />;
-
-  expect(element).toBeDefined();
+  expectTypeOf<JSX.IntrinsicElements>().not.toHaveProperty('animateTransform');
 });
 
 test('it rejects, at type check, an animateMotion element in JSX', () => {
-  // @ts-expect-error -- the element types leave out animateMotion
-  const element = <animateMotion path="M0 0" />;
-
-  expect(element).toBeDefined();
+  expectTypeOf<JSX.IntrinsicElements>().not.toHaveProperty('animateMotion');
 });

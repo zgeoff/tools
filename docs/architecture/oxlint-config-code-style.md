@@ -30,12 +30,26 @@ A file with only `export {}` has no exports. A default export wrapped in `satisf
 under the name it wraps, and a dotted namespace such as `PourKettle.Spout` counts under its first
 name.
 
-A file whose path a convention fixes keeps its name with a file-level disable comment that gives the
-reason:
+List a file whose name and exports a loader fixes, such as a TanStack Router route file that exports
+`Route`, in the `loaderFiles` option. Each entry has `files`, a list of globs relative to the repo
+root, and an optional `exports` list. A file that matches `files` passes. With `exports`, it passes
+only when it holds named exports alone, with no default export and no `export *`, and every name is
+on that list. A file that fails the list still passes when its name and a main export match, as for
+any file:
 
-```ts
-// oxlint-disable zgeoff/file-named-for-export -- the testing skill names this file mocks/node.ts
+```jsonc
+{
+  "rules": {
+    "zgeoff/file-named-for-export": [
+      "error",
+      { "loaderFiles": [{ "files": ["**/routes/**/*.tsx"], "exports": ["Route"] }] },
+    ],
+  },
+}
 ```
+
+The shared config ships no `loaderFiles` entry. An inline disable of the rule is refused by
+[`zgeoff/no-rule-disable`](./oxlint-config.md#inline-disables).
 
 To bump the config before every file passes, list the packages that still fail in the `pending`
 option, which has the shape of
@@ -70,7 +84,10 @@ a banned verb, and it names the role-table verb to use instead (`fetchUser` → 
 reports a bare template prefix, such as a function named `on`. The role table keeps the `seed` verb
 for test code, so the rule reports a function whose name starts with `seed` in a file outside a
 `test-utils` folder below the repo root. A name that does not start with a lowercase letter passes.
-The `exemptNames` option lists names that a library contract fixes:
+Each message names the `exemptNames` option, which lists names that a library contract fixes. An
+object-literal method or property named `fetch` passes with no entry, because `Bun.serve`, oRPC's
+`RPCLink` and fetch adapters take their request handler under that key. A top-level function or
+variable named `fetch…` stays reported.
 
 ```jsonc
 {
@@ -106,6 +123,18 @@ reads declared return types, since it runs without type information. It runs thr
   type the rule cannot see, such as an import, a type parameter or an indexed access, never fails a
   check.
 
+Each message names the `exemptNames` option, which has the same shape as the one of
+`zgeoff/function-verb` and lists the names that a port or a library fixes, such as `findByText` from
+testing-library:
+
+```jsonc
+{
+  "rules": {
+    "zgeoff/verb-contract": ["error", { "exemptNames": ["findByText"] }],
+  },
+}
+```
+
 A test in this package reads the role table in the shared code-style skill, at the zgeoff/skills
 commit that `sync/skills-pin.json` pins, and fails when the skill's no-I/O verbs and the rule's
 differ in either direction.
@@ -140,10 +169,12 @@ put a statement that ends without a semicolon before one that opens with a brack
 ## `zgeoff/no-abbreviated-names`
 
 The `names` option maps each abbreviation to the text that replaces it, and the rule reports every
-value name that has one of those names. A value name is any name that a declaration, an import, an
-export alias, a key or a member write binds, so function, class and method names count beside
-variables and properties. A key counts in each of its spellings, so `src`, `'src'`, `['src']` and
-`#src` all report. A name matches whole, so `ms` reports `ms` but not `timeoutMs`.
+value name that has one of those names. The rule's default holds the abbreviations that the
+code-style skill bans, so a repo config that sets only `allowedKeys` keeps them. A value name is any
+name that a declaration, an import, an export alias, a key or a member write binds, so function,
+class and method names count beside variables and properties. A key counts in each of its spellings,
+so `src`, `'src'`, `['src']` and `#src` all report. A name matches whole, so `ms` reports `ms` but
+not `timeoutMs`.
 
 The rule leaves alone the names that hold no value of their own. A destructured key that an alias
 renames belongs to the object being read, so the rule reports only the alias. A computed key that
@@ -151,8 +182,21 @@ reads a variable, such as `[src]`, names no property, and the rule checks the va
 declaration. Type names, type-only imports and exports, labels and quoted module names hold no
 value, so the rule skips them.
 
-The shipped config lists the abbreviations that the code-style skill bans and turns on `id-length`
-beside the rule, so a one-letter name fails too, other than `x`, `y`, `z`, `$` and `_`.
+The shipped config turns on `id-length` beside the rule, so a one-letter name fails too, other than
+`x`, `y`, `z`, `$` and `_`.
+
+The `allowedKeys` option exempts a key that an outside library or format fixes. The message names
+it. An entry has the key and one scope:
+
+- `{ "key": "src", "module": "xstate" }` exempts the key only inside the arguments of a call whose
+  callee, or the root of whose member chain, is a binding imported from that module, such as
+  `setup({ … }).createMachine({ … })`, or inside the type arguments of a type imported from it. The
+  rule still reports the key everywhere else in the file. The shared config ships this entry for
+  xstate's invoke `src`.
+- `{ "key": "src", "files": ["policy/**"] }` exempts the key in every file that matches a glob
+  relative to the repo root, for a wire or stored format that fixes it.
+
+The option covers keys only, not variables, parameters or member writes.
 
 ## `zgeoff/no-class`
 

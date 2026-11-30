@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, join, sep } from 'node:path';
+import makeGlobMatcher from './make-glob-matcher.js';
 import resolvePackageDirectory from './resolve-package-directory.js';
+import resolveRepoPath from './resolve-repo-path.js';
 import resolveRepoRoot from './resolve-repo-root.js';
 import toPendingPath from './to-pending-path.js';
 import toRootPath from './to-root-path.js';
@@ -16,14 +18,28 @@ const fileNamedForExport = {
     type: 'suggestion',
     messages: {
       mismatch:
-        "No export of '{{file}}' is named for the file: name the main export '{{base}}' in camelCase, PascalCase or SCREAMING_SNAKE_CASE, or rename the file for its main export.",
+        "No export of '{{file}}' is named for the file: name the main export '{{base}}' in camelCase, PascalCase or SCREAMING_SNAKE_CASE, or rename the file for its main export. When a loader or framework fixes the file's name and exports, add the file to the `loaderFiles` option of zgeoff/file-named-for-export.",
       pendingMissing:
         '`{{entry}}` in the `pending` option of zgeoff/file-named-for-export names no package; remove it from `pending`.',
     },
     schema: [
       {
         type: 'object',
-        properties: { pending: { type: 'array', items: { type: 'string' } } },
+        properties: {
+          pending: { type: 'array', items: { type: 'string' } },
+          loaderFiles: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                files: { type: 'array', items: { type: 'string' }, minItems: 1 },
+                exports: { type: 'array', items: { type: 'string' } },
+              },
+              required: ['files'],
+              additionalProperties: false,
+            },
+          },
+        },
         additionalProperties: false,
       },
     ],
@@ -33,6 +49,7 @@ const fileNamedForExport = {
     const root = resolveRepoRoot(filename) ?? context.cwd;
     const pending = (context.options[0]?.pending ?? []).map((entry) => toPendingPath(entry));
     const directory = pending.length === 0 ? null : resolvePackageDirectory(filename, root);
+    const loaderFiles = context.options[0]?.loaderFiles ?? [];
     const isPending = directory !== null && pending.includes(toRootPath(root, directory));
 
     if (!anchorFiles.has(root)) {
@@ -68,7 +85,28 @@ const fileNamedForExport = {
 
         const exports = collectExports(program.body);
 
-        if (exports.statements.length === 0 || exports.names === null) {
+        if (exports.statements.length === 0) {
+          return;
+        }
+
+        const entries = findLoaderEntries(loaderFiles, resolveRepoPath(filename, context.cwd));
+
+        if (entries.some((entry) => isLoaderExports(entry, exports.statements))) {
+          return;
+        }
+
+        // a file that a loader entry lists exports for may not hide a name behind `export *`
+        if (exports.names === null) {
+          if (entries.length === 0) {
+            return;
+          }
+
+          context.report({
+            node: exports.statements[0],
+            messageId: 'mismatch',
+            data: { file, base },
+          });
+
           return;
         }
 
@@ -217,6 +255,35 @@ function toRootName(name) {
   }
 
   return toExportName(name);
+}
+
+function findLoaderEntries(loaderFiles, path) {
+  const posixPath = path.split(sep).join('/');
+
+  return loaderFiles.filter((entry) => makeGlobMatcher(entry.files)(posixPath));
+}
+
+// an entry without `exports` passes the file whatever it exports; with `exports`, the file passes
+// only when each statement exports names, never a default or an `export *`, and every name sits
+// on the list
+function isLoaderExports(entry, statements) {
+  if (entry.exports === undefined) {
+    return true;
+  }
+
+  return statements.every(
+    (statement) =>
+      statement.type === 'ExportNamedDeclaration' &&
+      collectNamedExports(statement).every((name) => entry.exports.includes(name)),
+  );
+}
+
+function collectNamedExports(statement) {
+  if (statement.declaration !== null) {
+    return collectDeclarationNames(statement.declaration);
+  }
+
+  return statement.specifiers.map((specifier) => toExportName(specifier.exported));
 }
 
 function toComparableName(name) {

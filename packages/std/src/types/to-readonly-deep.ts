@@ -11,7 +11,10 @@ export type ReadonlyDeep<T> = T extends OpaqueValue
         ? { readonly [K in keyof T]: ReadonlyDeep<T[K]> }
         : T;
 
-export function toReadonlyDeep<T>(value: T): ReadonlyDeep<T> {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- approved GEO-1460: TypeScript cannot resolve the conditional type inside the generic
-  return value as ReadonlyDeep<T>;
+// The exported signature states the conditional type, which TypeScript cannot resolve inside the
+// generic.
+export function toReadonlyDeep<T>(value: T): ReadonlyDeep<T>;
+
+export function toReadonlyDeep(value: unknown): unknown {
+  return value;
 }

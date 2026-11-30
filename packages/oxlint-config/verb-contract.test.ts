@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { nodeFileSystem } from '../../scripts/src/ci/node-file-system.ts';
 import { readPinnedSkillText } from './src/test-utils/read-pinned-skill-text.ts';
+import { runLintTree } from './src/test-utils/run-lint-tree.ts';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), readRunFolderPrefix('verb-contract-test-')));
@@ -886,4 +887,34 @@ test('it holds the same no-I/O verbs as the role table in the shared skill', asy
   expect(reported).toIncludeSameMembers(
     tableVerbs.filter((entry) => entry.promisesNoIO).map((entry) => `${entry.verb}Thing`),
   );
+});
+
+test('it names the exemptNames option in a report', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.lint(
+    'export async function buildThing(): Promise<number> {\n  return 1;\n}\n',
+  );
+
+  expect(result.stdout).toInclude('`exemptNames` option of zgeoff/verb-contract');
+});
+
+test('it passes a name listed in the exemptNames option', async () => {
+  const source = 'export async function buildThing(): Promise<number> {\n  return 1;\n}\n';
+
+  const result = await runLintTree({ 'src/sample.ts': source }, 'src/sample.ts', {
+    'zgeoff/verb-contract': ['error', { exemptNames: ['buildThing'] }],
+  });
+
+  expect(result.exitCode).toBe(0);
+});
+
+test('it reports a name that the exemptNames option leaves out', async () => {
+  const source = 'export async function buildThing(): Promise<number> {\n  return 1;\n}\n';
+
+  const result = await runLintTree({ 'src/sample.ts': source }, 'src/sample.ts', {
+    'zgeoff/verb-contract': ['error', { exemptNames: ['buildOther'] }],
+  });
+
+  expect(result.exitCode).toBe(1);
 });

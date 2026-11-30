@@ -72,9 +72,10 @@ Each entry has a `name`, which starts its report, an optional `reason`, which en
 }
 ```
 
-Exempt a known violation with a next-line disable comment that names the ticket that removes it. An
-unzoned report sits on the first statement, so its comment goes above that. Run lint with
-`--report-unused-disable-directives-severity error` so a comment outlives no import.
+Exempt a known violation with a file override of `zgeoff/import-zones` in the repo's
+`.oxlintrc.json`, with a comment that gives the reason. An inline disable of the rule is refused by
+[`zgeoff/no-rule-disable`](./oxlint-config.md#inline-disables). An unzoned report sits on the first
+statement of the file.
 
 ## Reuse outside lint
 

@@ -36,18 +36,18 @@ import { spawnCLI } from '@zgeoff/testing/cli';
 
 await using cli = await spawnCLI(command, { args: ['init'] });
 
-await cli.screen.findByText('Project name?');
+await cli.screen.waitForText('Project name?');
 await cli.user.type('ledger');
 await cli.user.pressEnter();
-await cli.screen.findByText(/created ledger/u);
+await cli.screen.waitForText(/created ledger/u);
 
 expect(await cli.result).toBe(0);
 ```
 
 - `screen` queries the lines of what a person sees. A program that redraws a line, such as a
-  spinner, leaves one line on the screen, and escape sequences are gone. `findByText` waits 5 s by
+  spinner, leaves one line on the screen, and escape sequences are gone. `waitForText` waits 5 s by
   default. A string matches a substring of a line, and a RegExp matches by `test`. When no line
-  matches, `getByText` and `findByText` throw with the screen text.
+  matches, `getByText` and `waitForText` throw with the screen text.
 - `screen.links()` returns the OSC 8 hyperlinks, each with its text, `href` and params.
 - `user.press` takes `up`, `down`, `left`, `right`, `space`, `enter`, `tab`, `escape` or
   `backspace`. `user.cancel()` writes Ctrl+C. Each call waits one macrotask, so the program reads

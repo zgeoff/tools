@@ -3,15 +3,23 @@ import isInTestUtils from './is-in-test-utils.js';
 import isVerbMatch from './is-verb-match.js';
 import resolveRepoPath from './resolve-repo-path.js';
 
+const exemptHint =
+  'When a library fixes this name, add it to the `exemptNames` option of zgeoff/function-verb.';
+
 const functionVerb = {
   meta: {
     type: 'suggestion',
     messages: {
-      bannedVerb: "'{{name}}' starts with the banned verb '{{verb}}' — use `{{replacement}}`.",
-      vagueVerb: "'{{name}}' starts with the banned verb '{{verb}}' — name what the function does.",
-      bareTemplate: "'{{name}}' is a bare prefix — add what it applies to, as in `{{name}}Thing`.",
-      seedOutsideTestUtils:
-        "'{{name}}' starts with 'seed', which only test code in a `test-utils` folder may use — move the seed to the package's `src/test-utils/`, or name what the function does.",
+      bannedVerb: `'{{name}}' starts with the banned verb '{{verb}}' — use \`{{replacement}}\`. ${exemptHint}`,
+      vagueVerb: `'{{name}}' starts with the banned verb '{{verb}}' — name what the function does. ${
+        exemptHint
+      }`,
+      bareTemplate: `'{{name}}' is a bare prefix — add what it applies to, as in \`{{name}}Thing\`. ${
+        exemptHint
+      }`,
+      seedOutsideTestUtils: `'{{name}}' starts with 'seed', which only test code in a \`test-utils\` folder may use — move the seed to the package's \`src/test-utils/\`, or name what the function does. ${
+        exemptHint
+      }`,
     },
     schema: [
       {
@@ -31,7 +39,10 @@ const functionVerb = {
 
     const checkFunction = (node) => {
       const id = findFunctionName(node);
-      const report = id === null ? null : planReport(id.name, exemptNames, probeSeedAllowed);
+      const report =
+        id === null || isLibraryHandler(id)
+          ? null
+          : planReport(id.name, exemptNames, probeSeedAllowed);
 
       if (report !== null) {
         context.report({ node: id, messageId: report.messageId, data: report.data });
@@ -47,6 +58,15 @@ const functionVerb = {
 };
 
 export default functionVerb;
+
+// `Bun.serve`, oRPC's `RPCLink` and fetch adapters take their request handler under the key `fetch`
+function isLibraryHandler(id) {
+  return (
+    id.name === 'fetch' &&
+    id.parent.type === 'Property' &&
+    id.parent.parent.type === 'ObjectExpression'
+  );
+}
 
 const suffixRequiredVerbs = new Set(['to', 'with', 'make', 'use', 'on']);
 

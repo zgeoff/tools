@@ -2,24 +2,41 @@ import collectTypeKinds from './collect-type-kinds.js';
 import findFunctionName from './find-function-name.js';
 import isVerbMatch from './is-verb-match.js';
 
+const exemptHint =
+  'When a port or library fixes this name, add it to the `exemptNames` option of zgeoff/verb-contract.';
+
 const verbContract = {
   meta: {
     type: 'problem',
     messages: {
-      pureVerbIO:
-        "'{{name}}' starts with '{{verb}}', which promises no I/O, but it {{reason}} — move the I/O out, or rename it with a verb that may do I/O, such as `read` or `probe`.",
-      predicateNotBoolean:
-        "'{{name}}' starts with '{{verb}}', which promises a boolean, but it declares another return type.",
-      booleanWithoutPredicate:
-        "'{{name}}' returns a boolean and does no I/O — start its name with `is`, `has`, `can` or `should`.",
-      findCannotMiss:
-        "'{{name}}' starts with 'find', which promises it can miss, but its return type holds no null or undefined — name it `get` if it cannot miss.",
-      getCanMiss:
-        "'{{name}}' starts with 'get', which promises it cannot miss, but it can return null or undefined — name it `find`.",
+      pureVerbIO: `'{{name}}' starts with '{{verb}}', which promises no I/O, but it {{reason}} — move the I/O out, or rename it with a verb that may do I/O, such as \`read\` or \`probe\`. ${
+        exemptHint
+      }`,
+      predicateNotBoolean: `'{{name}}' starts with '{{verb}}', which promises a boolean, but it declares another return type. ${
+        exemptHint
+      }`,
+      booleanWithoutPredicate: `'{{name}}' returns a boolean and does no I/O — start its name with \`is\`, \`has\`, \`can\` or \`should\`. ${
+        exemptHint
+      }`,
+      findCannotMiss: `'{{name}}' starts with 'find', which promises it can miss, but its return type holds no null or undefined — name it \`get\` if it cannot miss. ${
+        exemptHint
+      }`,
+      getCanMiss: `'{{name}}' starts with 'get', which promises it cannot miss, but it can return null or undefined — name it \`find\`. ${
+        exemptHint
+      }`,
     },
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: {
+          exemptNames: { type: 'array', items: { type: 'string' }, uniqueItems: true },
+        },
+        additionalProperties: false,
+      },
+    ],
   },
   create(context) {
+    const exemptNames = new Set(context.options[0]?.exemptNames);
     const frames = [];
 
     const findNamedFrame = () => frames.findLast((frame) => frame.name !== null) ?? null;
@@ -57,7 +74,7 @@ const verbContract = {
     const exitFunction = () => {
       const frame = frames.pop();
 
-      if (frame.name !== null) {
+      if (frame.name !== null && !exemptNames.has(frame.name.name)) {
         checkFrame(context, frame);
       }
     };

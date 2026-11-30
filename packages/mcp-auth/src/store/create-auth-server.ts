@@ -89,9 +89,16 @@ export function createAuthServer(options: AuthServerOptions) {
 
     // The provider's endpoint types do not satisfy the plugin type under
     // exactOptionalPropertyTypes.
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- better-auth plugin type under exactOptionalPropertyTypes
-    plugins: [provider as BetterAuthPlugin, createGrantPlugin()],
+    plugins: [toBetterAuthPlugin(provider), createGrantPlugin()],
   });
+}
+
+// The exported signature states the type that better-auth takes; the implementation passes the
+// provider on as it is.
+function toBetterAuthPlugin(plugin: ReturnType<typeof oauthProvider>): BetterAuthPlugin;
+
+function toBetterAuthPlugin(plugin: unknown): unknown {
+  return plugin;
 }
 
 export type AuthServer = ReturnType<typeof createAuthServer>;

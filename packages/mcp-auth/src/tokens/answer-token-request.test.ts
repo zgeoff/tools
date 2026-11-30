@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { openMCPAuthAdmin } from '../open-mcp-auth-admin.ts';
 import { authorizeTestClient } from '../test-utils/authorize-test-client.ts';
 import { buildFormRequest } from '../test-utils/build-form-request.ts';
+import { buildSeeder } from '../test-utils/build-seeder.ts';
 import { buildStubClock } from '../test-utils/build-stub-clock.ts';
 import { buildTestRequester } from '../test-utils/build-test-requester.ts';
 import { createTestDatabase } from '../test-utils/create-test-database.ts';
@@ -48,6 +49,7 @@ async function setupTest() {
     otherDatabase.close();
   });
 
+  const seed = buildSeeder({ auth: server.auth, database: serverDatabase, otherDatabase });
   const CountSchema = z.object({ total: z.number() });
 
   const sendToken = (fields: Record<string, string>, headers: Record<string, string> = {}) =>
@@ -59,6 +61,7 @@ async function setupTest() {
   return {
     ...server,
     other,
+    seed,
     sendToken,
     refresh: (clientID: string, refreshToken: string) =>
       sendToken({ grant_type: 'refresh_token', client_id: clientID, refresh_token: refreshToken }),
@@ -73,8 +76,7 @@ async function setupTest() {
         if (!hasRun && pattern.test(statement)) {
           hasRun = true;
 
-          // oxlint-disable-next-line zgeoff/seed-only -- the race needs the core's own delete, run synchronously on a second connection
-          otherDatabase.query('delete from "user" where "id" in (?) returning "id"').all(grantID);
+          seed.removedGrant(grantID);
         }
       });
 

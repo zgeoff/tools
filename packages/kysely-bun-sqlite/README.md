@@ -54,7 +54,7 @@ bun:sqlite. It accepts a string, a number, a bigint, a boolean, `null`, or a typ
 ## Rows
 
 Kysely's driver interface has each driver return its rows typed as the row type that the query
-names, though the database hands back untyped rows. `toQueryRows<R>()` holds that one claim with an
-approved type assertion, and this package's driver returns its rows through it. Another driver that
-binds Kysely to bun:sqlite returns its rows through the same helper, so it needs no assertion of its
-own.
+names, though the database hands back untyped rows. `toQueryRows<R>()` holds that one claim in an
+overload whose exported signature returns `R[]`, and this package's driver returns its rows through
+it. Another driver that binds Kysely to bun:sqlite returns its rows through the same helper, so it
+needs no type assertion of its own.

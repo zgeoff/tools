@@ -1,10 +1,5 @@
-// oxlint-disable zgeoff/file-named-for-export -- one file holds the functions that run in the page
-// oxlint-disable unicorn/consistent-function-scoping -- the page runs this function alone, so it cannot reach an outer scope
-// oxlint-disable zgeoff/no-abbreviated-names -- src is the DOM's name for an image's address
 // The page code runs in Chrome, so it type-checks against the DOM.
 /// <reference lib="dom" />
-
-// Each function here runs in the page, so it sees only its argument and the page's globals.
 
 export interface FrameArgument {
   readonly timesS: readonly number[];
@@ -13,42 +8,6 @@ export interface FrameArgument {
 export interface FrameProblems {
   readonly overlaps: { timeS: number; first: string; second: string }[];
   readonly outside: { timeS: number; text: string }[];
-}
-
-export interface LoadArgument {
-  readonly svg: string;
-}
-
-export interface ShowArgument {
-  readonly timeS: number;
-  readonly isAmbientRemoved: boolean;
-}
-
-export interface CompareArgument {
-  readonly first: string;
-  readonly second: string;
-}
-
-export interface CompareResult {
-  readonly differing: number;
-  readonly total: number;
-}
-
-export function loadSVG(argument: LoadArgument): boolean {
-  document.body.style.margin = '0';
-  document.body.innerHTML = argument.svg;
-
-  const root = document.querySelector('svg');
-
-  if (root === null) {
-    return false;
-  }
-
-  root.style.display = 'block';
-
-  root.pauseAnimations();
-
-  return true;
 }
 
 export function readPageProblems(argument: FrameArgument): FrameProblems {
@@ -153,85 +112,4 @@ export function readPageProblems(argument: FrameArgument): FrameProblems {
   }
 
   return result;
-}
-
-export async function showFrame(argument: ShowArgument): Promise<number> {
-  const root = document.querySelector('svg');
-
-  if (root === null) {
-    throw new Error('the page holds no <svg>');
-  }
-
-  if (argument.isAmbientRemoved) {
-    for (const ambient of root.querySelectorAll('[data-ambient]')) {
-      ambient.remove();
-    }
-  }
-
-  root.setCurrentTime(argument.timeS);
-
-  // The screenshot needs a painted frame, and a paused animation paints one only after a tick.
-  await new Promise<void>((resolve) => {
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        resolve();
-      });
-    });
-  });
-
-  return argument.timeS;
-}
-
-export async function compareFrames(argument: CompareArgument): Promise<CompareResult> {
-  const load = (base64: string): Promise<HTMLImageElement> =>
-    new Promise((resolve, reject) => {
-      const image = new Image();
-
-      image.addEventListener('load', () => {
-        resolve(image);
-      });
-
-      image.addEventListener('error', () => {
-        reject(new Error('a frame did not decode'));
-      });
-
-      image.src = `data:image/png;base64,${base64}`;
-    });
-
-  const [first, second] = await Promise.all([load(argument.first), load(argument.second)]);
-
-  const canvas = document.createElement('canvas');
-
-  canvas.width = first.naturalWidth;
-  canvas.height = first.naturalHeight;
-
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-
-  if (context === null) {
-    throw new Error('the page has no canvas');
-  }
-
-  context.drawImage(first, 0, 0);
-
-  const firstPixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(second, 0, 0);
-
-  const secondPixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-  let differing = 0;
-
-  for (let offset = 0; offset < firstPixels.length; offset += 4) {
-    const gap = Math.max(
-      Math.abs((firstPixels[offset] ?? 0) - (secondPixels[offset] ?? 0)),
-      Math.abs((firstPixels[offset + 1] ?? 0) - (secondPixels[offset + 1] ?? 0)),
-      Math.abs((firstPixels[offset + 2] ?? 0) - (secondPixels[offset + 2] ?? 0)),
-    );
-
-    if (gap > 25.5) {
-      differing += 1;
-    }
-  }
-
-  return { differing, total: firstPixels.length / 4 };
 }

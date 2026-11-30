@@ -1,5 +1,4 @@
 import { existsSync } from 'node:fs';
-// oxlint-disable-next-line zgeoff/no-require -- only resolves rig's path from the repo root; an import loads it
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import benchShape from './bench-shape.js';
@@ -20,6 +19,7 @@ import noHiddenCast from './no-hidden-cast.js';
 import noJSDoc from './no-jsdoc.js';
 import noRequire from './no-require.js';
 import noRestrictedWords from './no-restricted-words.js';
+import noRuleDisable from './no-rule-disable.js';
 import noTestSleep from './no-test-sleep.js';
 import readFolderSources from './read-folder-sources.js';
 import readRigLanes from './read-rig-lanes.js';
@@ -27,7 +27,6 @@ import resolveRepoRoot from './resolve-repo-root.js';
 import setupTestOnly from './setup-test-only.js';
 import testBesideSeed from './test-beside-seed.js';
 import testShape from './test-shape.js';
-import testTimeoutExceptionTicket from './test-timeout-exception-ticket.js';
 import useTestingKit from './use-testing-kit.js';
 import verbContract from './verb-contract.js';
 
@@ -124,6 +123,7 @@ const plugin = {
     'no-jsdoc': noJSDoc,
     'max-consecutive-line-comments': maxConsecutiveLineComments,
     'no-comment-rule-override': noCommentRuleOverride,
+    'no-rule-disable': noRuleDisable,
     'function-verb': functionVerb,
     'verb-contract': verbContract,
     'module-order': moduleOrder,
@@ -133,7 +133,6 @@ const plugin = {
     'no-file-snapshot': noFileSnapshot,
     'setup-test-only': setupTestOnly,
     'max-test-timeout': buildMaxTestTimeout(resolveRepoRoot, rigLanes),
-    'test-timeout-exception-ticket': testTimeoutExceptionTicket,
     'no-test-sleep': noTestSleep,
     'use-testing-kit': useTestingKit,
     'no-require': noRequire,

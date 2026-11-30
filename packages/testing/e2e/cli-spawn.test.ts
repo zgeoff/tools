@@ -11,11 +11,11 @@ test('it types into a prompt and reads the reply from the screen', async () => {
 
   await using cli = await spawnCLI(ctx.command, { args: ['prompt'] });
 
-  await cli.screen.findByText('What is your name?');
+  await cli.screen.waitForText('What is your name?');
   await cli.user.type('Ada');
   await cli.user.pressEnter();
 
-  const greeting = await cli.screen.findByText('Hello, Ada!');
+  const greeting = await cli.screen.waitForText('Hello, Ada!');
   const code = await cli.result;
 
   expect([greeting, code]).toStrictEqual(['Hello, Ada!', 0]);
@@ -57,7 +57,7 @@ test('it reports null as the exit code while the program runs', async () => {
 
   await using cli = await spawnCLI(ctx.command, { args: ['wait'] });
 
-  await cli.screen.findByText('waiting');
+  await cli.screen.waitForText('waiting');
 
   expect(cli.exitCode()).toBeNull();
 });
@@ -67,7 +67,7 @@ test('it reports 128 plus the signal number when a signal kills the program', as
 
   const cli = await spawnCLI(ctx.command, { args: ['wait'] });
 
-  await cli.screen.findByText('waiting');
+  await cli.screen.waitForText('waiting');
 
   cli.kill('SIGTERM');
 
@@ -81,11 +81,11 @@ test('it starts at 80 by 24 and follows a resize', async () => {
 
   await using cli = await spawnCLI(ctx.command, { args: ['size'] });
 
-  await cli.screen.findByText('size 80x24');
+  await cli.screen.waitForText('size 80x24');
 
   cli.resize(100, 30);
 
-  const actual = await cli.screen.findByText('size 100x30');
+  const actual = await cli.screen.waitForText('size 100x30');
 
   expect(actual).toBe('size 100x30');
 });
@@ -95,7 +95,7 @@ test('it starts at the size that cols and rows name', async () => {
 
   await using cli = await spawnCLI(ctx.command, { args: ['size'], cols: 120, rows: 40 });
 
-  const actual = await cli.screen.findByText('size 120x40');
+  const actual = await cli.screen.waitForText('size 120x40');
 
   expect(actual).toBe('size 120x40');
 });
@@ -105,14 +105,14 @@ test('it sends each named key as its terminal code', async () => {
 
   await using cli = await spawnCLI(ctx.command, { args: ['keys'] });
 
-  await cli.screen.findByText('ready');
+  await cli.screen.waitForText('ready');
   await cli.user.press('up');
-  await cli.screen.findByText('key 1b5b41');
+  await cli.screen.waitForText('key 1b5b41');
   await cli.user.press('escape');
-  await cli.screen.findByText(/^key 1b$/u);
+  await cli.screen.waitForText(/^key 1b$/u);
   await cli.user.press('backspace');
 
-  const actual = await cli.screen.findByText(/^key 7f$/u);
+  const actual = await cli.screen.waitForText(/^key 7f$/u);
 
   expect(actual).toBe('key 7f');
 });
@@ -122,7 +122,7 @@ test('it cancels the program with Ctrl+C', async () => {
 
   await using cli = await spawnCLI(ctx.command, { args: ['keys'] });
 
-  await cli.screen.findByText('ready');
+  await cli.screen.waitForText('ready');
   await cli.user.cancel();
 
   const actual = await cli.result;
@@ -136,7 +136,7 @@ test('it passes env and cwd to the program, and sets TERM', async () => {
     cwd: '/usr',
   });
 
-  const line = await cli.screen.findByText('rolling xterm-256color usr');
+  const line = await cli.screen.waitForText('rolling xterm-256color usr');
 
   expect(line).toBe('rolling xterm-256color usr');
 });
@@ -146,9 +146,9 @@ test('it throws with the screen text when a line never shows up', async () => {
 
   await using cli = await spawnCLI(ctx.command, { args: ['wait'] });
 
-  await cli.screen.findByText('waiting');
+  await cli.screen.waitForText('waiting');
 
-  expect(cli.screen.findByText('never', { timeoutMs: 100 })).rejects.toThrow(
+  expect(cli.screen.waitForText('never', { timeoutMs: 100 })).rejects.toThrow(
     'the screen:\nwaiting\n',
   );
 });
@@ -158,7 +158,7 @@ test('it kills a running program when its handle is disposed', async () => {
 
   const cli = await spawnCLI(ctx.command, { args: ['wait'] });
 
-  await cli.screen.findByText('waiting');
+  await cli.screen.waitForText('waiting');
   await cli[Symbol.asyncDispose]();
 
   expect(cli.exitCode()).toBe(137);

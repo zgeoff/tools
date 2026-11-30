@@ -227,7 +227,7 @@ export interface MCPAuth<Scope extends string, Limits = null> extends MCPAuthAdm
   readonly verify: (bearer: string) => Promise<Access<Scope, Limits> | null>;
 
   // The scopes a client holds now, or null when it holds none.
-  readonly findClientScopes: (clientID: string) => Promise<readonly Scope[] | null>;
+  readonly readClientScopes: (clientID: string) => Promise<readonly Scope[] | null>;
 
   // Swaps the service clients that the token route and `verify` read. Throws,
   // and keeps the old ones, when `serviceTokens` was not passed or the file

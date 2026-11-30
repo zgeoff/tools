@@ -312,31 +312,6 @@ test('it reports the timeout on the line of an options object after the callback
   expect(result.stdout).toInclude('restore.test.ts:6:14');
 });
 
-test('it accepts the disable comment that the testing skill shows', async () => {
-  const markdown = await readPinnedSkillText(
-    nodeFileSystem,
-    join(import.meta.dir, '..', '..'),
-    'skills/testing/references/slow-tests.md',
-  );
-
-  const example = /## A test over its limit\n[\s\S]*?```ts\n(?<code>[\s\S]*?)```/u.exec(markdown)
-    ?.groups?.['code'];
-
-  const result = await runLintTree(
-    { 'restore.test.ts': `import { test } from 'bun:test';\n\n${example}` },
-    'restore.test.ts',
-    { 'zgeoff/max-test-timeout': 'error', 'zgeoff/test-timeout-exception-ticket': 'error' },
-  );
-
-  // bun:test types the options object only as the last argument, after the callback
-  expect(example).toMatch(
-    /\},\n +\/\/ oxlint-disable-next-line [^\n]+\n +\{ timeout: [\d_]+ \},\n\);\n$/u,
-  );
-
-  expect(result.stdout).not.toInclude('zgeoff(');
-  expect(result.exitCode).toBe(0);
-});
-
 test('it holds the same lane limits as the Lanes table in the shared testing skill', async () => {
   const markdown = await readPinnedSkillText(
     nodeFileSystem,

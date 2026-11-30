@@ -49,7 +49,7 @@ test('#links returns the hyperlinks in the output', () => {
   expect(screen.links()).toStrictEqual([{ text: 'site', href: 'https://example.com', params: '' }]);
 });
 
-test('#findByText waits for a line that shows up later', async () => {
+test('#waitForText waits for a line that shows up later', async () => {
   let output = 'start\n';
   const screen = buildScreen(() => output);
 
@@ -57,15 +57,15 @@ test('#findByText waits for a line that shows up later', async () => {
     output += 'later\n';
   }, 60);
 
-  const actual = await screen.findByText('later');
+  const actual = await screen.waitForText('later');
 
   expect(actual).toBe('later');
 });
 
-test('#findByText throws with the screen text when the wait runs out', () => {
+test('#waitForText throws with the screen text when the wait runs out', () => {
   const screen = buildScreen(() => 'only line\n');
 
-  expect(screen.findByText('missing', { timeoutMs: 50 })).rejects.toThrow(
+  expect(screen.waitForText('missing', { timeoutMs: 50 })).rejects.toThrow(
     'no line on the screen matches missing; the screen:\nonly line\n',
   );
 });

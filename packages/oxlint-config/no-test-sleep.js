@@ -15,7 +15,7 @@ const noTestSleep = {
     type: 'problem',
     messages: {
       sleep:
-        'Wait on a condition, never a fixed delay: poll it inside a wait helper named `waitFor…` or `waitUntil…`, or wait on the event that signals it.',
+        'Wait on a condition, never a fixed delay: poll it inside a wait helper named `waitFor…` or `waitUntil…`, or wait on the event that signals it. To test an elapsed time, advance a fake clock (`createFakeClock` and `runClockUntil` from `@zgeoff/testing/clock`). To test that an event never comes, wait on a later event that proves it did not. Where a real process fixes the time and no clock can move it, such as an end-to-end test of a VM, add a file override of this rule to the repo `.oxlintrc.json`, with a comment that gives the reason.',
     },
     schema: [],
   },

@@ -1,6 +1,6 @@
 import { collapseTTYFrames } from './collapse-tty-frames.ts';
 import { parseOSC8Links } from './parse-osc8-links.ts';
-import type { FindByTextOptions, Screen, TextPattern } from './types.ts';
+import type { Screen, TextPattern, WaitForTextOptions } from './types.ts';
 
 const defaultFindTimeoutMs = 5000;
 const findIntervalMs = 25;
@@ -31,8 +31,7 @@ export function buildScreen(getOutput: () => string): Screen {
       return line;
     },
     queryByText,
-    // oxlint-disable-next-line zgeoff/verb-contract -- the name follows the testing-library queries
-    findByText: async (pattern, options: FindByTextOptions = {}) => {
+    waitForText: async (pattern, options: WaitForTextOptions = {}) => {
       const deadline = Date.now() + (options.timeoutMs ?? defaultFindTimeoutMs);
       let line = queryByText(pattern);
 

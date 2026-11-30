@@ -94,8 +94,7 @@ export async function openMCPAuth<Scope extends string, Limits = null>(
       );
     },
 
-    // oxlint-disable-next-line zgeoff/verb-contract -- the contract names this call findClientScopes
-    findClientScopes: (clientID) => {
+    readClientScopes: (clientID) => {
       const service = services.state.findSnapshot()?.verifier.findScopes(clientID) ?? null;
 
       return service === null

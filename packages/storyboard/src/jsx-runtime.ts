@@ -1,4 +1,3 @@
-// oxlint-disable zgeoff/file-named-for-export -- the JSX transform names this entry point
 import { toElement } from './jsx/build-element.ts';
 import type { AttributeValue, StoryElement, StoryNode } from './types.ts';
 

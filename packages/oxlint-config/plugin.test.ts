@@ -305,6 +305,36 @@ test('it skips PascalCase names, getters, setters, and quoted keys', async () =>
   expect(result.exitCode).toBe(0);
 });
 
+test('it names the exemptNames option in a banned-verb report', async () => {
+  const source = 'export function fetchUser(): number {\n  return 1;\n}\n';
+
+  const result = await runLint(source, { 'zgeoff/function-verb': 'error' });
+
+  expect(result.stdout).toInclude('`exemptNames` option of zgeoff/function-verb');
+});
+
+test.each([
+  ['a method', 'export const server = { fetch(): number {\n    return 1;\n  } };\n'],
+  ['an arrow property', 'export const server = { fetch: (): number => 1 };\n'],
+])('it passes an object-literal %s named fetch', async (_, source) => {
+  const result = await runLint(source, { 'zgeoff/function-verb': 'error' });
+
+  expect(result.exitCode).toBe(0);
+});
+
+test.each([
+  ['a top-level function', 'export function fetch(): number {\n  return 1;\n}\n'],
+  ['a variable', 'export const fetch = (): number => 1;\n'],
+  [
+    'an object property that starts with fetch',
+    'export const server = { fetchUser: (): number => 1 };\n',
+  ],
+])('it reports %s named for fetch', async (_, source) => {
+  const result = await runLint(source, { 'zgeoff/function-verb': 'error' });
+
+  expect(result.exitCode).toBe(1);
+});
+
 test('it skips names listed in the exemptNames option', async () => {
   const source = 'export function executeQuery(): void {}\n';
 
@@ -1884,9 +1914,9 @@ test('it accepts an abbreviated name read from another object', async () => {
   expect(result.exitCode).toBe(0);
 });
 
-test('it reports nothing when the config names no abbreviations', async () => {
+test('it reports nothing when the config sets an empty names option', async () => {
   const result = await runLint('export const src = 1;\n', {
-    'zgeoff/no-abbreviated-names': 'error',
+    'zgeoff/no-abbreviated-names': ['error', { names: {} }],
   });
 
   expect(result.exitCode).toBe(0);
@@ -3508,7 +3538,11 @@ test.each([
   ['@typescript-eslint/consistent-type-assertions'],
   ['consistent-type-assertions'],
   ['zgeoff/no-hidden-cast'],
-])('it reports a repo config that sets the type-assertion rule %s', async (rule) => {
+  ['zgeoff/no-rule-disable'],
+  ['typescript/ban-ts-comment'],
+  ['@typescript-eslint/ban-ts-comment'],
+  ['ban-ts-comment'],
+])('it reports a repo config that sets the locked rule %s', async (rule) => {
   const extra = `{\n  "overrides": [{ "files": ["*.ts"], "rules": { "${rule}": "off" } }]\n}\n`;
 
   const files = {
@@ -3539,6 +3573,55 @@ test('it ignores a rule whose name only ends in a locked rule name', async () =>
   });
 
   expect(result.exitCode).toBe(0);
+});
+
+test('it reports a locked rule whose config key holds an escape', async () => {
+  const extra = '{\n  "rules": { "\\u0074ypescript/ban-ts-comment": "allow" }\n}\n';
+
+  const files = {
+    '.git': 'gitdir: elsewhere\n',
+    '.oxlintrc.escaped.json': extra,
+    'sample.ts': 'export const value = 1;\n',
+  };
+
+  const result = await runLintTree(files, 'sample.ts', {
+    'zgeoff/no-comment-rule-override': 'error',
+  });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toInclude('.oxlintrc.escaped.json sets typescript/ban-ts-comment');
+});
+
+test('it reports a locked rule set in a config of a nested folder', async () => {
+  const files = {
+    '.git': 'gitdir: elsewhere\n',
+    'packages/app/.oxlintrc.json': '{\n  "rules": { "zgeoff/no-jsdoc": "off", }\n}\n',
+    'sample.ts': 'export const value = 1;\n',
+  };
+
+  const result = await runLintTree(files, 'sample.ts', {
+    'zgeoff/no-comment-rule-override': 'error',
+  });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toInclude('packages/app/.oxlintrc.json sets zgeoff/no-jsdoc');
+});
+
+test('it reports a locked rule in a config whose trailing comma is followed by a comment', async () => {
+  const extra = '{\n  "rules": { "\\u0074ypescript/ban-ts-comment": "off", // no\n  }\n}\n';
+
+  const files = {
+    '.git': 'gitdir: elsewhere\n',
+    '.oxlintrc.extra.json': extra,
+    'sample.ts': 'export const value = 1;\n',
+  };
+
+  const result = await runLintTree(files, 'sample.ts', {
+    'zgeoff/no-comment-rule-override': 'error',
+  });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toInclude('.oxlintrc.extra.json sets typescript/ban-ts-comment');
 });
 
 test('it ignores a comment rule named only inside a config comment', async () => {
@@ -3666,4 +3749,123 @@ test('it names the Kysely method that claims a type', async () => {
   });
 
   expect(result.stdout).toInclude('`$castTo()` claims a type that Kysely never checks');
+});
+
+test.each([
+  [
+    'a call of an import',
+    "import { createMachine } from 'xstate';\n\nexport const machine = createMachine({ invoke: { src: 'count' } });\n",
+  ],
+  [
+    'a member chain from a call of an import',
+    "import { setup } from 'xstate';\n\nexport const machine = setup({}).createMachine({ invoke: { src: 'count' } });\n",
+  ],
+  [
+    'a namespace import',
+    "import * as xstate from 'xstate';\n\nexport const machine = xstate.createMachine({ invoke: { src: 'count' } });\n",
+  ],
+  [
+    'a type literal inside the arguments of a call of an import',
+    "import { createMachine } from 'xstate';\nimport type { Types } from './types.ts';\n\nexport const machine = createMachine({ types: {} satisfies Types<{ actors: { src: 'count' } }> });\n",
+  ],
+  [
+    'a type literal as a type argument of an imported type',
+    "import type { Actor } from 'xstate';\n\nexport type Counter = Actor<{ src: 'count' }>;\n",
+  ],
+  [
+    'an interface that extends an imported type',
+    "import type { Actor } from 'xstate';\n\nexport interface Counter extends Actor<{ src: 'count' }> {}\n",
+  ],
+])('it passes a key named src in %s when allowedKeys names xstate', async (_place, source) => {
+  const result = await runLint(source, {
+    'zgeoff/no-abbreviated-names': [
+      'error',
+      {
+        names: Object.fromEntries([['src', '`source`']]),
+        allowedKeys: [{ key: 'src', module: 'xstate' }],
+      },
+    ],
+  });
+
+  expect(result.exitCode).toBe(0);
+});
+
+test.each([
+  [
+    'a call of another module',
+    "import { createMachine } from 'other';\n\nexport const machine = createMachine({ invoke: { src: 'count' } });\n",
+  ],
+  [
+    'a call that does not come from an import',
+    "export const machine = createMachine({ invoke: { src: 'count' } });\n",
+  ],
+  [
+    'an object outside any call of the module',
+    "import { createMachine } from 'xstate';\n\nexport const machine = createMachine({});\n\nexport const other = { src: 'count' };\n",
+  ],
+  [
+    'a parameter that shares the name of an import elsewhere',
+    "import { setup } from 'xstate';\n\nexport const machine = setup({});\n\nexport function build(setup: (input: object) => number): number {\n  return setup({ src: 'count' });\n}\n",
+  ],
+  [
+    'a constructor call of an imported class',
+    "import { Machine } from 'xstate';\n\nexport const machine = new Machine({ invoke: { src: 'count' } });\n",
+  ],
+  [
+    'a type literal of a type from another module',
+    "import type { Actor } from 'other';\n\nexport type Counter = Actor<{ src: 'count' }>;\n",
+  ],
+  [
+    'a key the entry does not name',
+    "import { createMachine } from 'xstate';\n\nexport const machine = createMachine({ invoke: { dest: 'count' } });\n",
+  ],
+])('it reports a key in %s when allowedKeys names xstate', async (_place, source) => {
+  const result = await runLint(source, {
+    'zgeoff/no-abbreviated-names': [
+      'error',
+      {
+        names: Object.fromEntries([
+          ['src', '`source`'],
+          ['dest', '`destination`'],
+        ]),
+        allowedKeys: [{ key: 'src', module: 'xstate' }],
+      },
+    ],
+  });
+
+  expect(result.exitCode).toBe(1);
+});
+
+test('it keeps the banned names when a config sets only allowedKeys', async () => {
+  const result = await runLint('export const mgr = 1;\n', {
+    'zgeoff/no-abbreviated-names': ['error', { allowedKeys: [{ key: 'src', module: 'xstate' }] }],
+  });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toInclude('Rename `mgr` to `manager`');
+});
+
+test('it names the allowedKeys option in a report', async () => {
+  const result = await runLint('export const input = { src: 1 };\n', {
+    'zgeoff/no-abbreviated-names': ['error', { names: Object.fromEntries([['src', '`source`']]) }],
+  });
+
+  expect(result.stdout).toInclude('`allowedKeys` option of zgeoff/no-abbreviated-names');
+});
+
+test.each([
+  ['a file that matches an allowedKeys glob', 'src/policy/acl.ts', 0],
+  ['a file outside every allowedKeys glob', 'src/other/acl.ts', 1],
+])('it handles a key named src in %s', async (_place, path, exitCode) => {
+  const result = await runLintTree({ [path]: "export const rule = { src: 'a' };\n" }, path, {
+    'zgeoff/no-abbreviated-names': [
+      'error',
+      {
+        names: Object.fromEntries([['src', '`source`']]),
+        allowedKeys: [{ key: 'src', files: ['src/policy/**'] }],
+      },
+    ],
+  });
+
+  expect(result.exitCode).toBe(exitCode);
 });

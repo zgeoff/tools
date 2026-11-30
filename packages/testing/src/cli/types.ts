@@ -7,7 +7,7 @@ export interface ScreenLink {
   readonly params: string;
 }
 
-export interface FindByTextOptions {
+export interface WaitForTextOptions {
   // How long to wait for a match; 5 s when it is unset.
   readonly timeoutMs?: number;
 }
@@ -23,7 +23,7 @@ export interface Screen {
   readonly queryByText: (pattern: TextPattern) => string | null;
 
   // Waits for a line that matches. Throws with the screen text when the wait runs out.
-  readonly findByText: (pattern: TextPattern, options?: FindByTextOptions) => Promise<string>;
+  readonly waitForText: (pattern: TextPattern, options?: WaitForTextOptions) => Promise<string>;
 
   // Every line that matches, in screen order.
   readonly getAllByText: (pattern: TextPattern) => string[];
