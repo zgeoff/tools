@@ -51,6 +51,23 @@ async function setupTest() {
     ) =>
       `{\n  "overrides": [\n    {\n      "files": ${files},\n      "rules": { "${rule}": ${severity} }\n    }\n  ]\n}\n`,
     runCheck: () => runLintOverridesCheck({ cwd: directory, env, runProgram }),
+    runCheckRecordingShows: () => {
+      const shows: string[] = [];
+
+      const findings = runLintOverridesCheck({
+        cwd: directory,
+        env,
+        runProgram: (command, programOptions) => {
+          if (command[1] === 'show') {
+            shows.push(String(command[2]));
+          }
+
+          return runProgram(command, programOptions);
+        },
+      });
+
+      return { findings, shows };
+    },
   };
 }
 
@@ -401,6 +418,76 @@ test('it reports a file once, under the first config path, when several links le
   expect(findings.map((finding) => finding.path)).toStrictEqual(['a/.oxlintrc.json']);
 });
 
+test('it reads a file once when several links lead to it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({ 'config/lint.json': '{ "rules": { "zgeoff/no-class": "off" } }\n' });
+  await ctx.commitLink('b/.oxlintrc.json', '../config/lint.json');
+  await ctx.commitLink('a/.oxlintrc.json', '../config/lint.json');
+
+  const result = ctx.runCheckRecordingShows();
+
+  expect(result.shows.filter((show) => show === 'HEAD:config/lint.json')).toHaveLength(1);
+});
+
+test('it reports a file under the first path in sorted order across every config that reaches it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({
+    'a.json': '{ "rules": { "zgeoff/no-class": "off" } }\n',
+    'm/.oxlintrc.json': '{ "extends": ["../a.json"] }\n',
+  });
+
+  await ctx.commitLink('z/.oxlintrc.json', '../a.json');
+
+  const findings = ctx.runCheck();
+
+  expect(findings).toStrictEqual([
+    { path: 'a.json', message: expect.stringContaining('sets zgeoff/no-class to off') },
+  ]);
+});
+
+test('it reads a folder that a link in the middle of an extends path leaves with two dots', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({
+    'real/deep/keep.json': '{}\n',
+    'real/rules.json': '{ "rules": { "zgeoff/no-class": "off" } }\n',
+    '.oxlintrc.json': '{ "extends": ["./hop/../rules.json"] }\n',
+  });
+
+  await ctx.commitLink('hop', 'real/deep');
+
+  const findings = ctx.runCheck();
+
+  expect(findings).toStrictEqual([
+    { path: 'rules.json', message: expect.stringContaining('sets zgeoff/no-class to off') },
+  ]);
+});
+
+test.each([
+  ['a file that is no folder', 'regular/../rules.json'],
+  ['a trailing slash', 'rules.json/'],
+])('it reports a link that reaches a file through %s', async (_, target) => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({
+    regular: 'text\n',
+    'rules.json': '{ "rules": { "zgeoff/no-class": "off" } }\n',
+  });
+
+  await ctx.commitLink('.oxlintrc.json', target);
+
+  const findings = ctx.runCheck();
+
+  expect(findings).toStrictEqual([
+    {
+      path: '.oxlintrc.json',
+      message: expect.stringContaining('commit the config as a plain `.oxlintrc.json`'),
+    },
+  ]);
+});
+
 test('it reports a setting in a file that a config extends by a relative path', async () => {
   const ctx = await setupTest();
 
@@ -422,12 +509,61 @@ test('it leaves alone a package config that a config extends, and checks files t
 
   await ctx.commitFiles({
     '.oxlintrc.json': '{ "extends": ["@zgeoff/oxlint-config/oxlintrc.json", "./other.json"] }\n',
-    'other.json': '{ "extends": ["./.oxlintrc.json"] }\n',
+    'other.json': '{ "extends": ["./.oxlintrc.json"], "rules": { "zgeoff/no-class": "off" } }\n',
+  });
+
+  const findings = ctx.runCheck();
+
+  expect(findings).toStrictEqual([
+    { path: 'other.json', message: expect.stringContaining('sets zgeoff/no-class to off') },
+  ]);
+});
+
+test('it leaves alone a package config that a config extends through a path into node_modules', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({
+    '.oxlintrc.json': '{ "extends": ["./node_modules/@zgeoff/oxlint-config/oxlintrc.json"] }\n',
   });
 
   const findings = ctx.runCheck();
 
   expect(findings).toStrictEqual([]);
+});
+
+test('it reports a setting in a tracked file that an extends entry names like a package', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({
+    '.oxlintrc.json': '{ "extends": ["@fixture/settings/rules.json"] }\n',
+    '@fixture/settings/rules.json': '{ "rules": { "typescript/ban-ts-comment": "warn" } }\n',
+  });
+
+  const findings = ctx.runCheck();
+
+  expect(findings).toStrictEqual([
+    {
+      path: '@fixture/settings/rules.json',
+      message: expect.stringContaining('sets typescript/ban-ts-comment to warn'),
+    },
+  ]);
+});
+
+test.each([
+  ['extends', '{ "extends": ["./safe.json"], "extends": ["./weak.json"] }'],
+  ['rules', '{ "rules": { "zgeoff/no-class": "error" }, "rules": { "zgeoff/no-class": "off" } }'],
+])('it reads the last of two %s keys, as oxlint does', async (_, config) => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({
+    '.oxlintrc.json': `${config}\n`,
+    'safe.json': '{}\n',
+    'weak.json': '{ "rules": { "zgeoff/no-class": "off" } }\n',
+  });
+
+  const findings = ctx.runCheck();
+
+  expect(findings).toHaveLength(1);
 });
 
 test('it reports a config that extends a file HEAD does not hold', async () => {
@@ -446,23 +582,77 @@ test('it reports a config that extends a file HEAD does not hold', async () => {
 });
 
 test.each([
-  ['-c', 'oxlint -c lint/strict.json src'],
-  ['-c=', 'oxlint -c=lint/strict.json src'],
-  ['--config', 'bunx oxlint --type-aware --config lint/strict.json'],
-  ['--config=', 'cd x && oxlint --config="lint/strict.json" .'],
-])('it reports a setting in a file that a script passes with %s', async (_, script) => {
+  ['-c', 'oxlint -c lint/strict.json src', 'lint/strict.json'],
+  ['-c=', 'oxlint -c=lint/strict.json src', 'lint/strict.json'],
+  ['--config', 'bunx oxlint --type-aware --config lint/strict.json', 'lint/strict.json'],
+  ['-c attached to its value', 'oxlint -clint/strict.json src', 'lint/strict.json'],
+  ['--config=', 'oxlint --config="lint/strict.json" .', 'lint/strict.json'],
+  ['a quoted path with a space', 'oxlint -c "lint dir/strict.json" .', 'lint dir/strict.json'],
+])('it reports a setting in a file that a script passes with %s', async (_, script, path) => {
   const ctx = await setupTest();
 
   await ctx.commitFiles({
     'package.json': JSON.stringify({ scripts: { lint: script } }),
-    'lint/strict.json': '{ "rules": { "zgeoff/no-class": "off" } }\n',
+    [path]: '{ "rules": { "zgeoff/no-class": "off" } }\n',
   });
 
   const findings = ctx.runCheck();
 
   expect(findings).toStrictEqual([
-    { path: 'lint/strict.json', message: expect.stringContaining('sets zgeoff/no-class to off') },
+    { path, message: expect.stringContaining('sets zgeoff/no-class to off') },
   ]);
+});
+
+test('it resolves the config of a script against the folder that an earlier cd moved to', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({
+    'package.json': JSON.stringify({ scripts: { lint: 'cd nested && oxlint -c rules.json' } }),
+    'nested/rules.json': '{ "rules": { "zgeoff/no-class": "off" } }\n',
+  });
+
+  const findings = ctx.runCheck();
+
+  expect(findings).toStrictEqual([
+    { path: 'nested/rules.json', message: expect.stringContaining('sets zgeoff/no-class to off') },
+  ]);
+});
+
+test('it reads the scripts of a package.json that holds comments and a trailing comma', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({
+    'package.json': '{\n  // lint\n  "scripts": { "lint": "oxlint -c rules.json", },\n}\n',
+    'rules.json': '{ "rules": { "zgeoff/no-class": "off" } }\n',
+  });
+
+  const findings = ctx.runCheck();
+
+  expect(findings).toHaveLength(1);
+});
+
+test('it reports a package.json that it cannot parse', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({ 'package.json': '{ "scripts": ' });
+
+  const findings = ctx.runCheck();
+
+  expect(findings).toStrictEqual([
+    { path: 'package.json', message: expect.stringContaining('chex cannot parse this file') },
+  ]);
+});
+
+test('it leaves alone a config flag in a command that does not run oxlint', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({
+    'package.json': JSON.stringify({ scripts: { note: 'echo oxlint -c missing.json' } }),
+  });
+
+  const findings = ctx.runCheck();
+
+  expect(findings).toStrictEqual([]);
 });
 
 test('it resolves the config of a script against the folder of its package.json', async () => {
@@ -509,12 +699,39 @@ test.each(['oxlint.config.ts', 'packages/kettle/oxlint.config.mts'])(
   },
 );
 
-test('it throws with the path of a config that is not JSON', async () => {
+test.each([
+  ['a truncated object', '{ "rules": { "zgeoff/no-class": "off" \n'],
+  ['an undefined value', '{ "settings": { "x": undefined } }'],
+  ['a missing comma', '{ "a": 1 "b": 2 }'],
+])('it reports a config that is not JSON, with %s', async (_, text) => {
   const ctx = await setupTest();
 
-  await ctx.commitFiles({ '.oxlintrc.json': '{ "rules": { "zgeoff/no-class": "off" \n' });
+  await ctx.commitFiles({ '.oxlintrc.json': text });
 
-  expect(() => ctx.runCheck()).toThrow(/cannot parse \.oxlintrc\.json/u);
+  const findings = ctx.runCheck();
+
+  expect(findings).toStrictEqual([
+    {
+      path: '.oxlintrc.json',
+      message: expect.stringContaining('commit the config as a plain `.oxlintrc.json`'),
+    },
+  ]);
+});
+
+test('it reports a config in code that a script passes with -c, and keeps the other findings', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({
+    'package.json': JSON.stringify({
+      scripts: { lint: 'oxlint -c rules.cjs -c oxlint.config.ts' },
+    }),
+    'rules.cjs': 'module.exports = {};\n',
+    'oxlint.config.ts': 'export default {};\n',
+  });
+
+  const findings = ctx.runCheck();
+
+  expect(findings.map((finding) => finding.path)).toStrictEqual(['oxlint.config.ts', 'rules.cjs']);
 });
 
 test('it exits 1 and prints each finding when run as a script', async () => {

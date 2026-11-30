@@ -1,20 +1,14 @@
+import { findLastEntry } from './find-last-entry.ts';
 import type { JSONCEntry, JSONCNode } from './parse-jsonc-tree.ts';
-import { parseJSONCTree } from './parse-jsonc-tree.ts';
 import { stdHelperPaths } from './std-helper-paths.ts';
-
-export interface LintOverrideFinding {
-  // Relative to the repo root.
-  readonly path: string;
-
-  readonly message: string;
-}
+import type { LintOverrideFinding } from './types.ts';
 
 export function collectLintOverrideFindings(
   path: string,
-  text: string,
+  root: JSONCNode,
   isToolsRepo: boolean,
 ): LintOverrideFinding[] {
-  return collectSettings(parseJSONCTree(path, text), isToolsRepo).map((setting) => ({
+  return collectSettings(root, isToolsRepo).map((setting) => ({
     path,
     message: `line ${setting.line} sets ${setting.rule} to ${setting.severity}; ${pickFix(setting.rule)}`,
   }));
@@ -33,7 +27,7 @@ function collectSettings(root: JSONCNode, isToolsRepo: boolean): WeakSetting[] {
     return [];
   }
 
-  const overrides = findEntry(root.entries, 'overrides')?.value;
+  const overrides = findLastEntry(root.entries, 'overrides')?.value;
   const items = overrides?.kind === 'array' ? overrides.items : [];
 
   return [
@@ -46,15 +40,11 @@ function collectSettings(root: JSONCNode, isToolsRepo: boolean): WeakSetting[] {
   ];
 }
 
-function findEntry(entries: readonly JSONCEntry[], key: string): JSONCEntry | undefined {
-  return entries.find((entry) => entry.key === key);
-}
-
 function collectRuleSettings(
   entries: readonly JSONCEntry[],
   isHelperOverride: boolean,
 ): WeakSetting[] {
-  const rules = findEntry(entries, 'rules')?.value;
+  const rules = findLastEntry(entries, 'rules')?.value;
 
   return rules?.kind === 'object'
     ? rules.entries.flatMap((rule) => collectWeakSettings(rule, isHelperOverride))
@@ -97,7 +87,7 @@ function isBareOff(value: JSONCNode): boolean {
 }
 
 function isStdHelperFiles(entries: readonly JSONCEntry[]): boolean {
-  const files = entries.find((entry) => entry.key === 'files')?.value;
+  const files = findLastEntry(entries, 'files')?.value;
 
   return (
     files?.kind === 'array' &&

@@ -1,3 +1,5 @@
+import { JSONCSyntaxError } from './jsonc-syntax-error.ts';
+
 export interface JSONCToken {
   readonly kind: 'string' | 'other';
 
@@ -10,7 +12,7 @@ export interface JSONCToken {
 
 // Reads the tokens of a JSON file that holds comments and trailing commas, as oxlint accepts. The
 // comments are dropped.
-export function parseJSONCTokens(path: string, text: string): JSONCToken[] {
+export function parseJSONCTokens(text: string): JSONCToken[] {
   const tokens: JSONCToken[] = [];
   let line = 1;
   let index = 0;
@@ -42,8 +44,8 @@ export function parseJSONCTokens(path: string, text: string): JSONCToken[] {
 
       advance(after);
     } else if (character === '"') {
-      const end = getStringEnd(path, text, index);
-      const body = parseString(path, text.slice(index, end));
+      const end = getStringEnd(text, index);
+      const body = parseString(text.slice(index, end));
       const start = advance(end);
 
       tokens.push({ kind: 'string', text: body, line: start });
@@ -58,7 +60,7 @@ export function parseJSONCTokens(path: string, text: string): JSONCToken[] {
   return tokens;
 }
 
-function getStringEnd(path: string, text: string, start: number): number {
+function getStringEnd(text: string, start: number): number {
   for (let index = start + 1; index < text.length; index += 1) {
     const character = text.charAt(index);
 
@@ -69,16 +71,15 @@ function getStringEnd(path: string, text: string, start: number): number {
     }
   }
 
-  throw new Error(`cannot parse ${path}: a string never closes`);
+  throw new JSONCSyntaxError('a string never closes');
 }
 
-function parseString(path: string, literal: string): string {
+function parseString(literal: string): string {
   try {
     return String(JSON.parse(literal));
   } catch (error) {
-    throw new Error(
-      `cannot parse ${path}: ${error instanceof Error ? error.message : String(error)}`,
-      { cause: error },
-    );
+    const reason = error instanceof Error ? error.message : String(error);
+
+    throw new JSONCSyntaxError(reason, { cause: error });
   }
 }
