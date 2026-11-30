@@ -1,5 +1,16 @@
 # Changelog
 
+## [4.0.0](https://github.com/zgeoff/tools/compare/@zgeoff/tsconfig@3.0.0...@zgeoff/tsconfig@4.0.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **oxlint-config:** refuse rule switch-offs in oxlint configs ([#798](https://github.com/zgeoff/tools/issues/798))
+
+### Features
+
+* **oxlint-config:** refuse rule switch-offs in oxlint configs ([#798](https://github.com/zgeoff/tools/issues/798)) ([d9cff72](https://github.com/zgeoff/tools/commit/d9cff72a027cbb4ec65bd71d851df0008d972b74))
+
 ## [3.0.0](https://github.com/zgeoff/tools/compare/@zgeoff/tsconfig@2.0.1...@zgeoff/tsconfig@3.0.0) (2026-11-30)
 
 

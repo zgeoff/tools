@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.13.0](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.12.1...@zgeoff/oxlint-config@0.13.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **oxlint-config:** refuse rule switch-offs in oxlint configs ([#798](https://github.com/zgeoff/tools/issues/798))
+
+### Features
+
+* **oxlint-config:** refuse rule switch-offs in oxlint configs ([#798](https://github.com/zgeoff/tools/issues/798)) ([d9cff72](https://github.com/zgeoff/tools/commit/d9cff72a027cbb4ec65bd71d851df0008d972b74))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/rig bumped to 0.3.5
+    * @zgeoff/std bumped to 0.6.0
+    * @zgeoff/testing bumped to 0.5.1
+
 ## [0.12.1](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.12.0...@zgeoff/oxlint-config@0.12.1) (2026-11-30)
 
 

@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.6.0](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.5.0...@zgeoff/chex@0.6.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **oxlint-config:** refuse rule switch-offs in oxlint configs ([#798](https://github.com/zgeoff/tools/issues/798))
+
+### Features
+
+* **oxlint-config:** refuse rule switch-offs in oxlint configs ([#798](https://github.com/zgeoff/tools/issues/798)) ([d9cff72](https://github.com/zgeoff/tools/commit/d9cff72a027cbb4ec65bd71d851df0008d972b74))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zgeoff/std bumped to 0.6.0
+  * devDependencies
+    * @zgeoff/oxlint-config bumped to 0.13.0
+    * @zgeoff/rig bumped to 0.3.5
+    * @zgeoff/std bumped to 0.6.0
+    * @zgeoff/testing bumped to 0.5.1
+
 ## [0.5.0](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.4.8...@zgeoff/chex@0.5.0) (2026-11-30)
 
 

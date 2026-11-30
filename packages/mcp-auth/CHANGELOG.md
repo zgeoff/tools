@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.5.0](https://github.com/zgeoff/tools/compare/@zgeoff/mcp-auth@0.4.0...@zgeoff/mcp-auth@0.5.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **oxlint-config:** refuse rule switch-offs in oxlint configs ([#798](https://github.com/zgeoff/tools/issues/798))
+
+### Features
+
+* **oxlint-config:** refuse rule switch-offs in oxlint configs ([#798](https://github.com/zgeoff/tools/issues/798)) ([d9cff72](https://github.com/zgeoff/tools/commit/d9cff72a027cbb4ec65bd71d851df0008d972b74))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zgeoff/kysely-bun-sqlite bumped to 0.5.0
+    * @zgeoff/std bumped to 0.6.0
+
 ## [0.4.0](https://github.com/zgeoff/tools/compare/@zgeoff/mcp-auth@0.3.0...@zgeoff/mcp-auth@0.4.0) (2026-11-30)
 
 
