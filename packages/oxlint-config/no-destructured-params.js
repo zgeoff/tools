@@ -105,26 +105,42 @@ function toInnerExpression(node) {
 
 function isTestBody(call, index) {
   return (
-    (index === 1 && call.arguments.length === 2) ||
+    (index === 1 && call.arguments.length === 2 && !isFunction(call.arguments[0])) ||
     (index === 2 &&
       call.arguments.length === 3 &&
       toInnerExpression(call.arguments[1]).type === 'ObjectExpression')
   );
 }
 
-function isCondition(call, index) {
-  return index === 0 && call.arguments.length <= 2;
+function isFunction(node) {
+  const type = toInnerExpression(node).type;
+
+  return type === 'ArrowFunctionExpression' || type === 'FunctionExpression';
 }
 
+function isCondition(call, index) {
+  return (
+    index === 0 &&
+    (call.arguments.length === 1 || (call.arguments.length === 2 && !isFunction(call.arguments[1])))
+  );
+}
+
+// Playwright registers only the first function of a hook, so a function after it is not called
+// with fixtures
 function isHookBody(call, index) {
-  return index === call.arguments.length - 1 && index <= 1;
+  return (
+    index === call.arguments.length - 1 &&
+    (index === 0 || (index === 1 && !isFunction(call.arguments[0])))
+  );
 }
 
 function probeFixtureValue(context, fn) {
   const isTuple =
     fn.parent.type === 'ArrayExpression' &&
     fn.parent.elements.length === 2 &&
-    fn.parent.elements[0] === fn;
+    fn.parent.elements[0] === fn &&
+    fn.parent.elements[1] !== null &&
+    toInnerExpression(fn.parent.elements[1]).type === 'ObjectExpression';
   const entry = isTuple ? toOuterExpression(fn.parent) : fn;
   const property = entry.parent;
 

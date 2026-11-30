@@ -1,12 +1,13 @@
-import { lstatSync, readFileSync } from 'node:fs';
-import { dirname, extname, join, resolve } from 'node:path';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { parseSync } from 'oxc-parser';
 import getImportedName from './get-imported-name.js';
+import resolveRepoRoot from './resolve-repo-root.js';
 
 const answers = new Map();
 
 export default function probePlaywrightTestExport(filename, specifier) {
-  const module = readModuleFile(resolve(dirname(filename), specifier));
+  const module = readModuleFile(filename, resolve(dirname(filename), specifier));
 
   if (module === null) {
     return false;
@@ -29,16 +30,30 @@ export default function probePlaywrightTestExport(filename, specifier) {
 // a module past this size is no fixture module, and reading it would cost more than the lint run
 const maxModuleBytes = 1_048_576;
 
-function readModuleFile(base) {
+function readModuleFile(filename, base) {
+  const root = readRealPath(resolveRepoRoot(filename) ?? dirname(filename));
+
   for (const candidate of buildCandidates(base)) {
     const stats = readStats(candidate);
 
-    if (stats?.isFile() && stats.size <= maxModuleBytes) {
+    if (
+      stats?.isFile() &&
+      stats.size <= maxModuleBytes &&
+      isInside(root, readRealPath(candidate))
+    ) {
       return { file: candidate, mtimeMs: stats.mtimeMs };
     }
   }
 
   return null;
+}
+
+function readRealPath(path) {
+  try {
+    return realpathSync(path);
+  } catch {
+    return null;
+  }
 }
 
 const sourceSuffixes = new Map([
@@ -72,6 +87,18 @@ function readStats(path) {
   } catch {
     return null;
   }
+}
+
+// a symlink in a parent folder, such as `/proc/self/root`, can lead a relative import out of the
+// checkout, so the module counts only when its real path sits inside the checkout's real path
+function isInside(root, file) {
+  if (root === null || file === null) {
+    return false;
+  }
+
+  const path = relative(root, file);
+
+  return path !== '' && !path.startsWith('..') && !isAbsolute(path);
 }
 
 function readModuleText(file) {

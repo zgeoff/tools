@@ -219,10 +219,12 @@ The exemption covers the callback that Playwright fills with fixtures:
 - the body of `test(title, body)` or `test(title, details, body)`, and of `test.only`,
   `test.fail.only`, `test.skip`, `test.fixme` and `test.fail` in the same shape;
 - the condition in the first argument of `test.skip`, `test.fixme`, `test.fail` and `test.slow`;
-- the last argument of `test.beforeEach`, `test.afterEach`, `test.beforeAll` and `test.afterAll`,
-  with or without a title;
+- the function of `test.beforeEach`, `test.afterEach`, `test.beforeAll` and `test.afterAll`, which
+  is the only argument or the one after a title, since Playwright registers a hook's first function
+  and ignores any after it;
 - the first argument of `test.extend(...)`, as a fixture's function, bare or as the first element of
-  a `[fixture, options]` tuple, written as a plain property rather than a getter or setter.
+  a `[fixture, options]` tuple whose second element is an options object, written as a plain
+  property rather than a getter or setter.
 
 A callback in any other position still reports, such as a second callback after the test body.
 Playwright passes no fixtures to the callback of `test.step` or `test.describe`, so those stay
@@ -237,8 +239,8 @@ A `test` is Playwright's when it resolves, through the file's scopes, to one of 
 A `const` built by `.extend(...)` in the same file is not Playwright's, and neither is a parameter
 that shadows the import, a `let` or a `var`. The rule parses the relative module from disk with
 `oxc-parser` and caches the answer per file until its modification time changes. It counts only
-top-level forms of the module. A path that names no readable file, a symlink and a file over 1 MiB
-count as no module.
+top-level forms of the module. A path that names no readable file, a symlink, a file whose real path
+lies outside the checkout, and a file over 1 MiB count as no module.
 
 The rule still reports the second parameter of a Playwright callback, the object-pattern parameters
 of a function declared inside the callback, and a `test` from any other module, such as `bun:test`.

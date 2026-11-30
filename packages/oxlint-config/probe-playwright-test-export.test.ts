@@ -240,6 +240,21 @@ test('it answers false for a module that is a symlink', async () => {
   expect(ctx.probe(directory, './fixtures')).toBeFalse();
 });
 
+test('it answers false for a module reached through a symlinked folder that leaves the checkout', async () => {
+  const ctx = setupTest();
+
+  const outside = await ctx.createTree({
+    'fixtures.ts':
+      "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({});\n",
+  });
+
+  const directory = await ctx.createTree({ '.git': '' });
+
+  await symlink(outside, join(directory, 'shared'));
+
+  expect(ctx.probe(directory, './shared/fixtures')).toBeFalse();
+});
+
 test('it answers from the cache while the modification time stays', async () => {
   const ctx = setupTest();
 

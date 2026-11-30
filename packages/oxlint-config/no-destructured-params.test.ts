@@ -214,6 +214,16 @@ test.each([
     '3:25',
   ],
   [
+    'a second callback after a hook body',
+    "import { test } from '@playwright/test';\n\ntest.beforeEach(() => {}, ({ page }) => {\n  page.reload();\n});\n",
+    '3:28',
+  ],
+  [
+    'a callback in a tuple whose second element is not an object',
+    "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({\n  kettle: [({ page }) => page, 0],\n});\n",
+    '4:13',
+  ],
+  [
     'a fixture in a later argument of extend',
     "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({}, {\n  kettle: async ({ page }, use) => {\n    await use(page);\n  },\n});\n",
     '4:18',
