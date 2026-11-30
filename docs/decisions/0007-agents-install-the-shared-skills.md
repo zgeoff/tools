@@ -16,8 +16,8 @@ describes.
 
 - boxxy skips a skill that the repo commits, so a synced copy at the tools pin replaced the skill
   that a job's rules picked.
-- On the owner's machine, every shared skill was already installed, so a repo's copy added a second,
-  often older version of the same skill.
+- On the owner's machine, every shared skill was installed, so a repo's copy added a second, often
+  older version of the same skill.
 - Each change to a skill took a pin pull request in tools and a sync pull request in every repo.
 
 ## Rejected alternatives

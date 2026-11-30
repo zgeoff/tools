@@ -158,7 +158,7 @@ Repo-sync delivers no skill. Each agent loads the shared skills from its own ins
 installs them on each machine, and boxxy installs the skills each job needs. A repo keeps its own
 rules in a `project-<name>` skill in `.agents/skills/`.
 
-Earlier manifests delivered skills from zgeoff/skills, and each of those files names
+Earlier manifests delivered skills from zgeoff/skills, and each of those files sets
 `repo: zgeoff/skills`. The run still checks out the history of zgeoff/skills up to the last commit
 that tools pinned, because the retired-file step compares each old skill copy with that history, as
 [Retired files](#retired-files) describes.
