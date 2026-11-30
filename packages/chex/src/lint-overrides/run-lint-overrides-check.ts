@@ -1,8 +1,11 @@
-import { basename, posix } from 'node:path';
+import { basename } from 'node:path';
 import type { RunProgram } from '../program/run-program.ts';
 import { runProgram } from '../program/run-program.ts';
+import { collectExtendsPaths } from './collect-extends-paths.ts';
 import { collectLintOverrideFindings } from './collect-lint-override-findings.ts';
 import type { LintOverrideFinding } from './collect-lint-override-findings.ts';
+import { collectScriptConfigPaths } from './collect-script-config-paths.ts';
+import { resolveTrackedPath } from './resolve-tracked-path.ts';
 
 export interface LintOverridesCheckOptions {
   readonly cwd: string;
@@ -11,6 +14,9 @@ export interface LintOverridesCheckOptions {
 }
 
 const configPattern = /^\.?oxlintrc(?:\.[\w-]+)*\.jsonc?$/u;
+
+// oxlint loads these configs in code, which chex cannot read.
+const codeConfigPattern = /^oxlint\.config\.m?ts$/u;
 
 // The check reads the files as HEAD holds them, so a push checks what it sends.
 export function runLintOverridesCheck(
@@ -25,17 +31,28 @@ export function runLintOverridesCheck(
 
   const links = new Map(
     entries
-      .filter((entry) => entry.isLink && configPattern.test(basename(entry.path)))
+      .filter((entry) => entry.isLink)
       .map((entry) => [entry.path, runGit(options, ['show', `HEAD:${entry.path}`])]),
   );
 
-  return collectConfigSources(entries, links).flatMap((config) =>
-    collectLintOverrideFindings(
-      config.path,
-      runGit(options, ['show', `HEAD:${config.sourcePath}`]),
-      isToolsRepo,
-    ),
-  );
+  const files = new Set(entries.filter((entry) => !entry.isLink).map((entry) => entry.path));
+
+  const codeFindings = entries
+    .filter((entry) => codeConfigPattern.test(basename(entry.path)))
+    .map((entry) => ({ path: entry.path, message: codeConfigMessage }));
+
+  const scriptPaths = entries
+    .filter((entry) => !entry.isLink && basename(entry.path) === 'package.json')
+    .flatMap((entry) =>
+      collectScriptConfigPaths(entry.path, runGit(options, ['show', `HEAD:${entry.path}`])),
+    );
+
+  const rootPaths = [
+    ...paths.filter((path) => configPattern.test(basename(path))),
+    ...scriptPaths,
+  ].toSorted();
+
+  return [...codeFindings, ...runConfigChecks(options, { links, files, rootPaths, isToolsRepo })];
 }
 
 interface TreeEntry {
@@ -83,33 +100,56 @@ function readManifestName(
   }
 }
 
-interface ConfigSource {
-  readonly path: string;
-  readonly sourcePath: string;
+const codeConfigMessage =
+  'chex reads only JSON configs, so write the config as a plain `.oxlintrc.json` file that HEAD holds';
+
+const unreadableMessage =
+  'oxlint may read this config, but chex cannot read it from HEAD; commit the config as a plain `.oxlintrc.json` file that HEAD holds';
+
+interface ConfigWalk {
+  readonly links: ReadonlyMap<string, string>;
+  readonly files: ReadonlySet<string>;
+  readonly rootPaths: readonly string[];
+  readonly isToolsRepo: boolean;
 }
 
-// oxlint reads a linked config through its link, so the check reads the file the link points at.
-// A link whose target is itself a config is skipped, since that target is checked under its own
-// path, and a link whose target HEAD does not hold has nothing to read.
-function collectConfigSources(
-  entries: readonly TreeEntry[],
-  linkTargets: ReadonlyMap<string, string>,
-): ConfigSource[] {
-  const files = new Set(entries.filter((entry) => !entry.isLink).map((entry) => entry.path));
+// Checks each config path once, then each config that it extends, and each file once however many
+// paths lead to it.
+function runConfigChecks(
+  options: Readonly<LintOverridesCheckOptions>,
+  walk: Readonly<ConfigWalk>,
+): LintOverrideFinding[] {
+  const findings: LintOverrideFinding[] = [];
+  const queue = [...walk.rootPaths];
 
-  return entries
-    .filter((entry) => configPattern.test(basename(entry.path)))
-    .flatMap((entry): ConfigSource[] => {
-      if (!entry.isLink) {
-        return [{ path: entry.path, sourcePath: entry.path }];
-      }
+  const visitedPaths = new Set<string>();
+  const checkedFiles = new Set<string>();
 
-      const sourcePath = posix.join(posix.dirname(entry.path), linkTargets.get(entry.path) ?? '');
+  for (let path = queue.shift(); path !== undefined; path = queue.shift()) {
+    if (visitedPaths.has(path)) {
+      continue;
+    }
 
-      return files.has(sourcePath) && !configPattern.test(basename(sourcePath))
-        ? [{ path: entry.path, sourcePath }]
-        : [];
-    });
+    visitedPaths.add(path);
+
+    const filePath = resolveTrackedPath(path, walk.links, walk.files);
+
+    if (filePath === null) {
+      findings.push({ path, message: unreadableMessage });
+      continue;
+    }
+
+    const text = runGit(options, ['show', `HEAD:${filePath}`]);
+
+    if (!checkedFiles.has(filePath)) {
+      checkedFiles.add(filePath);
+      findings.push(...collectLintOverrideFindings(path, text, walk.isToolsRepo));
+    }
+
+    queue.push(...collectExtendsPaths(path, text));
+  }
+
+  return findings;
 }
 
 // Returns the exit code: 0 when clean, 1 with a finding, and 2 when the check cannot run.
