@@ -973,6 +973,26 @@ test.each([
     },
   ],
   [
+    'a file-level test.skip with a condition function on a Playwright test',
+    "import { test } from '@playwright/test';\n\ntest.skip(({ browserName }) => browserName === 'webkit', 'no kettle');\n\ntest('it pours', async ({ page }) => {\n  await page.goto('/');\n});\n",
+    {},
+  ],
+  [
+    'a file-level test.fixme with a condition function on a Playwright test',
+    "import { test } from '@playwright/test';\n\ntest.fixme(({ browserName }) => browserName === 'webkit', 'no kettle');\n\ntest('it pours', async ({ page }) => {\n  await page.goto('/');\n});\n",
+    {},
+  ],
+  [
+    'a file-level test.fail with a condition function on a Playwright test',
+    "import { test } from '@playwright/test';\n\ntest.fail(({ browserName }) => browserName === 'webkit', 'no kettle');\n\ntest('it pours', async ({ page }) => {\n  await page.goto('/');\n});\n",
+    {},
+  ],
+  [
+    'a file-level test.slow with a condition function on a Playwright test',
+    "import { test } from '@playwright/test';\n\ntest.slow(({ browserName }) => browserName === 'webkit', 'no kettle');\n\ntest('it pours', async ({ page }) => {\n  await page.goto('/');\n});\n",
+    {},
+  ],
+  [
     'a describeSceneChecks call from @zgeoff/storyboard/checks',
     "import { describeSceneChecks } from '@zgeoff/storyboard/checks';\n\ndescribeSceneChecks(import.meta.dir);\n",
     {},

@@ -62,11 +62,13 @@ The rule counts two more calls as test calls. A call of `test`, `test.use`, `tes
 `test.describe.configure`, `test.describe.serial`, `test.describe.parallel`, a hook,
 `test.setTimeout`, `test.slow`, `test.fail` or `test.fixme` passes when `test` is imported from
 `@playwright/test` or from a relative module that builds it with `.extend(...)`. A call of
-`test.only`, `test.skip` or `test.expect` on it still reports, and so does a Playwright `test` that
-the file builds itself. A call of `describeSceneChecks(...)` imported from
-`@zgeoff/storyboard/checks` passes too, and so does a call of `describeFrameChecks(...)` imported
-from `@zgeoff/storyboard/browser`, under the local name an import alias gives it. A call of any
-other function still reports.
+`test.skip` whose first argument is a function, as in
+`test.skip(({ browserName }) => browserName === 'webkit', 'no kettle')`, is Playwright's skip for a
+whole file and passes. A call of `test.only`, `test.skip` with a title or `test.expect` on it still
+reports, and so does a Playwright `test` that the file builds itself. A call of
+`describeSceneChecks(...)` imported from `@zgeoff/storyboard/checks` passes too, and so does a call
+of `describeFrameChecks(...)` imported from `@zgeoff/storyboard/browser`, under the local name an
+import alias gives it. A call of any other function still reports.
 
 A module-level call of `test.skip`, `test.todo`, `test.only` or `test.failing`, in any chain of
 modifiers, reports with a message that names `test.skipIf(<condition>)`, the one skip the testing

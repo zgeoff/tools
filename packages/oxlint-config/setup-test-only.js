@@ -266,7 +266,10 @@ function isForeignTestCall(statement, foreignCalls) {
   let isDirect = true;
 
   while (current.type === 'MemberExpression') {
-    if (current.computed || !playwrightModifiers.has(current.property.name)) {
+    if (
+      current.computed ||
+      !(playwrightModifiers.has(current.property.name) || isFileSkip(current, statement))
+    ) {
       return false;
     }
 
@@ -283,6 +286,18 @@ function isForeignTestCall(statement, foreignCalls) {
   }
 
   return isDirect && isStoryboardCheckCall(statement, foreignCalls.storyboard);
+}
+
+// Playwright skips a whole file with `test.skip((fixtures) => condition, reason)`: a function as
+// the first argument marks that form, and `test.skip('title', body)` stays a banned skip
+function isFileSkip(member, statement) {
+  const [first] = statement.expression.arguments;
+
+  return (
+    member === statement.expression.callee &&
+    member.property.name === 'skip' &&
+    functionTypes.has(first?.type)
+  );
 }
 
 // zgeoff/test-shape reports these calls in a bun:test file with advice of its own
