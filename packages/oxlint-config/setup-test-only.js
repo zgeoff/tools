@@ -4,6 +4,7 @@ import findBunTestName from './find-bun-test-name.js';
 import findChainRoot from './find-chain-root.js';
 import getImportedName from './get-imported-name.js';
 import isBunTestFile from './is-bun-test-file.js';
+import probePlaywrightTest from './probe-playwright-test.js';
 
 const testFilePattern = /\.test\.tsx?$/u;
 
@@ -52,6 +53,7 @@ const setupTestOnly = {
       },
       Program(program) {
         const testNames = collectTestNames(context, program);
+        const foreignCalls = probeForeignCallNames(context, program);
         const isBunTest = isBunTestFile(program);
         const constants = [];
         let hasSetupTest = false;
@@ -60,6 +62,7 @@ const setupTestOnly = {
           if (
             allowedStatementTypes.has(statement.type) ||
             isTestCall(statement, testNames) ||
+            isForeignTestCall(statement, foreignCalls) ||
             (isBunTest && isShapeCall(context, statement))
           ) {
             continue;
@@ -183,6 +186,42 @@ function hasModuleBinding(context, program, name) {
   return scopes.some((candidate) => (candidate.set.get(name)?.defs.length ?? 0) > 0);
 }
 
+// the names of Playwright's `test`, which takes any modifier, such as `test.use` or
+// `test.describe.configure`, and of storyboard's `describeSceneChecks`, which registers tests
+function probeForeignCallNames(context, program) {
+  const specifiers = program.body
+    .filter(
+      (statement) => statement.type === 'ImportDeclaration' && statement.importKind !== 'type',
+    )
+    .flatMap((statement) => statement.specifiers)
+    .filter((specifier) => specifier.type === 'ImportSpecifier' && specifier.importKind !== 'type');
+
+  return {
+    playwright: new Set(
+      specifiers
+        .filter(
+          (specifier) =>
+            getImportedName(specifier) === 'test' && probePlaywrightTest(context, specifier.local),
+        )
+        .map((specifier) => specifier.local.name),
+    ),
+    scene: new Set(
+      specifiers
+        .filter((specifier) => isSceneChecks(specifier))
+        .map((specifier) => specifier.local.name),
+    ),
+  };
+}
+
+const sceneChecksModule = '@zgeoff/storyboard/checks';
+
+function isSceneChecks(specifier) {
+  return (
+    specifier.parent.source.value === sceneChecksModule &&
+    getImportedName(specifier) === 'describeSceneChecks'
+  );
+}
+
 function isTestCall(statement, testNames) {
   return (
     statement.type === 'ExpressionStatement' &&
@@ -211,6 +250,30 @@ function isTestRunner(node, testNames) {
   }
 
   return testNames.has(current.name);
+}
+
+function isForeignTestCall(statement, foreignCalls) {
+  if (statement.type !== 'ExpressionStatement' || statement.expression.type !== 'CallExpression') {
+    return false;
+  }
+
+  let current = statement.expression.callee;
+
+  while (current.type === 'CallExpression' || current.type === 'MemberExpression') {
+    if (current.type === 'MemberExpression' && current.computed) {
+      return false;
+    }
+
+    current = current.type === 'CallExpression' ? current.callee : current.object;
+  }
+
+  const isDirect = current === statement.expression.callee;
+
+  return (
+    current.type === 'Identifier' &&
+    (foreignCalls.playwright.has(current.name) ||
+      (isDirect && foreignCalls.scene.has(current.name)))
+  );
 }
 
 // zgeoff/test-shape reports these calls in a bun:test file with advice of its own

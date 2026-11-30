@@ -207,9 +207,11 @@ reached through a computed member, such as `errors['BrewError']`.
 ## `zgeoff/no-destructured-params`
 
 The rule reports each object-pattern parameter, including one with a default. It skips array
-patterns and destructuring assignments. Playwright reads a test's fixture names from the object
-pattern of its callback's first parameter, so the rule exempts that parameter. No option widens the
-exemption. A default value on that parameter loses the exemption, since Playwright rejects it.
+patterns and destructuring assignments.
+
+Playwright reads a test's fixture names from the object pattern of its callback's first parameter,
+so the rule exempts that one parameter, and only in the calls below. No option widens the exemption,
+and a default value on that parameter loses it, since Playwright rejects one.
 
 The exemption covers the first parameter of a function passed to `test(...)` or to
 `test.<member>(...)`. The members are `only`, `skip`, `fixme`, `slow`, `fail` and the four hooks,

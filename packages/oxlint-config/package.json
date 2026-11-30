@@ -89,6 +89,7 @@
     "to-pending-path.js",
     "to-root-path.js",
     "read-folder-sources.js",
+    "probe-playwright-test.js",
     "probe-playwright-test-export.js",
     "collect-written-tables.js",
     "collect-sql-writes.js",

@@ -52,6 +52,11 @@ declarations, one `setupTest` function declaration, and statements that call `te
 holds the three ways out of a helper: inline it, swap it for a registered matcher, or move it to the
 shared test utils with tests of its own.
 
+The rule counts two more calls as test calls. Any call on Playwright's `test` passes, such as
+`test.use(...)` or `test.skip(...)`, when `test` comes from `@playwright/test` or from a relative
+module that builds it with `.extend(...)`. So does `describeSceneChecks(...)` imported from
+`@zgeoff/storyboard/checks`. A call of any other function still reports.
+
 A module-level call of `test.skip`, `test.todo`, `test.only` or `test.failing`, in any chain of
 modifiers, reports with a message that names `test.skipIf(<condition>)`, the one skip the testing
 skill allows. A call of `test.concurrent` reports with its own message too, because the tests that
