@@ -195,7 +195,7 @@ function parseShellWord(
       literal = false;
       index = end;
     } else {
-      if (GLOB_CHARS.includes(char) || (char === '~' && index === start)) {
+      if (GLOB_CHARS.includes(char)) {
         literal = false;
       }
 
@@ -204,7 +204,14 @@ function parseShellWord(
     }
   }
 
-  return { word: { text: value, literal }, end: index };
+  const tilde = text.charAt(start) === '~';
+
+  // The shell expands `~` only when an unquoted `/` follows it, so `~"/a"` stays as written.
+  if (tilde && literal && text.charAt(start + 1) === '/') {
+    return { word: { text: value, literal: false, homeRelative: true }, end: index };
+  }
+
+  return { word: { text: value, literal: literal && !tilde }, end: index };
 }
 
 function isWordEnd(char: string): boolean {

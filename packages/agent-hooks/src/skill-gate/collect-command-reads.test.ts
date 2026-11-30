@@ -6,6 +6,7 @@ test('it resolves the files that each reader in a pipeline or list opens', () =>
     collectCommandReads(
       'cat a.md; head -n 5 /abs/b.md | less; sed -n 1,9p c.md; nl d.md; tail -20 e.md; bat f.md',
       '/repo',
+      null,
     ),
   ).toStrictEqual([
     '/repo/a.md',
@@ -20,20 +21,24 @@ test('it resolves the files that each reader in a pipeline or list opens', () =>
 });
 
 test('it counts a file read through an input redirect', () => {
-  expect(collectCommandReads('cat < notes.md', '/repo')).toStrictEqual(['/repo/notes.md']);
+  expect(collectCommandReads('cat < notes.md', '/repo', null)).toStrictEqual(['/repo/notes.md']);
 });
 
 test('it counts neither a sed that rewrites nor a program that is not a reader', () => {
   expect(
-    collectCommandReads('sed -i s/a/b/ a.md; grep x b.md; echo $(cat c.md)', '/repo'),
+    collectCommandReads('sed -i s/a/b/ a.md; grep x b.md; echo $(cat c.md)', '/repo', null),
   ).toStrictEqual([]);
 });
 
 test('it counts a read after a command that cannot fail but not one that may never run', () => {
-  expect(collectCommandReads('cd /repo && cat a.md', '/repo')).toStrictEqual(['/repo/a.md']);
+  expect(collectCommandReads('cd /repo && cat a.md', '/repo', null)).toStrictEqual(['/repo/a.md']);
 
   expect(
-    collectCommandReads('false && cat a.md; test -f x || cat b.md; grep y z && cat c.md', '/repo'),
+    collectCommandReads(
+      'false && cat a.md; test -f x || cat b.md; grep y z && cat c.md',
+      '/repo',
+      null,
+    ),
   ).toStrictEqual([]);
 });
 
@@ -42,6 +47,7 @@ test('it resolves a read against the directory a cd moved to, and restores it af
     collectCommandReads(
       'cd src && cat ../.claude/skills/testing/SKILL.md; (cd docs && cat a.md); cat b.md',
       '/repo',
+      null,
     ),
   ).toStrictEqual([
     '/repo/.claude/skills/testing/SKILL.md',
@@ -51,15 +57,39 @@ test('it resolves a read against the directory a cd moved to, and restores it af
 });
 
 test('it counts no read after a cd to a directory it cannot resolve', () => {
-  expect(collectCommandReads('cd "$DIR" && cat a.md', '/repo')).toStrictEqual([]);
+  expect(collectCommandReads('cd "$DIR" && cat a.md', '/repo', null)).toStrictEqual([]);
 });
 
 test('it keeps a guard set outside a subshell active past a separator inside it', () => {
-  expect(collectCommandReads('false && (echo skipped; cat a.md); true', '/repo')).toStrictEqual([]);
+  expect(
+    collectCommandReads('false && (echo skipped; cat a.md); true', '/repo', null),
+  ).toStrictEqual([]);
 
-  expect(collectCommandReads('cd /repo && (echo ok; cat a.md)', '/repo')).toStrictEqual([
+  expect(collectCommandReads('cd /repo && (echo ok; cat a.md)', '/repo', null)).toStrictEqual([
     '/repo/a.md',
   ]);
 
-  expect(collectCommandReads('false && (echo x); cat b.md', '/repo')).toStrictEqual(['/repo/b.md']);
+  expect(collectCommandReads('false && (echo x); cat b.md', '/repo', null)).toStrictEqual([
+    '/repo/b.md',
+  ]);
+});
+
+test('it resolves a read that starts with ~/ against the home folder', () => {
+  expect(
+    collectCommandReads('cat ~/.agents/skills/fern/SKILL.md', '/repo', '/home/kit'),
+  ).toStrictEqual(['/home/kit/.agents/skills/fern/SKILL.md']);
+});
+
+test.each([
+  ['with no home folder', 'cat ~/.agents/skills/fern/SKILL.md', null],
+  ['for another user', 'cat ~kit/.agents/skills/fern/SKILL.md', '/home/kit'],
+  ['with a glob', 'cat ~/.agents/skills/*/SKILL.md', '/home/kit'],
+])('it counts no home read %s', (_, command, homeDir) => {
+  expect(collectCommandReads(command, '/repo', homeDir)).toStrictEqual([]);
+});
+
+test('it resolves a quoted ~/ against the working folder, as the shell does', () => {
+  expect(
+    collectCommandReads("cat '~/.agents/skills/fern/SKILL.md'", '/repo', '/home/kit'),
+  ).toStrictEqual(['/repo/~/.agents/skills/fern/SKILL.md']);
 });

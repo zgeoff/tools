@@ -51,8 +51,8 @@ export function buildToolGateOutput(
 
 function formatUnknownWarning(entry: UnknownToolRequirement): string {
   return entry.kind === 'skill'
-    ? `skill-gate: the tool gate "${entry.tool}" in ${RULES_PATH} names the skill "${entry.name}", but .claude/skills/${entry.name}/SKILL.md does not exist. Fix the rule or add the skill; until then the gate skips that skill.`
-    : `skill-gate: the tool gate "${entry.tool}" in ${RULES_PATH} names the reference "${entry.name}", but .claude/skills/${entry.name} does not exist. Fix the rule or add the file; until then the gate skips that reference.`;
+    ? `skill-gate: the tool gate "${entry.tool}" in ${RULES_PATH} names the skill "${entry.name}", but no skills folder that this session loads from holds ${entry.name}/SKILL.md. Fix the rule or add the skill; until then the gate skips that skill.`
+    : `skill-gate: the tool gate "${entry.tool}" in ${RULES_PATH} names the reference "${entry.name}", but no skills folder that this session loads from holds ${entry.name}. Fix the rule or add the file; until then the gate skips that reference.`;
 }
 
 function buildDenyReason(
@@ -80,9 +80,7 @@ function buildDenyReason(
   return `Before calling ${toolName}, ${steps}, then retry the call.${compaction} ${RULES_PATH} lists the skills and references each tool needs.`;
 }
 
-function formatReferenceList(references: readonly string[]): string {
-  const paths = references.map((reference) => `.claude/skills/${reference}`);
-
+function formatReferenceList(paths: readonly string[]): string {
   if (paths.length === 1) {
     return `${paths[0]}`;
   }

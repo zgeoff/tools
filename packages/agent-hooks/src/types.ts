@@ -7,6 +7,9 @@ export type HookResult =
 export interface RepoContext {
   readonly harness: Harness;
   readonly projectDir: string;
+
+  // The user's home folder, whose skill folders count beside the repo's; null when HOME is unset.
+  readonly homeDir: string | null;
 }
 
 export type AgentHookHandler = (payload: unknown, context: RepoContext) => Promise<HookResult>;

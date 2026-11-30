@@ -14,14 +14,19 @@ test('it lists the skills and references the gates on a tool need that the sessi
         { tool: 'mcp__tracker__close_ticket', skills: ['closing'], references: [] },
       ],
       toolName: 'mcp__tracker__update_ticket',
-      projectDir: '/repo',
+      skillReadDirs: ['/repo/.agents/skills', '/repo/.claude/skills'],
       loads: { skills: ['ticket-review'], readPaths: [], compacted: false },
       availableSkills: ['ticket-review', 'tracker', 'closing'],
-      availableReferences: ['ticket-review/references/reasons.md'],
+      availableReferences: new Map([
+        [
+          'ticket-review/references/reasons.md',
+          '.claude/skills/ticket-review/references/reasons.md',
+        ],
+      ]),
     }),
   ).toStrictEqual({
     missingSkills: ['tracker'],
-    missingReferences: ['ticket-review/references/reasons.md'],
+    missingReferences: ['.claude/skills/ticket-review/references/reasons.md'],
     unknown: [],
   });
 });
@@ -37,14 +42,19 @@ test('it counts a reference once the session reads its file under the skills fol
         },
       ],
       toolName: 'mcp__tracker__update_ticket',
-      projectDir: '/repo',
+      skillReadDirs: ['/repo/.agents/skills', '/repo/.claude/skills'],
       loads: {
         skills: [],
         readPaths: ['/repo/.claude/skills/ticket-review/./references/reasons.md'],
         compacted: false,
       },
       availableSkills: [],
-      availableReferences: ['ticket-review/references/reasons.md'],
+      availableReferences: new Map([
+        [
+          'ticket-review/references/reasons.md',
+          '.claude/skills/ticket-review/references/reasons.md',
+        ],
+      ]),
     }),
   ).toStrictEqual({ missingSkills: [], missingReferences: [], unknown: [] });
 });
@@ -60,14 +70,19 @@ test('it counts a reference once the session reads its file under .agents/skills
         },
       ],
       toolName: 'mcp__tracker__update_ticket',
-      projectDir: '/repo',
+      skillReadDirs: ['/repo/.agents/skills', '/repo/.claude/skills'],
       loads: {
         skills: [],
         readPaths: ['/repo/.agents/skills/ticket-review/references/reasons.md'],
         compacted: false,
       },
       availableSkills: [],
-      availableReferences: ['ticket-review/references/reasons.md'],
+      availableReferences: new Map([
+        [
+          'ticket-review/references/reasons.md',
+          '.claude/skills/ticket-review/references/reasons.md',
+        ],
+      ]),
     }),
   ).toStrictEqual({ missingSkills: [], missingReferences: [], unknown: [] });
 });
@@ -83,18 +98,23 @@ test('it never counts a read of a file with the same name in another folder', ()
         },
       ],
       toolName: 'mcp__tracker__update_ticket',
-      projectDir: '/repo',
+      skillReadDirs: ['/repo/.agents/skills', '/repo/.claude/skills'],
       loads: {
         skills: [],
         readPaths: ['/elsewhere/ticket-review/references/reasons.md'],
         compacted: false,
       },
       availableSkills: [],
-      availableReferences: ['ticket-review/references/reasons.md'],
+      availableReferences: new Map([
+        [
+          'ticket-review/references/reasons.md',
+          '.claude/skills/ticket-review/references/reasons.md',
+        ],
+      ]),
     }),
   ).toStrictEqual({
     missingSkills: [],
-    missingReferences: ['ticket-review/references/reasons.md'],
+    missingReferences: ['.claude/skills/ticket-review/references/reasons.md'],
     unknown: [],
   });
 });
@@ -110,10 +130,10 @@ test('it reports a skill or reference the repo lacks and never requires it', () 
         },
       ],
       toolName: 'mcp__tracker__update_ticket',
-      projectDir: '/repo',
+      skillReadDirs: ['/repo/.agents/skills', '/repo/.claude/skills'],
       loads: { skills: [], readPaths: [], compacted: false },
       availableSkills: ['ticket-review'],
-      availableReferences: [],
+      availableReferences: new Map(),
     }),
   ).toStrictEqual({
     missingSkills: ['ticket-review'],

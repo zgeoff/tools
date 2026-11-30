@@ -9,7 +9,7 @@ export function planToolGate(input: ToolGateInput): ToolGatePlan {
       .filter((skill) => !input.availableSkills.includes(skill))
       .map((skill) => ({ tool: gate.tool, kind: 'skill' as const, name: skill })),
     ...gate.references
-      .filter((reference) => !input.availableReferences.includes(reference))
+      .filter((reference) => !input.availableReferences.has(reference))
       .map((reference) => ({ tool: gate.tool, kind: 'reference' as const, name: reference })),
   ]);
 
@@ -21,20 +21,17 @@ export function planToolGate(input: ToolGateInput): ToolGatePlan {
       (skill) => input.availableSkills.includes(skill) && !input.loads.skills.includes(skill),
     );
 
-  // A repo keeps its skills in .agents/skills, with .claude/skills a link to it, so a read of a
-  // reference at either path counts.
-  const skillRoots = [
-    path.join(input.projectDir, '.agents', 'skills'),
-    path.join(input.projectDir, '.claude', 'skills'),
-  ];
-
   const missingReferences = gates
     .flatMap((gate) => gate.references)
     .filter(
       (reference) =>
-        input.availableReferences.includes(reference) &&
-        !skillRoots.some((root) => readPaths.has(path.resolve(root, reference))),
-    );
+        !input.skillReadDirs.some((root) => readPaths.has(path.resolve(root, reference))),
+    )
+    .flatMap((reference) => {
+      const shownPath = input.availableReferences.get(reference);
+
+      return shownPath === undefined ? [] : [shownPath];
+    });
 
   return {
     missingSkills: [...new Set(missingSkills)],

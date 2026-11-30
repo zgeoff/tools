@@ -4,7 +4,11 @@ import type { ShellCommand, ShellWord } from './types.ts';
 
 // The files that a shell command reads with a reader that shows the whole file or a slice of it,
 // as absolute paths. `sed` counts only as `sed -n`, which prints a slice instead of rewriting.
-export function collectCommandReads(command: string, cwd: string): readonly string[] {
+export function collectCommandReads(
+  command: string,
+  cwd: string,
+  homeDir: string | null,
+): readonly string[] {
   const commands = parseShellCommands(command, { withGuards: true }) ?? [];
   const reads: string[] = [];
   const parentDirs: (string | null)[] = [];
@@ -18,7 +22,9 @@ export function collectCommandReads(command: string, cwd: string): readonly stri
     if (current !== null && isSureToRun(entry)) {
       const directory = current;
 
-      reads.push(...collectReaderPaths(entry).map((word) => path.resolve(directory, word)));
+      reads.push(
+        ...collectReaderPaths(entry, homeDir).map((word) => path.resolve(directory, word)),
+      );
     }
 
     current = resolveNextDir(entry, current);
@@ -52,7 +58,7 @@ function isSureToSucceed(words: readonly ShellWord[]): boolean {
 
 const READERS = new Set(['cat', 'head', 'tail', 'sed', 'nl', 'less', 'bat']);
 
-function collectReaderPaths(command: ShellCommand): readonly string[] {
+function collectReaderPaths(command: ShellCommand, homeDir: string | null): readonly string[] {
   const firstWord = command.words.findIndex((word) => !ASSIGNMENT.test(word.text));
   const words = firstWord === -1 ? [] : command.words.slice(firstWord);
   const [program, ...args] = words;
@@ -76,9 +82,13 @@ function collectReaderPaths(command: ShellCommand): readonly string[] {
     return [];
   }
 
-  const operands = args
-    .filter((arg) => arg.literal && arg.text !== '' && !arg.text.startsWith('-'))
-    .map((arg) => arg.text);
+  const operands = args.flatMap((arg) => {
+    if (arg.homeRelative === true) {
+      return homeDir === null ? [] : [path.join(homeDir, arg.text.slice(2))];
+    }
+
+    return arg.literal && arg.text !== '' && !arg.text.startsWith('-') ? [arg.text] : [];
+  });
 
   const redirected = command.redirects
     .filter((redirect) => redirect.operator === '<' && redirect.target.literal)

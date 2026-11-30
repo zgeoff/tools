@@ -84,6 +84,10 @@ export interface SkillGatePlan {
 export interface ShellWord {
   readonly text: string;
   readonly literal: boolean;
+
+  // True for a word that starts with an unquoted `~/` and is otherwise literal, so the shell
+  // replaces only that `~` with the home folder.
+  readonly homeRelative?: true;
 }
 
 export interface ShellRedirect {
@@ -122,10 +126,15 @@ export interface SkillGateOutputContext {
 export interface ToolGateInput {
   readonly tools: readonly ToolGate[];
   readonly toolName: string;
-  readonly projectDir: string;
+
+  // Each folder where a read of a reference counts, as a repo can reach one skill by two paths.
+  readonly skillReadDirs: readonly string[];
+
   readonly loads: SessionLoads;
   readonly availableSkills: readonly string[];
-  readonly availableReferences: readonly string[];
+
+  // Each reference a skills folder holds, mapped to the path the session reads it at.
+  readonly availableReferences: ReadonlyMap<string, string>;
 }
 
 export interface UnknownToolRequirement {
@@ -136,6 +145,8 @@ export interface UnknownToolRequirement {
 
 export interface ToolGatePlan {
   readonly missingSkills: readonly string[];
+
+  // The path the session reads each missing reference at.
   readonly missingReferences: readonly string[];
   readonly unknown: readonly UnknownToolRequirement[];
 }

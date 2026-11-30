@@ -10,6 +10,8 @@ import { buildBashChangeOutput } from './build-bash-change-output.ts';
 import { buildBashCheckFailureOutput } from './build-bash-check-failure-output.ts';
 import { buildBashSkillGateOutput } from './build-bash-skill-gate-output.ts';
 import { buildEditOutput } from './build-edit-output.ts';
+import { buildSkillReadDirs } from './build-skill-read-dirs.ts';
+import { buildSkillsDirs } from './build-skills-dirs.ts';
 import { buildToolGateOutput } from './build-tool-gate-output.ts';
 import { collectBashCandidates } from './collect-bash-candidates.ts';
 import { collectChangedPaths } from './collect-changed-paths.ts';
@@ -25,6 +27,7 @@ import { pickRulesRepair } from './pick-rules-repair.ts';
 import { planBashSkillGate } from './plan-bash-skill-gate.ts';
 import { planSkillGate } from './plan-skill-gate.ts';
 import { planToolGate } from './plan-tool-gate.ts';
+import { probeFile } from './probe-file.ts';
 import { readAvailableReferences } from './read-available-references.ts';
 import { readAvailableSkills } from './read-available-skills.ts';
 import { readCommitHashes } from './read-commit-hashes.ts';
@@ -37,6 +40,7 @@ import { readWorkTree } from './read-work-tree.ts';
 import { recordCommandReads } from './record-command-reads.ts';
 import { recordLifecycle } from './record-lifecycle.ts';
 import { resolveStateDir } from './resolve-state-dir.ts';
+import { toHookResult } from './to-hook-result.ts';
 import type {
   BashChangeHookOutput,
   BashComparison,
@@ -73,12 +77,14 @@ export async function runSkillGate(payload: unknown, context: RepoContext): Prom
   process.env['GIT_OPTIONAL_LOCKS'] = '0';
 
   const projectDir = context.projectDir;
+  const skillsDirs = buildSkillsDirs(projectDir, context.homeDir, context.harness);
+  const skillReadDirs = buildSkillReadDirs(projectDir, skillsDirs);
 
   const rulesState = await readRulesState(RULES_FILE_SYSTEM, path.join(projectDir, RULES_PATH));
 
   if (parsedInput.kind === 'lifecycle') {
     if (rulesState.kind !== 'missing') {
-      await recordLifecycle(parsedInput, projectDir);
+      await recordLifecycle(parsedInput, skillReadDirs);
     }
 
     return ALLOW;
@@ -90,7 +96,15 @@ export async function runSkillGate(payload: unknown, context: RepoContext): Prom
     .with({ kind: 'unreadable' }, (state) =>
       checkUnreadableRules(parsedInput, { projectDir, git: simpleGit(projectDir) }, state),
     )
-    .with({ kind: 'readable' }, (state) => checkRules(parsedInput, projectDir, state.text))
+    .with({ kind: 'readable' }, (state) =>
+      checkRules(parsedInput, {
+        projectDir,
+        skillsDirs,
+        skillReadDirs,
+        homeDir: context.homeDir,
+        rulesText: state.text,
+      }),
+    )
     .exhaustive();
 }
 
@@ -181,17 +195,20 @@ async function probeTrackedRulesFile(git: SimpleGit): Promise<boolean> {
   }
 }
 
-async function checkRules(
-  input: HookInput,
-  projectDir: string,
-  rulesText: string,
-): Promise<HookResult> {
+interface RulesProject {
+  readonly projectDir: string;
+  readonly skillsDirs: readonly string[];
+  readonly skillReadDirs: readonly string[];
+  readonly homeDir: string | null;
+  readonly rulesText: string;
+}
+
+async function checkRules(input: HookInput, project: RulesProject): Promise<HookResult> {
   if (input.toolName !== null && input.event === 'PreToolUse') {
     const toolResult = await checkToolCall({
+      ...project,
       hookInput: input,
       toolName: input.toolName,
-      projectDir,
-      rulesText,
     });
 
     if (toolResult !== null) {
@@ -201,23 +218,23 @@ async function checkRules(
 
   if (input.command !== null) {
     if (input.harness === 'codex' && input.event === 'PostToolUse') {
-      await recordCommandReads(input, input.command, projectDir, rulesText);
+      await recordCommandReads(input, input.command, project);
     }
 
-    return checkBash({ hookInput: input, command: input.command, projectDir, rulesText });
+    return checkBash({ ...project, hookInput: input, command: input.command });
   }
 
   if (input.event !== 'PreToolUse') {
     return ALLOW;
   }
 
-  const edits = collectProjectEdits(input, projectDir);
+  const edits = collectProjectEdits(input, project.projectDir);
 
   if (edits.length === 0) {
     return ALLOW;
   }
 
-  const parsed = parseSkillGateRules(rulesText);
+  const parsed = parseSkillGateRules(project.rulesText);
 
   if (!parsed.ok) {
     const emptyPlan = { missing: [], unknown: [] };
@@ -226,7 +243,7 @@ async function checkRules(
     return toHookResult(buildEditOutput(input.harness, unchecked, { rulesError: parsed.error }));
   }
 
-  const availableSkills = await readAvailableSkills(path.join(projectDir, '.claude', 'skills'));
+  const availableSkills = await readAvailableSkills(project.skillsDirs);
   const loaded = await readSessionLoads(input);
 
   const entries = edits.map((edit) => ({
@@ -249,11 +266,9 @@ async function checkRules(
 
 const PATH_GATED_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'Bash', 'apply_patch']);
 
-interface ToolCallCheck {
+interface ToolCallCheck extends RulesProject {
   readonly hookInput: HookInput;
   readonly toolName: string;
-  readonly projectDir: string;
-  readonly rulesText: string;
 }
 
 async function checkToolCall(check: ToolCallCheck): Promise<HookResult | null> {
@@ -279,19 +294,18 @@ async function checkToolCall(check: ToolCallCheck): Promise<HookResult | null> {
     return null;
   }
 
-  const skillsDir = path.join(check.projectDir, '.claude', 'skills');
-
   const loads = await readSessionLoads(check.hookInput);
 
   const plan = planToolGate({
     tools: parsedRules.tools,
     toolName: check.toolName,
-    projectDir: check.projectDir,
+    skillReadDirs: check.skillReadDirs,
     loads,
-    availableSkills: await readAvailableSkills(skillsDir),
+    availableSkills: await readAvailableSkills(check.skillsDirs),
     availableReferences: await readAvailableReferences(
-      readFileContent,
-      skillsDir,
+      probeFile,
+      check.projectDir,
+      check.skillsDirs,
       parsedRules.tools,
     ),
   });
@@ -306,29 +320,9 @@ async function checkToolCall(check: ToolCallCheck): Promise<HookResult | null> {
 }
 
 // Each harness blocks a call when the hook exits 2, and takes its stderr as the reason.
-function toHookResult(output: GateOutput | null): HookResult {
-  if (output === null) {
-    return ALLOW;
-  }
-
-  if ('decision' in output) {
-    return { kind: 'block', message: output.reason };
-  }
-
-  const specific = output.hookSpecificOutput;
-
-  if ('permissionDecision' in specific && specific.permissionDecision === 'deny') {
-    return { kind: 'block', message: specific.permissionDecisionReason ?? '' };
-  }
-
-  return { kind: 'allow', output };
-}
-
-interface BashCheck {
+interface BashCheck extends RulesProject {
   readonly hookInput: HookInput;
   readonly command: string;
-  readonly projectDir: string;
-  readonly rulesText: string;
 }
 
 async function checkBash(check: BashCheck): Promise<HookResult> {
@@ -450,7 +444,7 @@ async function checkBashCommand(
     return null;
   }
 
-  const skills = await readAvailableSkills(path.join(check.projectDir, '.claude', 'skills'));
+  const skills = await readAvailableSkills(check.skillsDirs);
   const sessionLoads = await readSessionLoads(check.hookInput);
 
   const bashPlan = planBashSkillGate({
@@ -549,7 +543,7 @@ async function checkChangedPaths(
   result: BashResult,
   changedPaths: readonly string[],
 ): Promise<BashChangeHookOutput | null> {
-  const skills = await readAvailableSkills(path.join(check.projectDir, '.claude', 'skills'));
+  const skills = await readAvailableSkills(check.skillsDirs);
   const sessionLoads = await readSessionLoads(check.hookInput);
 
   const changePlan = planBashSkillGate({
