@@ -11,6 +11,7 @@ function setupTest() {
 
   return {
     publicHelpers: [
+      'buildPathProxy',
       'isOneOf',
       'isRecord',
       'machineTypes',

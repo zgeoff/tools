@@ -12,6 +12,7 @@
       // Type assertions live only in the @zgeoff/std helpers for brands, phantom types and generic
       // objects; every other file refuses them, with no override
       "files": [
+        "packages/std/src/objects/build-path-proxy.ts",
         "packages/std/src/objects/merge-deep.ts",
         "packages/std/src/types/machine-types.ts",
         "packages/std/src/types/to-exact-optional.ts",

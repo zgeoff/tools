@@ -28,11 +28,10 @@ const label: string | undefined = readLabel();
 const options: { label?: string; retries: number } = toExactOptional({ label, retries: 3 });
 ```
 
-Own enumerable keys are copied, symbols included, as an object spread would. `null` values stay,
-falsy values such as `0` and `''` stay, and the input object is left untouched. The copy keeps the
-prototype of the input, so a class instance keeps its methods and accessors; one that keeps state in
-`#private` fields cannot be copied. A union input maps member by member, so each member keeps its
-own keys.
+Own keys are copied, symbols and non-enumerable keys included. `null` values stay, falsy values such
+as `0` and `''` stay, and the input object is left untouched. Pass only a plain object. The helper
+throws for a class instance, since no copy can hold its `#private` fields. A union input maps member
+by member, so each member keeps its own keys.
 
 ### `isRecord`
 
@@ -95,6 +94,5 @@ Each typed helper holds at most the one type assertion that its job needs, so co
 helper needs none of its own, and it refuses by type the inputs for which that assertion would be
 false.
 
-The typed helpers are `machineTypes`, `pick`, `mergeDeep`, `toExactOptional`, `toReadonlyDeep`,
-`toRows` and `toTagged`. [The std typed helpers doc](../../docs/architecture/std-typed-helpers.md)
-describes each one, with an example.
+Read [the std typed helpers doc](../../docs/architecture/std-typed-helpers.md) for each typed helper
+and an example of its use.
