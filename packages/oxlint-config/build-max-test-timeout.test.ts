@@ -1,11 +1,9 @@
 import { expect, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { nodeFileSystem } from '../../scripts/src/ci/node-file-system.ts';
 import { buildRigConfigSource } from './src/test-utils/build-rig-config-source.ts';
 import { buildTimeoutSource } from './src/test-utils/build-timeout-source.ts';
 import { createLintTree } from './src/test-utils/create-lint-tree.ts';
-import { readPinnedSkillText } from './src/test-utils/read-pinned-skill-text.ts';
 import { readRigLaneLimit } from './src/test-utils/read-rig-lane-limit.ts';
 import { runLintIn } from './src/test-utils/run-lint-in.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
@@ -310,45 +308,6 @@ test('it reports the timeout on the line of an options object after the callback
   });
 
   expect(result.stdout).toInclude('restore.test.ts:6:14');
-});
-
-test('it holds the same lane limits as the Lanes table in the shared testing skill', async () => {
-  const markdown = await readPinnedSkillText(
-    nodeFileSystem,
-    join(import.meta.dir, '..', '..'),
-    'skills/testing/references/slow-tests.md',
-  );
-
-  const rows = [
-    ...markdown.matchAll(/^\| (?<lane>[a-z0-9-]+) +\| [^|]+\| (?<seconds>\d+) s +\|/gmu),
-  ].map((match) => ({
-    lane: match.groups?.['lane'] ?? '',
-    limitMs: Number(match.groups?.['seconds']) * 1000,
-  }));
-
-  const paths = new Map([
-    ['unit', 'kettle.test.ts'],
-    ['e2e', 'e2e/kettle.test.ts'],
-  ]);
-
-  const toFiles = (extraMs: number) =>
-    Object.fromEntries(
-      rows.map((row) => [
-        paths.get(row.lane) ?? `kettle.${row.lane}.test.ts`,
-        `import { test } from 'bun:test';\n\ntest('it brews', () => {}, ${row.limitMs + extraMs});\n`,
-      ]),
-    );
-
-  const atLimit = await runLintTree(toFiles(0), '.', { 'zgeoff/max-test-timeout': 'error' });
-  const aboveLimit = await runLintTree(toFiles(1), '.', { 'zgeoff/max-test-timeout': 'error' });
-
-  const reported = [...aboveLimit.stdout.matchAll(/limit of the (?<lane>[a-z0-9-]+) lane/gu)].map(
-    (match) => match.groups?.['lane'],
-  );
-
-  expect(rows.length).toBe(7);
-  expect(atLimit.exitCode).toBe(0);
-  expect(reported).toIncludeSameMembers(rows.map((row) => row.lane));
 });
 
 test('it holds the limit of a declared lane once, for rig and for the lint rule', async () => {

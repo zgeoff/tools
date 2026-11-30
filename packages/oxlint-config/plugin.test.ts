@@ -1,10 +1,7 @@
 import { expect, test } from 'bun:test';
 import { symlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { nodeFileSystem } from '../../scripts/src/ci/node-file-system.ts';
-import { collectBannedVerbs } from './src/test-utils/collect-banned-verbs.ts';
 import { createLintTree } from './src/test-utils/create-lint-tree.ts';
-import { readPinnedSkillText } from './src/test-utils/read-pinned-skill-text.ts';
 import { runLintIn } from './src/test-utils/run-lint-in.ts';
 import { runLintMessages } from './src/test-utils/run-lint-messages.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
@@ -387,28 +384,6 @@ test('it reads test-utils below the repo root only', async () => {
 
   expect(result.exitCode).toBe(1);
   expect(result.stdout).toInclude("'seedKettle' starts with 'seed'");
-});
-
-test('it rejects every verb the shared skill bans', async () => {
-  const markdown = await readPinnedSkillText(
-    nodeFileSystem,
-    join(import.meta.dir, '..', '..'),
-    'skills/code-style/SKILL.md',
-  );
-
-  const banned = collectBannedVerbs(markdown).filter((verb) => verb !== 'handle');
-
-  expect(banned.length).toBeGreaterThan(10);
-
-  const lines = banned.map((verb) => `export function ${verb}Thing(): void {}`);
-
-  const result = await runLint(`${lines.join('\n')}\n`, { 'zgeoff/function-verb': 'error' });
-
-  expect(result.exitCode).toBe(1);
-
-  for (const verb of banned) {
-    expect(result.stdout).toInclude(`${verb}Thing`);
-  }
 });
 
 test('it flags a test file with no module beside it', async () => {

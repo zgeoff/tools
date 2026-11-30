@@ -69,25 +69,3 @@ test('it matches the repo in an except list whatever the case of either', () => 
     { action: 'skip', source: '.repo-sync/sync/a.md', target: 'a.md', mode: '0644' },
   ]);
 });
-
-test('it gives a zgeoff/skills file its path in the checkout of that repo', () => {
-  const rows = selectSyncFiles(
-    [
-      {
-        repo: 'zgeoff/skills',
-        source: 'skills/kettle/SKILL.md',
-        target: '.claude/skills/kettle/SKILL.md',
-      },
-    ],
-    'acme/ledger',
-  );
-
-  expect(rows).toStrictEqual([
-    {
-      action: 'copy',
-      source: '.repo-sync-skills/skills/kettle/SKILL.md',
-      target: '.claude/skills/kettle/SKILL.md',
-      mode: '0644',
-    },
-  ]);
-});

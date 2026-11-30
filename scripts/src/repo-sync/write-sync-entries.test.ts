@@ -81,70 +81,7 @@ test('it outputs the entries it keeps as compact JSON in the sync entry contract
   ];
 
   expect(exitCode).toBe(0);
-  expect(outputs).toBe(`entries=${JSON.stringify(entries)}\nskills-ref=\nunread=\n`);
-  expect(ctx.output).toStrictEqual([]);
-});
-
-test('it outputs the pinned commit of zgeoff/skills beside the entries that read it', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(
-    ctx.manifestPath,
-    JSON.stringify([
-      {
-        name: 'skill-kettle',
-        description: 'The kettle skill',
-        optIn: true,
-        files: [
-          {
-            repo: 'zgeoff/skills',
-            source: 'skills/kettle/SKILL.md',
-            target: '.claude/skills/kettle/SKILL.md',
-          },
-        ],
-      },
-    ]),
-  );
-
-  await writeFile(
-    join(ctx.directory, 'sync', 'skills-pin.json'),
-    JSON.stringify({ commit: '0123456789abcdef0123456789abcdef01234567' }),
-  );
-
-  await writeFile(ctx.outputPath, '');
-
-  const exitCode = await writeSyncEntries({
-    cwd: ctx.directory,
-    skip: '',
-    include: 'skill-kettle',
-    outputPath: ctx.outputPath,
-    fileSystem: nodeFileSystem,
-    writeOutput: ctx.writeOutput,
-  });
-
-  const outputs = await readFile(ctx.outputPath, 'utf8');
-
-  const entries = [
-    buildMockSyncEntry({
-      name: 'skill-kettle',
-      description: 'The kettle skill',
-      files: [
-        {
-          repo: 'zgeoff/skills',
-          source: 'skills/kettle/SKILL.md',
-          target: '.claude/skills/kettle/SKILL.md',
-        },
-      ],
-      optIn: true,
-    }),
-  ];
-
-  expect(exitCode).toBe(0);
-
-  expect(outputs).toBe(
-    `entries=${JSON.stringify(entries)}\nskills-ref=0123456789abcdef0123456789abcdef01234567\nunread=\n`,
-  );
-
+  expect(outputs).toBe(`entries=${JSON.stringify(entries)}\nunread=\n`);
   expect(ctx.output).toStrictEqual([]);
 });
 
@@ -183,14 +120,14 @@ test('it leaves out each entry that holds a key these scripts do not read, and o
   const entries = [buildMockSyncEntry({ name: 'editorconfig' })];
 
   expect(exitCode).toBe(0);
-  expect(outputs).toBe(`entries=${JSON.stringify(entries)}\nskills-ref=\nunread=kettle\n`);
+  expect(outputs).toBe(`entries=${JSON.stringify(entries)}\nunread=kettle\n`);
 
   expect(ctx.output).toStrictEqual([
     '::error::kettle holds files[0].ref, which these repo-sync scripts do not read, so the sync leaves it out; a run on a newer repo-sync pin reads it.\n',
   ]);
 });
 
-test('it fails with an error and writes no output when an entry reads zgeoff/skills and the ref has no pin', async () => {
+test('it fails with an error and writes no output when an entry it takes reads zgeoff/skills', async () => {
   const ctx = await setupTest();
 
   await writeFile(
@@ -227,11 +164,11 @@ test('it fails with an error and writes no output when an entry reads zgeoff/ski
   expect(outputs).toBe('');
 
   expect(ctx.output).toStrictEqual([
-    '::error::An entry takes its sources from zgeoff/skills, but the tools ref has no sync/skills-pin.json\n',
+    '::error::skill-kettle takes its sources from zgeoff/skills, which repo-sync no longer copies from\n',
   ]);
 });
 
-test('it fails with an error and writes no output when the pin holds no full commit ID', async () => {
+test('it outputs the other entries when skip names the entry that reads zgeoff/skills', async () => {
   const ctx = await setupTest();
 
   await writeFile(
@@ -242,19 +179,25 @@ test('it fails with an error and writes no output when the pin holds no full com
         description: 'The editor config',
         files: [{ source: 'sync/editorconfig', target: '.editorconfig' }],
       },
+      {
+        name: 'skill-kettle',
+        description: 'The kettle skill',
+        files: [
+          {
+            repo: 'zgeoff/skills',
+            source: 'skills/kettle/SKILL.md',
+            target: '.claude/skills/kettle/SKILL.md',
+          },
+        ],
+      },
     ]),
-  );
-
-  await writeFile(
-    join(ctx.directory, 'sync', 'skills-pin.json'),
-    JSON.stringify({ commit: 'main' }),
   );
 
   await writeFile(ctx.outputPath, '');
 
   const exitCode = await writeSyncEntries({
     cwd: ctx.directory,
-    skip: '',
+    skip: 'skill-kettle',
     include: '',
     outputPath: ctx.outputPath,
     fileSystem: nodeFileSystem,
@@ -263,12 +206,11 @@ test('it fails with an error and writes no output when the pin holds no full com
 
   const outputs = await readFile(ctx.outputPath, 'utf8');
 
-  expect(exitCode).toBe(1);
-  expect(outputs).toBe('');
+  const entries = [buildMockSyncEntry({ name: 'editorconfig' })];
 
-  expect(ctx.output).toStrictEqual([
-    '::error::sync/skills-pin.json holds no full commit ID of zgeoff/skills\n',
-  ]);
+  expect(exitCode).toBe(0);
+  expect(outputs).toBe(`entries=${JSON.stringify(entries)}\nunread=\n`);
+  expect(ctx.output).toStrictEqual([]);
 });
 
 test('it fails with an error and writes no output when include names an entry that is not opt-in', async () => {

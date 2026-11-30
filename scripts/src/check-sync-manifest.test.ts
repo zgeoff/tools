@@ -16,210 +16,10 @@ async function setupTest() {
   return { directory, scriptPath };
 }
 
-test('it fails when a zgeoff/skills folder holds a file its entry omits', async () => {
+test('it fails when an entry takes a file from zgeoff/skills', async () => {
   const ctx = await setupTest();
 
   await writeTreeFiles(ctx.directory, {
-    'tree/skills/kettle/SKILL.md': '# Kettle\n',
-    'tree/skills/kettle/references/descaling.md': '# Descaling\n',
-    'sync/manifest.json': JSON.stringify([
-      {
-        name: 'skill-kettle',
-        description: 'The kettle skill',
-        files: [
-          {
-            repo: 'zgeoff/skills',
-            source: 'skills/kettle/SKILL.md',
-            target: '.claude/skills/kettle/SKILL.md',
-          },
-        ],
-      },
-    ]),
-  });
-
-  const result = await $`bash ${ctx.scriptPath} sync/manifest.json tree`
-    .cwd(ctx.directory)
-    .nothrow()
-    .quiet();
-
-  expect({
-    exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
-  }).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr:
-      "check-sync-manifest: entry 'skill-kettle' ships skills/kettle/ of zgeoff/skills, but omits skills/kettle/references/descaling.md\n",
-  });
-});
-
-test('it fails when two entries split one zgeoff/skills folder between them', async () => {
-  const ctx = await setupTest();
-
-  await writeTreeFiles(ctx.directory, {
-    'tree/skills/kettle/SKILL.md': '# Kettle\n',
-    'tree/skills/kettle/references/descaling.md': '# Descaling\n',
-    'sync/manifest.json': JSON.stringify([
-      {
-        name: 'skill-kettle',
-        description: 'The kettle skill',
-        files: [
-          {
-            repo: 'zgeoff/skills',
-            source: 'skills/kettle/SKILL.md',
-            target: '.claude/skills/kettle/SKILL.md',
-          },
-        ],
-      },
-      {
-        name: 'skill-kettle-descaling',
-        description: 'The kettle skill descaling reference',
-        files: [
-          {
-            repo: 'zgeoff/skills',
-            source: 'skills/kettle/references/descaling.md',
-            target: '.claude/skills/kettle/references/descaling.md',
-          },
-        ],
-      },
-    ]),
-  });
-
-  const result = await $`bash ${ctx.scriptPath} sync/manifest.json tree`
-    .cwd(ctx.directory)
-    .nothrow()
-    .quiet();
-
-  expect({
-    exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
-  }).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr:
-      "check-sync-manifest: entry 'skill-kettle-descaling' ships skills/kettle/ of zgeoff/skills, but omits skills/kettle/SKILL.md\ncheck-sync-manifest: entry 'skill-kettle' ships skills/kettle/ of zgeoff/skills, but omits skills/kettle/references/descaling.md\n",
-  });
-});
-
-test('it passes when each entry lists every file of its zgeoff/skills folder but the tests', async () => {
-  const ctx = await setupTest();
-
-  await writeTreeFiles(ctx.directory, {
-    'tree/skills/kettle/SKILL.md': '# Kettle\n',
-    'tree/skills/kettle/scripts/boil.sh': 'exit 0\n',
-    'tree/skills/kettle/scripts/boil.test.ts': '',
-    'tree/skills/teapot/SKILL.md': '# Teapot\n',
-    'sync/manifest.json': JSON.stringify([
-      {
-        name: 'skill-kettle',
-        description: 'The kettle skill',
-        files: [
-          {
-            repo: 'zgeoff/skills',
-            source: 'skills/kettle/SKILL.md',
-            target: '.claude/skills/kettle/SKILL.md',
-          },
-          {
-            repo: 'zgeoff/skills',
-            source: 'skills/kettle/scripts/boil.sh',
-            target: '.claude/skills/kettle/scripts/boil.sh',
-          },
-        ],
-      },
-    ]),
-  });
-
-  const result = await $`bash ${ctx.scriptPath} sync/manifest.json tree`
-    .cwd(ctx.directory)
-    .nothrow()
-    .quiet();
-
-  expect({
-    exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
-  }).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
-});
-
-test('it fails when a zgeoff/skills source is missing from the tree', async () => {
-  const ctx = await setupTest();
-
-  await writeTreeFiles(ctx.directory, {
-    'tree/skills/kettle/SKILL.md': '# Kettle\n',
-    'sync/manifest.json': JSON.stringify([
-      {
-        name: 'skill-kettle',
-        description: 'The kettle skill',
-        files: [
-          {
-            repo: 'zgeoff/skills',
-            source: 'skills/kettle/SKILL.md',
-            target: '.claude/skills/kettle/SKILL.md',
-          },
-          {
-            repo: 'zgeoff/skills',
-            source: 'skills/kettle/references/gone.md',
-            target: '.claude/skills/kettle/references/gone.md',
-          },
-        ],
-      },
-    ]),
-  });
-
-  const result = await $`bash ${ctx.scriptPath} sync/manifest.json tree`
-    .cwd(ctx.directory)
-    .nothrow()
-    .quiet();
-
-  expect({
-    exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
-  }).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr:
-      "check-sync-manifest: entry 'skill-kettle' lists source skills/kettle/references/gone.md of zgeoff/skills, which does not exist\n",
-  });
-});
-
-test('it reads zgeoff/skills from the unpacked tree of the pinned commit', async () => {
-  const ctx = await setupTest();
-
-  await writeTreeFiles(ctx.directory, {
-    'sync/skills-pin.json': JSON.stringify({ commit: '0123456789abcdef0123456789abcdef01234567' }),
-    '.zgeoff-skills/0123456789abcdef0123456789abcdef01234567/skills/kettle/SKILL.md': '# Kettle\n',
-    'sync/manifest.json': JSON.stringify([
-      {
-        name: 'skill-kettle',
-        description: 'The kettle skill',
-        files: [
-          {
-            repo: 'zgeoff/skills',
-            source: 'skills/kettle/SKILL.md',
-            target: '.claude/skills/kettle/SKILL.md',
-          },
-        ],
-      },
-    ]),
-  });
-
-  const result = await $`bash ${ctx.scriptPath}`.cwd(ctx.directory).nothrow().quiet();
-
-  expect({
-    exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
-  }).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
-});
-
-test('it fails and names the install command when the pinned tree is missing', async () => {
-  const ctx = await setupTest();
-
-  await writeTreeFiles(ctx.directory, {
-    'sync/skills-pin.json': JSON.stringify({ commit: '0123456789abcdef0123456789abcdef01234567' }),
     'sync/manifest.json': JSON.stringify([
       {
         name: 'skill-kettle',
@@ -245,7 +45,7 @@ test('it fails and names the install command when the pinned tree is missing', a
     exitCode: 1,
     stdout: '',
     stderr:
-      "check-sync-manifest: an entry reads zgeoff/skills, but its tree '.zgeoff-skills/0123456789abcdef0123456789abcdef01234567' is missing; run bun run skills:install\n",
+      'check-sync-manifest: entry \'skill-kettle\' gives skills/kettle/SKILL.md the repo "zgeoff/skills", but repo-sync copies only from zgeoff/tools\n',
   });
 });
 
@@ -273,7 +73,7 @@ test('it fails when a file names a repo the sync does not check out', async () =
     exitCode: 1,
     stdout: '',
     stderr:
-      'check-sync-manifest: entry \'editorconfig\' gives sync/editorconfig the repo "acme/kettle", which is neither zgeoff/tools nor zgeoff/skills\n' +
+      'check-sync-manifest: entry \'editorconfig\' gives sync/editorconfig the repo "acme/kettle", but repo-sync copies only from zgeoff/tools\n' +
       'check-sync-manifest: the repo-sync scripts cannot parse sync/manifest.json, so the sync would refuse it\n',
   });
 });
@@ -849,50 +649,6 @@ test('it passes when the scripts field declares each script the build writes, wi
   });
 });
 
-test('it fails when a zgeoff/skills Markdown file links an excepted file outside a block', async () => {
-  const ctx = await setupTest();
-
-  await writeTreeFiles(ctx.directory, {
-    'tree/skills/kettle/SKILL.md': '# Kettle\n\nFor Go, read [Go](./references/go.md).\n',
-    'tree/skills/kettle/references/go.md': '# Go\n',
-    'sync/manifest.json': JSON.stringify([
-      {
-        name: 'skill-kettle',
-        description: 'The kettle skill',
-        files: [
-          {
-            repo: 'zgeoff/skills',
-            source: 'skills/kettle/SKILL.md',
-            target: '.claude/skills/kettle/SKILL.md',
-          },
-          {
-            repo: 'zgeoff/skills',
-            source: 'skills/kettle/references/go.md',
-            target: '.claude/skills/kettle/references/go.md',
-            except: ['acme/ledger'],
-          },
-        ],
-      },
-    ]),
-  });
-
-  const result = await $`bash ${ctx.scriptPath} sync/manifest.json tree`
-    .cwd(ctx.directory)
-    .nothrow()
-    .quiet();
-
-  expect({
-    exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
-  }).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr:
-      "check-sync-manifest: entry 'skill-kettle' links ./references/go.md from skills/kettle/SKILL.md outside a 'repo-sync needs ./references/go.md' block, so acme/ledger gets a dead link\n",
-  });
-});
-
 test.each([
   { line: "import { pourTea } from '@acme/teapot';" },
   { line: "import type { Teapot } from '@acme/teapot/types';" },
@@ -1453,18 +1209,14 @@ test('it fails when a skill that every repo takes links an opt-in skill it does 
   const ctx = await setupTest();
 
   await writeTreeFiles(ctx.directory, {
-    'tree/skills/kettle/SKILL.md': 'Descale it as [descaling](../descaling/SKILL.md) says.\n',
-    'tree/skills/descaling/SKILL.md': '# Descaling\n',
+    'sync/skills/kettle/SKILL.md': 'Descale it as [descaling](../descaling/SKILL.md) says.\n',
+    'sync/skills/descaling/SKILL.md': '# Descaling\n',
     'sync/manifest.json': JSON.stringify([
       {
         name: 'skill-kettle',
         description: 'The kettle skill',
         files: [
-          {
-            repo: 'zgeoff/skills',
-            source: 'skills/kettle/SKILL.md',
-            target: '.claude/skills/kettle/SKILL.md',
-          },
+          { source: 'sync/skills/kettle/SKILL.md', target: '.claude/skills/kettle/SKILL.md' },
         ],
       },
       {
@@ -1473,8 +1225,7 @@ test('it fails when a skill that every repo takes links an opt-in skill it does 
         optIn: true,
         files: [
           {
-            repo: 'zgeoff/skills',
-            source: 'skills/descaling/SKILL.md',
+            source: 'sync/skills/descaling/SKILL.md',
             target: '.claude/skills/descaling/SKILL.md',
           },
         ],
@@ -1482,10 +1233,7 @@ test('it fails when a skill that every repo takes links an opt-in skill it does 
     ]),
   });
 
-  const result = await $`bash ${ctx.scriptPath} sync/manifest.json tree`
-    .cwd(ctx.directory)
-    .nothrow()
-    .quiet();
+  const result = await $`bash ${ctx.scriptPath}`.cwd(ctx.directory).nothrow().quiet();
 
   expect({
     exitCode: result.exitCode,
@@ -1495,7 +1243,7 @@ test('it fails when a skill that every repo takes links an opt-in skill it does 
     exitCode: 1,
     stdout: '',
     stderr:
-      "check-sync-manifest: entry 'skill-kettle' links ../descaling/SKILL.md from skills/kettle/SKILL.md, which skill-descaling delivers; add it to the entry's needs\n",
+      "check-sync-manifest: entry 'skill-kettle' links ../descaling/SKILL.md from sync/skills/kettle/SKILL.md, which skill-descaling delivers; add it to the entry's needs\n",
   });
 });
 
@@ -1503,20 +1251,16 @@ test('it passes a link to an opt-in skill that the linking entry needs, and a co
   const ctx = await setupTest();
 
   await writeTreeFiles(ctx.directory, {
-    'tree/skills/kettle/SKILL.md':
+    'sync/skills/kettle/SKILL.md':
       'Descale it as [descaling](../descaling/SKILL.md) says.\n\n```markdown\n[Spout](../spout/SKILL.md)\n```\n',
-    'tree/skills/descaling/SKILL.md': '# Descaling\n',
+    'sync/skills/descaling/SKILL.md': '# Descaling\n',
     'sync/manifest.json': JSON.stringify([
       {
         name: 'skill-kettle',
         description: 'The kettle skill',
         needs: ['skill-descaling'],
         files: [
-          {
-            repo: 'zgeoff/skills',
-            source: 'skills/kettle/SKILL.md',
-            target: '.claude/skills/kettle/SKILL.md',
-          },
+          { source: 'sync/skills/kettle/SKILL.md', target: '.claude/skills/kettle/SKILL.md' },
         ],
       },
       {
@@ -1525,8 +1269,7 @@ test('it passes a link to an opt-in skill that the linking entry needs, and a co
         optIn: true,
         files: [
           {
-            repo: 'zgeoff/skills',
-            source: 'skills/descaling/SKILL.md',
+            source: 'sync/skills/descaling/SKILL.md',
             target: '.claude/skills/descaling/SKILL.md',
           },
         ],
@@ -1534,10 +1277,7 @@ test('it passes a link to an opt-in skill that the linking entry needs, and a co
     ]),
   });
 
-  const result = await $`bash ${ctx.scriptPath} sync/manifest.json tree`
-    .cwd(ctx.directory)
-    .nothrow()
-    .quiet();
+  const result = await $`bash ${ctx.scriptPath}`.cwd(ctx.directory).nothrow().quiet();
 
   expect({
     exitCode: result.exitCode,
@@ -1600,7 +1340,7 @@ test('it fails with the read error when a Markdown source cannot be read', async
     exitCode: 1,
     stdout: '',
     stderr:
-      "check-sync-manifest: entry 'doc-kettle' lists source sync/kettle.md of zgeoff/tools, which does not exist\n" +
+      "check-sync-manifest: entry 'doc-kettle' lists source sync/kettle.md, which does not exist\n" +
       'check-sync-manifest: the Markdown sources cannot be read for the link rule: EISDIR: illegal operation on a directory, read\n',
   });
 });

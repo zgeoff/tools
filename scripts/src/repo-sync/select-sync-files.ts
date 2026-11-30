@@ -16,14 +16,14 @@ export interface SyncFile {
 }
 
 // Gives each file's row for the repo: a file whose except list names the repo is skipped, and the
-// rest are copied. A row's source is its path in the caller's checkout, under the checkout of the
-// file's repo. GitHub repo names ignore case, so the match does too.
+// rest are copied. A row's source is its path in the caller's checkout, under the zgeoff/tools
+// checkout, the only repo the sync copies from. GitHub repo names ignore case, so the match does too.
 export function selectSyncFiles(files: readonly SyncFile[], repo: string): SyncFileRow[] {
   const name = repo.toLowerCase();
 
   return files.map((file) => ({
     action: (file.except ?? []).some((except) => except.toLowerCase() === name) ? 'skip' : 'copy',
-    source: `${syncSourceCheckouts[file.repo]}/${file.source}`,
+    source: `${syncSourceCheckouts['zgeoff/tools']}/${file.source}`,
     target: file.target,
     mode: file.mode ?? '0644',
   }));

@@ -4,17 +4,15 @@ import { isRecord } from '../../../packages/std/src/guards/is-record.ts';
 import type { FileSystem } from '../ci/file-system.ts';
 import { nodeFileSystem } from '../ci/node-file-system.ts';
 import { collectUnreadManifestKeys } from './collect-unread-manifest-keys.ts';
-import { parseSkillsPin } from './parse-skills-pin.ts';
 import { parseSyncEntries } from './parse-sync-entries.ts';
 import { pickSyncEntries } from './pick-sync-entries.ts';
-import { skillsPinPath } from './skills-pin-path.ts';
 
 export interface WriteSyncEntriesOptions {
   readonly cwd: string;
   readonly skip: string;
   readonly include: string;
   readonly outputPath: string;
-  readonly fileSystem: Pick<FileSystem, 'appendText' | 'probePath' | 'readText'>;
+  readonly fileSystem: Pick<FileSystem, 'appendText' | 'readText'>;
 
   // Receives the step's error lines.
   readonly writeOutput: (text: string) => void;
@@ -58,21 +56,15 @@ export async function writeSyncEntries(
   const unreadNames = unread.map((found) => found.name);
   const entries = picked.entries.filter((entry) => !unreadNames.includes(entry.name));
 
-  const skillsPin = await readSkillsPin(options);
-
-  if (skillsPin.kind === 'refused') {
-    options.writeOutput(`::error::${skillsPin.message}\n`);
-
-    return 1;
-  }
-
-  const needsSkills = entries.some((entry) =>
+  // repo-sync copies no file from zgeoff/skills, and checks that repo out only for the retired-file
+  // cleanup, so an older tools ref whose entries read it fails here.
+  const skillsEntries = entries.filter((entry) =>
     entry.files.some((file) => file.repo === 'zgeoff/skills'),
   );
 
-  if (needsSkills && skillsPin.commit === '') {
+  if (skillsEntries.length > 0) {
     options.writeOutput(
-      `::error::An entry takes its sources from zgeoff/skills, but the tools ref has no ${skillsPinPath}\n`,
+      `::error::${skillsEntries.map((entry) => entry.name).join(', ')} takes its sources from zgeoff/skills, which repo-sync no longer copies from\n`,
     );
 
     return 1;
@@ -80,7 +72,6 @@ export async function writeSyncEntries(
 
   await writeStepOutputs(options.fileSystem, options.outputPath, {
     entries: JSON.stringify(entries),
-    'skills-ref': skillsPin.commit,
     unread: unreadNames.join(','),
   });
 
@@ -91,31 +82,6 @@ function findManifestEntry(manifest: unknown, name: string): unknown {
   return Array.isArray(manifest)
     ? manifest.find((entry: unknown) => isRecord(entry) && entry['name'] === name)
     : undefined;
-}
-
-type SkillsPin =
-  | { readonly kind: 'read'; readonly commit: string }
-  | { readonly kind: 'refused'; readonly message: string };
-
-// A tools ref from before the skill text moved to zgeoff/skills holds no pin, and the sync job then
-// checks out no zgeoff/skills.
-async function readSkillsPin(options: Readonly<WriteSyncEntriesOptions>): Promise<SkillsPin> {
-  const path = join(options.cwd, skillsPinPath);
-
-  const exists = await options.fileSystem.probePath(path);
-
-  if (!exists) {
-    return { kind: 'read', commit: '' };
-  }
-
-  const pinText = await options.fileSystem.readText(path);
-
-  const pinValue: unknown = JSON.parse(pinText);
-  const commit = parseSkillsPin(pinValue);
-
-  return commit === null
-    ? { kind: 'refused', message: `${skillsPinPath} holds no full commit ID of zgeoff/skills` }
-    : { kind: 'read', commit };
 }
 
 if (import.meta.main) {

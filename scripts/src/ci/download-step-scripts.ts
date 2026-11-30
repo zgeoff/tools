@@ -9,7 +9,6 @@ import { parseArgs } from 'node:util';
 export const stepScriptSets = {
   'bun-checks': [
     'scripts/src/bun-checks/run-shell-check.ts',
-    'scripts/src/bun-checks/run-docs-check.ts',
     'scripts/src/bun-checks/run-actionlint-check.ts',
     'scripts/src/ci/run-pinned-tool-step.ts',
     'scripts/src/ci/run-package-scripts.ts',

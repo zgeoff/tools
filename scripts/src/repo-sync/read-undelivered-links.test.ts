@@ -18,18 +18,16 @@ async function setupTest() {
       readUndeliveredLinks(nodeFileSystem, {
         manifest: join(directory, 'tools/sync/manifest.json'),
         toolsRoot: join(directory, 'tools'),
-        skillsTree: join(directory, 'skills'),
       }),
   };
 }
 
-test('it reads the Markdown sources of both repos and returns their undelivered links', async () => {
+test('it reads the Markdown sources of zgeoff/tools and returns their undelivered links', async () => {
   const ctx = await setupTest();
 
   await writeTreeFiles(ctx.directory, {
-    'tools/docs/kettle.md': 'Descale as [descaling](./skills/descaling/SKILL.md) says.\n',
-    'skills/skills/teapot/SKILL.md': 'Descale as [descaling](../descaling/SKILL.md) says.\n',
-    'skills/skills/descaling/SKILL.md': '# Descaling\n',
+    'tools/docs/kettle.md': 'Descale as [descaling](./guides/descaling.md) says.\n',
+    'tools/docs/descaling.md': '# Descaling\n',
     'tools/sync/manifest.json': JSON.stringify([
       {
         name: 'doc-kettle',
@@ -37,28 +35,10 @@ test('it reads the Markdown sources of both repos and returns their undelivered 
         files: [{ source: 'docs/kettle.md', target: '.claude/kettle.md' }],
       },
       {
-        name: 'skill-teapot',
-        description: 'The teapot skill',
+        name: 'doc-descaling',
+        description: 'The descaling doc',
         optIn: true,
-        files: [
-          {
-            repo: 'zgeoff/skills',
-            source: 'skills/teapot/SKILL.md',
-            target: '.claude/skills/teapot/SKILL.md',
-          },
-        ],
-      },
-      {
-        name: 'skill-descaling',
-        description: 'The descaling skill',
-        optIn: true,
-        files: [
-          {
-            repo: 'zgeoff/skills',
-            source: 'skills/descaling/SKILL.md',
-            target: '.claude/skills/descaling/SKILL.md',
-          },
-        ],
+        files: [{ source: 'docs/descaling.md', target: '.claude/guides/descaling.md' }],
       },
     ]),
   });
@@ -71,17 +51,43 @@ test('it reads the Markdown sources of both repos and returns their undelivered 
       {
         entry: 'doc-kettle',
         source: 'docs/kettle.md',
-        link: './skills/descaling/SKILL.md',
-        owners: ['skill-descaling'],
-      },
-      {
-        entry: 'skill-teapot',
-        source: 'skills/teapot/SKILL.md',
-        link: '../descaling/SKILL.md',
-        owners: ['skill-descaling'],
+        link: './guides/descaling.md',
+        owners: ['doc-descaling'],
       },
     ],
   });
+});
+
+test('it skips a Markdown source of zgeoff/skills when this checkout holds a file at its path', async () => {
+  const ctx = await setupTest();
+
+  await writeTreeFiles(ctx.directory, {
+    'tools/skills/teapot/SKILL.md': 'Descale as [descaling](../../guides/descaling.md) says.\n',
+    'tools/docs/descaling.md': '# Descaling\n',
+    'tools/sync/manifest.json': JSON.stringify([
+      {
+        name: 'doc-descaling',
+        description: 'The descaling doc',
+        optIn: true,
+        files: [{ source: 'docs/descaling.md', target: '.claude/guides/descaling.md' }],
+      },
+      {
+        name: 'skill-teapot',
+        description: 'The teapot skill',
+        files: [
+          {
+            repo: 'zgeoff/skills',
+            source: 'skills/teapot/SKILL.md',
+            target: '.claude/skills/teapot/SKILL.md',
+          },
+        ],
+      },
+    ]),
+  });
+
+  const read = await ctx.readLinks();
+
+  expect(read).toStrictEqual({ kind: 'read', links: [] });
 });
 
 test('it returns unparsed for a manifest whose entry has no description', async () => {

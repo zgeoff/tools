@@ -1,10 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
-import { nodeFileSystem } from '../../scripts/src/ci/node-file-system.ts';
-import { readPinnedSkillText } from './src/test-utils/read-pinned-skill-text.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
 
 async function setupTest() {
@@ -840,53 +838,6 @@ export const getName = (entry: { name: string }): string => entry.name;
 
   expect(result.stdout).not.toInclude('zgeoff(verb-contract)');
   expect(result.exitCode).toBe(0);
-});
-
-test('it holds the same no-I/O verbs as the role table in the shared skill', async () => {
-  const ctx = await setupTest();
-
-  const markdown = await readPinnedSkillText(
-    nodeFileSystem,
-    join(import.meta.dir, '..', '..'),
-    'skills/code-style/SKILL.md',
-  );
-
-  const ruleSource = await readFile(join(import.meta.dir, 'verb-contract.js'), 'utf8');
-
-  const rows = [...markdown.matchAll(/^\| [^|]+ \| (?<verbs>[^|]+) \| (?<promise>[^|]+) \|$/gmu)];
-
-  const tableVerbs = rows.flatMap((row) =>
-    [...(row.groups?.['verbs'] ?? '').matchAll(/`(?<verb>[a-z]+)`/gu)].map((match) => ({
-      verb: match.groups?.['verb'] ?? '',
-      promisesNoIO: row.groups?.['promise']?.includes('no I/O') ?? false,
-    })),
-  );
-
-  const ruleList =
-    /const pureVerbs = \[(?<list>[^\]]+)\]/u.exec(ruleSource)?.groups?.['list'] ?? '';
-
-  const ruleVerbs = [...ruleList.matchAll(/'(?<verb>[a-z]+)'/gu)].map(
-    (match) => match.groups?.['verb'] ?? '',
-  );
-
-  const candidates = new Set([...tableVerbs.map((entry) => entry.verb), ...ruleVerbs]);
-
-  const source = [...candidates]
-    .map((verb) => `export async function ${verb}Thing() {}\n`)
-    .join('\n');
-
-  const result = await ctx.lint(source);
-
-  const reported = [...result.stdout.matchAll(/'(?<name>[a-z]+Thing)' starts with/gu)].map(
-    (match) => match.groups?.['name'],
-  );
-
-  expect(tableVerbs.length).toBeGreaterThan(15);
-  expect(ruleVerbs.length).toBeGreaterThan(10);
-
-  expect(reported).toIncludeSameMembers(
-    tableVerbs.filter((entry) => entry.promisesNoIO).map((entry) => `${entry.verb}Thing`),
-  );
 });
 
 test('it names the exemptNames option in a report', async () => {

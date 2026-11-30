@@ -28,11 +28,9 @@ under the skill's `references/`, until the session loads `skill-writing`, `docs-
 `deslop`. They match a skill in any `skills/` folder, such as `.claude/skills/`, `.agents/skills/`
 or `sync/skills/`.
 
-Every repo takes `deslop`, and with it the `skill-writing` and `docs-writing` skills that it links,
-because a repo takes each entry that an entry it takes needs, as
-[Skills](../architecture/repo-sync.md#skills) describes. A repo that skips one of them lacks that
-skill, and the gate skips it, as [Mistakes the gate tolerates](#mistakes-the-gate-tolerates)
-describes.
+The gate finds these three skills in the user's own install, as
+[Where the hook finds skills](#where-the-hook-finds-skills) describes. When one is missing there,
+the gate skips it, as [Mistakes the gate tolerates](#mistakes-the-gate-tolerates) describes.
 
 To give a repo gates of its own:
 
