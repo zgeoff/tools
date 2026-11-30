@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.2](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.15.1...@zgeoff/oxlint-config@0.15.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* **oxlint-config:** pass named scenario delays in e2e tests ([#815](https://github.com/zgeoff/tools/issues/815)) ([7ed8dc6](https://github.com/zgeoff/tools/commit/7ed8dc61bc5aea3aa74f4d4087bf54fc34ab4471))
+
 ## [0.15.1](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.15.0...@zgeoff/oxlint-config@0.15.1) (2026-11-30)
 
 
