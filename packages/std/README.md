@@ -89,9 +89,8 @@ covers the rest.
 
 ## Typed helpers
 
-Each typed helper holds the one type assertion that its job needs, because TypeScript cannot prove
-the type it returns. `toExactOptional` holds one for the same reason. The assertion carries an
-approved disable comment, so code that calls the helper needs no assertion of its own.
+Each typed helper states, in an overload, a type that TypeScript cannot prove inside the generic, so
+code that calls the helper needs no type assertion of its own. `toExactOptional` does the same.
 
 The typed helpers are `machineTypes`, `pick`, `mergeDeep`, `toTagged` and `toReadonlyDeep`.
 [The std typed helpers doc](../../docs/architecture/std-typed-helpers.md) describes each one, with
