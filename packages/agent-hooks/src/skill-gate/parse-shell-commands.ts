@@ -206,7 +206,8 @@ function parseShellWord(
 
   const tilde = text.charAt(start) === '~';
 
-  if (tilde && literal && value.startsWith('~/')) {
+  // The shell expands `~` only when an unquoted `/` follows it, so `~"/a"` stays as written.
+  if (tilde && literal && text.charAt(start + 1) === '/') {
     return { word: { text: value, literal: false, homeRelative: true }, end: index };
   }
 

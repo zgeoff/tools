@@ -1,8 +1,19 @@
-import { stat } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { access, stat } from 'node:fs/promises';
 
-// stat follows a symlink, so a dangling link counts as no file.
+// stat follows a symlink, so a dangling link counts as no file, and so does a file the session
+// cannot read.
 export async function probeFile(filePath: string): Promise<boolean> {
   const stats = await stat(filePath).catch(() => null);
 
-  return stats?.isFile() === true;
+  if (stats?.isFile() !== true) {
+    return false;
+  }
+
+  const readable = await access(filePath, constants.R_OK).then(
+    () => true,
+    () => false,
+  );
+
+  return readable;
 }

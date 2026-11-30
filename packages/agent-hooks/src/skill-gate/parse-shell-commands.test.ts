@@ -67,12 +67,13 @@ test('it marks a word with a parameter, a substitution or a glob as not literal'
 });
 
 test('it marks a word that starts with an unquoted ~/ as home-relative', () => {
-  expect(parseShellCommands("cat ~/a.md '~/b.md'")).toStrictEqual([
+  expect(parseShellCommands(`cat ~/a.md '~/b.md' ~"/c.md"`)).toStrictEqual([
     {
       words: [
         { text: 'cat', literal: true },
         { text: '~/a.md', literal: false, homeRelative: true },
         { text: '~/b.md', literal: true },
+        { text: '~/c.md', literal: false },
       ],
       redirects: [],
       stdin: null,

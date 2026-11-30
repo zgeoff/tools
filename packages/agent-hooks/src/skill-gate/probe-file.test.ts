@@ -33,6 +33,16 @@ test('it finds no file behind a dangling symlink', async () => {
   expect(exists).toBeFalse();
 });
 
+test('it finds no file the session cannot read', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.directory, 'locked.md'), '# Locked\n', { mode: 0o000 });
+
+  const exists = await probeFile(join(ctx.directory, 'locked.md'));
+
+  expect(exists).toBeFalse();
+});
+
 test('it finds no file at a folder', async () => {
   const ctx = await setupTest();
   const exists = await probeFile(ctx.directory);
