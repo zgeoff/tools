@@ -30,7 +30,7 @@
     },
     "packages/agent-hooks": {
       "name": "@zgeoff/agent-hooks",
-      "version": "0.3.3",
+      "version": "0.3.4",
       "bin": {
         "agent-hooks": "./dist/cli.js",
       },
@@ -269,7 +269,7 @@
     },
     "packages/skill-gate": {
       "name": "@zgeoff/skill-gate",
-      "version": "0.2.37",
+      "version": "0.2.38",
       "dependencies": {
         "@zgeoff/agent-hooks": "workspace:*",
       },
