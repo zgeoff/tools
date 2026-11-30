@@ -253,15 +253,7 @@ jobs:
         run: bun "$RUNNER_TEMP/tools/scripts/src/bun-checks/run-shell-check.ts"
 
       # A repo whose check:docs script names its docs checks runs each one as
-      # its own step. A repo with no check:docs script runs this step, which
-      # reads the docs scripts that repo-sync delivers.
-      - &check-docs
-        name: Check docs
-        if:
-          ${{ !cancelled() && steps.setup-actionlint.outcome == 'success' && steps.plan.outputs.docs
-          == '' }}
-        run: bun "$RUNNER_TEMP/tools/scripts/src/bun-checks/run-docs-check.ts"
-
+      # its own step.
       - &check-prose
         name: Check prose
         if:
@@ -505,7 +497,6 @@ jobs:
         run: *actionlint-body
 
       - *check-shell
-      - *check-docs
       - *check-prose
       - *check-length
       - *check-links

@@ -5,10 +5,12 @@
 
 ## Decision
 
-No zgeoff repo keeps a copy of a shared skill from zgeoff/skills, and tools pins no commit of it.
-The owner installs the shared skills on each machine, and boxxy installs the skills each job needs,
-at the commit that its rules pin. A repo keeps only its own `project-<name>` skills, in
-`.agents/skills/`, as [0006](./0006-skills-live-in-agents-skills.md) describes.
+No zgeoff repo keeps a copy of a shared skill from
+[zgeoff/skills](https://github.com/zgeoff/skills), and tools pins no commit of it. The owner
+installs the shared skills on each machine, and [boxxy](https://github.com/zgeoff/boxxy) installs
+the skills each job needs, at the commit that its rules pin. A repo keeps only its own
+`project-<name>` skills, in `.agents/skills/`, as [0006](./0006-skills-live-in-agents-skills.md)
+describes.
 
 ## Why
 
@@ -27,4 +29,5 @@ at the commit that its rules pin. A repo keeps only its own `project-<name>` ski
 
 - The skill gate reads the user's skills folder for the harness, `~/.claude/skills` under Claude
   Code and `~/.agents/skills` under Codex, beside the repo's own `.claude/skills`.
-- A repo's checks never run a script from a shared skill. They run the same check through `chex`.
+- A repo's checks never run a script from a shared skill. They run the same check through
+  [`chex`](../../packages/chex/README.md).

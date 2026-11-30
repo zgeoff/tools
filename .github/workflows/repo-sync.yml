@@ -187,11 +187,13 @@ jobs:
 
       # The retired-file cleanup matches each copy of a skill file that an
       # earlier manifest delivered against every past version of its source in
-      # zgeoff/skills. No entry copies from this checkout.
+      # zgeoff/skills, up to the last commit that tools pinned, so a copy of
+      # text tools never delivered stays. No entry copies from this checkout.
       - name: Check out zgeoff/skills
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: zgeoff/skills
+          ref: 227d5d1a073fafbaa4409e1f73b7756099b2354a
           path: .repo-sync-skills
           persist-credentials: false
           fetch-depth: 0

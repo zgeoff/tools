@@ -41,11 +41,11 @@ flowchart LR
 A green `main` is the release gate. When a `Main` push run on `main` passes, the
 [sync-dispatch workflow](../../.github/workflows/sync-dispatch.yml) diffs `main` from the green
 commit before that run's commit up to the newest green commit. When the diff touches the manifest, a
-source that either manifest lists, or a file whose content a repo's pin decides, the workflow sends
-a `repository_dispatch` event, `zgeoff-tools-sync`, to every repo that the sync App can reach, with
-the newest green commit in `client_payload.sha`. Two green runs that finish in either order cover
-every commit between them, because each run checks from the commit before its own. The dispatch
-needs only the App's contents write.
+source that the manifest at either commit lists, or a file whose content a repo's pin decides, the
+workflow sends a `repository_dispatch` event, `zgeoff-tools-sync`, to every repo that the sync App
+can reach, with the newest green commit in `client_payload.sha`. Two green runs that finish in
+either order cover every commit between them, because each run checks from the commit before its
+own. The dispatch needs only the App's contents write.
 
 Each repo pins every call to a tools workflow to one commit on `main`, with a `# main` comment, and
 never at `main` itself, so a run of a test or doc audit never sees the shared files change under it.
@@ -159,9 +159,9 @@ installs them on each machine, and boxxy installs the skills each job needs. A r
 rules in a `project-<name>` skill in `.agents/skills/`.
 
 Earlier manifests delivered skills from zgeoff/skills, and each of those files names
-`repo: zgeoff/skills`. The run still checks out zgeoff/skills with its full history, because the
-retired-file step compares each old skill copy with that history, as [Retired files](#retired-files)
-describes.
+`repo: zgeoff/skills`. The run still checks out the history of zgeoff/skills up to the last commit
+that tools pinned, because the retired-file step compares each old skill copy with that history, as
+[Retired files](#retired-files) describes.
 
 ## Hooks
 

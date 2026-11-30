@@ -17,7 +17,8 @@ The rules a task needs are not repeated here. Load the skill for the work before
 | `cold-read`     | [`cold-read`](https://github.com/zgeoff/skills/tree/main/skills/cold-read)         | checking a skill you wrote or changed, before its PR                                        |
 | `deslop`        | [`deslop`](https://github.com/zgeoff/skills/tree/main/skills/deslop)               | editing the prose of a skill you wrote or changed, before its PR                            |
 
-Load each skill from your agent's own install. This repo keeps no copy of them.
+Load each skill from your agent's own install, since this repo keeps no copy of them. To change a
+skill, load it from a zgeoff/skills checkout, as [Skill changes](#skill-changes) says.
 
 ## Skill changes
 
