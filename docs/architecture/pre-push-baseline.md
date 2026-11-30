@@ -36,6 +36,7 @@ when the branch changes a file that matches their glob, and the other jobs run o
 | chex-commits          | `chex commits --pushed-refs`             | the pushed commits           |
 | chex-local-paths      | `chex local-paths --pushed-refs`         | the pushed commits           |
 | chex-test-timeouts    | `chex test-timeouts`                     | the files `HEAD` holds       |
+| chex-lint-overrides   | `chex lint-overrides`                    | the files `HEAD` holds       |
 | chex-dependency-gates | `chex dependency-gates`                  | the working tree             |
 | chex-typecheck        | the repo's `typecheck` script            | the whole tree               |
 | chex-test             | `rig related`                            | the changed code files       |

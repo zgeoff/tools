@@ -1,11 +1,9 @@
-import lockedRules from './locked-rules.js';
-
 const noRuleDisable = {
   meta: {
     type: 'problem',
     messages: {
       named: 'Line {{line}} disables {{rule}} inline, which this config refuses. {{fix}}',
-      bare: 'Line {{line}} holds a disable comment that names no rule, which turns every rule off, the house rules too. Remove it and fix the code. To exempt a case of one rule, use the config option of that rule, or an override in the repo `.oxlintrc.json` with a comment that gives the reason.',
+      bare: 'Line {{line}} holds a disable comment that names no rule, which turns every rule off, the house rules too. Remove it and fix the code. To exempt a case of one rule, use the config option of that rule.',
     },
     schema: [],
   },
@@ -72,9 +70,6 @@ function isRefused(name) {
   return lockedPattern.test(name);
 }
 
-// the house rules that no-comment-rule-override stops a repo config from changing
-const lockedHouseRules = new Set(lockedRules.map((rule) => `zgeoff/${rule}`));
-
 const optionFixes = new Map([
   [
     'zgeoff/no-abbreviated-names',
@@ -94,16 +89,13 @@ const optionFixes = new Map([
   ],
 ]);
 
-const lockedRuleFix = 'Fix the code: no option or override exempts this rule.';
-
 const timeoutFix =
-  'Fix the slow test. Where the measured floor of a test exceeds the limit, add an override of the rule for the file in the repo `.oxlintrc.json`, with a comment that gives `floor:` and the evidence.';
+  'Fix the slow test: find its cause in the "Slow tests" section of the testing skill, or move the test to a slower lane in `rig.config.ts`.';
 
 const typeFix =
-  'Fix the types with a type guard, an annotation, `satisfies`, a schema parse or an overload. In a type test, use `expectTypeOf`.';
+  'Fix the types with a type guard, an annotation, `satisfies`, a schema parse or a `@zgeoff/std` helper. In a type test, use `expectTypeOf`.';
 
-const overrideFix =
-  'Fix the code. When the case is fixed from outside, add an override of the rule for the file in the repo `.oxlintrc.json`, with a comment that gives the reason.';
+const codeFix = 'Fix the code: no override or option exempts this rule.';
 
 function pickFix(name) {
   if (lockedPattern.test(name)) {
@@ -114,9 +106,5 @@ function pickFix(name) {
     return timeoutFix;
   }
 
-  if (lockedHouseRules.has(name)) {
-    return lockedRuleFix;
-  }
-
-  return optionFixes.get(name) ?? overrideFix;
+  return optionFixes.get(name) ?? codeFix;
 }

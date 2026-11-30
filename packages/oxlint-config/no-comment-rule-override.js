@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import lockedRules from './locked-rules.js';
 import resolveRepoRoot from './resolve-repo-root.js';
+import stdHelperPaths from './std-helper-paths.js';
 
 // a report on one file per repo shows once per run, and an editor's
 // language server keeps it on that file across edits
@@ -63,26 +64,46 @@ function loadOverrides(root, folder = root) {
 
     const path = join(folder, entry.name);
     const keys = new Set(
-      collectRuleKeys(readConfig(path)).filter((key) => lockedKeyPattern.test(key)),
+      collectRuleKeys(readConfig(path), probeToolsRepo(root)).filter((key) =>
+        lockedKeyPattern.test(key),
+      ),
     );
 
     return [...keys].map((rule) => ({ config: relative(root, path), rule }));
   });
 }
 
-function collectRuleKeys(value) {
+// the one switch-off a repo may keep: the tools repo turns the assertion rule off for the files of
+// @zgeoff/std that hold the typed helpers
+const helperRule = 'typescript/consistent-type-assertions';
+
+function collectRuleKeys(value, isHelperRepo) {
   if (Array.isArray(value)) {
-    return value.flatMap((item) => collectRuleKeys(item));
+    return value.flatMap((item) => collectRuleKeys(item, isHelperRepo));
   }
 
   if (typeof value !== 'object' || value === null) {
     return [];
   }
 
+  const isHelperOverride = isHelperRepo && isStdHelperFiles(value.files);
+
   return Object.entries(value).flatMap(([key, item]) =>
     key === 'rules' && typeof item === 'object' && item !== null && !Array.isArray(item)
-      ? Object.keys(item)
-      : collectRuleKeys(item),
+      ? Object.entries(item)
+          .filter(
+            ([rule, setting]) => !(isHelperOverride && rule === helperRule && setting === 'off'),
+          )
+          .map(([rule]) => rule)
+      : collectRuleKeys(item, isHelperRepo),
+  );
+}
+
+function isStdHelperFiles(files) {
+  return (
+    Array.isArray(files) &&
+    files.length > 0 &&
+    files.every((file) => typeof file === 'string' && stdHelperPaths.includes(file))
   );
 }
 
@@ -108,4 +129,19 @@ function stripOutsideStrings(text, pattern) {
     new RegExp(String.raw`(?<string>"(?:\\.|[^"\\])*")|${pattern.source}`, 'gu'),
     (...match) => match.at(-1).string ?? '',
   );
+}
+
+function probeToolsRepo(root) {
+  return (
+    readManifestName(join(root, 'package.json')) === 'tools' &&
+    readManifestName(join(root, 'packages', 'std', 'package.json')) === '@zgeoff/std'
+  );
+}
+
+function readManifestName(path) {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')).name;
+  } catch {
+    return null;
+  }
 }

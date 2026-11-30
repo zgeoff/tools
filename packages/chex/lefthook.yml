@@ -139,6 +139,8 @@ pre-push:
         --pushed-refs # {files}'
     - name: chex-test-timeouts
       run: '{clear-git-env} bun x --no-install diet -- bun x --no-install chex test-timeouts'
+    - name: chex-lint-overrides
+      run: '{clear-git-env} bun x --no-install diet -- bun x --no-install chex lint-overrides'
     - name: chex-dependency-gates
       run: '{clear-git-env} bun x --no-install diet -- bun x --no-install chex dependency-gates'
     - name: chex-typecheck

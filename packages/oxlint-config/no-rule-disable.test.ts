@@ -130,6 +130,7 @@ test.each([
 
   expect(result.exitCode).toBe(1);
   expect(result.stdout).toInclude('disable comment that names no rule');
+  expect(result.stdout).not.toInclude('.oxlintrc.json');
 });
 
 test.each([
@@ -180,16 +181,15 @@ test.each([
   expect(result.stdout).toInclude(`\`${option}\` option of ${rule}`);
 });
 
-test('it points a disable of a rule with no option at an override of the repo config', async () => {
+test('it tells the agent to fix the code when a disabled rule has no option', async () => {
   const result = await runLintTree(
     { 'sample.ts': '// oxlint-disable zgeoff/no-class\nexport const value = 1;\n' },
     'sample.ts',
     { 'zgeoff/no-rule-disable': 'error' },
   );
 
-  expect(result.stdout).toInclude(
-    'add an override of the rule for the file in the repo `.oxlintrc.json`',
-  );
+  expect(result.stdout).toInclude('Fix the code: no override or option exempts this rule.');
+  expect(result.stdout).not.toInclude('.oxlintrc.json');
 });
 
 test('it still reports a disable that sits under a file-level disable of the rule itself', async () => {
@@ -206,10 +206,10 @@ test('it still reports a disable that sits under a file-level disable of the rul
 });
 
 test.each([
-  ['zgeoff/no-jsdoc', 'Fix the code: no option or override exempts this rule.'],
-  ['zgeoff/no-hidden-cast', 'Fix the code: no option or override exempts this rule.'],
-  ['zgeoff/max-test-timeout', 'a comment that gives `floor:` and the evidence'],
-])('it points a disable of %s at a fix the config accepts', async (rule, fix) => {
+  ['zgeoff/no-jsdoc', 'Fix the code: no override or option exempts this rule.'],
+  ['zgeoff/no-hidden-cast', 'Fix the code: no override or option exempts this rule.'],
+  ['zgeoff/max-test-timeout', 'move the test to a slower lane in `rig.config.ts`'],
+])('it points a disable of %s at a fix in the code or the lane', async (rule, fix) => {
   const result = await runLintTree(
     { 'sample.ts': `// oxlint-disable ${rule}\nexport const value = 1;\n` },
     'sample.ts',

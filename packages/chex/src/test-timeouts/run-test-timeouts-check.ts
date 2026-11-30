@@ -34,13 +34,9 @@ export async function runTestTimeoutsCheck(
   );
 
   return paths
-    .filter((path) => checkedFiles.has(basename(path)) || configPattern.test(basename(path)))
+    .filter((path) => checkedFiles.has(basename(path)))
     .flatMap((path) => {
       const text = runGit(options, ['show', `HEAD:${path}`]);
-
-      if (configPattern.test(basename(path))) {
-        return collectConfigFindings(path, text);
-      }
 
       return basename(path) === 'package.json'
         ? collectScriptFindings(path, text, limits)
@@ -51,8 +47,6 @@ export async function runTestTimeoutsCheck(
           );
     });
 }
-
-const configPattern = /^\.?oxlintrc(?:\.[\w-]+)?\.jsonc?$/u;
 
 const checkedFiles = new Set(['package.json', 'bunfig.toml']);
 
@@ -111,187 +105,6 @@ async function readLaneLimits(
   return parsed.limits;
 }
 
-// A setting that turns a timeout rule off or down to a warning escapes the limits, so it needs a
-// `floor:` comment with the evidence, on its line or the lines above it.
-function collectConfigFindings(path: string, text: string): TestTimeoutFinding[] {
-  const tokens = parseJSONCTokens(path, text);
-  const values = tokens.filter((token) => token.kind !== 'comment');
-  const comments = tokens.filter((token) => token.kind === 'comment');
-
-  const valueLines = new Set(values.map((token) => token.line));
-
-  const overrides = collectOverrideLines(values);
-
-  return values.flatMap((token, index) => {
-    const rule =
-      token.kind === 'string' ? guardedRules.find((name) => name === token.text) : undefined;
-
-    if (rule === undefined || values[index + 1]?.text !== ':') {
-      return [];
-    }
-
-    const first = values[index + 2];
-    const severity = first?.text === '[' ? values[index + 3] : first;
-
-    if (severity === undefined || !weakSeverities.has(severity.text)) {
-      return [];
-    }
-
-    const override = overrides.get(index);
-
-    const notes = comments.filter(
-      (comment) =>
-        (comment.line >= token.line && comment.line <= severity.line) ||
-        isCommentAbove(comment, token.line, valueLines) ||
-        (override !== undefined &&
-          (comment.line === override || isCommentAbove(comment, override, valueLines))),
-    );
-
-    if (notes.some((comment) => floorPattern.test(comment.text))) {
-      return [];
-    }
-
-    return [
-      {
-        path,
-        message: `line ${token.line} turns ${rule} off or down to a warning; fix the slow test, or give the setting a comment with "floor:" and the evidence that the time cannot move, as the "Slow tests" section of the testing skill describes`,
-      },
-    ];
-  });
-}
-
-const weakSeverities = new Set(['off', 'warn', 'allow', '0', '1']);
-
-interface JSONCToken {
-  readonly kind: 'string' | 'comment' | 'other';
-
-  // A string's or a comment's content, or the token's own text.
-  readonly text: string;
-
-  // The 1-based lines the token starts and ends on.
-  readonly line: number;
-  readonly endLine: number;
-}
-
-function parseJSONCTokens(path: string, text: string): JSONCToken[] {
-  const tokens: JSONCToken[] = [];
-  let line = 1;
-  let index = 0;
-
-  const advance = (end: number): number => {
-    const start = line;
-
-    for (let at = index; at < end; at += 1) {
-      if (text.charAt(at) === '\n') {
-        line += 1;
-      }
-    }
-
-    index = end;
-
-    return start;
-  };
-
-  while (index < text.length) {
-    const character = text.charAt(index);
-    const next = text.charAt(index + 1);
-
-    if (/\s/u.test(character)) {
-      advance(index + 1);
-    } else if (character === '/' && (next === '/' || next === '*')) {
-      const close = next === '/' ? text.indexOf('\n', index) : text.indexOf('*/', index + 2);
-      const end = close === -1 ? text.length : close;
-      const body = text.slice(index + 2, end);
-      const after = next === '/' || close === -1 ? end : end + 2;
-      const start = advance(after);
-
-      tokens.push({ kind: 'comment', text: body, line: start, endLine: line });
-    } else if (character === '"') {
-      const end = getStringEnd(path, text, index);
-      const body = parseText(path, text.slice(index, end), (input) => JSON.parse(input));
-      const start = advance(end);
-
-      tokens.push({ kind: 'string', text: String(body), line: start, endLine: line });
-    } else {
-      const word = /^[\w.+-]+/u.exec(text.slice(index))?.[0] ?? character;
-      const start = advance(index + word.length);
-
-      tokens.push({ kind: 'other', text: word, line: start, endLine: line });
-    }
-  }
-
-  return tokens;
-}
-
-function getStringEnd(path: string, text: string, start: number): number {
-  for (let index = start + 1; index < text.length; index += 1) {
-    const character = text.charAt(index);
-
-    if (character === '\\') {
-      index += 1;
-    } else if (character === '"') {
-      return index + 1;
-    }
-  }
-
-  throw new Error(`cannot parse ${path}: a string never closes`);
-}
-
-function parseText(path: string, text: string, parse: (input: string) => unknown): unknown {
-  try {
-    return parse(text);
-  } catch (error) {
-    throw new Error(
-      `cannot parse ${path}: ${error instanceof Error ? error.message : String(error)}`,
-      { cause: error },
-    );
-  }
-}
-
-function collectOverrideLines(values: readonly JSONCToken[]): ReadonlyMap<number, number> {
-  const lines = new Map<number, number>();
-
-  const open: number[] = [];
-
-  for (const [index, token] of values.entries()) {
-    if (token.text === '{') {
-      open.push(index);
-    } else if (token.text === '}') {
-      open.pop();
-    }
-
-    const override = open.length >= 3 ? values[open[1] ?? 0] : undefined;
-
-    if (override !== undefined) {
-      lines.set(index, override.line);
-    }
-  }
-
-  return lines;
-}
-
-// a comment above the setting counts while no other value sits between them
-function isCommentAbove(
-  comment: JSONCToken,
-  line: number,
-  valueLines: ReadonlySet<number>,
-): boolean {
-  if (comment.endLine >= line) {
-    return false;
-  }
-
-  for (let between = comment.endLine + 1; between < line; between += 1) {
-    if (valueLines.has(between)) {
-      return false;
-    }
-  }
-
-  return !valueLines.has(comment.line);
-}
-
-const unitLimitMs = 5000;
-const slowTestsHint = 'find its cause in the "Slow tests" section of the testing skill and fix it';
-
 function collectScriptFindings(
   path: string,
   text: string,
@@ -328,6 +141,20 @@ function collectScriptFindings(
     });
   });
 }
+
+function parseText(path: string, text: string, parse: (input: string) => unknown): unknown {
+  try {
+    return parse(text);
+  } catch (error) {
+    throw new Error(
+      `cannot parse ${path}: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
+  }
+}
+
+const unitLimitMs = 5000;
+const slowTestsHint = 'find its cause in the "Slow tests" section of the testing skill and fix it';
 
 interface LaneLimit {
   readonly lane: string;
@@ -502,11 +329,6 @@ function findDirectoryLane(path: string, appRoots: ReadonlySet<string>): string 
 
   return null;
 }
-
-const guardedRules = ['zgeoff/max-test-timeout'];
-
-// a block comment's continuation stars are no evidence
-const floorPattern = /\bfloor:[\s*]*[^\s*]/u;
 
 // Returns the exit code: 0 when clean, 1 with a finding, and 2 when the check cannot run.
 export async function runTestTimeoutsCommand(): Promise<number> {
