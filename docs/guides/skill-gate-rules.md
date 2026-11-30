@@ -77,8 +77,10 @@ Each tool gate in the optional `tools` list holds:
 - `tool`: the tool's name, as Claude Code passes it to a
   [`PreToolUse` hook](https://code.claude.com/docs/en/hooks), such as `mcp__tracker__update_ticket`;
 - `skills`: the skills that the session loads before the call;
-- `references`: the files that the session reads before the call, each a path relative to
-  `.claude/skills/`. A read of the file under `.agents/skills/` counts too.
+- `references`: the files that the session reads before the call, each a path relative to a skills
+  folder, such as `ticket-review/references/reasons.md`. The hook finds the file under the repo's
+  `.claude/skills/`, `~/.claude/skills/` or `~/.agents/skills/`, and a read of it under any of those
+  or the repo's `.agents/skills/` counts.
 
 A tool gate needs at least one skill or reference. Never name `Edit`, `Write`, `MultiEdit` or `Bash`
 in a tool gate, because the path gates check those tools. The hook reads a rules file that breaks

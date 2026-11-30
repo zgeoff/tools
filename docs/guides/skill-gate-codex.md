@@ -8,7 +8,8 @@ payload; with no argument the harness is Claude Code. The rules stay in `.claude
 `bunx agent-hooks init` registers the stub in `.codex/hooks.json`. The command finds the repo root
 with `git`, because Codex sets no `CLAUDE_PROJECT_DIR`. The `PreToolUse` matcher names Bash,
 `apply_patch`, which is how Codex edits files, and each gated tool. The stub also runs on
-`UserPromptSubmit` and `PostCompact`, which write the gate's ledger.
+`PostToolUse` for Bash, which checks what the command changed, and on `UserPromptSubmit` and
+`PostCompact`, which write the gate's ledger.
 
 Codex runs a repo's hooks only in a trusted project, and only after you trust each hook definition.
 Open `/hooks` in the Codex CLI and trust the four entries. A changed definition needs a new review.
