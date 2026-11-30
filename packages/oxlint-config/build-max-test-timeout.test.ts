@@ -325,7 +325,7 @@ test('it accepts the disable comment that the testing skill shows', async () => 
   const result = await runLintTree(
     { 'restore.test.ts': `import { test } from 'bun:test';\n\n${example}` },
     'restore.test.ts',
-    { 'zgeoff/max-test-timeout': 'error', 'zgeoff/test-timeout-exception-ticket': 'error' },
+    { 'zgeoff/max-test-timeout': 'error' },
   );
 
   // bun:test types the options object only as the last argument, after the callback

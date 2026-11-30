@@ -294,6 +294,17 @@ test('it denies exactly the listed abbreviations', async () => {
   );
 });
 
+test('it ships the xstate src key as an allowed key', async () => {
+  const text = await Bun.file(join(import.meta.dir, 'oxlintrc.json')).text();
+
+  const config: unknown = Bun.JSONC.parse(text);
+
+  expect(config).toHaveProperty(
+    ['rules', 'zgeoff/no-abbreviated-names', 1, 'allowedKeys'],
+    [{ key: 'src', module: 'xstate' }],
+  );
+});
+
 test.each([
   ['mgr', '`manager`'],
   ['dir', '`directory`'],

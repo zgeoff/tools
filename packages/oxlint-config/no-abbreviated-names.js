@@ -1,15 +1,34 @@
+import { sep } from 'node:path';
+import findChainRoot from './find-chain-root.js';
+import makeGlobMatcher from './make-glob-matcher.js';
+import resolveRepoPath from './resolve-repo-path.js';
+
 const noAbbreviatedNames = {
   meta: {
     type: 'suggestion',
     messages: {
       abbreviated:
-        'Rename `{{name}}` to {{replacement}}: name a value for what it holds, in full words.',
+        'Rename `{{name}}` to {{replacement}}: name a value for what it holds, in full words. When a library or a wire format fixes this key, add it to the `allowedKeys` option of zgeoff/no-abbreviated-names.',
     },
     schema: [
       {
         type: 'object',
         properties: {
           names: { type: 'object', additionalProperties: { type: 'string', minLength: 1 } },
+          allowedKeys: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                key: { type: 'string', minLength: 1 },
+                module: { type: 'string', minLength: 1 },
+                files: { type: 'array', items: { type: 'string' }, minItems: 1 },
+              },
+              required: ['key'],
+              oneOf: [{ required: ['module'] }, { required: ['files'] }],
+              additionalProperties: false,
+            },
+          },
         },
         additionalProperties: false,
       },
@@ -50,7 +69,17 @@ const noAbbreviatedNames = {
       }
     };
 
+    const path = resolveRepoPath(context.physicalFilename, context.cwd).split(sep).join('/');
+    const allowedKeys = (context.options[0]?.allowedKeys ?? []).filter(
+      (entry) => entry.files === undefined || makeGlobMatcher(entry.files)(path),
+    );
+    const importedModules = collectImportedModules(context.sourceCode.ast);
+
     const checkKey = (node) => {
+      if (isAllowedKey(allowedKeys, importedModules, node)) {
+        return;
+      }
+
       checkMemberName(node, node.key);
     };
 
@@ -205,6 +234,73 @@ function collectPatternIdentifiers(node) {
   }
 
   return [];
+}
+
+function collectImportedModules(program) {
+  const modules = new Map();
+
+  for (const statement of program.body) {
+    if (statement.type === 'ImportDeclaration') {
+      for (const specifier of statement.specifiers) {
+        modules.set(specifier.local.name, statement.source.value);
+      }
+    }
+  }
+
+  return modules;
+}
+
+// an entry with `files` already matched the file; an entry with `module` holds only for a key
+// inside the arguments of a call, or the type arguments of a type, rooted at an import of it
+function isAllowedKey(allowedKeys, importedModules, node) {
+  const name = findStaticName(node.key);
+
+  return allowedKeys.some(
+    (entry) =>
+      entry.key === name &&
+      (entry.module === undefined || isInsideModuleUse(importedModules, node, entry.module)),
+  );
+}
+
+function isInsideModuleUse(importedModules, node, module) {
+  const isFromModule = (root) => {
+    const source = root === null ? undefined : importedModules.get(root.name);
+
+    return source === module || source?.startsWith(`${module}/`) === true;
+  };
+
+  for (let child = node, parent = node.parent; parent; child = parent, parent = parent.parent) {
+    const isCallArgument =
+      (parent.type === 'CallExpression' || parent.type === 'NewExpression') &&
+      parent.arguments.includes(child);
+
+    if (isCallArgument && isFromModule(findChainRoot(parent.callee, true))) {
+      return true;
+    }
+
+    const typeArguments = parent.typeArguments ?? parent.typeParameters;
+
+    if (typeArguments !== undefined && typeArguments === child) {
+      const root =
+        parent.type === 'TSTypeReference'
+          ? findTypeRoot(parent.typeName)
+          : findChainRoot(parent.callee ?? parent, true);
+
+      if (isFromModule(root)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+function findTypeRoot(name) {
+  if (name.type === 'TSQualifiedName') {
+    return findTypeRoot(name.left);
+  }
+
+  return name.type === 'Identifier' ? name : null;
 }
 
 function collectTargetMembers(node) {

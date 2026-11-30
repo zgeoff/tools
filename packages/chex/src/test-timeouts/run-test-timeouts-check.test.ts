@@ -642,7 +642,7 @@ test('it reads a bunfig.toml in an evals/ directory against the unit limit', asy
   ]);
 });
 
-test('it reports an oxlint config that turns a timeout rule off or down to a warning without a ticket', async () => {
+test('it reports an oxlint config that turns a timeout rule off or down to a warning without a floor', async () => {
   const ctx = await setupTest();
 
   await writeFile(
@@ -655,14 +655,13 @@ test('it reports an oxlint config that turns a timeout rule off or down to a war
       '      "files": ["legacy/**"],',
       '      "rules": {',
       '        "zgeoff/max-test-timeout": "off",',
-      '        "zgeoff/test-timeout-exception-ticket": ["warn"],',
-      '        // the restore suite waits on a real snapshot: 48 s on CI, OPS-212',
+      '        // the restore suite waits on a real snapshot: 48 s on CI',
       '        "zgeoff/no-test-sleep": "off",',
       '      },',
       '    },',
       '    {',
       '      "files": ["restore/**"],',
-      '      // the restore suite waits on a real snapshot: 48 s on CI, OPS-212',
+      '      // the restore suite waits on a real snapshot: 48 s on CI',
       '      "rules": { "zgeoff/max-test-timeout": "off" },',
       '    },',
       '  ],',
@@ -678,7 +677,7 @@ test('it reports an oxlint config that turns a timeout rule off or down to a war
     [
       '{',
       '  // "zgeoff/max-test-timeout": "off",',
-      '  "rules": { "zgeoff/max-test-timeout": "error", "zgeoff/test-timeout-exception-ticket": 0 },',
+      '  "rules": { "zgeoff/max-test-timeout": 0 },',
       '}',
       '',
     ].join('\n'),
@@ -693,22 +692,22 @@ test('it reports an oxlint config that turns a timeout rule off or down to a war
     {
       path: '.oxlintrc.json',
       message:
-        'line 7 turns zgeoff/max-test-timeout off or down to a warning; give the setting a comment that names the ticket that tracks the fix, or "floor:" and the evidence that the time cannot move, as the "Slow tests" section of the testing skill describes',
+        'line 7 turns zgeoff/max-test-timeout off or down to a warning; fix the slow test, or give the setting a comment with "floor:" and the evidence that the time cannot move, as the "Slow tests" section of the testing skill describes',
     },
     {
       path: '.oxlintrc.json',
       message:
-        'line 8 turns zgeoff/test-timeout-exception-ticket off or down to a warning; give the setting a comment that names the ticket that tracks the fix, or "floor:" and the evidence that the time cannot move, as the "Slow tests" section of the testing skill describes',
+        'line 15 turns zgeoff/max-test-timeout off or down to a warning; fix the slow test, or give the setting a comment with "floor:" and the evidence that the time cannot move, as the "Slow tests" section of the testing skill describes',
     },
     {
       path: 'packages/kettle/.oxlintrc.json',
       message:
-        'line 3 turns zgeoff/test-timeout-exception-ticket off or down to a warning; give the setting a comment that names the ticket that tracks the fix, or "floor:" and the evidence that the time cannot move, as the "Slow tests" section of the testing skill describes',
+        'line 3 turns zgeoff/max-test-timeout off or down to a warning; fix the slow test, or give the setting a comment with "floor:" and the evidence that the time cannot move, as the "Slow tests" section of the testing skill describes',
     },
   ]);
 });
 
-test('it accepts a setting whose override names a ticket or a floor in its own comment', async () => {
+test('it accepts a setting whose override names a floor in its own comment', async () => {
   const ctx = await setupTest();
 
   await writeFile(
@@ -716,7 +715,7 @@ test('it accepts a setting whose override names a ticket or a floor in its own c
     [
       '{',
       '  "overrides": [',
-      '    // the restore suite waits on a real snapshot: 48 s on CI, OPS-212',
+      '    // floor: the restore suite waits on a real snapshot, 48 s on CI',
       '    {',
       '      "files": ["restore/**"],',
       '      "rules": { "zgeoff/max-test-timeout": "off" },',
@@ -724,7 +723,7 @@ test('it accepts a setting whose override names a ticket or a floor in its own c
       '    {',
       '      "files": ["legacy/**"],',
       '      "rules": {',
-      '        "zgeoff/no-test-sleep": "off", // OPS-212',
+      '        "zgeoff/no-test-sleep": "off", // no floor here',
       '        "zgeoff/max-test-timeout": "warn",',
       '      },',
       '    },',
@@ -760,17 +759,17 @@ test('it accepts a setting whose override names a ticket or a floor in its own c
     {
       path: '.oxlintrc.json',
       message:
-        'line 12 turns zgeoff/max-test-timeout off or down to a warning; give the setting a comment that names the ticket that tracks the fix, or "floor:" and the evidence that the time cannot move, as the "Slow tests" section of the testing skill describes',
+        'line 12 turns zgeoff/max-test-timeout off or down to a warning; fix the slow test, or give the setting a comment with "floor:" and the evidence that the time cannot move, as the "Slow tests" section of the testing skill describes',
     },
     {
       path: '.oxlintrc.json',
       message:
-        'line 23 turns zgeoff/max-test-timeout off or down to a warning; give the setting a comment that names the ticket that tracks the fix, or "floor:" and the evidence that the time cannot move, as the "Slow tests" section of the testing skill describes',
+        'line 23 turns zgeoff/max-test-timeout off or down to a warning; fix the slow test, or give the setting a comment with "floor:" and the evidence that the time cannot move, as the "Slow tests" section of the testing skill describes',
     },
     {
       path: '.oxlintrc.json',
       message:
-        'line 30 turns zgeoff/max-test-timeout off or down to a warning; give the setting a comment that names the ticket that tracks the fix, or "floor:" and the evidence that the time cannot move, as the "Slow tests" section of the testing skill describes',
+        'line 30 turns zgeoff/max-test-timeout off or down to a warning; fix the slow test, or give the setting a comment with "floor:" and the evidence that the time cannot move, as the "Slow tests" section of the testing skill describes',
     },
   ]);
 });

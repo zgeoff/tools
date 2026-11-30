@@ -49,6 +49,21 @@ test.each([
 });
 
 test.each([
+  'advance a fake clock (`createFakeClock` and `runClockUntil` from `@zgeoff/testing`)',
+  'wait on a later event that proves it did not',
+  'add a file override of this rule to the repo `.oxlintrc.json`',
+])('it tells the agent to %s', async (fix) => {
+  const source =
+    "import { test } from 'bun:test';\n\ntest('it brews', async () => {\n  await Bun.sleep(50);\n});\n";
+
+  const result = await runLintTree({ 'kettle.test.ts': source }, 'kettle.test.ts', {
+    'zgeoff/no-test-sleep': 'error',
+  });
+
+  expect(result.stdout.replaceAll(/\s+/gu, ' ')).toInclude(fix);
+});
+
+test.each([
   [
     'a sleep inside a waitFor helper',
     "test('it brews', async () => {\n  const waitForBoil = async (isBoiling: () => boolean) => {\n    while (!isBoiling()) {\n      await Bun.sleep(10);\n    }\n  };\n\n  await waitForBoil(() => true);\n});\n",

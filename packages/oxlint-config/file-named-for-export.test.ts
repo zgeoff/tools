@@ -184,7 +184,7 @@ test('it reports a mismatched file in a package that pending leaves out', async 
       filename: 'packages/web/src/pour-kettle.ts',
       line: 1,
       message:
-        "No export of 'pour-kettle.ts' is named for the file: name the main export 'pour-kettle' in camelCase, PascalCase or SCREAMING_SNAKE_CASE, or rename the file for its main export.",
+        "No export of 'pour-kettle.ts' is named for the file: name the main export 'pour-kettle' in camelCase, PascalCase or SCREAMING_SNAKE_CASE, or rename the file for its main export. When a loader or framework fixes the file's name and exports, add the file to the `loaderFiles` option of zgeoff/file-named-for-export.",
     },
   ]);
 });
@@ -210,7 +210,7 @@ test.each([
       filename: 'packages/api/src/pour-kettle.ts',
       line: 1,
       message:
-        "No export of 'pour-kettle.ts' is named for the file: name the main export 'pour-kettle' in camelCase, PascalCase or SCREAMING_SNAKE_CASE, or rename the file for its main export.",
+        "No export of 'pour-kettle.ts' is named for the file: name the main export 'pour-kettle' in camelCase, PascalCase or SCREAMING_SNAKE_CASE, or rename the file for its main export. When a loader or framework fixes the file's name and exports, add the file to the `loaderFiles` option of zgeoff/file-named-for-export.",
     },
   ]);
 });
@@ -234,7 +234,7 @@ test('it reports a mismatched file in a package nested inside one that pending l
       filename: 'packages/api/plugins/brew/src/pour-kettle.ts',
       line: 1,
       message:
-        "No export of 'pour-kettle.ts' is named for the file: name the main export 'pour-kettle' in camelCase, PascalCase or SCREAMING_SNAKE_CASE, or rename the file for its main export.",
+        "No export of 'pour-kettle.ts' is named for the file: name the main export 'pour-kettle' in camelCase, PascalCase or SCREAMING_SNAKE_CASE, or rename the file for its main export. When a loader or framework fixes the file's name and exports, add the file to the `loaderFiles` option of zgeoff/file-named-for-export.",
     },
   ]);
 });
@@ -314,4 +314,65 @@ test('it reports a pending entry that names no package on one file of the run', 
         '`packages/billing` in the `pending` option of zgeoff/file-named-for-export names no package; remove it from `pending`.',
     },
   ]);
+});
+
+test.each([
+  [
+    'a file that matches a loader entry with no exports list',
+    undefined,
+    'export const Page = 1;\n',
+  ],
+  ['a file whose exports all sit on the exports list', ['Route'], 'export const Route = 1;\n'],
+  [
+    'a file that exports a subset of the exports list',
+    ['Route', 'Loader'],
+    'export const Route = 1;\n',
+  ],
+])('it passes %s of the loaderFiles option', async (_, exports, source) => {
+  const entry =
+    exports === undefined ? { files: ['**/routes/**'] } : { files: ['**/routes/**'], exports };
+
+  const directory = await createLintTree(
+    { 'src/routes/pour-kettle.tsx': source },
+    { 'zgeoff/file-named-for-export': ['error', { loaderFiles: [entry] }] },
+  );
+
+  const messages = await runLintMessages(directory, 'zgeoff/file-named-for-export', [
+    'src/routes/pour-kettle.tsx',
+  ]);
+
+  expect(messages).toStrictEqual([]);
+});
+
+test.each([
+  [
+    'a file that exports a name off the exports list',
+    'src/routes/pour-kettle.tsx',
+    'export const Route = 1;\nexport const Page = 2;\n',
+  ],
+  ['a file outside the entry globs', 'src/pages/pour-kettle.tsx', 'export const Route = 1;\n'],
+])('it reports %s despite the loaderFiles option', async (_, path, source) => {
+  const directory = await createLintTree(
+    { [path]: source },
+    {
+      'zgeoff/file-named-for-export': [
+        'error',
+        { loaderFiles: [{ files: ['**/routes/**/*.tsx'], exports: ['Route'] }] },
+      ],
+    },
+  );
+
+  const messages = await runLintMessages(directory, 'zgeoff/file-named-for-export', [path]);
+
+  expect(messages).toHaveLength(1);
+});
+
+test('it names the loaderFiles option in its report', async () => {
+  const result = await runLintTree(
+    { 'src/pour-kettle.ts': 'export function boilKettle(): void {}\n' },
+    'src/pour-kettle.ts',
+    { 'zgeoff/file-named-for-export': 'error' },
+  );
+
+  expect(result.stdout).toInclude('`loaderFiles` option');
 });

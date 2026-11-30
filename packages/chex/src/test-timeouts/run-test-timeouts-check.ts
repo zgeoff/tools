@@ -111,8 +111,8 @@ async function readLaneLimits(
   return parsed.limits;
 }
 
-// A setting that turns a timeout rule off or down to a warning escapes the limits as a disable
-// comment does, so it needs the same ticket, in a comment on its line or the lines above it.
+// A setting that turns a timeout rule off or down to a warning escapes the limits, so it needs a
+// `floor:` comment with the evidence, on its line or the lines above it.
 function collectConfigFindings(path: string, text: string): TestTimeoutFinding[] {
   const tokens = parseJSONCTokens(path, text);
   const values = tokens.filter((token) => token.kind !== 'comment');
@@ -147,16 +147,14 @@ function collectConfigFindings(path: string, text: string): TestTimeoutFinding[]
           (comment.line === override || isCommentAbove(comment, override, valueLines))),
     );
 
-    if (
-      notes.some((comment) => ticketPattern.test(comment.text) || floorPattern.test(comment.text))
-    ) {
+    if (notes.some((comment) => floorPattern.test(comment.text))) {
       return [];
     }
 
     return [
       {
         path,
-        message: `line ${token.line} turns ${rule} off or down to a warning; give the setting a comment that names the ticket that tracks the fix, or "floor:" and the evidence that the time cannot move, as the "Slow tests" section of the testing skill describes`,
+        message: `line ${token.line} turns ${rule} off or down to a warning; fix the slow test, or give the setting a comment with "floor:" and the evidence that the time cannot move, as the "Slow tests" section of the testing skill describes`,
       },
     ];
   });
@@ -505,8 +503,7 @@ function findDirectoryLane(path: string, appRoots: ReadonlySet<string>): string 
   return null;
 }
 
-const guardedRules = ['zgeoff/max-test-timeout', 'zgeoff/test-timeout-exception-ticket'];
-const ticketPattern = /\b[A-Z][A-Z0-9]*-\d+\b/u;
+const guardedRules = ['zgeoff/max-test-timeout'];
 
 // a block comment's continuation stars are no evidence
 const floorPattern = /\bfloor:[\s*]*[^\s*]/u;

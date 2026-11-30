@@ -1,12 +1,11 @@
 # oxlint-config test-file rules
 
-Nine rules of the `zgeoff/*` plugin in `@zgeoff/oxlint-config` check test files and benchmark files.
-`zgeoff/test-beside-module` keeps each test file beside the module it tests,
+Eight rules of the `zgeoff/*` plugin in `@zgeoff/oxlint-config` check test files and benchmark
+files. `zgeoff/test-beside-module` keeps each test file beside the module it tests,
 `zgeoff/setup-test-only` keeps a test file's module level to `setupTest()` and its tests,
 `zgeoff/test-shape` keeps a `bun:test` file to flat `test()` calls with titled behaviour,
 `zgeoff/no-file-snapshot` bans file snapshots, `zgeoff/max-test-timeout` keeps each test within the
-time limit of its lane, `zgeoff/test-timeout-exception-ticket` makes each disable of that rule name
-a ticket or a floor, `zgeoff/no-test-sleep` bans a fixed delay in a test file,
+time limit of its lane, `zgeoff/no-test-sleep` bans a fixed delay in a test file,
 `zgeoff/use-testing-kit` keeps a test file or a `test-utils/` folder from copying a function that
 `@zgeoff/testing` exports, and `zgeoff/bench-shape` keeps a benchmark file to one `defineBench`
 benchmark. The [seeding rules](./oxlint-config-seeding.md) check where test code writes a database,
@@ -137,11 +136,11 @@ in milliseconds, and an entry adds a project lane or changes the limit of a stan
 The option also takes a list of lane names. Each listed lane that is not standard gets the limit of
 the `e2e` lane, so a config that lists lane names keeps passing lint until it states each limit.
 
-A test over its lane's limit carries a disable comment whose reason gives the measured time and
-either a ticket or `floor:` with the evidence that the time cannot move, as the skill's
-[A test over its limit](https://github.com/zgeoff/skills/blob/main/skills/testing/references/slow-tests.md#a-test-over-its-limit)
-shows. oxlint honours the comment with its reason, and `zgeoff/test-timeout-exception-ticket` reads
-the reason.
+A test over its lane's limit takes a file override of `zgeoff/max-test-timeout` in the repo's
+`.oxlintrc.json`, with a comment that gives `floor:` and the evidence that the time cannot move. An
+inline disable of the rule is refused by
+[`zgeoff/no-rule-disable`](./oxlint-config-code-style.md#zgeoffno-rule-disable), and no ticket
+replaces the evidence.
 
 ### The test timeout check
 
@@ -159,9 +158,8 @@ reads them as `HEAD` holds them, as the `test-timeouts` job before a push and th
   named `echo` or `printf`, quoted or bare, runs no `bun test`;
 - each `bunfig.toml` whose `[test] timeout` is above the limit of its directory's lane;
 - each setting in an oxlint config, at any depth of the tree, that turns `zgeoff/max-test-timeout`
-  or `zgeoff/test-timeout-exception-ticket` off or down to a warning, unless a comment on its line,
-  directly above it, or directly above its override names a ticket or a `floor:`. Such a setting
-  escapes the limits as a disable comment does.
+  off or down to a warning, unless a comment on its line, directly above it, or directly above its
+  override gives a `floor:`. Such a setting escapes the limits.
 
 A `test:<lane>` script gets the limit of its lane, and every other script gets the unit limit. The
 check exempts the `test:related` script, which runs the shared related-test runner.
@@ -203,19 +201,14 @@ passes.
 A title held in a variable or built by a call passes, because the rule reads only a string or a
 template literal. A file that imports another runner, or only types from `bun:test`, is left alone.
 
-## `zgeoff/test-timeout-exception-ticket`
-
-The rule reports each comment that disables `zgeoff/max-test-timeout`, in any of the
-`oxlint-disable` or `eslint-disable` forms, whose reason after `--` holds neither a ticket ID such
-as `OPS-212` nor `floor:` followed by text. It reads the comments that oxlint's parser finds, so a
-directive-shaped string or template in a test fixture is not a comment. It is a rule of its own
-because a disable of `zgeoff/max-test-timeout` would suppress a report under that rule's name on the
-lines the disable covers.
-
 ## `zgeoff/no-test-sleep`
 
-A test waits on a condition, never a fixed delay, as the testing skill requires. In a
-`<name>.test.ts` or `<name>.test.tsx` file, lane suites included, the rule reports:
+A test waits on a condition, never a fixed delay, as the testing skill requires. The message names
+the fix for each case: advance a fake clock (`createFakeClock` and `runClockUntil` from
+`@zgeoff/testing`) to test an elapsed time, wait on a later event that proves an earlier one never
+came, and, where a real process fixes the time (an end-to-end test of a VM), a file override of the
+rule in the repo's `.oxlintrc.json` with a comment that gives the reason. In a `<name>.test.ts` or
+`<name>.test.tsx` file, lane suites included, the rule reports:
 
 - `Bun.sleep` and `Bun.sleepSync`;
 - the `sleep` and `sleepSync` of the `bun` module, and the `setTimeout` of `node:timers/promises` or

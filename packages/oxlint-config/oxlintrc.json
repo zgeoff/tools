@@ -38,7 +38,6 @@
     "zgeoff/no-file-snapshot": "error",
     "zgeoff/setup-test-only": "error",
     "zgeoff/max-test-timeout": "error",
-    "zgeoff/test-timeout-exception-ticket": "error",
     "zgeoff/no-test-sleep": "error",
     "zgeoff/use-testing-kit": "error",
     "zgeoff/no-require": "error",
@@ -74,7 +73,9 @@
           "prev": "`previous`",
           "msg": "`message`",
           "ms": "a name for the value with `Ms` as its unit suffix, such as `timeoutMs`"
-        }
+        },
+        // xstate fixes `src` as the key of an invoke, and in its actor types
+        "allowedKeys": [{ "key": "src", "module": "xstate" }]
       }
     ],
 

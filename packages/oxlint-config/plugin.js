@@ -27,7 +27,6 @@ import resolveRepoRoot from './resolve-repo-root.js';
 import setupTestOnly from './setup-test-only.js';
 import testBesideSeed from './test-beside-seed.js';
 import testShape from './test-shape.js';
-import testTimeoutExceptionTicket from './test-timeout-exception-ticket.js';
 import useTestingKit from './use-testing-kit.js';
 import verbContract from './verb-contract.js';
 
@@ -133,7 +132,6 @@ const plugin = {
     'no-file-snapshot': noFileSnapshot,
     'setup-test-only': setupTestOnly,
     'max-test-timeout': buildMaxTestTimeout(resolveRepoRoot, rigLanes),
-    'test-timeout-exception-ticket': testTimeoutExceptionTicket,
     'no-test-sleep': noTestSleep,
     'use-testing-kit': useTestingKit,
     'no-require': noRequire,
