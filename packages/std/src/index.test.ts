@@ -20,6 +20,7 @@ function setupTest() {
       'systemClock',
       'toExactOptional',
       'toReadonlyDeep',
+      'toRows',
       'toTagged',
       'writeStdout',
     ],

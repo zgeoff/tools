@@ -167,6 +167,9 @@
     "packages/kysely-bun-sqlite": {
       "name": "@zgeoff/kysely-bun-sqlite",
       "version": "0.4.0",
+      "dependencies": {
+        "@zgeoff/std": "workspace:*",
+      },
       "devDependencies": {
         "@types/bun": "catalog:",
         "kysely": "catalog:",

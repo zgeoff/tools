@@ -12,14 +12,6 @@ const actualCreateStore = actualVanilla.createStore;
 
 type Mutators = [StoreMutatorIdentifier, unknown][];
 
-function createStore<T, Mos extends Mutators = []>(
-  initializer: StateCreator<T, [], Mos>,
-): Mutate<StoreApi<T>, Mos>;
-
-function createStore<T>(): <Mos extends Mutators = []>(
-  initializer: StateCreator<T, [], Mos>,
-) => Mutate<StoreApi<T>, Mos>;
-
 function createStore<T, Mos extends Mutators = []>(initializer?: StateCreator<T, [], Mos>) {
   return initializer === undefined ? createTrackedStore : createTrackedStore(initializer);
 }

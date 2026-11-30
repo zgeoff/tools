@@ -1,9 +1,9 @@
 import type { Database } from 'bun:sqlite';
+import { toRows } from '@zgeoff/std';
 import { CompiledQuery } from 'kysely';
 import type { DatabaseConnection, Driver, QueryResult } from 'kysely';
 import { isSQLQueryBinding } from './is-sql-query-binding.ts';
 import type { SQLQueryBinding } from './is-sql-query-binding.ts';
-import { toQueryRows } from './to-query-rows.ts';
 
 // Kysely's RuntimeDriver serializes the connection: SqliteAdapter reports no
 // support for multiple connections, so RuntimeDriver holds a mutex from each
@@ -65,7 +65,7 @@ function buildConnection(sqlite: Database): DatabaseConnection {
       const bindings = toBindings(compiledQuery.parameters);
 
       if (stmt.columnNames.length > 0) {
-        return Promise.resolve({ rows: toQueryRows<R>(stmt.all(...bindings)) });
+        return Promise.resolve({ rows: toRows<R>(stmt.all(...bindings)) });
       }
 
       const result = stmt.run(...bindings);

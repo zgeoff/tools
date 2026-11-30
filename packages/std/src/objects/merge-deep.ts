@@ -9,18 +9,36 @@ type WholeValue =
   | ReadonlySet<unknown>
   | Promise<unknown>;
 
-export type PartialDeep<T> = T extends WholeValue
-  ? T
-  : T extends object
-    ? { [K in keyof T]?: PartialDeep<T[K]> }
-    : T;
+type IsUnion<T, Whole = T> = T extends unknown ? ([Whole] extends [T] ? false : true) : never;
 
-// The exported signature states that a deep partial merged over T gives T, which TypeScript cannot
-// prove.
-export function mergeDeep<T extends object>(base: T, patch: PartialDeep<T>): T;
+type MergeableMember<T> = T extends WholeValue ? never : T extends object ? T : never;
 
-export function mergeDeep(base: object, patch: object): unknown {
-  return mergeValues(base, patch);
+// not a bare `keyof T`, which would make the mapped type distribute over the union
+type KeyOf<T> = Extract<keyof T, PropertyKey>;
+
+type IsEqual<A, B> =
+  (<X>() => X extends A ? 1 : 2) extends <X>() => X extends B ? 1 : 2 ? true : false;
+
+type IsSharedKey<T, K extends PropertyKey, Whole = T> = T extends unknown
+  ? K extends keyof T
+    ? IsEqual<T[K], Whole[K & keyof Whole]>
+    : false
+  : never;
+
+// A union takes a narrower patch than one type does, so a patch cannot switch its member.
+export type PartialDeep<T> =
+  IsUnion<T> extends true
+    ? [Exclude<T, MergeableMember<T>>] extends [never]
+      ? { [K in KeyOf<T>]?: [IsSharedKey<T, K>] extends [true] ? PartialDeep<T[K]> : never }
+      : T
+    : T extends WholeValue
+      ? T
+      : T extends object
+        ? { [K in keyof T]?: PartialDeep<T[K]> }
+        : T;
+
+export function mergeDeep<T extends object>(base: T, patch: PartialDeep<T>): T {
+  return mergeValues(base, patch) as T;
 }
 
 function mergeValues(base: unknown, patch: unknown): unknown {

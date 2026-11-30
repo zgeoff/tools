@@ -16,11 +16,9 @@ export type MachineTypeKey =
 
 type MachineTypeSpec = Partial<Readonly<Record<MachineTypeKey, unknown>>>;
 
-// xstate reads the value only at compile time, so the implementation returns an empty object.
+// xstate reads the value only at compile time, so the result is an empty object that claims T.
 export function machineTypes<
   T extends MachineTypeSpec & Record<Exclude<keyof T, MachineTypeKey>, never>,
->(): T;
-
-export function machineTypes(): unknown {
-  return {};
+>(): T {
+  return {} as T;
 }

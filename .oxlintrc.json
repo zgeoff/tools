@@ -9,6 +9,19 @@
   },
   "overrides": [
     {
+      // Type assertions live only in the @zgeoff/std helpers for brands, phantom types and generic
+      // objects; every other file refuses them, with no override
+      "files": [
+        "packages/std/src/objects/merge-deep.ts",
+        "packages/std/src/types/machine-types.ts",
+        "packages/std/src/types/to-exact-optional.ts",
+        "packages/std/src/types/to-readonly-deep.ts",
+        "packages/std/src/types/to-rows.ts",
+        "packages/std/src/types/to-tagged.ts"
+      ],
+      "rules": { "typescript/consistent-type-assertions": "off" }
+    },
+    {
       // the JSX transform loads these two files by name
       "files": [
         "packages/storyboard/src/jsx-runtime.ts",

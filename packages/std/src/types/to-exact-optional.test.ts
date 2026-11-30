@@ -99,3 +99,29 @@ test('it keeps each member of a union input with its own keys', () => {
 
   expect(result).toStrictEqual([{ kind: 'circle' }, { kind: 'square', side: 2 }]);
 });
+
+test('it refuses a type whose key is readonly, which a getter on a class reads as', () => {
+  interface Label {
+    readonly text: string;
+  }
+
+  expectTypeOf(toExactOptional<Label>).parameters.toEqualTypeOf<[never]>();
+});
+
+test('it takes a type whose keys are all writable', () => {
+  interface Label {
+    text: string | undefined;
+  }
+
+  expectTypeOf(toExactOptional<Label>).parameters.toEqualTypeOf<[Label]>();
+});
+
+test('it drops a getter that sits on the prototype of its input', () => {
+  const input: object = Object.create({
+    get text() {
+      return 'x';
+    },
+  });
+
+  expect(Reflect.ownKeys(toExactOptional(input))).toStrictEqual([]);
+});
