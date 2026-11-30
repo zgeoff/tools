@@ -74,8 +74,8 @@ Each entry has a `name`, which starts its report, an optional `reason`, which en
 
 Exempt a known violation with a file override of `zgeoff/import-zones` in the repo's
 `.oxlintrc.json`, with a comment that gives the reason. An inline disable of the rule is refused by
-[`zgeoff/no-rule-disable`](./oxlint-config-code-style.md#zgeoffno-rule-disable). An unzoned report
-sits on the first statement of the file.
+[`zgeoff/no-rule-disable`](./oxlint-config.md#inline-disables). An unzoned report sits on the first
+statement of the file.
 
 ## Reuse outside lint
 

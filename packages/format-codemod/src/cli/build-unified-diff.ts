@@ -114,7 +114,7 @@ function buildTrace(lines: LinePair): FurthestX[] {
   for (let depth = 0; depth <= lines.before.length + lines.after.length; depth++) {
     trace.push(new Map(furthestX));
 
-    if (stepRound(lines, furthestX, depth)) {
+    if (tryRound(lines, furthestX, depth)) {
       break;
     }
   }
@@ -122,8 +122,7 @@ function buildTrace(lines: LinePair): FurthestX[] {
   return trace;
 }
 
-// oxlint-disable-next-line zgeoff/verb-contract -- Myers-native vocabulary; the flag ends the search
-function stepRound(lines: LinePair, furthestX: FurthestX, depth: number): boolean {
+function tryRound(lines: LinePair, furthestX: FurthestX, depth: number): boolean {
   for (let diagonal = -depth; diagonal <= depth; diagonal += 2) {
     const x = slideDiagonal(lines, pickX(furthestX, diagonal, depth), diagonal);
 

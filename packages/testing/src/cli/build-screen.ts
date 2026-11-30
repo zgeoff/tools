@@ -31,7 +31,6 @@ export function buildScreen(getOutput: () => string): Screen {
       return line;
     },
     queryByText,
-    // oxlint-disable-next-line zgeoff/verb-contract -- the name follows the testing-library queries
     findByText: async (pattern, options: FindByTextOptions = {}) => {
       const deadline = Date.now() + (options.timeoutMs ?? defaultFindTimeoutMs);
       let line = queryByText(pattern);

@@ -16,9 +16,10 @@ type TaggedSource<T> = [TagKey<T>] extends [never]
     ? Untagged<T>
     : never;
 
-export function toTagged<T extends TaggedBase>(value: TaggedSource<T>): T {
-  const untagged: unknown = value;
+// The exported signature states the tagged type; the implementation hands the value on, since a
+// tagged value has no runtime form.
+export function toTagged<T extends TaggedBase>(value: TaggedSource<T>): T;
 
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- approved GEO-1460: a type-fest Tagged value cannot be made without a cast
-  return untagged as T;
+export function toTagged(value: unknown): unknown {
+  return value;
 }

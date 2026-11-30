@@ -21,11 +21,19 @@ root (a directory that holds a `package.json`), and every package whose director
 `-e2e`. An `integration/` directory gets no exemption, because `chex test-layout` fails it. A test
 that sits in the repo root itself needs no module, because it checks the repo's config files, such
 as `agent-hook-entries.test.ts`; a name with a suffix that is not a lane still needs its module
-there. Exempt any other test with a file-level disable comment that states the reason. The rule
-reports at the first statement, so put the comment above it:
+there. Exempt any other test with a file override of the rule in the repo's `.oxlintrc.json`, with a
+comment that states the reason:
 
-```ts
-// oxlint-disable zgeoff/test-beside-module -- tests base.json and react.json together
+```jsonc
+{
+  "overrides": [
+    {
+      // tests base.json and react.json together
+      "files": ["packages/tsconfig/configs.test.ts"],
+      "rules": { "zgeoff/test-beside-module": "off" },
+    },
+  ],
+}
 ```
 
 A lane suite, such as `<name>.browser.test.ts`, tests the same module as `<name>.test.ts` and needs
@@ -94,9 +102,8 @@ optional spread.
 Snapshots are inline only, so the golden value sits in the test that pins it. The rule reports every
 `toMatchSnapshot` and `toThrowErrorMatchingSnapshot`, which write a `.snap` file;
 `toMatchInlineSnapshot` and `toThrowErrorMatchingInlineSnapshot` stay allowed. It also reports a
-linted file that has a `__snapshots__/<file name>.snap` beside it, at the first statement, so a
-file-level disable comment covers it. oxlint never visits a `.snap` file, so a snapshot file whose
-test file is gone is not reported.
+linted file that has a `__snapshots__/<file name>.snap` beside it, at the first statement. oxlint
+never visits a `.snap` file, so a snapshot file whose test file is gone is not reported.
 
 ## `zgeoff/max-test-timeout`
 
@@ -139,8 +146,7 @@ the `e2e` lane, so a config that lists lane names keeps passing lint until it st
 A test over its lane's limit takes a file override of `zgeoff/max-test-timeout` in the repo's
 `.oxlintrc.json`, with a comment that gives `floor:` and the evidence that the time cannot move. An
 inline disable of the rule is refused by
-[`zgeoff/no-rule-disable`](./oxlint-config-code-style.md#zgeoffno-rule-disable), and no ticket
-replaces the evidence.
+[`zgeoff/no-rule-disable`](./oxlint-config.md#inline-disables), and no ticket replaces the evidence.
 
 ### The test timeout check
 

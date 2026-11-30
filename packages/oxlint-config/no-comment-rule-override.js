@@ -49,6 +49,8 @@ const lockedRules = [
   'max-consecutive-line-comments',
   'consistent-type-assertions',
   'no-hidden-cast',
+  'no-rule-disable',
+  'ban-ts-comment',
 ];
 
 // oxlint reads a rule under any plugin prefix, such as

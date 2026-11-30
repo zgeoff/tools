@@ -11,6 +11,7 @@ import { buildTestRequester } from '../test-utils/build-test-requester.ts';
 import { createTestDatabase } from '../test-utils/create-test-database.ts';
 import { hookSQLiteStatements } from '../test-utils/hook-sqlite-statements.ts';
 import { openTestAuth } from '../test-utils/open-test-auth.ts';
+import { seedRemovedGrant } from '../test-utils/seed-removed-grant.ts';
 import type { GrantID } from '../types.ts';
 
 async function setupTest() {
@@ -73,8 +74,7 @@ async function setupTest() {
         if (!hasRun && pattern.test(statement)) {
           hasRun = true;
 
-          // oxlint-disable-next-line zgeoff/seed-only -- the race needs the core's own delete, run synchronously on a second connection
-          otherDatabase.query('delete from "user" where "id" in (?) returning "id"').all(grantID);
+          seedRemovedGrant(otherDatabase, grantID);
         }
       });
 

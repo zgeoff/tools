@@ -9,4 +9,6 @@ export { hookSQLiteStatements } from './hook-sqlite-statements.ts';
 export { openTestAuth } from './open-test-auth.ts';
 export { seedClient } from './seed-client.ts';
 export { seedEnrollmentToken } from './seed-enrollment-token.ts';
+export { seedKeyBoundAccessTokens } from './seed-key-bound-access-tokens.ts';
 export { seedPasskey } from './seed-passkey.ts';
+export { seedRemovedGrant } from './seed-removed-grant.ts';

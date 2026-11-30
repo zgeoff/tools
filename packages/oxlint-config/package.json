@@ -27,6 +27,7 @@
     "no-class.js",
     "no-jsdoc.js",
     "no-comment-rule-override.js",
+    "no-rule-disable.js",
     "no-hidden-cast.js",
     "build-test-beside-module.js",
     "no-file-snapshot.js",

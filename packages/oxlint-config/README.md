@@ -67,6 +67,8 @@ The plugin is addressable on its own at `@zgeoff/oxlint-config/plugin` for confi
 - Type assertions: every `as` other than `as const` fails, and `zgeoff/no-hidden-cast` reports a
   type claim with no `as`. See
   [type assertions](../../docs/architecture/oxlint-config.md#type-assertions).
+- Inline disables: a disable of a house rule, and a `@ts-` directive, fail. See
+  [inline disables](../../docs/architecture/oxlint-config.md#inline-disables).
 - Comments: `zgeoff/no-jsdoc` and `zgeoff/max-consecutive-line-comments` keep comments to the reason
   for a line. See
   [the comment rules](../../docs/architecture/oxlint-config.md#zgeoffno-jsdoc-and-zgeoffmax-consecutive-line-comments).
@@ -90,11 +92,6 @@ The plugin is addressable on its own at `@zgeoff/oxlint-config/plugin` for confi
 ## Configuration
 
 Every rule runs as the config ships it, and `zgeoff/no-comment-rule-override` keeps a repo from
-loosening the comment and type-assertion rules. `zgeoff/no-restricted-words` and
-`zgeoff/import-zones` stay off until a repo configures them;
-[the config overview](../../docs/architecture/oxlint-config.md) and
-[import zones](../../docs/architecture/oxlint-config-import-zones.md) hold their options.
-
-## Documentation
-
-The [oxlint-config docs](../../docs/architecture/oxlint-config.md) explain each rule.
+loosening the comment, type-assertion and inline-disable rules. `zgeoff/no-restricted-words` and
+`zgeoff/import-zones` stay off until a repo configures them; the
+[config overview](../../docs/architecture/oxlint-config.md) holds their options.

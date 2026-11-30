@@ -294,6 +294,42 @@ test('it denies exactly the listed abbreviations', async () => {
   );
 });
 
+test.each([
+  [
+    '@ts-expect-error with a description',
+    '// @ts-expect-error -- the value is a number\nexport const value: string = 1;\n',
+  ],
+  ['@ts-ignore', '// @ts-ignore\nexport const value: string = 1;\n'],
+  ['@ts-nocheck', '// @ts-nocheck\nexport const value: string = 1;\n'],
+])('it reports %s', async (_label, source) => {
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.directory, 'names.ts'), source);
+
+  const run = await runOxlint(
+    ['-c', join(import.meta.dir, 'oxlintrc.json'), 'names.ts'],
+    ctx.directory,
+  );
+
+  expect(run.stdout).toInclude('typescript(ban-ts-comment)');
+});
+
+test('it reports an inline disable of a house rule', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    join(ctx.directory, 'names.ts'),
+    '// oxlint-disable-next-line zgeoff/no-class\nexport class Kettle {}\n',
+  );
+
+  const run = await runOxlint(
+    ['-c', join(import.meta.dir, 'oxlintrc.json'), 'names.ts'],
+    ctx.directory,
+  );
+
+  expect(run.stdout).toInclude('zgeoff(no-rule-disable)');
+});
+
 test('it ships the xstate src key as an allowed key', async () => {
   const text = await Bun.file(join(import.meta.dir, 'oxlintrc.json')).text();
 

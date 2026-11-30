@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, expectTypeOf, test } from 'bun:test';
 import type { Tagged } from 'type-fest';
 import { toTagged } from './to-tagged.ts';
 
@@ -13,10 +13,9 @@ test('it returns the value it is given', () => {
 test('it types a string as a tagged string', () => {
   const orderID: OrderID = toTagged<OrderID>('order-7');
 
-  // @ts-expect-error -- a plain string is not an OrderID
-  const untagged: OrderID = 'order-7';
+  expectTypeOf<string>().not.toExtend<OrderID>();
 
-  expect<string[]>([orderID, untagged]).toStrictEqual(['order-7', 'order-7']);
+  expect<string>(orderID).toBe('order-7');
 });
 
 test('it types a number as a tagged number', () => {
@@ -25,25 +24,17 @@ test('it types a number as a tagged number', () => {
   expect<number>(quantity).toBe(3);
 });
 
-test('it refuses a value of another base type', () => {
-  // @ts-expect-error -- an OrderID is made from a string
-  const orderID: unknown = toTagged<OrderID>(7);
-
-  expect(orderID).toBe(7);
+test('it takes only a value of the base type of the tag', () => {
+  expectTypeOf<Parameters<typeof toTagged<OrderID>>>().toEqualTypeOf<[value: string]>();
+  expectTypeOf<number>().not.toExtend<Parameters<typeof toTagged<OrderID>>[0]>();
 });
 
-test('it refuses a type that carries no tag', () => {
-  // @ts-expect-error -- a literal union is not a tagged type
-  const size = toTagged<'small' | 'large'>('medium');
-
-  expect<string>(size).toBe('medium');
+test('it takes no value for a type that carries no tag', () => {
+  expectTypeOf<Parameters<typeof toTagged<'small' | 'large'>>>().toEqualTypeOf<[value: never]>();
 });
 
-test('it refuses a tag over a literal base', () => {
+test('it takes no value for a tag over a literal base', () => {
   type Size = 'small' & { readonly brand: 'Size' };
 
-  // @ts-expect-error -- a Size is made from the literal 'small', not from any string
-  const size: unknown = toTagged<Size>('medium');
-
-  expect(size).toBe('medium');
+  expectTypeOf<Parameters<typeof toTagged<Size>>>().toEqualTypeOf<[value: never]>();
 });

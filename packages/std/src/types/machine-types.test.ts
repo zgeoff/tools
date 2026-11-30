@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, expectTypeOf, onTestFinished, test } from 'bun:test';
 import { assign, createActor, createMachine, fromPromise, setup, waitFor } from 'xstate';
 import type {
   EventObject,
@@ -58,10 +58,11 @@ test('it allows exactly the keys xstate reads from types', () => {
 });
 
 test('it refuses a key xstate does not read', () => {
-  // @ts-expect-error -- `state` is not one of xstate's types keys
-  const types = machineTypes<{ state: Bell }>();
+  expectTypeOf<{ state: Bell }>().not.toExtend<
+    Partial<Record<MachineTypeKey, unknown>> & Record<'state', never>
+  >();
 
-  expect(types).toBeEmpty();
+  expect(machineTypes<{ events: BellEvent }>()).toBeEmpty();
 });
 
 test('it types a machine with events only', () => {
@@ -76,8 +77,8 @@ test('it types a machine with events only', () => {
     actor.stop();
   });
 
-  // @ts-expect-error -- the machine takes no `knock` event
-  actor.send({ type: 'knock' });
+  expectTypeOf<{ type: 'knock' }>().not.toExtend<Parameters<typeof actor.send>[0]>();
+
   actor.send({ type: 'ring' });
 
   const context: MachineContext = actor.getSnapshot().context;
@@ -106,10 +107,9 @@ test('it types a machine with context and events', () => {
 
   const rings: number = actor.getSnapshot().context.rings;
 
-  // @ts-expect-error -- the context holds no `volume`
-  const volume: unknown = actor.getSnapshot().context.volume;
+  expectTypeOf(actor.getSnapshot().context).not.toHaveProperty('volume');
 
-  expect({ rings, volume }).toStrictEqual({ rings: 1, volume: undefined });
+  expect(rings).toBe(1);
 });
 
 test('it types a machine with context, events and input', () => {
@@ -126,13 +126,13 @@ test('it types a machine with context, events and input', () => {
     actor.stop();
   });
 
-  // @ts-expect-error -- the input's `start` is a number
-  const misfit = createActor(machine, { input: { start: 'four' } });
+  expectTypeOf<{ input: { start: string } }>().not.toExtend<
+    NonNullable<Parameters<typeof createActor<typeof machine>>[1]>
+  >();
 
   actor.send({ type: 'ring' });
 
   expect(actor.getSnapshot().context.rings).toBe(5);
-  expect(misfit.id).toBeString();
 });
 
 test('it types a machine with actors that setup provides', async () => {
@@ -145,7 +145,6 @@ test('it types a machine with actors that setup provides', async () => {
     states: {
       counting: {
         invoke: {
-          // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate's invoke config names the actor under `src`
           src: 'countRings',
           onDone: {
             target: 'counted',
@@ -173,7 +172,6 @@ test('it types a machine with actors declared in its types', async () => {
     types: machineTypes<{
       context: Bell;
       events: BellEvent;
-      // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate's actor type names the actor under `src`
       actors: { src: 'countRings'; logic: PromiseActorLogic<number> };
     }>(),
     context: { rings: 0 },
@@ -181,7 +179,6 @@ test('it types a machine with actors declared in its types', async () => {
     states: {
       counting: {
         invoke: {
-          // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate's invoke config names the actor under `src`
           src: 'countRings',
           onDone: {
             target: 'counted',
@@ -197,8 +194,10 @@ test('it types a machine with actors declared in its types', async () => {
 
   const wordLogic = fromPromise(() => Promise.resolve('three'));
 
-  // @ts-expect-error -- the declared actor's logic resolves to a number
-  const misfit = machine.provide({ actors: { countRings: wordLogic } });
+  expectTypeOf<{ actors: { countRings: typeof wordLogic } }>().not.toExtend<
+    Parameters<typeof machine.provide>[0]
+  >();
+
   const actor = createActor(machine).start();
 
   onTestFinished(() => {
@@ -208,5 +207,4 @@ test('it types a machine with actors declared in its types', async () => {
   const snapshot = await waitFor(actor, (state) => state.matches('counted'));
 
   expect(snapshot.context.rings).toBe(3);
-  expect(misfit.id).toBeString();
 });

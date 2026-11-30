@@ -53,10 +53,19 @@ reader of another build's file makes tables with the real names. The rule reads 
 `IF NOT EXISTS`, and a `createTable` call whose first argument is a string literal.
 
 A test of storage code whose table the file does not create, such as one that opens a database file
-kept in the repo, takes a file-level disable comment with the case as its reason:
+kept in the repo, takes a file override of the rule in the repo's `.oxlintrc.json`, with a comment
+that gives the case as its reason:
 
-```ts
-// oxlint-disable zgeoff/seed-only -- tests the file reader, whose product is storage
+```jsonc
+{
+  "overrides": [
+    {
+      // tests the file reader, whose product is storage
+      "files": ["src/read-ledger.test.ts"],
+      "rules": { "zgeoff/seed-only": "off" },
+    },
+  ],
+}
 ```
 
 The rule finds a table's owner by the table's name, so outside a seed it reports a table name that
@@ -71,5 +80,4 @@ so a test of the rule can count the folders it reads.
 
 A `seed-<name>.ts` or `seed-<name>.tsx` file needs a test beside it, which asserts the rows and
 files that the seed writes. A sibling `seed-<name>.test.ts`, `seed-<name>.test.tsx` or lane suite,
-such as `seed-<name>.host.test.ts`, counts. The rule reports at the first statement, so a file-level
-disable comment covers it.
+such as `seed-<name>.host.test.ts`, counts. The rule reports at the first statement.

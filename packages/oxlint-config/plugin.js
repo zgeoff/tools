@@ -1,5 +1,4 @@
 import { existsSync } from 'node:fs';
-// oxlint-disable-next-line zgeoff/no-require -- only resolves rig's path from the repo root; an import loads it
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import benchShape from './bench-shape.js';
@@ -20,6 +19,7 @@ import noHiddenCast from './no-hidden-cast.js';
 import noJSDoc from './no-jsdoc.js';
 import noRequire from './no-require.js';
 import noRestrictedWords from './no-restricted-words.js';
+import noRuleDisable from './no-rule-disable.js';
 import noTestSleep from './no-test-sleep.js';
 import readFolderSources from './read-folder-sources.js';
 import readRigLanes from './read-rig-lanes.js';
@@ -123,6 +123,7 @@ const plugin = {
     'no-jsdoc': noJSDoc,
     'max-consecutive-line-comments': maxConsecutiveLineComments,
     'no-comment-rule-override': noCommentRuleOverride,
+    'no-rule-disable': noRuleDisable,
     'function-verb': functionVerb,
     'verb-contract': verbContract,
     'module-order': moduleOrder,

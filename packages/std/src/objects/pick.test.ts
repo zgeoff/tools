@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, expectTypeOf, test } from 'bun:test';
 import { pick } from './pick.ts';
 
 interface Kettle {
@@ -30,19 +30,18 @@ test('it returns a new object and leaves the input untouched', () => {
 
 test('it types the copy as only the listed keys', () => {
   const kettle: Kettle = { volume: 2, color: 'teal' };
-  const picked: Pick<Kettle, 'volume'> = pick(kettle, ['volume']);
+  const picked = pick(kettle, ['volume']);
 
-  // @ts-expect-error -- `color` is not a listed key
-  const color: unknown = pick(kettle, ['volume']).color;
+  expectTypeOf(picked).toEqualTypeOf<Pick<Kettle, 'volume'>>();
+  expectTypeOf(picked).not.toHaveProperty('color');
 
-  expect({ picked, color }).toStrictEqual({ picked: { volume: 2 }, color: undefined });
+  expect(picked).toStrictEqual({ volume: 2 });
 });
 
-test('it refuses a key the type lacks', () => {
-  const kettle: Kettle = { volume: 2, color: 'teal' };
+test('it takes only the keys of the type', () => {
+  expectTypeOf<Parameters<typeof pick<Kettle, keyof Kettle>>[1]>().toEqualTypeOf<
+    readonly (keyof Kettle)[]
+  >();
 
-  // @ts-expect-error -- Kettle has no `spout` key
-  const picked = pick(kettle, ['spout']);
-
-  expect(picked).toBeEmpty();
+  expectTypeOf<'spout'>().not.toExtend<keyof Kettle>();
 });

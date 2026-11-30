@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, expectTypeOf, test } from 'bun:test';
 import { toReadonlyDeep } from './to-readonly-deep.ts';
 import type { ReadonlyDeep } from './to-readonly-deep.ts';
 
@@ -27,10 +27,9 @@ test('it types every nested key as readonly', () => {
 
   const [book] = shelf.books;
 
-  // @ts-expect-error -- a nested array is readonly, so it does not fit a mutable one
-  const tags: string[] = book?.tags ?? [];
+  expectTypeOf(shelf.books[0]?.tags).toEqualTypeOf<readonly string[] | undefined>();
 
-  expect(tags).toStrictEqual(['plants']);
+  expect(book?.tags).toStrictEqual(['plants']);
 });
 
 test('it types a nested key as unassignable', () => {
@@ -42,14 +41,11 @@ test('it types a nested key as unassignable', () => {
 
   const [book] = toReadonlyDeep(shelf).books;
 
-  if (book === undefined) {
-    throw new Error('the shelf holds no book');
-  }
+  expectTypeOf(book).toEqualTypeOf<
+    { readonly title: string; readonly tags: readonly string[] } | undefined
+  >();
 
-  // @ts-expect-error -- a nested key is readonly
-  book.title = 'Mosses';
-
-  expect(book.title).toBe('Mosses');
+  expect(book?.title).toBe('Ferns');
 });
 
 test('it types a Map as a ReadonlyMap of readonly values', () => {
@@ -61,8 +57,7 @@ test('it types a Map as a ReadonlyMap of readonly values', () => {
 
   const lent: ReadonlyMap<string, { readonly due: Date }> = toReadonlyDeep(shelf).lent;
 
-  // @ts-expect-error -- a ReadonlyMap has no `set`
-  const set: unknown = toReadonlyDeep(shelf).lent.set;
+  expectTypeOf(lent).not.toHaveProperty('set');
 
-  expect({ size: lent.size, set }).toStrictEqual({ size: 1, set: expect.any(Function) });
+  expect(lent.size).toBe(1);
 });

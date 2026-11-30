@@ -3538,7 +3538,11 @@ test.each([
   ['@typescript-eslint/consistent-type-assertions'],
   ['consistent-type-assertions'],
   ['zgeoff/no-hidden-cast'],
-])('it reports a repo config that sets the type-assertion rule %s', async (rule) => {
+  ['zgeoff/no-rule-disable'],
+  ['typescript/ban-ts-comment'],
+  ['@typescript-eslint/ban-ts-comment'],
+  ['ban-ts-comment'],
+])('it reports a repo config that sets the locked rule %s', async (rule) => {
   const extra = `{\n  "overrides": [{ "files": ["*.ts"], "rules": { "${rule}": "off" } }]\n}\n`;
 
   const files = {
