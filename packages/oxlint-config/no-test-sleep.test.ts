@@ -90,6 +90,138 @@ test.each([
   expect(result.exitCode).toBe(0);
 });
 
+test.each([
+  ['a rate comment', '  // rate: one order every 50 ms\n  await Bun.sleep(50);\n'],
+  [
+    'a fault comment',
+    '  // fault: drop the link 200 ms into the upload\n  await Bun.sleep(200);\n',
+  ],
+  [
+    'a fault comment above a statement that wraps setTimeout',
+    '  // fault: kill the worker mid-checkout\n  await new Promise((resolve) => setTimeout(resolve, 30));\n',
+  ],
+])('it accepts a scenario delay with %s in an e2e test', async (_, body) => {
+  const source = `import { test } from 'bun:test';\n\ntest('it survives', async () => {\n${body}});\n`;
+
+  const result = await runLintTree(
+    { 'e2e/journey-kettle.test.ts': source },
+    'e2e/journey-kettle.test.ts',
+    { 'zgeoff/no-test-sleep': 'error' },
+  );
+
+  expect(result.exitCode).toBe(0);
+});
+
+test('it accepts a scenario delay in a package whose folder ends in -e2e', async () => {
+  const path = 'packages/kettle-e2e/src/journey-kettle.test.ts';
+
+  const source =
+    "import { test } from 'bun:test';\n\ntest('it survives', async () => {\n  // rate: one order every 50 ms\n  await Bun.sleep(50);\n});\n";
+
+  const result = await runLintTree({ [path]: source }, path, { 'zgeoff/no-test-sleep': 'error' });
+
+  expect(result.exitCode).toBe(0);
+});
+
+test.each([
+  ['with no comment', 'e2e/journey-kettle.test.ts', '  await Bun.sleep(50);\n'],
+  [
+    'with a comment that names no rate or fault',
+    'e2e/journey-kettle.test.ts',
+    '  // let the kettle settle\n  await Bun.sleep(50);\n',
+  ],
+  [
+    'with a rate comment a line too far above',
+    'e2e/journey-kettle.test.ts',
+    '  // rate: one order every 50 ms\n\n  await Bun.sleep(50);\n',
+  ],
+  [
+    'with a rate comment in a block comment',
+    'e2e/journey-kettle.test.ts',
+    '  /* rate: one order every 50 ms */\n  await Bun.sleep(50);\n',
+  ],
+  [
+    'with a rate comment outside an e2e folder',
+    'src/kettle.test.ts',
+    '  // rate: one order every 50 ms\n  await Bun.sleep(50);\n',
+  ],
+])('it reports a delay %s', async (_, path, body) => {
+  const source = `import { test } from 'bun:test';\n\ntest('it survives', async () => {\n${body}});\n`;
+
+  const result = await runLintTree({ [path]: source }, path, { 'zgeoff/no-test-sleep': 'error' });
+
+  expect(result.stdout).toInclude('zgeoff(no-test-sleep)');
+});
+
+test.each([
+  [
+    'a rate comment above an unbraced if whose body is the sleep',
+    '  // rate: one order every 50 ms\n  if (Date.now() > 0)\n    await Bun.sleep(50);\n',
+  ],
+  [
+    'a fault comment above a sleep in a switch case label',
+    '  switch (1) {\n    // fault: drop the link\n    case await Bun.sleep(50):\n      break;\n  }\n',
+  ],
+])('it reports %s', async (_, body) => {
+  const source = `import { test } from 'bun:test';\n\ntest('it survives', async () => {\n${body}});\n`;
+
+  const result = await runLintTree(
+    { 'e2e/journey-kettle.test.ts': source },
+    'e2e/journey-kettle.test.ts',
+    { 'zgeoff/no-test-sleep': 'error' },
+  );
+
+  expect(result.stdout).toInclude('zgeoff(no-test-sleep)');
+});
+
+test('it accepts a rate comment above the unbraced body of an if', async () => {
+  const source =
+    "import { test } from 'bun:test';\n\ntest('it survives', async () => {\n  if (Date.now() > 0)\n    // rate: one order every 50 ms\n    await Bun.sleep(50);\n});\n";
+
+  const result = await runLintTree(
+    { 'e2e/journey-kettle.test.ts': source },
+    'e2e/journey-kettle.test.ts',
+    { 'zgeoff/no-test-sleep': 'error' },
+  );
+
+  expect(result.exitCode).toBe(0);
+});
+
+test('it reads the comment line across carriage-return line endings', async () => {
+  const source =
+    "import { test } from 'bun:test';\r\n\r\ntest('it survives', async () => {\r\n  // rate: one order every 50 ms\r\n  await Bun.sleep(50);\r\n});\r\n";
+
+  const result = await runLintTree(
+    { 'e2e/journey-kettle.test.ts': source },
+    'e2e/journey-kettle.test.ts',
+    { 'zgeoff/no-test-sleep': 'error' },
+  );
+
+  expect(result.exitCode).toBe(0);
+});
+
+test('it reports a rate comment in a file whose name only holds e2e and a backslash', async () => {
+  const path = String.raw`e2e\journey-kettle.test.ts`;
+
+  const source =
+    "import { test } from 'bun:test';\n\ntest('it survives', async () => {\n  // rate: one order every 50 ms\n  await Bun.sleep(50);\n});\n";
+
+  const result = await runLintTree({ [path]: source }, path, { 'zgeoff/no-test-sleep': 'error' });
+
+  expect(result.stdout).toInclude('zgeoff(no-test-sleep)');
+});
+
+test('it names the scenario delay exception in its message', async () => {
+  const source =
+    "import { test } from 'bun:test';\n\ntest('it brews', async () => {\n  await Bun.sleep(50);\n});\n";
+
+  const result = await runLintTree({ 'kettle.test.ts': source }, 'kettle.test.ts', {
+    'zgeoff/no-test-sleep': 'error',
+  });
+
+  expect(result.stdout.replaceAll(/\s+/gu, ' ')).toInclude('`// rate: …` or `// fault: …` comment');
+});
+
 test('it reports a sleep in a lane suite, which keeps the wait rule', async () => {
   const source =
     "import { test } from 'bun:test';\n\ntest('it brews', async () => {\n  await Bun.sleep(50);\n});\n";
