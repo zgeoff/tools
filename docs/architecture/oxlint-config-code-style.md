@@ -210,9 +210,10 @@ The rule reports each object-pattern parameter, including one with a default. It
 patterns and destructuring assignments.
 
 Playwright reads a test's fixture names from the object pattern of the callback's first parameter,
-and it rejects a whole parameter, a default value or a rest element there. So the rule exempts that
-first parameter in the calls below. The exemption is fixed, and no option widens it. A default value
-or a rest element on the parameter loses it.
+and it rejects a whole parameter, a default value or a rest element there.
+
+The rule therefore exempts that first parameter in the calls below. The exemption is fixed, and no
+option widens it. A default value or a rest element on the parameter loses it.
 
 The exemption covers the callback that Playwright fills with fixtures:
 
