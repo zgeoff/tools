@@ -12,7 +12,7 @@ export async function readAvailableReferences(
     references.map((reference) => probeReference(readContent, skillsDirs, reference)),
   );
 
-  return references.filter((_, index) => found[index]);
+  return references.filter((_, index) => found[index] === true);
 }
 
 async function probeReference(
