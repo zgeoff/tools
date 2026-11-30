@@ -22,7 +22,6 @@ import { renderSyncPullRequestBody } from './render-sync-pull-request-body.ts';
 import { renderSyncPullRequestTitle } from './render-sync-pull-request-title.ts';
 import { resolveRepoPaths } from './resolve-repo-paths.ts';
 import { selectSyncFiles } from './select-sync-files.ts';
-import { syncSourceCheckouts } from './sync-source-checkouts.ts';
 import { toolsPinsEntry } from './tools-pins-entry.ts';
 import { writeCopyPlan } from './write-copy-plan.ts';
 import { writeSyncAutoMerge } from './write-sync-auto-merge.ts';
@@ -188,13 +187,8 @@ async function commitEntries(context: SyncContext): Promise<CommittedEntries> {
   const copied: string[] = [];
   const scripts: Record<string, string> = {};
 
-  // The checkouts of the source repos stay out of every commit.
-  await context.fileSystem.appendText(
-    join(context.cwd, '.git/info/exclude'),
-    Object.values(syncSourceCheckouts)
-      .map((checkout) => `/${checkout}/\n`)
-      .join(''),
-  );
+  // The zgeoff/tools checkout stays out of every commit.
+  await context.fileSystem.appendText(join(context.cwd, '.git/info/exclude'), '/.repo-sync/\n');
 
   await runSyncCommand(context, [
     'git',
@@ -321,7 +315,8 @@ async function writeEntry(context: SyncContext, entry: SyncEntry): Promise<strin
 }
 
 async function copyEntryFiles(context: SyncContext, entry: SyncEntry): Promise<string[] | null> {
-  // The zgeoff/skills checkout serves only the retired-file cleanup.
+  // Every row's source sits in the zgeoff/tools checkout, so an entry from an older tools ref that
+  // names zgeoff/skills fails here rather than copy a file that is not there.
   if (entry.files.some((file) => file.repo === 'zgeoff/skills')) {
     context.writeOutput(
       `::error::${entry.name} takes its sources from zgeoff/skills, which repo-sync no longer copies from\n`,
@@ -405,11 +400,6 @@ async function removeRetiredFiles(
   }
 
   const takenList = taken.map((name) => `${name},`).join('');
-  const skillsCheckout = syncSourceCheckouts['zgeoff/skills'];
-
-  // The retired copies of a zgeoff/skills source are matched against that repo's history, which a
-  // run with no zgeoff/skills checkout lacks, so the script keeps them.
-  const hasSkillsCheckout = await context.fileSystem.probePath(join(context.cwd, skillsCheckout));
 
   const result = await runProbeCommand(context, [
     'bash',
@@ -418,7 +408,6 @@ async function removeRetiredFiles(
     takenList,
     context.skip,
     copied.join('\n'),
-    ...(hasSkillsCheckout ? [skillsCheckout] : []),
   ]);
 
   context.writeOutput(result.stderr);

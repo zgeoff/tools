@@ -7,10 +7,7 @@
 # while that pull request is open force-pushes the branch and updates the same
 # pull request. A new shared file is a manifest entry here with no change downstream.
 # A file that an earlier manifest delivered and the current one drops goes in
-# one more commit, as docs/architecture/repo-sync.md describes. Earlier
-# manifests also delivered skill files from zgeoff/skills, so the sync job
-# checks that repo out with its history for the cleanup alone, and copies no
-# file from it.
+# one more commit, as docs/architecture/repo-sync.md describes.
 #
 # Callers pin this workflow to a commit on main, and the run syncs the files of
 # the commit that `ref` names, or of the newest green commit on main when `ref`
@@ -182,20 +179,6 @@ jobs:
           # The earlier manifests in the history name the files to delete, and
           # the cleanup reads every past version of each source, which a
           # blobless clone would fetch one at a time.
-          fetch-depth: 0
-          filter: ''
-
-      # The retired-file cleanup matches each copy of a skill file that an
-      # earlier manifest delivered against every past version of its source in
-      # zgeoff/skills, up to the last commit that tools pinned, so a copy of
-      # text tools never delivered stays. No entry copies from this checkout.
-      - name: Check out zgeoff/skills
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: zgeoff/skills
-          ref: 227d5d1a073fafbaa4409e1f73b7756099b2354a
-          path: .repo-sync-skills
-          persist-credentials: false
           fetch-depth: 0
           filter: ''
 

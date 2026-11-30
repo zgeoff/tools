@@ -95,7 +95,7 @@ its caller withholds, so the stub and the alarm job change their permissions tog
 
 An entry holds:
 
-- `name` — the branch suffix and the name that `skip` and `include` take.
+- `name` — the name that `skip` and `include` take, and that appears in the entry's commit subject.
 - `description` — one line, which the workflow writes into the pull request body.
 - `files` — `source` (a path in this repo), `target` (a path in the downstream repo), an optional
   `mode` such as `0755`, and an optional `except`, the `owner/repo` names of the repos that never
@@ -159,9 +159,8 @@ installs them on each machine, and boxxy installs the skills each job needs. A r
 rules in a `project-<name>` skill in `.agents/skills/`.
 
 Earlier manifests delivered skills from zgeoff/skills, and each of those files sets
-`repo: zgeoff/skills`. The run still checks out the history of zgeoff/skills up to the last commit
-that tools pinned, because the retired-file step compares each old skill copy with that history, as
-[Retired files](#retired-files) describes.
+`repo: zgeoff/skills`. The run keeps a copy of such a file, as [Retired files](#retired-files)
+describes.
 
 ## Hooks
 
@@ -193,10 +192,11 @@ A retired file also stays while its entry is still in the manifest and the run d
 entry, because the entry's current files can still need it. A retired path that reaches the file of
 a current target through a symlink stays too, because it is that target's fresh copy. That covers an
 entry the repo skips or leaves out of `include`, and an entry that failed. A retired file of an
-entry that the manifest no longer holds stays when the repo lists that entry in `skip`.
+entry that the manifest no longer holds stays when the repo lists that entry in `skip`. A retired
+copy of a file that an earlier manifest took from zgeoff/skills stays too, because the run reads no
+history of that repo.
 [`scripts/src/remove-retired-sync-files.sh`](../../scripts/src/remove-retired-sync-files.sh) reads
-the earlier manifests from this repo's history, and the versions of a zgeoff/skills source from that
-repo's history, so the workflow checks out the full history of both.
+the earlier manifests from this repo's history, so the workflow checks out its full history.
 
 ## Auto-merge
 
@@ -223,6 +223,6 @@ pushed commit before the guard runs lets GitHub merge it.
 ## The sync branch
 
 The sync branch is force-pushed on every run, so a commit a person adds to it is lost on the next
-run, and the push turns the pull request's auto-merge off. Edit the source in tools instead. An
-entry that fails, through a workflow conflict or its build, is left out of the pull request, and the
-run fails after the other entries sync.
+run, and the workflow turns the pull request's auto-merge off before it pushes. Edit the source in
+tools instead. An entry that fails, through a workflow conflict or its build, is left out of the
+pull request, and the run fails after the other entries sync.

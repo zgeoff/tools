@@ -1,7 +1,5 @@
 import { isRecord } from '../../../packages/std/src/guards/is-record.ts';
-import type { SyncFile } from './select-sync-files.ts';
-import type { SyncSourceRepo } from './sync-source-checkouts.ts';
-import { syncSourceCheckouts } from './sync-source-checkouts.ts';
+import type { SyncFile, SyncSourceRepo } from './select-sync-files.ts';
 
 // One entry of sync/manifest.json. The prepare job reads the manifest into these, and the sync job
 // reads the entries the prepare job picked through the same parse.
@@ -102,7 +100,7 @@ function parseSyncFile(file: unknown): SyncFile | null {
 }
 
 function isSyncSourceRepo(value: unknown): value is SyncSourceRepo {
-  return typeof value === 'string' && Object.hasOwn(syncSourceCheckouts, value);
+  return value === 'zgeoff/tools' || value === 'zgeoff/skills';
 }
 
 function isStringList(value: unknown): value is string[] {

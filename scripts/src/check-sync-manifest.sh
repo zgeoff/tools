@@ -14,7 +14,7 @@
 # holding every ignore entry and gate of the source that targets that path.
 #
 # Earlier manifests took files from zgeoff/skills, and repo-sync still parses
-# that `repo` to remove their retired copies, but copies no file from it.
+# that `repo` in them, but copies and removes no file of it.
 # Usage: check-sync-manifest.sh [manifest]
 set -euo pipefail
 
