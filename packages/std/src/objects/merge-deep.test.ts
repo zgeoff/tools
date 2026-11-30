@@ -190,9 +190,10 @@ test('it types a function, a RegExp, a Map, a Set and a Promise patch as the who
 test('it merges a class instance at the root key by key and keeps its prototype', () => {
   const kettle = Object.assign(new RangeError('boiled over'), { color: 'teal', size: 12 });
   const merged = mergeDeep(kettle, { size: 14 });
+  const prototype: unknown = Object.getPrototypeOf(merged);
 
   expect({
-    prototype: Object.getPrototypeOf(merged),
+    prototype,
     color: merged.color,
     size: merged.size,
   }).toStrictEqual({ prototype: RangeError.prototype, color: 'teal', size: 14 });
@@ -206,8 +207,10 @@ test('it merges a nested class instance key by key', () => {
     { kettle: { color: 'red' } },
   );
 
+  const prototype: unknown = Object.getPrototypeOf(merged.kettle);
+
   expect({
-    prototype: Object.getPrototypeOf(merged.kettle),
+    prototype,
     color: merged.kettle.color,
     size: merged.kettle.size,
   }).toStrictEqual({ prototype: RangeError.prototype, color: 'red', size: 12 });

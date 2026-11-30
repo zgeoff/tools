@@ -95,9 +95,7 @@ export function createAuthServer(options: AuthServerOptions) {
 
 // The exported signature states the type that better-auth takes; the implementation passes the
 // provider on as it is.
-function toBetterAuthPlugin(
-  plugin: ReturnType<typeof oauthProvider> | ReturnType<typeof mcp>,
-): BetterAuthPlugin;
+function toBetterAuthPlugin(plugin: ReturnType<typeof oauthProvider>): BetterAuthPlugin;
 
 function toBetterAuthPlugin(plugin: unknown): unknown {
   return plugin;

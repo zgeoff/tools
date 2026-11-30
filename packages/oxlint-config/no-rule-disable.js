@@ -66,7 +66,10 @@ function collectFindings(comment) {
 const lockedPattern = /^(?:[^/\s]+\/)?(?:consistent-type-assertions|ban-ts-comment)$/u;
 
 function isRefused(name) {
-  return name.startsWith('zgeoff/') || lockedPattern.test(name);
+  if (name.startsWith('zgeoff/')) {
+    return true;
+  }
+  return lockedPattern.test(name);
 }
 
 // the house rules that no-comment-rule-override stops a repo config from changing
