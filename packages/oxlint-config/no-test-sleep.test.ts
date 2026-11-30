@@ -49,7 +49,7 @@ test.each([
 });
 
 test.each([
-  'advance a fake clock (`createFakeClock` and `runClockUntil` from `@zgeoff/testing`)',
+  'advance a fake clock (`createFakeClock` and `runClockUntil` from `@zgeoff/testing/clock`)',
   'wait on a later event that proves it did not',
   'add a file override of this rule to the repo `.oxlintrc.json`',
 ])('it tells the agent to %s', async (fix) => {

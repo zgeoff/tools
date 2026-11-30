@@ -271,29 +271,6 @@ test.each([
   expect(run.stdout).not.toInclude('eslint(id-length)');
 });
 
-// the abbreviations sit in rows rather than object keys, so this file passes
-// the rule
-test('it denies exactly the listed abbreviations', async () => {
-  const text = await Bun.file(join(import.meta.dir, 'oxlintrc.json')).text();
-
-  const config: unknown = Bun.JSONC.parse(text);
-
-  expect(config).toHaveProperty(
-    ['rules', 'zgeoff/no-abbreviated-names', 1, 'names'],
-    Object.fromEntries([
-      ['mgr', '`manager`'],
-      ['dir', '`directory`'],
-      ['tmp', '`temporary`'],
-      ['proc', '`process`'],
-      ['src', '`source`'],
-      ['dest', '`destination`'],
-      ['prev', '`previous`'],
-      ['msg', '`message`'],
-      ['ms', 'a name for the value with `Ms` as its unit suffix, such as `timeoutMs`'],
-    ] as const),
-  );
-});
-
 test.each([
   [
     '@ts-expect-error with a description',

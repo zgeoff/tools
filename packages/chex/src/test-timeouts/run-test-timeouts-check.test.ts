@@ -707,6 +707,36 @@ test('it reports an oxlint config that turns a timeout rule off or down to a war
   ]);
 });
 
+test('it reports a setting whose comment names only a ticket', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    join(ctx.directory, '.oxlintrc.json'),
+    [
+      '{',
+      '  "overrides": [',
+      '    // the restore suite waits on a real snapshot, OPS-212',
+      '    { "files": ["restore/**"], "rules": { "zgeoff/max-test-timeout": "off" } },',
+      '  ],',
+      '}',
+      '',
+    ].join('\n'),
+  );
+
+  await $`git add --all`.cwd(ctx.directory).env(ctx.env);
+  await $`git commit --quiet -m ${'chore: add the scenario'}`.cwd(ctx.directory).env(ctx.env);
+
+  const findings = await ctx.runCheck();
+
+  expect(findings).toStrictEqual([
+    {
+      path: '.oxlintrc.json',
+      message:
+        'line 4 turns zgeoff/max-test-timeout off or down to a warning; fix the slow test, or give the setting a comment with "floor:" and the evidence that the time cannot move, as the "Slow tests" section of the testing skill describes',
+    },
+  ]);
+});
+
 test('it accepts a setting whose override names a floor in its own comment', async () => {
   const ctx = await setupTest();
 

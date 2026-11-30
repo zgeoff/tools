@@ -1,7 +1,22 @@
 import { sep } from 'node:path';
 import findChainRoot from './find-chain-root.js';
+import findVariable from './find-variable.js';
 import makeGlobMatcher from './make-glob-matcher.js';
 import resolveRepoPath from './resolve-repo-path.js';
+
+// the abbreviations that the code-style skill bans; a config that sets only `allowedKeys` keeps them
+// the abbreviations sit in rows rather than object keys, so this file passes its own rule
+const defaultNames = Object.fromEntries([
+  ['mgr', '`manager`'],
+  ['dir', '`directory`'],
+  ['tmp', '`temporary`'],
+  ['proc', '`process`'],
+  ['src', '`source`'],
+  ['dest', '`destination`'],
+  ['prev', '`previous`'],
+  ['msg', '`message`'],
+  ['ms', 'a name for the value with `Ms` as its unit suffix, such as `timeoutMs`'],
+]);
 
 const noAbbreviatedNames = {
   meta: {
@@ -35,7 +50,7 @@ const noAbbreviatedNames = {
     ],
   },
   create(context) {
-    const names = new Map(Object.entries(context.options[0]?.names ?? {}));
+    const names = new Map(Object.entries(context.options[0]?.names ?? defaultNames));
 
     if (names.size === 0) {
       return {};
@@ -73,10 +88,9 @@ const noAbbreviatedNames = {
     const allowedKeys = (context.options[0]?.allowedKeys ?? []).filter(
       (entry) => entry.files === undefined || makeGlobMatcher(entry.files)(path),
     );
-    const importedModules = collectImportedModules(context.sourceCode.ast);
 
     const checkKey = (node) => {
-      if (isAllowedKey(allowedKeys, importedModules, node)) {
+      if (isAllowedKey(context, allowedKeys, node)) {
         return;
       }
 
@@ -236,63 +250,65 @@ function collectPatternIdentifiers(node) {
   return [];
 }
 
-function collectImportedModules(program) {
-  const modules = new Map();
-
-  for (const statement of program.body) {
-    if (statement.type === 'ImportDeclaration') {
-      for (const specifier of statement.specifiers) {
-        modules.set(specifier.local.name, statement.source.value);
-      }
-    }
-  }
-
-  return modules;
-}
-
 // an entry with `files` already matched the file; an entry with `module` holds only for a key
-// inside the arguments of a call, or the type arguments of a type, rooted at an import of it
-function isAllowedKey(allowedKeys, importedModules, node) {
+// inside the arguments of a call, or the type arguments of a type, rooted at a binding that an
+// import of the module declares
+function isAllowedKey(context, allowedKeys, node) {
   const name = findStaticName(node.key);
 
   return allowedKeys.some(
     (entry) =>
       entry.key === name &&
-      (entry.module === undefined || isInsideModuleUse(importedModules, node, entry.module)),
+      (entry.module === undefined || isInsideModuleUse(context, node, entry.module)),
   );
 }
 
-function isInsideModuleUse(importedModules, node, module) {
-  const isFromModule = (root) => {
-    const source = root === null ? undefined : importedModules.get(root.name);
-
-    return source === module || source?.startsWith(`${module}/`) === true;
-  };
-
+function isInsideModuleUse(context, node, module) {
   for (let child = node, parent = node.parent; parent; child = parent, parent = parent.parent) {
-    const isCallArgument =
-      (parent.type === 'CallExpression' || parent.type === 'NewExpression') &&
-      parent.arguments.includes(child);
-
-    if (isCallArgument && isFromModule(findChainRoot(parent.callee, true))) {
+    if (
+      parent.type === 'CallExpression' &&
+      parent.arguments.includes(child) &&
+      isImportedFrom(context, findChainRoot(parent.callee, true), module)
+    ) {
       return true;
     }
 
     const typeArguments = parent.typeArguments ?? parent.typeParameters;
 
     if (typeArguments !== undefined && typeArguments === child) {
-      const root =
-        parent.type === 'TSTypeReference'
-          ? findTypeRoot(parent.typeName)
-          : findChainRoot(parent.callee ?? parent, true);
+      const root = findTypeArgumentsRoot(parent);
 
-      if (isFromModule(root)) {
+      if (isImportedFrom(context, root, module)) {
         return true;
       }
     }
   }
 
   return false;
+}
+
+function isImportedFrom(context, root, module) {
+  if (root === null) {
+    return false;
+  }
+
+  const definition = findVariable(context, root)?.defs[0];
+  const source = definition?.type === 'ImportBinding' ? definition.parent.source.value : undefined;
+
+  return source === module || source?.startsWith(`${module}/`) === true;
+}
+
+// the owner of type arguments: a type, a heritage clause or a call
+function findTypeArgumentsRoot(owner) {
+  if (owner.type === 'TSTypeReference') {
+    return findTypeRoot(owner.typeName);
+  }
+
+  if (owner.type === 'TSInterfaceHeritage' || owner.type === 'TSClassImplements') {
+    return findChainRoot(owner.expression, true);
+  }
+
+  return findChainRoot(owner.callee ?? owner, true);
 }
 
 function findTypeRoot(name) {

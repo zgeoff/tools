@@ -33,7 +33,9 @@ name.
 A file whose name and exports a loader fixes, such as a TanStack Router route file that exports
 `Route`, takes an entry in the `loaderFiles` option. Each entry has `files`, a list of globs
 relative to the repo root, and an optional `exports` list. A file that matches `files` passes. With
-`exports`, it passes only when every name it exports is on that list:
+`exports`, it passes only when it holds named exports alone, with no default export and no
+`export *`, and every name is on that list. A file that fails the list still passes when its name
+and a main export match, as for any file:
 
 ```jsonc
 {
@@ -167,10 +169,12 @@ put a statement that ends without a semicolon before one that opens with a brack
 ## `zgeoff/no-abbreviated-names`
 
 The `names` option maps each abbreviation to the text that replaces it, and the rule reports every
-value name that has one of those names. A value name is any name that a declaration, an import, an
-export alias, a key or a member write binds, so function, class and method names count beside
-variables and properties. A key counts in each of its spellings, so `src`, `'src'`, `['src']` and
-`#src` all report. A name matches whole, so `ms` reports `ms` but not `timeoutMs`.
+value name that has one of those names. The rule's default holds the abbreviations that the
+code-style skill bans, so a repo config that sets only `allowedKeys` keeps them. A value name is any
+name that a declaration, an import, an export alias, a key or a member write binds, so function,
+class and method names count beside variables and properties. A key counts in each of its spellings,
+so `src`, `'src'`, `['src']` and `#src` all report. A name matches whole, so `ms` reports `ms` but
+not `timeoutMs`.
 
 The rule leaves alone the names that hold no value of their own. A destructured key that an alias
 renames belongs to the object being read, so the rule reports only the alias. A computed key that
@@ -178,8 +182,8 @@ reads a variable, such as `[src]`, names no property, and the rule checks the va
 declaration. Type names, type-only imports and exports, labels and quoted module names hold no
 value, so the rule skips them.
 
-The shipped config lists the abbreviations that the code-style skill bans and turns on `id-length`
-beside the rule, so a one-letter name fails too, other than `x`, `y`, `z`, `$` and `_`.
+The shipped config turns on `id-length` beside the rule, so a one-letter name fails too, other than
+`x`, `y`, `z`, `$` and `_`.
 
 The `allowedKeys` option exempts a key that an outside library or format fixes. The message names
 it. An entry has the key and one scope:

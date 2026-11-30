@@ -48,17 +48,6 @@
       "rules": { "zgeoff/function-verb": ["error", { "exemptNames": ["executeQuery"] }] }
     },
     {
-      // the contract of the mcp-auth store names findClientScopes, and the testing screen follows
-      // the testing-library name findByText
-      "files": [
-        "packages/mcp-auth/src/open-mcp-auth.ts",
-        "packages/testing/src/cli/build-screen.ts"
-      ],
-      "rules": {
-        "zgeoff/verb-contract": ["error", { "exemptNames": ["findClientScopes", "findByText"] }]
-      }
-    },
-    {
       // @zgeoff/testing depends on @zgeoff/std, so std cannot import the kit without a cycle;
       // its test helpers stay local copies of the kit's
       "files": ["packages/std/src/test-utils/**"],

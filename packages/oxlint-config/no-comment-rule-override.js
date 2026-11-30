@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
+import lockedRules from './locked-rules.js';
 import resolveRepoRoot from './resolve-repo-root.js';
 
 // a report on one file per repo shows once per run, and an editor's
@@ -44,38 +45,60 @@ export default noCommentRuleOverride;
 
 const configPattern = /^\.oxlintrc(?:\.[\w-]+)?\.jsonc?$/u;
 
-const lockedRules = [
-  'no-jsdoc',
-  'max-consecutive-line-comments',
-  'consistent-type-assertions',
-  'no-hidden-cast',
-  'no-rule-disable',
-  'ban-ts-comment',
-];
+const skippedFolders = new Set(['node_modules', '.git', '.worktrees']);
 
 // oxlint reads a rule under any plugin prefix, such as
 // `@typescript-eslint/consistent-type-assertions`, or under its bare name
-const keyPatterns = lockedRules.map(
-  (rule) => new RegExp(`"(?<key>(?:[^"/\\s]+/)?${rule})"\\s*:`, 'gu'),
-);
+const lockedKeyPattern = new RegExp(`^(?:[^/\\s]+/)?(?:${lockedRules.join('|')})$`, 'u');
 
-function loadOverrides(root) {
-  const configs = readdirSync(root).filter((name) => configPattern.test(name));
+function loadOverrides(root, folder = root) {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.isDirectory()) {
+      return skippedFolders.has(entry.name) ? [] : loadOverrides(root, join(folder, entry.name));
+    }
 
-  return configs.flatMap((name) => {
-    const text = buildCommentFreeText(readFileSync(join(root, name), 'utf8'));
+    if (!configPattern.test(entry.name)) {
+      return [];
+    }
 
-    return keyPatterns.flatMap((pattern) => {
-      const keys = new Set(Array.from(text.matchAll(pattern), (match) => match.groups.key));
+    const path = join(folder, entry.name);
+    const keys = new Set(
+      collectRuleKeys(readConfig(path)).filter((key) => lockedKeyPattern.test(key)),
+    );
 
-      return [...keys].map((rule) => ({ config: name, rule }));
-    });
+    return [...keys].map((rule) => ({ config: relative(root, path), rule }));
   });
 }
 
-function buildCommentFreeText(text) {
+function collectRuleKeys(value) {
+  if (Array.isArray(value)) {
+    return value.flatMap((item) => collectRuleKeys(item));
+  }
+
+  if (typeof value !== 'object' || value === null) {
+    return [];
+  }
+
+  return Object.entries(value).flatMap(([key, item]) =>
+    key === 'rules' && typeof item === 'object' && item !== null && !Array.isArray(item)
+      ? Object.keys(item)
+      : collectRuleKeys(item),
+  );
+}
+
+// the keys are read from the parsed config, so an escaped key such as `\u0074ypescript/…` counts
+function readConfig(path) {
+  try {
+    return JSON.parse(buildCleanText(readFileSync(path, 'utf8')));
+  } catch {
+    return null;
+  }
+}
+
+// drops the comments and the trailing commas that oxlint accepts and JSON does not
+function buildCleanText(text) {
   return text.replaceAll(
-    /(?<string>"(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//gu,
+    /(?<string>"(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\/|,(?=\s*[}\]])/gu,
     (...match) => match.at(-1).string ?? '',
   );
 }

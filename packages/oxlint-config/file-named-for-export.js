@@ -85,11 +85,28 @@ const fileNamedForExport = {
 
         const exports = collectExports(program.body);
 
-        if (exports.statements.length === 0 || exports.names === null) {
+        if (exports.statements.length === 0) {
           return;
         }
 
-        if (isLoaderFile(loaderFiles, resolveRepoPath(filename, context.cwd), exports.names)) {
+        const entries = findLoaderEntries(loaderFiles, resolveRepoPath(filename, context.cwd));
+
+        if (entries.some((entry) => isLoaderExports(entry, exports.statements))) {
+          return;
+        }
+
+        // a file that a loader entry lists exports for may not hide a name behind `export *`
+        if (exports.names === null) {
+          if (entries.length === 0) {
+            return;
+          }
+
+          context.report({
+            node: exports.statements[0],
+            messageId: 'mismatch',
+            data: { file, base },
+          });
+
           return;
         }
 
@@ -240,16 +257,33 @@ function toRootName(name) {
   return toExportName(name);
 }
 
-// a loader entry without `exports` passes the file whatever it exports; with `exports`, the file
-// passes only when every name it exports is on that list
-function isLoaderFile(loaderFiles, path, names) {
+function findLoaderEntries(loaderFiles, path) {
   const posixPath = path.split(sep).join('/');
 
-  return loaderFiles.some(
-    (entry) =>
-      makeGlobMatcher(entry.files)(posixPath) &&
-      (entry.exports === undefined || names.every((name) => entry.exports.includes(name))),
+  return loaderFiles.filter((entry) => makeGlobMatcher(entry.files)(posixPath));
+}
+
+// an entry without `exports` passes the file whatever it exports; with `exports`, the file passes
+// only when each statement exports names, never a default or an `export *`, and every name sits
+// on the list
+function isLoaderExports(entry, statements) {
+  if (entry.exports === undefined) {
+    return true;
+  }
+
+  return statements.every(
+    (statement) =>
+      statement.type === 'ExportNamedDeclaration' &&
+      collectNamedExports(statement).every((name) => entry.exports.includes(name)),
   );
+}
+
+function collectNamedExports(statement) {
+  if (statement.declaration !== null) {
+    return collectDeclarationNames(statement.declaration);
+  }
+
+  return statement.specifiers.map((specifier) => toExportName(specifier.exported));
 }
 
 function toComparableName(name) {

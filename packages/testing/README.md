@@ -37,7 +37,7 @@ import { spawnCLI } from '@zgeoff/testing/cli';
 
 const cli = await spawnCLI(['bun', 'src/cli.ts', 'init']);
 
-await cli.screen.findByText('Project name?');
+await cli.screen.waitForText('Project name?');
 await cli.user.type('ledger');
 await cli.user.pressEnter();
 

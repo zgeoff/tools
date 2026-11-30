@@ -94,7 +94,7 @@ export async function openMCPAuth<Scope extends string, Limits = null>(
       );
     },
 
-    findClientScopes: (clientID) => {
+    readClientScopes: (clientID) => {
       const service = services.state.findSnapshot()?.verifier.findScopes(clientID) ?? null;
 
       return service === null

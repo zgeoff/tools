@@ -211,10 +211,10 @@ template literal. A file that imports another runner, or only types from `bun:te
 
 A test waits on a condition, never a fixed delay, as the testing skill requires. The message names
 the fix for each case: advance a fake clock (`createFakeClock` and `runClockUntil` from
-`@zgeoff/testing`) to test an elapsed time, wait on a later event that proves an earlier one never
-came, and, where a real process fixes the time (an end-to-end test of a VM), a file override of the
-rule in the repo's `.oxlintrc.json` with a comment that gives the reason. In a `<name>.test.ts` or
-`<name>.test.tsx` file, lane suites included, the rule reports:
+`@zgeoff/testing/clock`) to test an elapsed time, wait on a later event that proves an earlier one
+never came, and, where a real process fixes the time (an end-to-end test of a VM), a file override
+of the rule in the repo's `.oxlintrc.json` with a comment that gives the reason. In a
+`<name>.test.ts` or `<name>.test.tsx` file, lane suites included, the rule reports:
 
 - `Bun.sleep` and `Bun.sleepSync`;
 - the `sleep` and `sleepSync` of the `bun` module, and the `setTimeout` of `node:timers/promises` or

@@ -116,6 +116,7 @@ test('it merges a symbol key', () => {
 });
 
 test('it refuses an explicit undefined for a key whose type lacks it', () => {
+  expectTypeOf<Parameters<typeof mergeDeep<Settings>>[1]>().toEqualTypeOf<PartialDeep<Settings>>();
   expectTypeOf<{ theme: undefined }>().not.toExtend<PartialDeep<Settings>>();
   expectTypeOf<{ note: undefined }>().toExtend<PartialDeep<Settings>>();
 });
@@ -188,7 +189,10 @@ test('it types a function, a RegExp, a Map, a Set and a Promise patch as the who
 
 test('it merges a class instance at the root key by key and keeps its prototype', () => {
   const kettlePrototype = { heat: (): string => 'hot' };
-  const kettle = Object.setPrototypeOf({ color: 'teal', size: 12 }, kettlePrototype);
+  const kettle = { color: 'teal', size: 12 };
+
+  Reflect.setPrototypeOf(kettle, kettlePrototype);
+
   const merged = mergeDeep(kettle, { size: 14 });
 
   expect({
@@ -200,7 +204,9 @@ test('it merges a class instance at the root key by key and keeps its prototype'
 
 test('it merges a nested class instance key by key', () => {
   const kettlePrototype = { heat: (): string => 'hot' };
-  const kettle = Object.setPrototypeOf({ color: 'teal', size: 12 }, kettlePrototype);
+  const kettle = { color: 'teal', size: 12 };
+
+  Reflect.setPrototypeOf(kettle, kettlePrototype);
 
   const merged = mergeDeep<{ kettle: { color: string; size: number } }>(
     { kettle },

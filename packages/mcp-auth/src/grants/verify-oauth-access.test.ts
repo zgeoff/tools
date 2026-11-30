@@ -1,8 +1,8 @@
 import { expect, onTestFinished, setSystemTime, test } from 'bun:test';
 import { z } from 'zod';
 import { authorizeTestClient } from '../test-utils/authorize-test-client.ts';
+import { buildSeeder } from '../test-utils/build-seeder.ts';
 import { openTestAuth } from '../test-utils/open-test-auth.ts';
-import { seedKeyBoundAccessTokens } from '../test-utils/seed-key-bound-access-tokens.ts';
 import type { GrantCheck, GrantLimits, StoredGrant } from '../types.ts';
 
 interface Limits {
@@ -32,6 +32,7 @@ async function setupTest() {
 
   return {
     ...server,
+    seed: buildSeeder(server),
     checked,
     decide: (next: GrantCheck | Error) => {
       verdict = next;
@@ -168,7 +169,7 @@ test('#verifyOAuthAccess returns null for a token bound to a key', async () => {
   const ctx = await setupTest();
   const tokens = await ctx.authorize(['read']);
 
-  seedKeyBoundAccessTokens(ctx.database);
+  ctx.seed.keyBoundAccessTokens();
 
   const access = await ctx.auth.verify(tokens.accessToken);
 

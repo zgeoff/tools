@@ -47,24 +47,29 @@ name and a type argument is reported too. Read such a value as `unknown` and par
 query through Kysely over declared table types.
 
 Every repo runs both rules as this config ships them. `zgeoff/no-comment-rule-override` reports a
-repo-root `.oxlintrc*.json` that sets either rule under any plugin prefix.
+`.oxlintrc*.json` that sets either rule under any plugin prefix.
 
 ## Inline disables
 
 `zgeoff/no-rule-disable` reports each inline directive, `oxlint-disable`, `oxlint-disable-line` and
 `oxlint-disable-next-line`, and the `eslint-` forms, in a line or a block comment, that:
 
-- names a `zgeoff/*` rule, `consistent-type-assertions` or `ban-ts-comment`, under any plugin prefix
-  or bare;
+- names a rule that starts with `zgeoff/`, or `consistent-type-assertions` or `ban-ts-comment` under
+  any plugin prefix, such as `typescript/` or `@typescript-eslint/`, or with none;
 - names no rule, since a bare disable turns every rule off.
 
-A directive that names only other rules passes. The report sits at the first line of the file,
-because oxlint hides a report that sits on the lines a block-comment disable covers, and the message
-gives the line of the comment. The message tells the agent to fix the code. For a rule with an
-exemption option, it names the option: `allowedKeys` of `zgeoff/no-abbreviated-names`, `loaderFiles`
-of `zgeoff/file-named-for-export`, and `exemptNames` of `zgeoff/function-verb` and
-`zgeoff/verb-contract`. For any other rule, it names an override of the rule for the file in the
-repo's `.oxlintrc.json`, with a comment that gives the reason.
+The rule reads a directive the way oxlint does: the rule names end at the first `--`, with or
+without a space before it, and at the first word that starts with `-`. A directive that names only
+other rules passes. The report sits at the first line of the file, because oxlint hides a report
+that sits on the lines a block-comment disable covers, and the message gives the line of the
+comment. The message tells the agent to fix the code. For a rule with an exemption option, it names
+the option: `allowedKeys` of `zgeoff/no-abbreviated-names`, `loaderFiles` of
+`zgeoff/file-named-for-export`, and `exemptNames` of `zgeoff/function-verb` and
+`zgeoff/verb-contract`. For `zgeoff/max-test-timeout`, it names an override in the repo's
+`.oxlintrc.json` with a comment that gives `floor:` and the evidence. For a rule that
+`zgeoff/no-comment-rule-override` locks, it names no exemption, since none exists. For any other
+rule, it names an override of the rule for the file in the repo's `.oxlintrc.json`, with a comment
+that gives the reason.
 
 oxlint has no built-in for the disable half: it has no `eslint-comments` plugin and no
 `no-restricted-disable` rule, and its `options` take no `noInlineConfig`. The built-in
@@ -74,7 +79,9 @@ test states its expectation with `expectTypeOf` from `bun:test`, such as
 `expectTypeOf<Value>().not.toExtend<Target>()`.
 
 `zgeoff/no-comment-rule-override` locks `zgeoff/no-rule-disable` and `ban-ts-comment` beside the
-comment and type-assertion rules, so a repo config cannot turn either off.
+comment and type-assertion rules, so a repo config cannot turn either off. It reads every
+`.oxlintrc*.json` in the repo, in any folder below the root, as parsed JSON, so an escaped key such
+as `\u0074ypescript/ban-ts-comment` counts.
 
 ## `zgeoff/no-jsdoc` and `zgeoff/max-consecutive-line-comments`
 
@@ -86,8 +93,8 @@ count nor join the prose around them. Neither rule fixes: a deleted comment is a
 whitespace change.
 
 Every repo runs both rules as this config ships them. `zgeoff/no-comment-rule-override` reports a
-repo-root `.oxlintrc*.json` that sets either rule, once per lint run, so a repo cannot turn them off
-or loosen `max`.
+`.oxlintrc*.json` that sets either rule, once per lint run, so a repo cannot turn them off or loosen
+`max`.
 
 ## Require functions
 

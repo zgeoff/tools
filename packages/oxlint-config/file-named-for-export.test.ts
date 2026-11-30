@@ -350,6 +350,21 @@ test.each([
     'src/routes/pour-kettle.tsx',
     'export const Route = 1;\nexport const Page = 2;\n',
   ],
+  [
+    'a file that adds a default export of a value',
+    'src/routes/pour-kettle.tsx',
+    'export const Route = 1;\nexport default 1;\n',
+  ],
+  [
+    'a file that adds a default export of the listed name',
+    'src/routes/pour-kettle.tsx',
+    'export const Route = 1;\nexport default Route;\n',
+  ],
+  [
+    'a file that adds an export of everything from a module',
+    'src/routes/pour-kettle.tsx',
+    "export const Route = 1;\nexport * from './boil.ts';\n",
+  ],
   ['a file outside the entry globs', 'src/pages/pour-kettle.tsx', 'export const Route = 1;\n'],
 ])('it reports %s despite the loaderFiles option', async (_, path, source) => {
   const directory = await createLintTree(

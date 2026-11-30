@@ -1,3 +1,5 @@
+import lockedRules from './locked-rules.js';
+
 const noRuleDisable = {
   meta: {
     type: 'problem',
@@ -41,12 +43,14 @@ function collectFindings(comment) {
 
   const rest = body.slice(directive[0].length);
 
-  // a directive's rule names end at a `--` that whitespace precedes, and its reason follows
-  const separator = /\s--/u.exec(rest);
-
-  const names = (separator === null ? rest : rest.slice(0, separator.index))
+  // oxlint ends a directive's rule names at the first `--`, with or without whitespace before it,
+  // and at the first name that starts with `-`
+  const reasonStart = rest.indexOf('--');
+  const listed = (reasonStart === -1 ? rest : rest.slice(0, reasonStart))
     .split(/[\s,]+/u)
     .filter((name) => name !== '');
+  const dash = listed.findIndex((name) => name.startsWith('-'));
+  const names = dash === -1 ? listed : listed.slice(0, dash);
 
   if (names.length === 0) {
     return [null];
@@ -64,6 +68,9 @@ const lockedPattern = /^(?:[^/\s]+\/)?(?:consistent-type-assertions|ban-ts-comme
 function isRefused(name) {
   return name.startsWith('zgeoff/') || lockedPattern.test(name);
 }
+
+// the house rules that no-comment-rule-override stops a repo config from changing
+const lockedHouseRules = new Set(lockedRules.map((rule) => `zgeoff/${rule}`));
 
 const optionFixes = new Map([
   [
@@ -84,6 +91,11 @@ const optionFixes = new Map([
   ],
 ]);
 
+const lockedRuleFix = 'Fix the code: no option or override exempts this rule.';
+
+const timeoutFix =
+  'Fix the slow test. Where the measured floor of a test exceeds the limit, add an override of the rule for the file in the repo `.oxlintrc.json`, with a comment that gives `floor:` and the evidence.';
+
 const typeFix =
   'Fix the types with a type guard, an annotation, `satisfies`, a schema parse or an overload. In a type test, use `expectTypeOf`.';
 
@@ -93,6 +105,14 @@ const overrideFix =
 function pickFix(name) {
   if (lockedPattern.test(name)) {
     return typeFix;
+  }
+
+  if (name === 'zgeoff/max-test-timeout') {
+    return timeoutFix;
+  }
+
+  if (lockedHouseRules.has(name)) {
+    return lockedRuleFix;
   }
 
   return optionFixes.get(name) ?? overrideFix;

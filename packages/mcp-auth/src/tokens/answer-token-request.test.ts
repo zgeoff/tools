@@ -6,12 +6,12 @@ import { z } from 'zod';
 import { openMCPAuthAdmin } from '../open-mcp-auth-admin.ts';
 import { authorizeTestClient } from '../test-utils/authorize-test-client.ts';
 import { buildFormRequest } from '../test-utils/build-form-request.ts';
+import { buildSeeder } from '../test-utils/build-seeder.ts';
 import { buildStubClock } from '../test-utils/build-stub-clock.ts';
 import { buildTestRequester } from '../test-utils/build-test-requester.ts';
 import { createTestDatabase } from '../test-utils/create-test-database.ts';
 import { hookSQLiteStatements } from '../test-utils/hook-sqlite-statements.ts';
 import { openTestAuth } from '../test-utils/open-test-auth.ts';
-import { seedRemovedGrant } from '../test-utils/seed-removed-grant.ts';
 import type { GrantID } from '../types.ts';
 
 async function setupTest() {
@@ -49,6 +49,7 @@ async function setupTest() {
     otherDatabase.close();
   });
 
+  const otherSeed = buildSeeder({ auth: server.auth, database: otherDatabase });
   const CountSchema = z.object({ total: z.number() });
 
   const sendToken = (fields: Record<string, string>, headers: Record<string, string> = {}) =>
@@ -74,7 +75,7 @@ async function setupTest() {
         if (!hasRun && pattern.test(statement)) {
           hasRun = true;
 
-          seedRemovedGrant(otherDatabase, grantID);
+          otherSeed.removedGrant(grantID);
         }
       });
 

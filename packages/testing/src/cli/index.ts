@@ -1,7 +1,7 @@
 export { spawnCLI } from './spawn-cli.ts';
 
 export type {
-  FindByTextOptions,
+  WaitForTextOptions,
   Key,
   Screen,
   ScreenLink,

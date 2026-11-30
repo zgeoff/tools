@@ -223,19 +223,19 @@ test('#verify returns null for a token with the service prefix that the file lac
   expect(access).toBeNull();
 });
 
-test('#findClientScopes returns the scopes of a service client', async () => {
+test('#readClientScopes returns the scopes of a service client', async () => {
   const ctx = await setupTest();
-  const scopes = await ctx.auth.findClientScopes('service:ci');
+  const scopes = await ctx.auth.readClientScopes('service:ci');
 
   expect(scopes).toStrictEqual(['read']);
 });
 
-test('#findClientScopes returns the scopes an OAuth client holds, and null when it holds none', async () => {
+test('#readClientScopes returns the scopes an OAuth client holds, and null when it holds none', async () => {
   const ctx = await setupTest();
   const tokens = await authorizeTestClient(ctx.auth, { scopes: ['read', 'write'] });
   const stranger = await ctx.auth.clients.add('stranger', ['https://stranger.example/callback']);
-  const held = await ctx.auth.findClientScopes(tokens.clientID);
-  const none = await ctx.auth.findClientScopes(stranger.clientID);
+  const held = await ctx.auth.readClientScopes(tokens.clientID);
+  const none = await ctx.auth.readClientScopes(stranger.clientID);
 
   expect(held).toStrictEqual(['read', 'write']);
   expect(none).toBeNull();

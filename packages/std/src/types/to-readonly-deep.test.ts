@@ -55,8 +55,9 @@ test('it types a Map as a ReadonlyMap of readonly values', () => {
     lent: new Map([['Mosses', { due: new Date('2026-02-01') }]]),
   };
 
-  const lent: ReadonlyMap<string, { readonly due: Date }> = toReadonlyDeep(shelf).lent;
+  const lent = toReadonlyDeep(shelf).lent;
 
+  expectTypeOf(lent).toEqualTypeOf<ReadonlyMap<string, { readonly due: Date }>>();
   expectTypeOf(lent).not.toHaveProperty('set');
 
   expect(lent.size).toBe(1);

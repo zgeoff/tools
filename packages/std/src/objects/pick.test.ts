@@ -39,9 +39,7 @@ test('it types the copy as only the listed keys', () => {
 });
 
 test('it takes only the keys of the type', () => {
-  expectTypeOf<Parameters<typeof pick<Kettle, keyof Kettle>>[1]>().toEqualTypeOf<
-    readonly (keyof Kettle)[]
+  expectTypeOf(pick).toEqualTypeOf<
+    <T extends object, K extends keyof T>(value: T, keys: readonly K[]) => Pick<T, K>
   >();
-
-  expectTypeOf<'spout'>().not.toExtend<keyof Kettle>();
 });

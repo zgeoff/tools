@@ -58,8 +58,11 @@ test('it allows exactly the keys xstate reads from types', () => {
 });
 
 test('it refuses a key xstate does not read', () => {
-  expectTypeOf<{ state: Bell }>().not.toExtend<
-    Partial<Record<MachineTypeKey, unknown>> & Record<'state', never>
+  expectTypeOf(machineTypes).toEqualTypeOf<
+    <
+      T extends Partial<Readonly<Record<MachineTypeKey, unknown>>> &
+        Record<Exclude<keyof T, MachineTypeKey>, never>,
+    >() => T
   >();
 
   expect(machineTypes<{ events: BellEvent }>()).toBeEmpty();
