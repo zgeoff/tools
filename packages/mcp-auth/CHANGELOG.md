@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.1](https://github.com/zgeoff/tools/compare/@zgeoff/mcp-auth@0.5.0...@zgeoff/mcp-auth@0.5.1) (2026-11-30)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zgeoff/kysely-bun-sqlite bumped to 0.5.1
+    * @zgeoff/std bumped to 0.7.0
+
 ## [0.5.0](https://github.com/zgeoff/tools/compare/@zgeoff/mcp-auth@0.4.0...@zgeoff/mcp-auth@0.5.0) (2026-11-30)
 
 
