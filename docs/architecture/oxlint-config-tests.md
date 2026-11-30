@@ -133,11 +133,11 @@ in milliseconds, and an entry adds a project lane or changes the limit of a stan
 The option also takes a list of lane names. Each listed lane that is not standard gets the limit of
 the `e2e` lane, so a config that lists lane names keeps passing lint until it states each limit.
 
-Fix a test over its lane's limit from the causes in the "Slow tests" section of the testing skill,
-or rewrite it or split it into tests that each finish within the limit. Never move it to another
-lane: the owner alone decides to raise a lane's limit. `chex lint-overrides` refuses a repo config
-that turns the rule off, and the `lanes` option is the only setting a repo adds. An inline disable
-is refused by [`zgeoff/no-rule-disable`](./oxlint-config.md#inline-disables).
+To fix a test over its lane's limit, find its cause in the "Slow tests" section of the testing
+skill, then rewrite the test or split it into tests that each finish within the limit. Never move it
+to another lane: only the owner may raise a lane's limit. `chex lint-overrides` refuses a repo
+config that turns the rule off, and the `lanes` option is the only setting a repo adds.
+[`zgeoff/no-rule-disable`](./oxlint-config.md#inline-disables) refuses an inline disable.
 
 ### The test timeout check
 
