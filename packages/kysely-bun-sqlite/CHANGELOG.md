@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/zgeoff/tools/compare/@zgeoff/kysely-bun-sqlite@0.3.3...@zgeoff/kysely-bun-sqlite@0.4.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **oxlint-config:** refuse inline disables of the house rules ([#790](https://github.com/zgeoff/tools/issues/790))
+
+### Features
+
+* **oxlint-config:** refuse inline disables of the house rules ([#790](https://github.com/zgeoff/tools/issues/790)) ([5c0cd13](https://github.com/zgeoff/tools/commit/5c0cd1394b9d7b3a8b21483160a2d6397939caeb))
+
 ## [0.3.3](https://github.com/zgeoff/tools/compare/@zgeoff/kysely-bun-sqlite@0.3.2...@zgeoff/kysely-bun-sqlite@0.3.3) (2026-11-19)
 
 
