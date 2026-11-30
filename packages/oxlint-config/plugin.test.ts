@@ -897,6 +897,99 @@ test('it accepts a mod check file whose test comes from claude-code/testing', as
   expect(result.stdout).not.toInclude('setup-test-only');
 });
 
+test.each([
+  [
+    'a test and a modifier from @playwright/test',
+    "import { test } from '@playwright/test';\n\ntest.use({ locale: 'fr' });\n\ntest.describe.configure({ mode: 'serial' });\n\ntest.fixme(({ browserName }) => browserName === 'webkit', 'no kettle');\n\ntest('it pours', async ({ page }) => {\n  await page.goto('/');\n});\n",
+    {},
+  ],
+  [
+    'a test renamed on import from @playwright/test',
+    "import { test as spec } from '@playwright/test';\n\nspec.use({ locale: 'fr' });\n\nspec('it pours', async ({ page }) => {\n  await page.goto('/');\n});\n",
+    {},
+  ],
+  [
+    'a test from a local module built with Playwright extend',
+    "import { test } from './fixtures';\n\ntest.use({ locale: 'fr' });\n\ntest('it pours', async ({ kettle }) => {\n  await kettle.boil();\n});\n",
+    {
+      'fixtures.ts':
+        "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({\n  kettle: async ({ page }, use) => {\n    await use(page);\n  },\n});\n",
+    },
+  ],
+  [
+    'a describeSceneChecks call from @zgeoff/storyboard/checks',
+    "import { describeSceneChecks } from '@zgeoff/storyboard/checks';\n\ndescribeSceneChecks(import.meta.dir);\n",
+    {},
+  ],
+  [
+    'a describeSceneChecks call renamed on import',
+    "import { describeSceneChecks as checkScenes } from '@zgeoff/storyboard/checks';\n\ncheckScenes(import.meta.dir);\n",
+    {},
+  ],
+])('it accepts %s as a module-level test call', async (_, source, extra) => {
+  const result = await runLintTree({ ...extra, 'kettle.test.ts': source }, 'kettle.test.ts', {
+    'zgeoff/setup-test-only': 'error',
+  });
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).not.toInclude('setup-test-only');
+});
+
+test.each([
+  [
+    'a call of another function',
+    "import { describeSceneChecks } from '@zgeoff/storyboard/checks';\nimport { registerScenes } from './scenes';\n\ndescribeSceneChecks(import.meta.dir);\nregisterScenes(import.meta.dir);\n",
+    '5:1',
+  ],
+  [
+    'a describeSceneChecks from another module',
+    "import { describeSceneChecks } from './scenes';\n\ndescribeSceneChecks(import.meta.dir);\n",
+    '3:1',
+  ],
+  [
+    'a test call beside a Playwright test import from a module that only re-exports',
+    "import { test } from './plain';\n\ntest.use({ locale: 'fr' });\n",
+    '3:1',
+  ],
+  [
+    'test.only on a Playwright test',
+    "import { test } from '@playwright/test';\n\ntest.only('it pours', async ({ page }) => {\n  await page.goto('/');\n});\n",
+    '3:1',
+  ],
+  [
+    'test.skip on a Playwright test',
+    "import { test } from '@playwright/test';\n\ntest.skip('it pours', async ({ page }) => {\n  await page.goto('/');\n});\n",
+    '3:1',
+  ],
+  [
+    'a matcher call on a Playwright test',
+    "import { test } from '@playwright/test';\n\ntest.expect(1).toBe(1);\n",
+    '3:1',
+  ],
+  [
+    'a call of a Playwright test that the file builds with extend',
+    "import { test as base } from '@playwright/test';\n\nconst spec = base.extend({});\n\nspec.use({ locale: 'fr' });\n",
+    '3:1',
+  ],
+  [
+    'a method of describeSceneChecks',
+    "import { describeSceneChecks } from '@zgeoff/storyboard/checks';\n\ndescribeSceneChecks.call(null, import.meta.dir);\n",
+    '3:1',
+  ],
+])('it reports %s at module level', async (_, source, at) => {
+  const result = await runLintTree(
+    {
+      'plain.ts': "export { test } from 'bun:test';\n",
+      'kettle.test.ts': source,
+    },
+    'kettle.test.ts',
+    { 'zgeoff/setup-test-only': 'error' },
+  );
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toInclude(`kettle.test.ts:${at}: error zgeoff(setup-test-only)`);
+});
+
 test('it flags only the second function beside setupTest in a mod check file', async () => {
   const source =
     "import { test } from 'claude-code/testing';\n\nfunction setupTest() {\n  return {};\n}\n\nfunction readPot() {\n  return 2;\n}\n\ntest('it pours', () => {});\n";

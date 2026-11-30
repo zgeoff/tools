@@ -228,6 +228,7 @@
       "version": "0.13.0",
       "dependencies": {
         "@stylistic/eslint-plugin": "catalog:",
+        "oxc-parser": "catalog:",
       },
       "devDependencies": {
         "@types/bun": "catalog:",

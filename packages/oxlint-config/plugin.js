@@ -14,6 +14,7 @@ import moduleOrder from './module-order.js';
 import noAbbreviatedNames from './no-abbreviated-names.js';
 import noClass from './no-class.js';
 import noCommentRuleOverride from './no-comment-rule-override.js';
+import noDestructuredParams from './no-destructured-params.js';
 import noFileSnapshot from './no-file-snapshot.js';
 import noHiddenCast from './no-hidden-cast.js';
 import noJSDoc from './no-jsdoc.js';
@@ -77,14 +78,7 @@ const plugin = {
         'TSMethodSignature > Identifier.params > TSTypeAnnotation > TSTypeLiteral',
       ],
     ),
-    'no-destructured-params': buildBanRule(
-      'suggestion',
-      'Accept the parameter whole instead of destructuring it in the signature.',
-      [
-        ':matches(FunctionDeclaration, FunctionExpression, ArrowFunctionExpression) > ObjectPattern.params',
-        ':matches(FunctionDeclaration, FunctionExpression, ArrowFunctionExpression) > AssignmentPattern.params > ObjectPattern',
-      ],
-    ),
+    'no-destructured-params': noDestructuredParams,
     'no-pick-destructuring': buildBanRule(
       'suggestion',
       'Use direct member access; destructure an object only with a rest element to omit properties.',

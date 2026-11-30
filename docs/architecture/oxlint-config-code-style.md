@@ -1,10 +1,11 @@
 # oxlint-config code-style rules
 
-Six rules of the `zgeoff/*` plugin in `@zgeoff/oxlint-config` check the code-style skill's
+Seven rules of the `zgeoff/*` plugin in `@zgeoff/oxlint-config` check the code-style skill's
 conventions for names and module layout. `zgeoff/function-verb` and `zgeoff/verb-contract` check
 function names against the skill's role table, `zgeoff/module-order` checks the order of a file's
 declarations, `zgeoff/file-named-for-export` checks that a file is named for its main export,
-`zgeoff/no-abbreviated-names` checks value names, and `zgeoff/no-class` bans classes. The
+`zgeoff/no-abbreviated-names` checks value names, `zgeoff/no-class` bans classes, and
+`zgeoff/no-destructured-params` bans destructured parameters. The
 [config overview](./oxlint-config.md) covers the rest of the config.
 
 ## File names
@@ -202,3 +203,48 @@ class declaration and class expression, in test files too. A custom error stays 
 `extends` clause holds `Error` or another name that ends in `Error`, bare or as a member such as
 `errors.BrewError`. It does not check the name of the class itself, and it reports a superclass
 reached through a computed member, such as `errors['BrewError']`.
+
+## `zgeoff/no-destructured-params`
+
+The rule reports each object-pattern parameter, including one with a default. It skips array
+patterns and destructuring assignments.
+
+Playwright reads a test's fixture names from the object pattern of the callback's first parameter,
+and it rejects a whole parameter, a default value or a rest element there.
+
+The rule therefore exempts that first parameter in the calls below. The exemption is fixed, and no
+option widens it. A default value or a rest element on the parameter loses it.
+
+The exemption covers the callback that Playwright fills with fixtures:
+
+- the body of `test(title, body)` or `test(title, details, body)`, and of `test.only`,
+  `test.fail.only`, `test.skip`, `test.fixme` and `test.fail` in the same shape;
+- the condition in the first argument of `test.skip`, `test.fixme`, `test.fail` and `test.slow`;
+- the function of `test.beforeEach`, `test.afterEach`, `test.beforeAll` and `test.afterAll`, which
+  is the only argument or the one after a title, since Playwright registers a hook's first function
+  and ignores any after it;
+- the first argument of `test.extend(...)`, as a fixture's function, bare or as the first element of
+  a `[fixture, options]` tuple whose second element is an options object, written as a plain
+  property rather than a getter or setter.
+
+A parameter in any other position still reports, such as the second parameter of a test body, which
+Playwright fills with `testInfo`. Playwright passes no fixtures to the callback of `test.step` or
+`test.describe`, so those stay reported. A `satisfies`, `as` or non-null wrapper around the function
+or the object changes nothing.
+
+A `test` is Playwright's when it resolves, through the file's scopes, to one of these imports:
+
+- `test` from `@playwright/test`, under any local name;
+- `test` from a relative module that exports a `test` built by `.extend(...)` on a `test` it imports
+  from `@playwright/test`.
+
+A `const` built by `.extend(...)` in the same file is not Playwright's, and neither is a parameter
+that shadows the import, a `let` or a `var`.
+
+The rule reads the relative module from disk, parses it with `oxc-parser` and caches the answer per
+module path. It reuses a cached answer only while the file's modification time is unchanged, and it
+counts only top-level forms of the module. A path that names no readable file, a symlink, a file
+whose real path lies outside the checkout, and a file over the size limit count as no module.
+
+The rule still reports the object-pattern parameters of a function declared inside the callback, and
+a `test` from any other module, such as `bun:test`.
