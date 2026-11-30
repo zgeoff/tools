@@ -68,6 +68,7 @@ test.each(['static', 'checks'])(
       'Check commits': 'bun x "$CHEX" commits',
       'Check local paths': 'bun x "$CHEX" local-paths',
       'Check test timeouts': 'bun x "$CHEX" test-timeouts',
+      'Check lint overrides': 'bun x "$CHEX" lint-overrides',
       'Check dependency gates': 'bun x "$CHEX" dependency-gates',
     });
   },

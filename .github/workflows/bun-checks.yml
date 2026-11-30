@@ -94,7 +94,7 @@ on:
 
 # The chex release that every chex step runs from npm. Renovate bumps it.
 env:
-  CHEX: '@zgeoff/chex@0.4.8'
+  CHEX: '@zgeoff/chex@0.6.2'
 
 jobs:
   # Public profile.
@@ -327,6 +327,11 @@ jobs:
         if: ${{ !cancelled() && steps.setup-actionlint.outcome == 'success' }}
         run: bun x "$CHEX" test-timeouts
 
+      - &check-lint-overrides
+        name: Check lint overrides
+        if: ${{ !cancelled() && steps.setup-actionlint.outcome == 'success' }}
+        run: bun x "$CHEX" lint-overrides
+
       - &check-dependency-gates
         name: Check dependency gates
         if: ${{ !cancelled() && steps.setup-actionlint.outcome == 'success' }}
@@ -508,6 +513,7 @@ jobs:
       - *check-commits
       - *check-local-paths
       - *check-test-timeouts
+      - *check-lint-overrides
       - *check-dependency-gates
 
       - name: Static checks
