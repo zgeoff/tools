@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.6.0...@zgeoff/chex@0.6.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **chex:** check every oxlint config that lint-overrides can read ([#801](https://github.com/zgeoff/tools/issues/801)) ([f0b0bb3](https://github.com/zgeoff/tools/commit/f0b0bb32c6dbe59e1c8231660dba1e3834301932))
+
 ## [0.6.0](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.5.0...@zgeoff/chex@0.6.0) (2026-11-30)
 
 
