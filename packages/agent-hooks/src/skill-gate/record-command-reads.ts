@@ -11,7 +11,7 @@ import type { HookInput } from './types.ts';
 export async function recordCommandReads(
   input: HookInput,
   command: string,
-  projectDir: string,
+  skillReadDirs: readonly string[],
   rulesText: string,
 ): Promise<void> {
   const parsedRules = parseSkillGateRules(rulesText);
@@ -21,7 +21,7 @@ export async function recordCommandReads(
     (file) => statSync(file, { throwIfNoEntry: false })?.isFile() === true,
   );
 
-  const reads = classifyCommandReads(readFiles, projectDir, references);
+  const reads = classifyCommandReads(readFiles, skillReadDirs, references);
 
   if (reads.skills.length === 0 && reads.readPaths.length === 0) {
     return;

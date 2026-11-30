@@ -122,7 +122,10 @@ export interface SkillGateOutputContext {
 export interface ToolGateInput {
   readonly tools: readonly ToolGate[];
   readonly toolName: string;
-  readonly projectDir: string;
+
+  // Each folder where a read of a reference counts, as a repo can reach one skill by two paths.
+  readonly skillReadDirs: readonly string[];
+
   readonly loads: SessionLoads;
   readonly availableSkills: readonly string[];
   readonly availableReferences: readonly string[];

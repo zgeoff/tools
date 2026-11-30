@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { match } from 'ts-pattern';
 import { addLedgerLoads } from './add-ledger-loads.ts';
 import { collectPromptSkills } from './collect-prompt-skills.ts';
@@ -8,7 +7,10 @@ import type { LifecycleInput, SessionLoads } from './types.ts';
 import { withLedgerLock } from './with-ledger-lock.ts';
 import { writeLoadLedger } from './write-load-ledger.ts';
 
-export async function recordLifecycle(input: LifecycleInput, projectDir: string): Promise<void> {
+export async function recordLifecycle(
+  input: LifecycleInput,
+  skillReadDirs: readonly string[],
+): Promise<void> {
   const ledgerPath = resolveLedgerPath(input);
 
   await match(input.event)
@@ -22,10 +24,9 @@ export async function recordLifecycle(input: LifecycleInput, projectDir: string)
         return;
       }
 
-      const present = new Set([
-        ...(await readAvailableSkills(path.join(projectDir, '.agents', 'skills'))),
-        ...(await readAvailableSkills(path.join(projectDir, '.claude', 'skills'))),
-      ]);
+      const available = await readAvailableSkills(skillReadDirs);
+
+      const present = new Set(available);
 
       const skills = mentioned.filter((skill) => present.has(skill));
 

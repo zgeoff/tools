@@ -52,7 +52,7 @@ test('it stays silent when nothing is missing', () => {
 test('it warns and allows the call for a reference the repo lacks or a key it does not know', () => {
   const warning = [
     'skill-gate: .claude/skill-gate.json holds the key `commands`, which this version of @zgeoff/skill-gate does not know. The gate skips the key and keeps the rest of the rules; update the package or remove the key.',
-    'skill-gate: the tool gate "mcp__tracker__update_ticket" in .claude/skill-gate.json names the reference "ticket-review/references/gone.md", but .claude/skills/ticket-review/references/gone.md does not exist. Fix the rule or add the file; until then the gate skips that reference.',
+    'skill-gate: the tool gate "mcp__tracker__update_ticket" in .claude/skill-gate.json names the reference "ticket-review/references/gone.md", but none of .claude/skills, ~/.claude/skills and ~/.agents/skills holds ticket-review/references/gone.md. Fix the rule or add the file; until then the gate skips that reference.',
   ].join('\n');
 
   expect(

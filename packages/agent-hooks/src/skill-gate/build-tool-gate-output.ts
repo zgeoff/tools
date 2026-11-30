@@ -51,8 +51,8 @@ export function buildToolGateOutput(
 
 function formatUnknownWarning(entry: UnknownToolRequirement): string {
   return entry.kind === 'skill'
-    ? `skill-gate: the tool gate "${entry.tool}" in ${RULES_PATH} names the skill "${entry.name}", but .claude/skills/${entry.name}/SKILL.md does not exist. Fix the rule or add the skill; until then the gate skips that skill.`
-    : `skill-gate: the tool gate "${entry.tool}" in ${RULES_PATH} names the reference "${entry.name}", but .claude/skills/${entry.name} does not exist. Fix the rule or add the file; until then the gate skips that reference.`;
+    ? `skill-gate: the tool gate "${entry.tool}" in ${RULES_PATH} names the skill "${entry.name}", but none of .claude/skills, ~/.claude/skills and ~/.agents/skills holds ${entry.name}/SKILL.md. Fix the rule or add the skill; until then the gate skips that skill.`
+    : `skill-gate: the tool gate "${entry.tool}" in ${RULES_PATH} names the reference "${entry.name}", but none of .claude/skills, ~/.claude/skills and ~/.agents/skills holds ${entry.name}. Fix the rule or add the file; until then the gate skips that reference.`;
 }
 
 function buildDenyReason(

@@ -44,7 +44,12 @@ test('it keeps every skill read when many reads record at once', async () => {
 
   await Promise.all(
     names.map((name) =>
-      recordCommandReads(input, `cat .agents/skills/${name}/SKILL.md`, ctx.project, '{"gates":[]}'),
+      recordCommandReads(
+        input,
+        `cat .agents/skills/${name}/SKILL.md`,
+        [join(ctx.project, '.agents/skills')],
+        '{"gates":[]}',
+      ),
     ),
   );
 

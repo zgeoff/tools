@@ -3,14 +3,26 @@ import type { ReadFileContent, ToolGate } from './types.ts';
 
 export async function readAvailableReferences(
   readContent: ReadFileContent,
-  skillsDir: string,
+  skillsDirs: readonly string[],
   tools: readonly ToolGate[],
 ): Promise<readonly string[]> {
   const references = [...new Set(tools.flatMap((gate) => gate.references))];
 
-  const contents = await Promise.all(
-    references.map((reference) => readContent(path.join(skillsDir, reference))),
+  const found = await Promise.all(
+    references.map((reference) => probeReference(readContent, skillsDirs, reference)),
   );
 
-  return references.filter((_, index) => contents[index] !== null);
+  return references.filter((_, index) => found[index]);
+}
+
+async function probeReference(
+  readContent: ReadFileContent,
+  skillsDirs: readonly string[],
+  reference: string,
+): Promise<boolean> {
+  const contents = await Promise.all(
+    skillsDirs.map((skillsDir) => readContent(path.join(skillsDir, reference))),
+  );
+
+  return contents.some((content) => content !== null);
 }

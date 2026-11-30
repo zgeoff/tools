@@ -538,7 +538,7 @@ test('it warns and allows the edit when a rule names a skill the repo does not h
   });
 
   const warning =
-    'skill-gate: the rule "**/*.md" in .claude/skill-gate.json names the skill "docs-writing", but .claude/skills/docs-writing/SKILL.md does not exist. Fix the rule or add the skill; until then the gate skips that skill.';
+    'skill-gate: the rule "**/*.md" in .claude/skill-gate.json names the skill "docs-writing", but none of .claude/skills, ~/.claude/skills and ~/.agents/skills holds docs-writing/SKILL.md. Fix the rule or add the skill; until then the gate skips that skill.';
 
   expect(result.status).toBe(0);
 
@@ -547,6 +547,41 @@ test('it warns and allows the edit when a rule names a skill the repo does not h
     hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: warning },
   });
 });
+
+test.each(['.claude/skills', '.agents/skills'])(
+  'it denies an edit until the session loads a skill that only ~/%s holds',
+  async (userSkillsDir) => {
+    const ctx = await setupTest();
+
+    const home = join(ctx.directory, 'home');
+    const project = join(ctx.directory, 'project');
+
+    await mkdir(join(home, userSkillsDir, 'docs-writing'), { recursive: true });
+    await writeFile(join(home, userSkillsDir, 'docs-writing/SKILL.md'), '# Docs writing\n');
+    await mkdir(join(project, '.claude'), { recursive: true });
+
+    await writeFile(
+      join(project, '.claude/skill-gate.json'),
+      JSON.stringify({ gates: [{ match: '**/*.md', skills: ['docs-writing'] }] }),
+    );
+
+    const result = spawnSync('bun', ctx.hookArgs, {
+      encoding: 'utf8',
+      env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project, HOME: home },
+      input: JSON.stringify({
+        cwd: project,
+        transcript_path: join(ctx.directory, 'transcript.jsonl'),
+        tool_input: { file_path: join(project, 'README.md') },
+      }),
+    });
+
+    expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toStrictEqual({
+      status: 2,
+      stdout: '',
+      stderr: `Load the \`docs-writing\` skill with the Skill tool before editing ${join(project, 'README.md')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
+    });
+  },
+);
 
 test('it warns and allows the edit when the rules file is not JSON', async () => {
   const ctx = await setupTest();

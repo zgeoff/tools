@@ -1,17 +1,21 @@
 import path from 'node:path';
 
-export async function readAvailableSkills(skillsDir: string): Promise<readonly string[]> {
-  const skills: string[] = [];
+export async function readAvailableSkills(
+  skillsDirs: readonly string[],
+): Promise<readonly string[]> {
+  const skills = new Set<string>();
 
-  const scan = new Bun.Glob('*/SKILL.md').scan({ cwd: skillsDir, followSymlinks: true });
+  for (const skillsDir of skillsDirs) {
+    const scan = new Bun.Glob('*/SKILL.md').scan({ cwd: skillsDir, followSymlinks: true });
 
-  try {
-    for await (const skillFile of scan) {
-      skills.push(path.dirname(skillFile));
+    try {
+      for await (const skillFile of scan) {
+        skills.add(path.dirname(skillFile));
+      }
+    } catch {
+      // Bun's glob scan throws when the skills folder is missing, and such a folder has no skills.
     }
-  } catch {
-    // Bun's glob scan throws when the skills folder is missing, and such a repo has no skills.
   }
 
-  return skills;
+  return [...skills];
 }

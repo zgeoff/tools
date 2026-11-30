@@ -108,8 +108,9 @@ When the hook refuses a call, its message lists each missing skill and each refe
 
 The hook skips a part of the rules that it cannot apply, and it keeps the rest:
 
-- It skips a skill or a reference that the repo lacks, and it still requires the other skills and
-  references of the same gate.
+- It skips a skill or a reference that none of the repo's `.claude/skills`, `~/.claude/skills` and
+  `~/.agents/skills` holds, and it still requires the other skills and references of the same gate.
+  It reads `~` from `HOME`, and with `HOME` unset it looks only in the repo.
 - It skips a key it does not know, at the top level or inside a gate. A rules file written for a
   later version of the package then still works.
 - It refuses no call when the rules file does not parse.

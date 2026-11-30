@@ -9,7 +9,7 @@ test('it keeps each reference whose file holds content, once, in gate order', as
 
   const references = await readAvailableReferences(
     (filePath) => Promise.resolve(files[filePath] ?? null),
-    '/repo/.claude/skills',
+    ['/repo/.claude/skills'],
     [
       {
         tool: 'mcp__tracker__update_ticket',
@@ -28,4 +28,24 @@ test('it keeps each reference whose file holds content, once, in gate order', as
     'ticket-review/references/reasons.md',
     'tracker/references/fields.md',
   ]);
+});
+
+test('it keeps a reference that only a later skills folder holds', async () => {
+  const files: Readonly<Record<string, Uint8Array>> = {
+    '/home/kit/.claude/skills/tracker/references/fields.md': new TextEncoder().encode('# F\n'),
+  };
+
+  const references = await readAvailableReferences(
+    (filePath) => Promise.resolve(files[filePath] ?? null),
+    ['/repo/.claude/skills', '/home/kit/.claude/skills'],
+    [
+      {
+        tool: 'mcp__tracker__close_ticket',
+        skills: [],
+        references: ['tracker/references/fields.md'],
+      },
+    ],
+  );
+
+  expect(references).toStrictEqual(['tracker/references/fields.md']);
 });

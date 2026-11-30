@@ -15,7 +15,11 @@ export async function runAgentHook(options: AgentHookOptions): Promise<never> {
   const payload: unknown = await Bun.stdin.json().catch(() => null);
   const projectDir = await readProjectDir(resolvePayloadCwd(payload));
 
-  const context: RepoContext = { harness: options.harness, projectDir };
+  const context: RepoContext = {
+    harness: options.harness,
+    projectDir,
+    homeDir: process.env['HOME'] ?? null,
+  };
 
   const result = await runHandlers(HANDLERS, payload, context);
 

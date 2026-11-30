@@ -22,13 +22,14 @@ as [Skills](../architecture/repo-sync.md#skills) describes, so both paths reach 
 Codex has no Skill tool, no Read tool, and no transcript format that hooks may rely on, so the gate
 keeps its own ledger of what each session loaded. Three events write it:
 
-- A Bash command that reads `.agents/skills/<name>/SKILL.md` or `.claude/skills/<name>/SKILL.md`
-  loads that skill, and one that reads a file a tool gate names as a reference records the reference
-  as read. Only `cat`, `head`, `tail`, `sed -n`, `nl`, `less` and `bat` count as reads, and the file
-  has to exist. The path resolves against the payload's `cwd`.
-- A prompt that names a skill present under either folder as `$<name>` loads it. Codex puts that
-  skill's text into the context with no tool call, so the prompt hook is the only place the gate
-  sees it.
+- A Bash command that reads `<name>/SKILL.md` under the repo's `.agents/skills` or `.claude/skills`,
+  or under `~/.claude/skills` or `~/.agents/skills`, loads that skill, and one that reads a file a
+  tool gate names as a reference records the reference as read. Only `cat`, `head`, `tail`,
+  `sed -n`, `nl`, `less` and `bat` count as reads, and the file has to exist. The path resolves
+  against the payload's `cwd`.
+- A prompt that names a skill present under any of those folders as `$<name>` loads it. Codex puts
+  that skill's text into the context with no tool call, so the prompt hook is the only place the
+  gate sees it.
 - `PostCompact` clears the ledger's skills and reads, as a `compact_boundary` entry does in a Claude
   Code transcript. A skill loaded before a compaction counts only after it loads again. In a check
   with Codex CLI 0.162.0, the model quoted the last sentence of a `$<name>` skill after an automatic
