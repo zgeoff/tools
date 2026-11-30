@@ -1,26 +1,70 @@
-// Each key of a path shape is either a key of the leaf, typed no narrower than the leaf gives it, or
-// a child node: a plain object, never a function, whose keys follow the same rule.
-export type PathShape<TShape, TLeaf> = {
-  readonly [K in keyof TShape]: K extends keyof TLeaf
-    ? TLeaf[K] extends TShape[K]
-      ? TShape[K]
-      : never
-    : TShape[K] extends (...args: never[]) => unknown
-      ? never
-      : TShape[K] extends object
-        ? PathShape<TShape[K], TLeaf>
-        : never;
+// The members that every plain object inherits at run time, the ones lib.d.ts leaves off Object
+// included.
+type InheritedMembers = typeof Object.prototype & {
+  readonly __proto__: unknown;
+  readonly __defineGetter__: unknown;
+  readonly __defineSetter__: unknown;
+  readonly __lookupGetter__: unknown;
+  readonly __lookupSetter__: unknown;
 };
 
+type ReadThrough<TLeaf> = Omit<InheritedMembers, keyof TLeaf> & TLeaf;
+
+// A node is an object, so a type that a function, a constructor or a primitive also fits, such as
+// `Leaf & number`, claims more than the proxy gives.
+type NotNode =
+  | ((...args: never[]) => unknown)
+  | (abstract new (...args: never[]) => unknown)
+  | string
+  | number
+  | bigint
+  | boolean
+  | symbol
+  | null
+  | undefined;
+
+type IsNode<T> = [Extract<T, NotNode>] extends [never]
+  ? [T] extends [object]
+    ? true
+    : false
+  : false;
+
+// The members of a node type that the proxy cannot return, each checked on its own, since a bad
+// member that is a subtype of a good one passes a check of the whole union. A member's key is a key
+// the leaf reads through, typed no narrower than the leaf, or a string key of a good child node.
+type BadNodes<TNode, TLeaf> = TNode extends unknown
+  ? IsNode<TNode> extends true
+    ? [TNode] extends [
+        {
+          readonly [K in keyof TNode]: K extends keyof ReadThrough<TLeaf>
+            ? ReadThrough<TLeaf>[K] extends TNode[K]
+              ? TNode[K]
+              : never
+            : K extends string
+              ? [BadNodes<TNode[K], TLeaf>] extends [never]
+                ? TNode[K]
+                : never
+              : never;
+        },
+      ]
+      ? never
+      : TNode
+    : TNode
+  : never;
+
+// The shape, or never when the proxy cannot return it. A bound on TShape would refuse a valid
+// generic shape, since TypeScript checks a bound before it resolves the shape.
+export type CheckedPathShape<TShape, TLeaf> = [BadNodes<TShape, TLeaf>] extends [never]
+  ? TShape
+  : never;
+
 // A proxy whose every string key the leaf lacks opens a node one path segment deeper, so a caller
-// can describe it with a recursive mapped type that no runtime check can prove. The PathShape
-// bound keeps that type to what the proxy returns at run time.
-export function buildPathProxy<TShape extends PathShape<TShape, TLeaf>, TLeaf extends object>(
-  buildLeaf: TShape extends (...args: never[]) => unknown
-    ? never
-    : (path: readonly string[]) => TLeaf,
-): TShape {
-  return buildPathNode(buildLeaf, []) as TShape;
+// can describe it with a recursive mapped type that no runtime check can prove. The return type is
+// never for a shape the proxy cannot return, so the first key a caller reads fails the type check.
+export function buildPathProxy<TShape, TLeaf extends object>(
+  buildLeaf: (path: readonly string[]) => TLeaf,
+): CheckedPathShape<TShape, TLeaf> {
+  return buildPathNode(buildLeaf, []) as CheckedPathShape<TShape, TLeaf>;
 }
 
 function buildPathNode(
