@@ -21,9 +21,10 @@ root (a directory that holds a `package.json`), and every package whose director
 `-e2e`. An `integration/` directory gets no exemption, because `chex test-layout` fails it. A test
 that sits in the repo root itself needs no module, because it checks the repo's config files, such
 as `agent-hook-entries.test.ts`; a name with a suffix that is not a lane still needs its module
-there. Move any other test beside a module it tests, or split it into one test file per module. No
-override of the rule exists: a repo config that sets it is refused. A test that spans files that
-share no module name sits in the repo root, as above, or beside the module it tests the most.
+there. Move any other test beside a module it tests, or split it into one test file per module.
+`chex lint-overrides` refuses a repo config that turns the rule off; the `lanes` option below is the
+only setting a repo adds. A test that spans files that share no module name sits in the repo root,
+as above, or beside the module it tests the most.
 
 A lane suite, such as `<name>.browser.test.ts`, tests the same module as `<name>.test.ts` and needs
 only `<name>.<ext>`; the suffix lets the repo's test script run the suite in its own lane. The rule
@@ -133,9 +134,9 @@ The option also takes a list of lane names. Each listed lane that is not standar
 the `e2e` lane, so a config that lists lane names keeps passing lint until it states each limit.
 
 Fix a test over its lane's limit from the causes in the "Slow tests" section of the testing skill,
-or move it to a slower lane in `rig.config.ts`. No override or inline disable of the rule exists: a
-repo config that sets it is refused by `chex lint-overrides`, and an inline disable is refused by
-[`zgeoff/no-rule-disable`](./oxlint-config.md#inline-disables).
+or move it to a slower lane in `rig.config.ts`. `chex lint-overrides` refuses a repo config that
+turns the rule off, and the `lanes` option is the only setting a repo adds. An inline disable is
+refused by [`zgeoff/no-rule-disable`](./oxlint-config.md#inline-disables).
 
 ### The test timeout check
 

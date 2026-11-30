@@ -1,10 +1,11 @@
 # std typed helpers
 
-The typed helpers are the helpers in `@zgeoff/std` that each hold the one type assertion that their
-job needs, as the [Typed helpers](../../packages/std/README.md#typed-helpers) section of the package
-README states. The assertion is a plain `as`, and the oxlint config of the tools repo turns the
-assertion rule off for these files only. A helper's type claims only what its run time gives, and
-each helper takes the inputs for which that holds.
+The typed helpers are the helpers in `@zgeoff/std` that each hold at most the one type assertion
+that their job needs (`pick` holds none), as the
+[Typed helpers](../../packages/std/README.md#typed-helpers) section of the package README states.
+The assertion is a plain `as`, and the oxlint config of the tools repo turns the assertion rule off
+for these files only. A helper's type claims only what its run time gives, and each helper takes the
+inputs for which that holds.
 
 ## `machineTypes`
 

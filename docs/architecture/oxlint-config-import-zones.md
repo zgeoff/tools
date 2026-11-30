@@ -73,10 +73,9 @@ Each entry has a `name`, which starts its report, an optional `reason`, which en
 ```
 
 Exempt a known violation with the `ignore` option of the entry that reports it, and give the entry a
-`reason`. A file override of the rule and an inline disable are refused by
-[`zgeoff/no-comment-rule-override`](./oxlint-config.md#type-assertions) and
-[`zgeoff/no-rule-disable`](./oxlint-config.md#inline-disables). An unzoned report sits on the first
-statement of the file.
+`reason`. `chex lint-overrides` refuses a repo config that turns the rule off, and
+[`zgeoff/no-rule-disable`](./oxlint-config.md#inline-disables) refuses an inline disable. An unzoned
+report sits on the first statement of the file.
 
 ## Reuse outside lint
 
