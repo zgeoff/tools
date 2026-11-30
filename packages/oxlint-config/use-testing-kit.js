@@ -1,6 +1,7 @@
 import { basename, relative } from 'node:path';
 import isInTestUtils from './is-in-test-utils.js';
 import readPackageManifest from './read-package-manifest.js';
+import readTestingKitDirectory from './read-testing-kit-directory.js';
 import readTestingKitExports from './read-testing-kit-exports.js';
 import resolvePackageDirectory from './resolve-package-directory.js';
 import resolveRepoRoot from './resolve-repo-root.js';
@@ -22,8 +23,7 @@ const useTestingKit = {
     const root = resolveRepoRoot(filename) ?? context.cwd;
     const kitNames = readTestingKitExports(filename);
 
-    // a kit file is where each export lives, so the kit's own source never counts as a copy
-    if (kitNames === null || readIsTestingKitSource(filename, root)) {
+    if (kitNames === null || probeKitSourceOrDependency(filename, root)) {
       return {};
     }
 
@@ -66,10 +66,39 @@ const useTestingKit = {
 
 export default useTestingKit;
 
-function readIsTestingKitSource(filename, root) {
+const kitName = '@zgeoff/testing';
+const dependencyFields = [
+  'dependencies',
+  'devDependencies',
+  'peerDependencies',
+  'optionalDependencies',
+];
+
+// a kit file is where each export lives, and a package the kit depends on could import the kit
+// only through a dependency cycle, so neither counts as a copy
+function probeKitSourceOrDependency(filename, root) {
   const directory = resolvePackageDirectory(filename, root);
 
-  return directory !== null && readPackageManifest(directory).name === '@zgeoff/testing';
+  if (directory === null) {
+    return false;
+  }
+
+  const name = readPackageManifest(directory).name;
+
+  if (typeof name !== 'string') {
+    return false;
+  }
+
+  if (name === kitName) {
+    return true;
+  }
+
+  const kit = readPackageManifest(readTestingKitDirectory(filename));
+
+  return dependencyFields.some(
+    (field) =>
+      typeof kit[field] === 'object' && kit[field] !== null && Object.hasOwn(kit[field], name),
+  );
 }
 
 const capitalPattern = /\p{Lu}/u;

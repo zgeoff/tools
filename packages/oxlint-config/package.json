@@ -62,6 +62,7 @@
     "is-in-any-zone.js",
     "collect-zone-names.js",
     "resolve-repo-root.js",
+    "resolve-from-parent.js",
     "load-workspace-manifests.js",
     "get-zone-options.js",
     "make-glob-matcher.js",

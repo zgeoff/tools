@@ -1,4 +1,4 @@
 {
   "extends": "./tsconfig.base.json",
-  "include": ["rig.config.ts", ".claude/hooks/*.ts"]
+  "include": ["rig.config.ts", "*.test.ts", ".claude/hooks/*.ts"]
 }

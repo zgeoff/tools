@@ -242,9 +242,9 @@ the package is not installed, the rule reports nothing. The rule reports:
 - an import of `setupServer` from `msw/node`, and any import from `@mswjs/interceptors/fetch`, in
   any file. The message points at `createTestNetwork` from `@zgeoff/testing/fetch`.
 
-The kit's own package is exempt, since a kit file is where the export lives. `@zgeoff/std` cannot
-import the kit, because the kit depends on std, so this repo turns the rule off for
-`packages/std/src/test-utils/`.
+The rule skips the kit's own package, since a kit file is where the export lives. It also skips each
+package that the installed kit's `package.json` names in any dependency field, such as
+`@zgeoff/std`, because that package could import the kit only through a dependency cycle.
 
 ## `zgeoff/bench-shape`
 

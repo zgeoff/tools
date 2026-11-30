@@ -26,6 +26,7 @@
         "oxlint": "catalog:",
         "tsrs": "catalog:",
         "typescript": "catalog:",
+        "zod": "catalog:",
       },
     },
     "packages/agent-hooks": {
@@ -113,6 +114,7 @@
         "tiny-invariant": "catalog:",
         "tsrs": "catalog:",
         "typescript": "catalog:",
+        "zod": "catalog:",
       },
     },
     "packages/commitlint-config": {

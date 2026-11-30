@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { planCheckScripts } from './plan-check-scripts.ts';
+import { z } from 'zod';
+import { laneNames, planCheckScripts } from './plan-check-scripts.ts';
 
 test('it leaves check out of the standard list when the repo defines the script', () => {
   const plan = planCheckScripts({
@@ -153,4 +154,23 @@ test.each([
     test: ['test', 'test:slow'],
     lanes: ['e2e', 'agent-sdk'],
   });
+});
+
+test("it has one Lane step in the tools repo's private checks job for each lane it plans", async () => {
+  const workflowText = await Bun.file(
+    new URL('../../../../.github/workflows/bun-checks.yml', import.meta.url),
+  ).text();
+
+  const stepSchema = z.object({ name: z.string().optional() });
+  const checksSchema = z.object({ steps: z.array(stepSchema) });
+
+  const workflow = z
+    .object({ jobs: z.object({ checks: checksSchema }) })
+    .parse(Bun.YAML.parse(workflowText));
+
+  const laneSteps = workflow.jobs.checks.steps
+    .map((step) => step.name ?? '')
+    .filter((name) => name.startsWith('Lane '));
+
+  expect(laneSteps).toStrictEqual(laneNames.map((lane) => `Lane ${lane}`));
 });

@@ -161,6 +161,51 @@ test('it never flags the source of the kit package', async () => {
   expect(result.exitCode).toBe(0);
 });
 
+test.each(['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'])(
+  'it skips a package that the kit lists in its %s, which could import the kit only through a cycle',
+  async (field) => {
+    const ctx = setupTest();
+
+    const result = await runLintTree(
+      {
+        ...ctx.stubKit,
+        'node_modules/@zgeoff/testing/package.json': JSON.stringify({
+          name: '@zgeoff/testing',
+          exports: { '.': { default: './src/index.ts' } },
+          [field]: { '@zgeoff/kettle': 'workspace:*' },
+        }),
+        'package.json': '{"name":"@zgeoff/kettle"}',
+        'src/test-utils/wait-for.ts': 'export function waitFor() {}\n',
+      },
+      'src/test-utils/wait-for.ts',
+      ctx.rules,
+    );
+
+    expect(result.exitCode).toBe(0);
+  },
+);
+
+test('it reports a kit export in a package that the kit does not depend on', async () => {
+  const ctx = setupTest();
+
+  const result = await runLintTree(
+    {
+      ...ctx.stubKit,
+      'node_modules/@zgeoff/testing/package.json': JSON.stringify({
+        name: '@zgeoff/testing',
+        exports: { '.': { default: './src/index.ts' } },
+        dependencies: { '@zgeoff/kettle': 'workspace:*' },
+      }),
+      'package.json': '{"name":"@zgeoff/teapot"}',
+      'src/test-utils/wait-for.ts': 'export function waitFor() {}\n',
+    },
+    'src/test-utils/wait-for.ts',
+    ctx.rules,
+  );
+
+  expect(result.stdout).toInclude('waitFor is exported by @zgeoff/testing; import it from there');
+});
+
 test('it reports an import of setupServer from msw/node', async () => {
   const ctx = setupTest();
 

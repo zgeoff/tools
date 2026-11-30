@@ -2,12 +2,12 @@ import { expect, test } from 'bun:test';
 import { z } from 'zod';
 
 test('it runs every test script of the repo, but the related run, in the checks on main', async () => {
-  const manifestJSON: unknown = await Bun.file(new URL('../package.json', import.meta.url)).json();
+  const manifestJSON: unknown = await Bun.file(new URL('package.json', import.meta.url)).json();
 
   const manifest = z.object({ scripts: z.record(z.string(), z.string()) }).parse(manifestJSON);
 
   const workflowText = await Bun.file(
-    new URL('../.github/workflows/main.yml', import.meta.url),
+    new URL('.github/workflows/main.yml', import.meta.url),
   ).text();
 
   const workflow: unknown = Bun.YAML.parse(workflowText);
@@ -28,8 +28,8 @@ test('it runs every test script of the repo, but the related run, in the checks 
 });
 
 test('it sets up the Node on main that the pull request checks pass to bun-checks', async () => {
-  const mainText = await Bun.file(new URL('../.github/workflows/main.yml', import.meta.url)).text();
-  const prText = await Bun.file(new URL('../.github/workflows/pr.yml', import.meta.url)).text();
+  const mainText = await Bun.file(new URL('.github/workflows/main.yml', import.meta.url)).text();
+  const prText = await Bun.file(new URL('.github/workflows/pr.yml', import.meta.url)).text();
 
   const main: unknown = Bun.YAML.parse(mainText);
   const prJobSchema = z.object({ with: z.object({ 'node-version': z.number() }) });
