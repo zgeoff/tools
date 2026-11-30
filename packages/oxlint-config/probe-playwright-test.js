@@ -40,7 +40,7 @@ function probeImportedTest(context, definition) {
   const specifier = definition.node;
   const declaration = definition.parent;
   const source = declaration.source.value;
-  const isLocal = source.startsWith('./') || source.startsWith('../');
+  const isLocal = /^\.\.?\//u.test(source);
 
   return (
     declaration.importKind !== 'type' &&

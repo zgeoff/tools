@@ -125,10 +125,8 @@ test.each([
 
   const result = await ctx.lint({ 'brew.spec.ts': source }, 'brew.spec.ts');
 
-  expect(result).toStrictEqual({
-    exitCode: 0,
-    stdout: expect.not.stringContaining('no-destructured-params'),
-  });
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).not.toInclude('no-destructured-params');
 });
 
 test.each([
@@ -145,10 +143,8 @@ test.each([
 
   const result = await ctx.lint({ [path]: fixtures, 'brew.spec.ts': spec }, 'brew.spec.ts');
 
-  expect(result).toStrictEqual({
-    exitCode: 0,
-    stdout: expect.not.stringContaining('no-destructured-params'),
-  });
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).not.toInclude('no-destructured-params');
 });
 
 test.each([

@@ -931,10 +931,8 @@ test.each([
     'zgeoff/setup-test-only': 'error',
   });
 
-  expect(result).toStrictEqual({
-    exitCode: 0,
-    stdout: expect.not.stringContaining('setup-test-only'),
-  });
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).not.toInclude('setup-test-only');
 });
 
 test.each([

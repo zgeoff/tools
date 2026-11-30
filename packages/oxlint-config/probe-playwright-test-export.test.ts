@@ -8,7 +8,7 @@ import type { FileTree } from './src/test-utils/create-lint-tree.ts';
 function setupTest() {
   return {
     createTree: (files: FileTree) => createLintTree(files, {}),
-    probe: (directory: string, specifier: string) =>
+    probe: (directory: string, specifier: string): boolean =>
       probePlaywrightTestExport(join(directory, 'brew.spec.ts'), specifier),
   };
 }

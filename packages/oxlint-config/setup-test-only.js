@@ -285,11 +285,15 @@ function isForeignTestCall(statement, foreignCalls) {
     current = current.object;
   }
 
-  return (
-    current.type === 'Identifier' &&
-    (foreignCalls.playwright.has(current.name) ||
-      (isDirect && foreignCalls.scene.has(current.name)))
-  );
+  if (current.type !== 'Identifier') {
+    return false;
+  }
+
+  if (foreignCalls.playwright.has(current.name)) {
+    return true;
+  }
+
+  return isDirect && foreignCalls.scene.has(current.name);
 }
 
 // zgeoff/test-shape reports these calls in a bun:test file with advice of its own
