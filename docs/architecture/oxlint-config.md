@@ -93,6 +93,13 @@ comment and type-assertion rules, so a repo config cannot turn either off. It re
 `.oxlintrc*.json` in the repo, in any folder below the root, as parsed JSON, so an escaped key such
 as `\u0074ypescript/ban-ts-comment` counts.
 
+## Repo options
+
+A repo sets a rule's options, such as `loaderFiles`, `exemptNames` or `lanes`, in the root `rules`
+of its config or in an override, and the option takes effect in both places. The shared config sets
+only `max-consecutive-line-comments` with an option, so it never replaces a repo's options. A test
+in `oxlintrc.test.ts` runs oxlint over a repo that extends the shared config for each option.
+
 ## Refused settings
 
 A repo config may not switch off or weaken a house rule. `chex lint-overrides` reads every
