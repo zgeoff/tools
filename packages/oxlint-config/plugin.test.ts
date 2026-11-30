@@ -1033,6 +1033,11 @@ test.each([
     '3:1',
   ],
   [
+    'a skipped suite, test.describe.skip with a function',
+    "import { test } from '@playwright/test';\n\ntest.describe.skip(() => {\n  test('it pours', () => {});\n});\n",
+    '3:1',
+  ],
+  [
     'a describeSceneChecks from the browser entry',
     "import { describeSceneChecks } from '@zgeoff/storyboard/browser';\n\ndescribeSceneChecks(import.meta.dir);\n",
     '3:1',

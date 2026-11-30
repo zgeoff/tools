@@ -1,12 +1,10 @@
 import getImportedName from './get-imported-name.js';
 
-// the functions of @zgeoff/storyboard that register tests, by the entry that exports each
 const checkFunctions = new Map([
   ['@zgeoff/storyboard/checks', new Set(['describeSceneChecks'])],
   ['@zgeoff/storyboard/browser', new Set(['describeFrameChecks'])],
 ]);
 
-// the local names of storyboard's test-registering functions that a program imports
 export default function findStoryboardChecks(program) {
   const names = new Set();
 

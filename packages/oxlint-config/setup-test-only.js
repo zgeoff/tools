@@ -189,7 +189,7 @@ function hasModuleBinding(context, program, name) {
 }
 
 // the names of Playwright's `test`, which takes any modifier, such as `test.use` or
-// `test.describe.configure`, and of storyboard's `describeSceneChecks` and `describeFrameChecks`, which register tests
+// `test.describe.configure`, and of storyboard's functions that register tests
 function probeForeignCallNames(context, program) {
   const specifiers = program.body
     .filter(
@@ -288,13 +288,12 @@ function isForeignTestCall(statement, foreignCalls) {
   return isDirect && isStoryboardCheckCall(statement, foreignCalls.storyboard);
 }
 
-// Playwright skips a whole file with `test.skip((fixtures) => condition, reason)`: a function as
-// the first argument marks that form, and `test.skip('title', body)` stays a banned skip
 function isFileSkip(member, statement) {
   const [first] = statement.expression.arguments;
 
   return (
     member === statement.expression.callee &&
+    member.object.type === 'Identifier' &&
     member.property.name === 'skip' &&
     functionTypes.has(first?.type)
   );

@@ -1,8 +1,10 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
+import { buildRepoOptionCases } from './src/test-utils/build-repo-option-cases.ts';
+import { runLintExtendingShared } from './src/test-utils/run-lint-extending-shared.ts';
 import { runOxlint } from './src/test-utils/run-oxlint.ts';
 
 async function setupTest() {
@@ -419,116 +421,15 @@ test.each([
   expect(run.stdout.includes('import(no-namespace)')).toBe(expected);
 });
 
-test.each([
-  [
-    'zgeoff/file-named-for-export',
-    { loaderFiles: [{ files: ['**/loader.ts'] }] },
-    { 'src/loader.ts': 'export function load(): number {\n  return 1;\n}\n' },
-    'src/loader.ts',
-  ],
-  [
-    'zgeoff/file-named-for-export',
-    { pending: ['packages/api'] },
-    {
-      'packages/api/package.json': '{ "name": "api" }',
-      'packages/api/src/loader.ts': 'export function load(): number {\n  return 1;\n}\n',
-    },
-    'packages/api/src/loader.ts',
-  ],
-  [
-    'zgeoff/function-verb',
-    { exemptNames: ['executeQuery'] },
-    { 'src/execute-query.ts': 'export function executeQuery(): void {}\n' },
-    'src/execute-query.ts',
-  ],
-  [
-    'zgeoff/verb-contract',
-    { exemptNames: ['buildThing'] },
-    {
-      'src/build-thing.ts':
-        'export async function buildThing(): Promise<number> {\n  return 1;\n}\n',
-    },
-    'src/build-thing.ts',
-  ],
-  [
-    'zgeoff/no-abbreviated-names',
-    { allowedKeys: [{ key: 'mgr', module: 'kettle-lib' }] },
-    {
-      'src/pot.ts':
-        "import { createPot } from 'kettle-lib';\n\nexport const pot = createPot({ mgr: 1 });\n",
-    },
-    'src/pot.ts',
-  ],
-  [
-    'zgeoff/test-beside-module',
-    { lanes: ['kvm'] },
-    {
-      'src/session.ts': 'export const session = 1;\n',
-      'src/session.kvm.test.ts': "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
-    },
-    'src/session.kvm.test.ts',
-  ],
-  [
-    'zgeoff/max-test-timeout',
-    { lanes: { kvm: 60_000 } },
-    {
-      'src/session.ts': 'export const session = 1;\n',
-      'src/session.kvm.test.ts':
-        "import { test } from 'bun:test';\n\ntest('it runs', () => {}, 60_000);\n",
-    },
-    'src/session.kvm.test.ts',
-  ],
-  [
-    'zgeoff/feature-folders',
-    { pending: ['packages/api'] },
-    {
-      'packages/api/package.json': '{ "name": "api" }',
-      ...Object.fromEntries(
-        [
-          'apply-a',
-          'apply-b',
-          'charge-c',
-          'charge-d',
-          'create-e',
-          'format-f',
-          'parse-g',
-          'read-h',
-          'send-i',
-          'to-j',
-        ].map((name) => [`packages/api/src/${name}.ts`, 'export {};\n']),
-      ),
-    },
-    'packages/api',
-  ],
-])(
-  'it applies the %s option from the root rules of a repo that extends the shared config',
-  async (rule, option, files, target) => {
-    const ctx = await setupTest();
+test.each(buildRepoOptionCases())(
+  'it lints $title in a repo that extends the shared config',
+  async (row) => {
+    const run = await runLintExtendingShared(row.files, row.target, { [row.rule]: row.setting });
 
-    const sharedConfig = join(import.meta.dir, 'oxlintrc.json');
+    const expected = row.reports
+      ? { exitCode: 1, stdout: expect.stringContaining(`zgeoff(${row.rule.slice(7)})`) }
+      : { exitCode: 0, stdout: '' };
 
-    await mkdir(join(ctx.directory, '.git'));
-
-    await Promise.all(
-      Object.entries(files).map(async ([path, content]) => {
-        await mkdir(dirname(join(ctx.directory, path)), { recursive: true });
-        await writeFile(join(ctx.directory, path), content);
-      }),
-    );
-
-    const run = async (setting: unknown) => {
-      await writeFile(
-        join(ctx.directory, '.oxlintrc.json'),
-        JSON.stringify({ extends: [sharedConfig], rules: { [rule]: setting } }),
-      );
-
-      return runOxlint(['-c', join(ctx.directory, '.oxlintrc.json'), target], ctx.directory);
-    };
-
-    const without = await run('error');
-    const withOption = await run(['error', option]);
-
-    expect(without.stdout).toInclude(`(${rule.slice('zgeoff/'.length)})`);
-    expect(withOption.stdout).not.toInclude(`(${rule.slice('zgeoff/'.length)})`);
+    expect(run).toStrictEqual(expected);
   },
 );

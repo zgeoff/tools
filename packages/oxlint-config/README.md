@@ -74,9 +74,10 @@ The plugin is addressable on its own at `@zgeoff/oxlint-config/plugin` for confi
   [the comment rules](../../docs/architecture/oxlint-config.md#zgeoffno-jsdoc-and-zgeoffmax-consecutive-line-comments).
 - Code style: function verbs, verb contracts, module order, file names, abbreviated names and
   classes. See [code-style rules](../../docs/architecture/oxlint-config-code-style.md).
-- Test files: a test sits beside its module, holds only `setupTest()` and its tests, uses inline
-  snapshots, keeps each timeout within its lane's limit, and waits on a condition, never a sleep.
-  See [test-file rules](../../docs/architecture/oxlint-config-tests.md).
+- Test files: a test sits beside its module, except a storyboard suite, which needs none; it holds
+  only `setupTest()` and its tests, uses inline snapshots, keeps each timeout within its lane's
+  limit, and waits on a condition, never a sleep. See
+  [test-file rules](../../docs/architecture/oxlint-config-tests.md).
 - Seeding: test code writes database rows only where the testing skill's seeding rules allow, and
   each seed has a test beside it. See
   [seeding rules](../../docs/architecture/oxlint-config-seeding.md).

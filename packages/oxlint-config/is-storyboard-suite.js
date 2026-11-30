@@ -7,8 +7,6 @@ const declarationTypes = new Set([
   'TSInterfaceDeclaration',
 ]);
 
-// a storyboard suite calls only storyboard's test-registering functions at module level, and
-// has no module beside it, because the scenes it checks live in folders of their own
 export default function isStoryboardSuite(program) {
   const checks = findStoryboardChecks(program);
   let callCount = 0;
