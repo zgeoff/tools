@@ -15,11 +15,11 @@ export type ExactOptional<T extends object> = T extends unknown
 
 // A copy of a class instance holds none of its `#private` fields, so a method or an accessor that
 // reads one would throw on the copy, and no type can tell such an instance from a plain object.
-// The helper takes plain objects only: a root prototype, from any realm, or none.
+// The helper takes plain objects only: a realm's Object.prototype, from any realm, or none.
 export function toExactOptional<T extends object>(value: T): ExactOptional<T> {
   const prototype = Reflect.getPrototypeOf(value);
 
-  if (prototype !== null && Reflect.getPrototypeOf(prototype) !== null) {
+  if (prototype !== null && !isObjectPrototype(prototype)) {
     throw new TypeError('toExactOptional takes a plain object, such as an object literal');
   }
 
@@ -48,4 +48,18 @@ export function toExactOptional<T extends object>(value: T): ExactOptional<T> {
   }
 
   return copy as ExactOptional<T>;
+}
+
+// A class prototype re-parented to null also has no prototype of its own, so check that its
+// constructor is a realm's native Object: native source text, which no script can forge, and a
+// prototype key that points back, which a bound Object lacks.
+function isObjectPrototype(prototype: object): boolean {
+  const constructor: unknown = Reflect.getOwnPropertyDescriptor(prototype, 'constructor')?.value;
+
+  return (
+    Reflect.getPrototypeOf(prototype) === null &&
+    typeof constructor === 'function' &&
+    Reflect.get(constructor, 'prototype') === prototype &&
+    Function.prototype.toString.call(constructor) === Function.prototype.toString.call(Object)
+  );
 }

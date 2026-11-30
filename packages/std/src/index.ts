@@ -2,7 +2,7 @@ export { buildPathProxy, type CheckedPathShape } from './objects/build-path-prox
 export { type Clock, systemClock } from './clock/system-clock.ts';
 export { isOneOf } from './guards/is-one-of.ts';
 export { isRecord } from './guards/is-record.ts';
-export { type MachineTypeKey, machineTypes } from './types/machine-types.ts';
+export { type MachineTypeBound, type MachineTypeKey, machineTypes } from './types/machine-types.ts';
 export { mergeDeep, type PartialDeep } from './objects/merge-deep.ts';
 export { pick } from './objects/pick.ts';
 export { readOptionalText } from './io/read-optional-text.ts';

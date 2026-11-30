@@ -13,10 +13,10 @@ at run time, except in these cases:
 - `toExactOptional` cannot detect a class instance given a `null` prototype, as
   [its section](#toexactoptional) explains.
 
-When TypeScript can tell a bad input apart by its type, the call fails the type check. A call to
-`buildPathProxy` with a bad shape still compiles, and its result is typed `never`. When only a check
-at run time can tell a bad input apart, as with `toExactOptional`, the helper throws, except on a
-class instance given a `null` prototype.
+When TypeScript can tell a bad input apart by its type, the call fails the type check, with one
+exception: a call to `buildPathProxy` with a bad shape still compiles, and its result is typed
+`never`. When only a check at run time can tell a bad input apart, as with `toExactOptional`, the
+helper throws, except on a class instance given a `null` prototype.
 
 ## `machineTypes`
 
@@ -73,9 +73,10 @@ const settings = mergeDeep(defaultSettings, { theme: { size: 14 } });
 
 Builds a proxy whose nodes each stand for a path. Each node is the object that `buildLeaf` returns
 for its path. A string key that the node holds, as its own or inherited like `toString`, reads
-through to the node, so no path segment can take an inherited name. Any other string key opens a
-node one segment deeper. A symbol key, such as `Symbol.toPrimitive`, always reads through to the
-node. A getter that reads through runs with the node as `this`.
+through to the node. At run time, a leaf with a `null` prototype lets a path segment take an
+inherited name. Any other string key opens a node one segment deeper. A symbol key, such as
+`Symbol.toPrimitive`, always reads through to the node. A getter that reads through runs with the
+node as `this`.
 
 Pass the shape, such as a recursive mapped type over an API contract, and the leaf type as the two
 type arguments. The helper asserts the shape with its one `as`, since no check at run time can prove
@@ -89,11 +90,19 @@ it. The return type is `never` for a shape that the proxy cannot return:
 
 The type check fails when you read a key of a `never` result, but the call still returns a proxy at
 run time. Assigning the `never` to a variable typed with the shape passes, so read the result once
-in a test. TypeScript checks the shape only where it is concrete. Inside a generic function, the
-return type stays unresolved and passes as the shape, so test the function with a concrete shape.
-The helper checks the shape in its return type because TypeScript checks a bound before it resolves
-the shape, so a bound would refuse a valid generic shape. A call with no type arguments returns
-`never`.
+in a test. A call with no type arguments returns `never`.
+
+TypeScript checks the shape only once it is concrete. Inside a generic function, the return type of
+`buildPathProxy` stays unresolved. When that function declares the shape as its own return type, no
+caller gets the check, so call `buildPathProxy` in a test with its type arguments filled in. When
+the function lets TypeScript infer its return type, each caller with a concrete shape gets the
+check.
+
+The type check treats a segment named after a member of Object, such as `toString`, as that
+inherited member, even for a leaf with a `null` prototype. So it refuses such a segment typed
+narrower than the member, such as a child node, and accepts one typed as broadly as `object`. The
+helper checks the shape in its return type because TypeScript checks a bound before it resolves the
+shape, so a bound would refuse a valid generic shape.
 
 ```ts
 import { buildPathProxy } from '@zgeoff/std';
@@ -150,7 +159,8 @@ const orderID = toTagged<OrderID>(crypto.randomUUID());
 
 Returns a value unchanged, typed as `ReadonlyDeep<T>`: every nested key readonly, an array as a
 readonly array, a `Map` as a `ReadonlyMap` and a `Set` as a `ReadonlySet`. It freezes nothing at run
-time. A function, a `Date`, a `RegExp` and a `Promise` keep their own type.
+time, and the type only takes away writes, so it claims nothing that the value lacks. A function, a
+`Date`, a `RegExp` and a `Promise` keep their own type.
 
 ```ts
 import { toReadonlyDeep } from '@zgeoff/std';

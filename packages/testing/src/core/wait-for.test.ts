@@ -285,23 +285,35 @@ test('it compares the progress value with Object.is', () => {
 test('it keeps waiting on a hung attempt while the progress value changes', async () => {
   const hung = Promise.withResolvers<string>();
   let ticks = 0;
+  let nowMs = 0;
 
-  const interval = setInterval(() => {
+  // A clock that moves only when waitFor sleeps, and a progress value that changes on each sleep,
+  // so a slow machine cannot use up the deadline. The third sleep answers the attempt before the
+  // clock reaches the deadline, and never ends, so only the answer can end the wait.
+  const sleep = (delayMs: number): Promise<void> => {
     ticks += 1;
-  }, 10);
 
-  setTimeout(() => {
-    clearInterval(interval);
+    if (ticks === 3) {
+      hung.resolve('done');
 
-    hung.resolve('done');
-  }, 150);
+      return new Promise<void>(() => {
+        // Never ends.
+      });
+    }
+
+    nowMs += delayMs;
+
+    return Promise.resolve();
+  };
 
   const value = await waitFor(() => hung.promise, {
     timeoutMs: 50,
     progress: () => ticks,
+    now: () => nowMs,
+    sleep,
   });
 
-  expect(value).toBe('done');
+  expect([value, nowMs]).toStrictEqual(['done', 100]);
 });
 
 test('it rejects with the reason of the signal when it aborts', () => {
