@@ -608,7 +608,9 @@ test('it warns and allows a Claude Code edit when only ~/.agents/skills holds th
   const warning =
     'skill-gate: the rule "**/*.md" in .claude/skill-gate.json names the skill "docs-writing", but no skills folder that this session loads from holds docs-writing/SKILL.md. Fix the rule or add the skill; until then the gate skips that skill.';
 
-  expect({ status: result.status, output: JSON.parse(result.stdout) }).toStrictEqual({
+  const output: unknown = JSON.parse(result.stdout);
+
+  expect({ status: result.status, output }).toStrictEqual({
     status: 0,
     output: {
       systemMessage: warning,
