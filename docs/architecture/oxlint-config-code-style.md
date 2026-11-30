@@ -30,12 +30,12 @@ A file with only `export {}` has no exports. A default export wrapped in `satisf
 under the name it wraps, and a dotted namespace such as `PourKettle.Spout` counts under its first
 name.
 
-A file whose name and exports a loader fixes, such as a TanStack Router route file that exports
-`Route`, takes an entry in the `loaderFiles` option. Each entry has `files`, a list of globs
-relative to the repo root, and an optional `exports` list. A file that matches `files` passes. With
-`exports`, it passes only when it holds named exports alone, with no default export and no
-`export *`, and every name is on that list. A file that fails the list still passes when its name
-and a main export match, as for any file:
+List a file whose name and exports a loader fixes, such as a TanStack Router route file that exports
+`Route`, in the `loaderFiles` option. Each entry has `files`, a list of globs relative to the repo
+root, and an optional `exports` list. A file that matches `files` passes. With `exports`, it passes
+only when it holds named exports alone, with no default export and no `export *`, and every name is
+on that list. A file that fails the list still passes when its name and a main export match, as for
+any file:
 
 ```jsonc
 {

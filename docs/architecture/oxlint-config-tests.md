@@ -143,7 +143,7 @@ in milliseconds, and an entry adds a project lane or changes the limit of a stan
 The option also takes a list of lane names. Each listed lane that is not standard gets the limit of
 the `e2e` lane, so a config that lists lane names keeps passing lint until it states each limit.
 
-A test over its lane's limit takes a file override of `zgeoff/max-test-timeout` in the repo's
+Exempt a test over its lane's limit with a file override of `zgeoff/max-test-timeout` in the repo's
 `.oxlintrc.json`, with a comment that gives `floor:` and the evidence that the time cannot move. An
 inline disable of the rule is refused by
 [`zgeoff/no-rule-disable`](./oxlint-config.md#inline-disables), and no ticket replaces the evidence.
@@ -209,12 +209,12 @@ template literal. A file that imports another runner, or only types from `bun:te
 
 ## `zgeoff/no-test-sleep`
 
-A test waits on a condition, never a fixed delay, as the testing skill requires. The message names
-the fix for each case: advance a fake clock (`createFakeClock` and `runClockUntil` from
-`@zgeoff/testing/clock`) to test an elapsed time, wait on a later event that proves an earlier one
-never came, and, where a real process fixes the time (an end-to-end test of a VM), a file override
-of the rule in the repo's `.oxlintrc.json` with a comment that gives the reason. In a
-`<name>.test.ts` or `<name>.test.tsx` file, lane suites included, the rule reports:
+Wait on a condition in a test, as the testing skill requires. The message names the fix for each
+case: advance a fake clock (`createFakeClock` and `runClockUntil` from `@zgeoff/testing/clock`) to
+test an elapsed time, wait on a later event that proves an earlier one never came, and, where a real
+process fixes the time (an end-to-end test of a VM), a file override of the rule in the repo's
+`.oxlintrc.json` with a comment that gives the reason. In a `<name>.test.ts` or `<name>.test.tsx`
+file, lane suites included, the rule reports:
 
 - `Bun.sleep` and `Bun.sleepSync`;
 - the `sleep` and `sleepSync` of the `bun` module, and the `setTimeout` of `node:timers/promises` or
