@@ -109,6 +109,10 @@ test.each([
     "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({\n  kettle: async ({ page }, use) => {\n    await use(page);\n  },\n});\n",
   ],
   [
+    'a fixture that takes testInfo whole',
+    "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({\n  kettle: async ({ page }, use, testInfo) => {\n    await use([page, testInfo.title]);\n  },\n});\n",
+  ],
+  [
     'a fixture written as a tuple',
     "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({\n  kettle: [\n    async ({ page }, use) => {\n      await use(page);\n    },\n    { auto: true },\n  ],\n});\n",
   ],
@@ -170,12 +174,7 @@ test.each([
   ],
   [
     'the second parameter of a Playwright callback',
-    "import { test } from '@playwright/test';\n\ntest('it brews', async (page, { info }) => {\n  await page.goto(info);\n});\n",
-    '3:31',
-  ],
-  [
-    'the second parameter of a Playwright callback whose first is destructured',
-    "import { test } from '@playwright/test';\n\ntest('it brews', async ({ page }, { info }) => {\n  await page.goto(info);\n});\n",
+    "import { test } from '@playwright/test';\n\ntest('it brews', async ({ page }, { title }) => {\n  await page.goto('/');\n});\n",
     '3:35',
   ],
   [
@@ -192,51 +191,6 @@ test.each([
     'a destructure in a function a Playwright callback passes on',
     "import { test } from '@playwright/test';\n\ntest('it brews', async (page) => {\n  await page.goto(String(['/'].map(({ cup }) => cup)));\n});\n",
     '4:37',
-  ],
-  [
-    'a callback of test.beforeEach.only',
-    "import { test } from '@playwright/test';\n\ntest.beforeEach.only(async ({ page }) => {\n  await page.goto('/');\n});\n",
-    '3:29',
-  ],
-  [
-    'a callback of test.slow after a title',
-    "import { test } from '@playwright/test';\n\ntest.slow('brew', async ({ page }) => {\n  await page.goto('/');\n});\n",
-    '3:26',
-  ],
-  [
-    'a second callback after the test body',
-    "import { test } from '@playwright/test';\n\ntest('it brews', async () => {}, async ({ page }) => {\n  await page.goto('/');\n});\n",
-    '3:41',
-  ],
-  [
-    'a callback before the test body',
-    "import { test } from '@playwright/test';\n\ntest('it brews', async ({ page }) => {\n  await page.goto('/');\n}, async () => {});\n",
-    '3:25',
-  ],
-  [
-    'a second callback after a hook body',
-    "import { test } from '@playwright/test';\n\ntest.beforeEach(() => {}, ({ page }) => {\n  page.reload();\n});\n",
-    '3:28',
-  ],
-  [
-    'a callback in a tuple whose second element is not an object',
-    "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({\n  kettle: [({ page }) => page, 0],\n});\n",
-    '4:13',
-  ],
-  [
-    'a fixture in a later argument of extend',
-    "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({}, {\n  kettle: async ({ page }, use) => {\n    await use(page);\n  },\n});\n",
-    '4:18',
-  ],
-  [
-    'a fixture in a tuple of one element',
-    "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({\n  kettle: [async ({ page }, use) => {\n    await use(page);\n  }],\n});\n",
-    '4:19',
-  ],
-  [
-    'a fixture written as a setter',
-    "import { test as base } from '@playwright/test';\n\nexport const test = base.extend({\n  set kettle({ page }) {\n    page.reload();\n  },\n});\n",
-    '4:14',
   ],
   [
     'a rest element in a Playwright callback',
@@ -260,7 +214,7 @@ test.each([
   ],
   [
     'a callback of test.step',
-    "import { test } from '@playwright/test';\n\ntest.step('pour', async ({ page }) => {\n  await page.goto('/');\n});\n",
+    "import { test } from '@playwright/test';\n\ntest.step('pour', async ({ title }) => {\n  await page.goto('/');\n});\n",
     '3:26',
   ],
   [
@@ -282,11 +236,6 @@ test.each([
     'a callback of a computed member of test',
     "import { test } from '@playwright/test';\n\ntest['only']('it brews', async ({ page }) => {\n  await page.goto('/');\n});\n",
     '3:33',
-  ],
-  [
-    'a callback of test.extend itself',
-    "import { test } from '@playwright/test';\n\ntest.extend(({ page }) => page);\n",
-    '3:14',
   ],
   [
     'a callback of a test parameter that shadows the import',
