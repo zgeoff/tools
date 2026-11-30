@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.15.0](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.14.0...@zgeoff/oxlint-config@0.15.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **std:** check a path proxy's shape in its return type ([#810](https://github.com/zgeoff/tools/issues/810))
+
+### Bug Fixes
+
+* **oxlint-config:** pass storyboard suites and file-level skips ([#808](https://github.com/zgeoff/tools/issues/808)) ([51ec04b](https://github.com/zgeoff/tools/commit/51ec04b79d0bfae84384e3ac1919cad9fcb04e83))
+* **std:** check a path proxy's shape in its return type ([#810](https://github.com/zgeoff/tools/issues/810)) ([632cb5c](https://github.com/zgeoff/tools/commit/632cb5c0af5c46693679fa07c1d34fe0621ee54b))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/rig bumped to 0.3.7
+    * @zgeoff/std bumped to 0.8.0
+    * @zgeoff/testing bumped to 0.5.3
+
 ## [0.14.0](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.13.1...@zgeoff/oxlint-config@0.14.0) (2026-11-30)
 
 

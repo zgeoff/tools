@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.8.0](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.7.0...@zgeoff/chex@0.8.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **std:** check a path proxy's shape in its return type ([#810](https://github.com/zgeoff/tools/issues/810))
+
+### Bug Fixes
+
+* **std:** check a path proxy's shape in its return type ([#810](https://github.com/zgeoff/tools/issues/810)) ([632cb5c](https://github.com/zgeoff/tools/commit/632cb5c0af5c46693679fa07c1d34fe0621ee54b))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zgeoff/std bumped to 0.8.0
+  * devDependencies
+    * @zgeoff/oxlint-config bumped to 0.15.0
+    * @zgeoff/rig bumped to 0.3.7
+    * @zgeoff/std bumped to 0.8.0
+    * @zgeoff/testing bumped to 0.5.3
+
 ## [0.7.0](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.6.2...@zgeoff/chex@0.7.0) (2026-11-30)
 
 
