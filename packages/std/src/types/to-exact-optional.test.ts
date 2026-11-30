@@ -1,4 +1,6 @@
 import { expect, expectTypeOf, test } from 'bun:test';
+import { runInNewContext } from 'node:vm';
+import { isRecord } from '../guards/is-record.ts';
 import { toExactOptional } from './to-exact-optional.ts';
 
 test('it drops the keys whose value is undefined', () => {
@@ -80,10 +82,29 @@ test('it keeps symbol keys and drops undefined ones', () => {
   expect(Reflect.ownKeys(result)).toStrictEqual([kept]);
 });
 
-test('it skips non-enumerable keys', () => {
+test('it keeps a non-enumerable key, still non-enumerable', () => {
   const input = Object.defineProperty({ label: 1 }, 'hidden', { value: 2, enumerable: false });
+  const result = toExactOptional(input);
 
-  expect(Reflect.ownKeys(toExactOptional(input))).toStrictEqual(['label']);
+  expect({
+    keys: Reflect.ownKeys(result),
+    hidden: Object.getOwnPropertyDescriptor(result, 'hidden'),
+  }).toStrictEqual({
+    keys: ['label', 'hidden'],
+    hidden: { value: 2, writable: true, enumerable: false, configurable: true },
+  });
+});
+
+test('it throws rather than drop a key whose name the prototype holds', () => {
+  const input: { toString: string | undefined } = { toString: undefined };
+
+  expect(() => toExactOptional(input)).toThrowWithMessage(TypeError, /toString/u);
+});
+
+test('it copies a plain object from another realm', () => {
+  const input: unknown = runInNewContext('({ colour: "teal", label: undefined })');
+
+  expect(isRecord(input) && Reflect.ownKeys(toExactOptional(input))).toStrictEqual(['colour']);
 });
 
 test('it keeps each member of a union input with its own keys', () => {
@@ -108,52 +129,49 @@ test('it takes a type whose keys are readonly', () => {
   expectTypeOf(toExactOptional<Label>).parameters.toEqualTypeOf<[Label]>();
 });
 
-test('it keeps the prototype, the methods and the accessor of a class instance, and drops its undefined key', () => {
-  class LabelError extends Error {
-    override name = 'LabelError';
+test('it throws for a class instance, whose methods and private fields a copy cannot keep', () => {
+  class KettleError extends Error {
+    override name = 'KettleError';
 
-    text: string | undefined = 'x';
+    readonly #litres = 2;
 
-    note: string | undefined = undefined;
-
-    get shout(): string {
-      return `${this.text}!`;
-    }
-
-    set shout(next: string) {
-      this.text = next;
-    }
-
-    describe(): string {
-      return `${this.name}:${this.text}`;
+    get litres(): number {
+      return this.#litres;
     }
   }
 
-  const result = toExactOptional(new LabelError());
-
-  result.shout = 'y';
-
-  expect({
-    prototype: Reflect.getPrototypeOf(result),
-    keys: Reflect.ownKeys(result),
-    shout: result.shout,
-    described: result.describe(),
-  }).toStrictEqual({
-    prototype: LabelError.prototype,
-    keys: ['name', 'text'],
-    shout: 'y!',
-    described: 'LabelError:y',
-  });
+  expect(() => toExactOptional(new KettleError())).toThrowWithMessage(TypeError, /plain object/u);
 });
 
-test('it keeps a getter that sits on the prototype of its input', () => {
-  const input: object = {};
+test('it throws for an object whose prototype is another object, before it reads a key', () => {
+  const reads: string[] = [];
 
-  Reflect.setPrototypeOf(input, {
-    get text() {
-      return 'x';
+  const input = {
+    get colour(): string {
+      reads.push('colour');
+
+      return 'teal';
     },
-  });
+  };
 
-  expect(Reflect.get(toExactOptional(input), 'text')).toBe('x');
+  Reflect.setPrototypeOf(input, { size: 2 });
+
+  expect(() => toExactOptional(input)).toThrowWithMessage(TypeError, /plain object/u);
+  expect(reads).toStrictEqual([]);
+});
+
+test('it keeps a null prototype', () => {
+  const input: Record<string, string | undefined> = {};
+
+  Reflect.setPrototypeOf(input, null);
+
+  input['colour'] = 'teal';
+  input['label'] = undefined;
+
+  const result = toExactOptional(input);
+
+  expect({ prototype: Reflect.getPrototypeOf(result), result: { ...result } }).toStrictEqual({
+    prototype: null,
+    result: { colour: 'teal' },
+  });
 });
