@@ -1,8 +1,9 @@
-import { basename } from 'node:path';
 import type { RunProgram } from '../program/run-program.ts';
 import { runProgram } from '../program/run-program.ts';
-import { collectLintOverrideFindings } from './collect-lint-override-findings.ts';
-import type { LintOverrideFinding } from './collect-lint-override-findings.ts';
+import { buildTrackedTree } from './build-tracked-tree.ts';
+import { collectConfigReport } from './collect-config-report.ts';
+import { parseTreeEntries } from './parse-tree-entries.ts';
+import type { LintOverrideFinding } from './types.ts';
 
 export interface LintOverridesCheckOptions {
   readonly cwd: string;
@@ -10,23 +11,34 @@ export interface LintOverridesCheckOptions {
   readonly runProgram: RunProgram;
 }
 
-const configPattern = /^\.?oxlintrc(?:\.[\w-]+)*\.jsonc?$/u;
-
-// The check reads the files as HEAD holds them, so a push checks what it sends.
+// The check reads the files as HEAD holds them, so a push checks what it sends. Each file is read
+// once: the report names the files it still needs, and the loop reads them and asks again.
 export function runLintOverridesCheck(
   options: Readonly<LintOverridesCheckOptions>,
 ): LintOverrideFinding[] {
-  const paths = runGit(options, ['ls-tree', '-r', '-z', '--name-only', 'HEAD']).split('\0');
+  const entries = parseTreeEntries(runGit(options, ['ls-tree', '-r', '-z', 'HEAD']));
 
-  const isToolsRepo =
-    readManifestName(options, paths, 'package.json') === 'tools' &&
-    readManifestName(options, paths, 'packages/std/package.json') === '@zgeoff/std';
+  const linkTargets = new Map(
+    entries
+      .filter((entry) => entry.isLink)
+      .map((entry) => [entry.path, runGit(options, ['show', `HEAD:${entry.path}`])]),
+  );
 
-  return paths
-    .filter((path) => configPattern.test(basename(path)))
-    .flatMap((path) =>
-      collectLintOverrideFindings(path, runGit(options, ['show', `HEAD:${path}`]), isToolsRepo),
-    );
+  const tree = buildTrackedTree(entries, linkTargets);
+
+  const texts = new Map<string, string>();
+
+  for (;;) {
+    const report = collectConfigReport(tree, texts);
+
+    if (report.missing.length === 0) {
+      return report.findings;
+    }
+
+    for (const file of report.missing) {
+      texts.set(file, runGit(options, ['show', `HEAD:${file}`]));
+    }
+  }
 }
 
 function runGit(options: Readonly<LintOverridesCheckOptions>, args: readonly string[]): string {
@@ -37,24 +49,6 @@ function runGit(options: Readonly<LintOverridesCheckOptions>, args: readonly str
   }
 
   return result.stdout;
-}
-
-function readManifestName(
-  options: Readonly<LintOverridesCheckOptions>,
-  paths: readonly string[],
-  manifestPath: string,
-): unknown {
-  if (!paths.includes(manifestPath)) {
-    return null;
-  }
-
-  try {
-    const manifest: unknown = JSON.parse(runGit(options, ['show', `HEAD:${manifestPath}`]));
-
-    return typeof manifest === 'object' && manifest !== null ? Reflect.get(manifest, 'name') : null;
-  } catch {
-    return null;
-  }
 }
 
 // Returns the exit code: 0 when clean, 1 with a finding, and 2 when the check cannot run.
