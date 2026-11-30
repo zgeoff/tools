@@ -1,8 +1,8 @@
 # oxlint-config test-file rules
 
-Eight rules of the `zgeoff/*` plugin in `@zgeoff/oxlint-config` check test files and benchmark
-files. `zgeoff/test-beside-module` keeps each test file beside the module it tests,
-`zgeoff/setup-test-only` keeps a test file's module level to `setupTest()` and its tests,
+Eight rules of the `zgeoff/*` plugin in `@zgeoff/oxlint-config` check test code and benchmarks; two
+of them also read other files. `zgeoff/test-beside-module` keeps each test file beside the module it
+tests, `zgeoff/setup-test-only` keeps a test file's module level to `setupTest()` and its tests,
 `zgeoff/test-shape` keeps a `bun:test` file to flat `test()` calls with titled behaviour,
 `zgeoff/no-file-snapshot` bans file snapshots, `zgeoff/max-test-timeout` keeps each test within the
 time limit of its lane, `zgeoff/no-test-sleep` bans a fixed delay in a test file,
@@ -15,16 +15,16 @@ and the [config overview](./oxlint-config.md) covers the rest of the config.
 
 A `<name>.test.ts` or `<name>.test.tsx` file needs a non-test file `<name>.<ext>` in the same
 directory — `.ts`, `.tsx`, `.sh`, `.json`, or any other single extension, so `install.test.ts` may
-test `install.sh`. The suite directories are exempt, and no other directory is: `e2e/` and `evals/`
-at the repo root (the nearest ancestor holding `.git`, else oxlint's working directory) or in an app
-root (a directory that holds a `package.json`), and every package whose directory name ends in
-`-e2e`. An `integration/` directory gets no exemption, because `chex test-layout` fails it. A test
-that sits in the repo root itself needs no module, because it checks the repo's config files, such
-as `agent-hook-entries.test.ts`; a name with a suffix that is not a lane still needs its module
-there. Move any other test beside a module it tests, or split it into one test file per module.
-`chex lint-overrides` refuses a repo config that turns the rule off; the `lanes` option below is the
-only setting a repo adds. A test that spans files that share no module name sits in the repo root,
-as above, or beside the module it tests the most.
+test `install.sh`. The suite directories are exempt, and no other subdirectory is: `e2e/` and
+`evals/` at the repo root (the nearest ancestor holding `.git`, else oxlint's working directory) or
+in an app root (a directory that holds a `package.json`), and every package whose directory name
+ends in `-e2e`. An `integration/` directory gets no exemption, because `chex test-layout` fails it.
+The repo root itself is exempt too: a test with no suffix that sits there needs no module, because
+it checks the repo's config files, such as `agent-hook-entries.test.ts`; a name with a suffix that
+is not a lane still needs its module there. Move any other test beside a module it tests, or split
+it into one test file per module. `chex lint-overrides` refuses a repo config that turns the rule
+off; the `lanes` option below is the only setting a repo adds. A test that spans files that share no
+module name sits in the repo root, as above, or beside the module it tests the most.
 
 A storyboard suite needs no module. A test file whose module level holds only imports, types and
 calls of `describeSceneChecks(...)` or `describeFrameChecks(...)`, imported from
@@ -49,19 +49,20 @@ its own `<name>.host.<ext>`, so the rule reports it beside only `<name>.ts`.
 
 ## `zgeoff/setup-test-only`
 
-A `<name>.test.ts` or `<name>.test.tsx` file declares one function, `setupTest()`, and nothing else,
-as the testing skill requires. At module level the rule allows imports, `type` and `interface`
-declarations, one `setupTest` function declaration, and statements that call `test`, `test.each`,
-`test.skipIf` or `test.if`, or a chain of them, with `test` under its local alias when the
-`bun:test` or `claude-code/testing` import renames it. It reports every other statement: a `let`, a
-`var`, a class, an enum, a second function, an export, and a call such as `expect(...)`. The message
-holds the three ways out of a helper: inline it, swap it for a registered matcher, or move it to the
-shared test utils with tests of its own.
+A `<name>.test.ts` or `<name>.test.tsx` file declares one function, `setupTest()`, as the testing
+skill requires. At module level the rule allows imports, `type` and `interface` declarations, one
+`setupTest` function declaration, and statements that call `test`, `test.each`, `test.skipIf` or
+`test.if`, or a chain of them, with `test` under its local alias when the `bun:test` or
+`claude-code/testing` import renames it. It reports every other statement, outside the Playwright
+and storyboard calls, and the skip gates, below: a `let`, a `var`, a class, an enum, a second
+function, an export, and a call such as `expect(...)`. The message holds the three ways out of a
+helper: inline it, swap it for a registered matcher, or move it to the shared test utils with tests
+of its own.
 
-The rule counts two more calls as test calls. A call of `test`, `test.use`, `test.describe`,
-`test.describe.configure`, `test.describe.serial`, `test.describe.parallel`, a hook,
-`test.setTimeout`, `test.slow`, `test.fail` or `test.fixme` passes when `test` is imported from
-`@playwright/test` or from a relative module that builds it with `.extend(...)`. A call of
+The rule counts the test calls of Playwright and storyboard too. A call of `test`, `test.use`,
+`test.describe`, `test.describe.configure`, `test.describe.serial`, `test.describe.parallel`, a
+hook, `test.setTimeout`, `test.slow`, `test.fail` or `test.fixme` passes when `test` is imported
+from `@playwright/test` or from a relative module that builds it with `.extend(...)`. A call of
 `test.skip` whose first argument is a function, as in
 `test.skip(({ browserName }) => browserName === 'webkit', 'no kettle')`, is Playwright's skip for a
 whole file and passes. A call of `test.only`, `test.skip` with a title or `test.expect` on it still
@@ -70,10 +71,11 @@ reports, and so does a Playwright `test` that the file builds itself. A call of
 of `describeFrameChecks(...)` imported from `@zgeoff/storyboard/browser`, under the local name an
 import alias gives it. A call of any other function still reports.
 
-A module-level call of `test.skip`, `test.todo`, `test.only` or `test.failing`, in any chain of
-modifiers, reports with a message that names `test.skipIf(<condition>)`, the one skip the testing
-skill allows. A call of `test.concurrent` reports with its own message too, because the tests that
-register cleanup with `onTestFinished` must run in order.
+Outside Playwright's file skip, a module-level call of `test.skip`, `test.todo`, `test.only` or
+`test.failing`, in any chain of modifiers, reports with a message that names
+`test.skipIf(<condition>)`, the one skip the testing skill allows. A call of `test.concurrent`
+reports with its own message too, because the tests that register cleanup with `onTestFinished` must
+run in order.
 
 In a file that imports `bun:test`, the rule leaves a call of Bun's `describe`, `it` or a hook,
 through any chain of modifiers, to `zgeoff/test-shape`, so each such call gets one report, with the
@@ -231,6 +233,14 @@ A sleep inside a wait helper passes. A wait helper is a function whose name star
 `waitUntilIdle`. Its name comes from its declaration, or from the variable, the object key or the
 method that holds it. A sleep inside a function that the helper holds passes too, so a helper may
 poll its condition in a loop with a short sleep between reads. `waitForward` is not a wait helper.
+
+In a test file under an `e2e/` folder or a package folder whose name ends in `-e2e`, a sleep also
+passes when a `// rate: …` or `// fault: …` line comment sits on the line directly above the nearest
+statement that holds it. Under the testing skill, an end-to-end test may set the rate of a workload
+or the offset of a seeded fault with a real delay when a comment names it, and the rule reads only
+this form of that comment. The rule still reports the sleep when a blank line separates the comment
+from the statement, when the comment is a block comment, when the sleep sits in a `case` label, and
+in a test outside those folders.
 
 ## `zgeoff/use-testing-kit`
 
