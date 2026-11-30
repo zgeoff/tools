@@ -124,10 +124,10 @@ A target under `.github/workflows/` needs the line `repo-sync delivers this file
 in its source. Without it, the workflow never overwrites a workflow file the repo wrote itself.
 `scripts/src/check-sync-manifest.sh` checks these rules in CI.
 
-A file that fits only some repos, such as a reference for a language a repo never uses, names the
-other repos in its `except`, so they never receive it. Every link to it in the entry's Markdown
-files sits in a block, which the workflow removes for an excepted repo, and the text outside the
-block reads whole without it:
+For a file that fits only some repos, such as a reference for a language a repo never uses, list the
+other repos in its `except`, so they never receive it. Put every link to it in the entry's Markdown
+files inside a block, which the workflow removes for an excepted repo, and write the text outside
+the block so it reads whole without it:
 
 ```markdown
 <!-- repo-sync needs ./references/rust.md -->
