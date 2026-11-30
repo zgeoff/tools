@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/zgeoff/tools/compare/@zgeoff/std@0.8.0...@zgeoff/std@0.8.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **std:** check machine type unions, class prototypes and doc the proxy ([#812](https://github.com/zgeoff/tools/issues/812)) ([69716ad](https://github.com/zgeoff/tools/commit/69716ad541befdfbcecff63d70a06bdeba9e9db8))
+
 ## [0.8.0](https://github.com/zgeoff/tools/compare/@zgeoff/std@0.7.0...@zgeoff/std@0.8.0) (2026-11-30)
 
 
