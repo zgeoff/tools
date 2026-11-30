@@ -2,8 +2,10 @@ import { basename } from 'node:path';
 import bannedTestCalls from './banned-test-calls.js';
 import findBunTestName from './find-bun-test-name.js';
 import findChainRoot from './find-chain-root.js';
+import findStoryboardChecks from './find-storyboard-checks.js';
 import getImportedName from './get-imported-name.js';
 import isBunTestFile from './is-bun-test-file.js';
+import isStoryboardCheckCall from './is-storyboard-check-call.js';
 import probePlaywrightTest from './probe-playwright-test.js';
 
 const testFilePattern = /\.test\.tsx?$/u;
@@ -187,7 +189,7 @@ function hasModuleBinding(context, program, name) {
 }
 
 // the names of Playwright's `test`, which takes any modifier, such as `test.use` or
-// `test.describe.configure`, and of storyboard's `describeSceneChecks`, which registers tests
+// `test.describe.configure`, and of storyboard's `describeSceneChecks` and `describeFrameChecks`, which register tests
 function probeForeignCallNames(context, program) {
   const specifiers = program.body
     .filter(
@@ -205,21 +207,8 @@ function probeForeignCallNames(context, program) {
         )
         .map((specifier) => specifier.local.name),
     ),
-    scene: new Set(
-      specifiers
-        .filter((specifier) => isSceneChecks(specifier))
-        .map((specifier) => specifier.local.name),
-    ),
+    storyboard: findStoryboardChecks(program),
   };
-}
-
-const sceneChecksModule = '@zgeoff/storyboard/checks';
-
-function isSceneChecks(specifier) {
-  return (
-    specifier.parent.source.value === sceneChecksModule &&
-    getImportedName(specifier) === 'describeSceneChecks'
-  );
 }
 
 function isTestCall(statement, testNames) {
@@ -293,7 +282,7 @@ function isForeignTestCall(statement, foreignCalls) {
     return true;
   }
 
-  return isDirect && foreignCalls.scene.has(current.name);
+  return isDirect && isStoryboardCheckCall(statement, foreignCalls.storyboard);
 }
 
 // zgeoff/test-shape reports these calls in a bun:test file with advice of its own

@@ -401,6 +401,62 @@ test('it flags a test file with no module beside it', async () => {
   expect(result.stdout).toInclude('parse-entry.<ext>');
 });
 
+test.each([
+  [
+    'storyboard.test.ts',
+    "import { describeSceneChecks } from '@zgeoff/storyboard/checks';\n\ndescribeSceneChecks(import.meta.dir);\n",
+  ],
+  [
+    'storyboard.browser.test.ts',
+    "import { describeFrameChecks } from '@zgeoff/storyboard/browser';\n\ndescribeFrameChecks(import.meta.dir);\n",
+  ],
+  [
+    'storyboard.test.ts',
+    "import { describeFrameChecks as checkFrames } from '@zgeoff/storyboard/browser';\nimport type { Scene } from './scene.ts';\n\ncheckFrames(import.meta.dir);\n",
+  ],
+])('it accepts the storyboard suite %s with no module beside it', async (name, source) => {
+  const result = await runLintTree(
+    { [`scripts/storyboard/${name}`]: source },
+    `scripts/storyboard/${name}`,
+    {
+      'zgeoff/test-beside-module': 'error',
+    },
+  );
+
+  expect(result.exitCode).toBe(0);
+});
+
+test.each([
+  [
+    'a call of another function',
+    "import { describeSceneChecks } from '@zgeoff/storyboard/checks';\n\ndescribeSceneChecks(import.meta.dir);\nsetUp();\n",
+  ],
+  [
+    'a bun test beside the check',
+    "import { describeSceneChecks } from '@zgeoff/storyboard/checks';\nimport { test } from 'bun:test';\n\ndescribeSceneChecks(import.meta.dir);\n\ntest('it runs', () => {});\n",
+  ],
+  [
+    'a describeSceneChecks from another module',
+    "import { describeSceneChecks } from './scenes';\n\ndescribeSceneChecks(import.meta.dir);\n",
+  ],
+  [
+    'a describeFrameChecks from the checks entry',
+    "import { describeFrameChecks } from '@zgeoff/storyboard/checks';\n\ndescribeFrameChecks(import.meta.dir);\n",
+  ],
+  ['an import and no call', "import { describeSceneChecks } from '@zgeoff/storyboard/checks';\n"],
+])('it still wants a module beside a test file with %s', async (_, source) => {
+  const result = await runLintTree(
+    { 'scripts/storyboard/storyboard.test.ts': source },
+    'scripts/storyboard/storyboard.test.ts',
+    {
+      'zgeoff/test-beside-module': 'error',
+    },
+  );
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toInclude('test-beside-module');
+});
+
 test('it sends a test with no module beside it to the e2e/ and evals/ of its package', async () => {
   const directory = await createLintTree(
     {
@@ -922,6 +978,16 @@ test.each([
     {},
   ],
   [
+    'a describeFrameChecks call from @zgeoff/storyboard/browser',
+    "import { describeFrameChecks } from '@zgeoff/storyboard/browser';\n\ndescribeFrameChecks(import.meta.dir);\n",
+    {},
+  ],
+  [
+    'a describeFrameChecks call renamed on import',
+    "import { describeFrameChecks as checkFrames } from '@zgeoff/storyboard/browser';\n\ncheckFrames(import.meta.dir);\n",
+    {},
+  ],
+  [
     'a describeSceneChecks call renamed on import',
     "import { describeSceneChecks as checkScenes } from '@zgeoff/storyboard/checks';\n\ncheckScenes(import.meta.dir);\n",
     {},
@@ -940,6 +1006,16 @@ test.each([
     'a call of another function',
     "import { describeSceneChecks } from '@zgeoff/storyboard/checks';\nimport { registerScenes } from './scenes';\n\ndescribeSceneChecks(import.meta.dir);\nregisterScenes(import.meta.dir);\n",
     '5:1',
+  ],
+  [
+    'a describeFrameChecks from the checks entry',
+    "import { describeFrameChecks } from '@zgeoff/storyboard/checks';\n\ndescribeFrameChecks(import.meta.dir);\n",
+    '3:1',
+  ],
+  [
+    'a describeSceneChecks from the browser entry',
+    "import { describeSceneChecks } from '@zgeoff/storyboard/browser';\n\ndescribeSceneChecks(import.meta.dir);\n",
+    '3:1',
   ],
   [
     'a describeSceneChecks from another module',
