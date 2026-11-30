@@ -135,10 +135,6 @@ testing-library:
 }
 ```
 
-A test in this package reads the role table in the shared code-style skill, at the zgeoff/skills
-commit that `sync/skills-pin.json` pins, and fails when the skill's no-I/O verbs and the rule's
-differ in either direction.
-
 ## `zgeoff/module-order`
 
 The rule checks the module order of the shared code-style skill in each file with a primary export.

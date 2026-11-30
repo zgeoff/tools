@@ -4,9 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { $ } from 'bun';
-import { nodeFileSystem } from '../../../../scripts/src/ci/node-file-system.ts';
 import { runProgram } from '../program/run-program.ts';
-import { readPinnedSkillText } from '../test-utils/read-pinned-skill-text.ts';
 import { runTestTimeoutsCheck } from './run-test-timeouts-check.ts';
 
 async function setupTest() {
@@ -487,44 +485,6 @@ test('it reads the limit of a lane that the object form of the lanes option decl
         'script "test:e2e" passes --timeout=30001 to bun test, above the 30000 ms limit of the e2e lane; find its cause in the "Slow tests" section of the testing skill and fix it',
     },
   ]);
-});
-
-test('it holds the same lane limits as the Lanes table in the shared testing skill', async () => {
-  const ctx = await setupTest();
-
-  const markdown = await readPinnedSkillText(
-    nodeFileSystem,
-    join(import.meta.dir, '..', '..', '..', '..'),
-    'skills/testing/references/slow-tests.md',
-  );
-
-  const rows = [
-    ...markdown.matchAll(/^\| (?<lane>[a-z0-9-]+) +\| [^|]+\| (?<seconds>\d+) s +\|/gmu),
-  ].map((match) => ({
-    script: match.groups?.['lane'] === 'unit' ? 'test' : `test:${match.groups?.['lane']}`,
-    limitMs: Number(match.groups?.['seconds']) * 1000,
-  }));
-
-  const scripts = rows.flatMap((row): [string, string][] => [
-    [row.script, `bun test --timeout=${row.limitMs}`],
-    [`${row.script}:over`, `bun test --timeout=${row.limitMs + 1}`],
-  ]);
-
-  await writeFile(
-    join(ctx.directory, 'package.json'),
-    JSON.stringify({ scripts: Object.fromEntries(scripts) }),
-  );
-
-  await $`git add --all`.cwd(ctx.directory).env(ctx.env);
-  await $`git commit --quiet -m ${'chore: add the scenario'}`.cwd(ctx.directory).env(ctx.env);
-
-  const findings = await ctx.runCheck();
-
-  expect(rows.length).toBe(7);
-
-  expect(findings.map((finding) => finding.message.split(' ')[1])).toIncludeSameMembers(
-    rows.map((row) => `"${row.script}:over"`),
-  );
 });
 
 test('it reports a lane script that the lanes option does not declare', async () => {

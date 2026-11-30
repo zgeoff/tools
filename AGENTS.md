@@ -17,12 +17,7 @@ The rules a task needs are not repeated here. Load the skill for the work before
 | `cold-read`     | [`cold-read`](https://github.com/zgeoff/skills/tree/main/skills/cold-read)         | checking a skill you wrote or changed, before its PR                                        |
 | `deslop`        | [`deslop`](https://github.com/zgeoff/skills/tree/main/skills/deslop)               | editing the prose of a skill you wrote or changed, before its PR                            |
 
-Each source is a folder of zgeoff/skills, at the commit that `sync/skills-pin.json` pins.
-`bun run skills:install`, which `bun install` runs, unpacks that commit into
-`.zgeoff-skills/<commit>/` and links the skills that `defaultPinnedSkills` in
-[`write-pinned-skills.ts`](scripts/src/skills/write-pinned-skills.ts) lists into `.agents/skills/`.
-`.claude/skills` is a link to `.agents/skills`, so Claude Code and Codex read the same skills. For a
-skill that list leaves out, read its `SKILL.md` under `.zgeoff-skills/<commit>/skills/<name>/`.
+Load each skill from your agent's own install. This repo keeps no copy of them.
 
 ## Skill changes
 
@@ -42,8 +37,7 @@ packages/           the @zgeoff/* packages; release-please versions each one and
                     public ones to npm, as RELEASING.md describes
 sync/               a private workspace; its src/ holds the sources that repo-sync delivers, listed
                     in sync/manifest.json; an edit there reaches every repo that takes the entry,
-                    as docs/architecture/repo-sync.md describes; skills-pin.json pins the
-                    zgeoff/skills commit of the skill text; the folders below sit in its src/
+                    as docs/architecture/repo-sync.md describes; the folders below sit in its src/
   workflow-callers/ workflow stubs that call this repo's reusable workflows, all opt-in but the
                     repo-sync guard, the PR-body check and the PR-title check
   hooks/            the agent hooks' start-up stub that the hook-start entry delivers
@@ -64,8 +58,8 @@ scripts/            a private workspace; its src/ holds the step scripts that th
 
 A manifest entry can name a source outside `sync/`. `.github/PULL_REQUEST_TEMPLATE.md`,
 `.github/ISSUE_TEMPLATE/` and `.editorconfig` ship to other repos too, so an edit to one of them
-changes every repo that takes it. Skill text never changes here, as [Skill changes](#skill-changes)
-says.
+changes every repo that takes it. Change skill text in zgeoff/skills, as
+[Skill changes](#skill-changes) says.
 
 ## Packages
 

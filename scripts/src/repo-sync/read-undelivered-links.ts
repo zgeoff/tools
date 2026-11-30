@@ -10,9 +10,8 @@ import { parseSyncEntries } from './parse-sync-entries.ts';
 export interface UndeliveredLinkPaths {
   readonly manifest: string;
 
-  // The checkouts that a source of zgeoff/tools and one of zgeoff/skills resolve in.
+  // The checkout of zgeoff/tools that each source resolves in.
   readonly toolsRoot: string;
-  readonly skillsTree: string;
 }
 
 export type UndeliveredLinkRead =
@@ -34,13 +33,13 @@ export async function readUndeliveredLinks(
 
   const markdownByTarget = new Map<string, string>();
 
+  // The manifest check reports a source of any other repo, which this checkout lacks.
   const markdownFiles = manifest
     .flatMap((entry) => entry.files)
-    .filter((file) => file.target.endsWith('.md'));
+    .filter((file) => file.repo === 'zgeoff/tools' && file.target.endsWith('.md'));
 
   for (const file of markdownFiles) {
-    const checkout = file.repo === 'zgeoff/skills' ? paths.skillsTree : paths.toolsRoot;
-    const path = join(checkout, file.source);
+    const path = join(paths.toolsRoot, file.source);
 
     // The check reports a missing source on its own line.
     const exists = await fileSystem.probePath(path);
@@ -59,7 +58,7 @@ export async function readUndeliveredLinks(
 const unparsedExitCode = 3;
 
 if (import.meta.main) {
-  const [manifest = '', skillsTree = ''] = parseArgs({
+  const [manifest = ''] = parseArgs({
     args: process.argv.slice(2),
     allowPositionals: true,
   }).positionals;
@@ -68,7 +67,6 @@ if (import.meta.main) {
   const read = await readUndeliveredLinks(nodeFileSystem, {
     manifest,
     toolsRoot: process.cwd(),
-    skillsTree,
   }).catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
 

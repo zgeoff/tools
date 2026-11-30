@@ -13,9 +13,8 @@ is green, as [Delivery](#delivery) describes.
 ## The sources
 
 The entries name their sources under [`sync/src/`](../../sync/src/), and a source can sit elsewhere
-in the repo or in [zgeoff/skills](https://github.com/zgeoff/skills). `sync/` is a private workspace,
-and its manifest and pin sit at its root, because a run reads both by path from a commit newer than
-its step scripts:
+in the repo. `sync/` is a private workspace, and its manifest sits at its root, because a run reads
+it by path from a commit newer than its step scripts:
 
 - [`sync/manifest.json`](../../sync/manifest.json): the entries, which
   `scripts/src/check-sync-manifest.sh` checks in CI.
@@ -24,20 +23,14 @@ its step scripts:
 - [`sync/src/workflow-callers/`](../../sync/src/workflow-callers/): workflows that each call a
   reusable workflow in this repo, all opt-in but the repo-sync guard and the PR-body and PR-title
   checks.
-- [`sync/skills-pin.json`](../../sync/skills-pin.json): the commit of zgeoff/skills that each skill
-  entry copies its text from, as [Skills](#skills) describes.
 - [`sync/src/hooks/`](../../sync/src/hooks/): the agent hooks' start-up stub.
 - [`sync/src/deadcode/`](../../sync/src/deadcode/): the
   [knip runner](../runbooks/downstream-repo-setup.md#opting-in-to-the-knip-runner).
-- [`packages/chex/src/`](../../packages/chex/src/): the docs check scripts that the skill entries
-  deliver. [`@zgeoff/chex`](../../packages/chex/README.md) runs the same scripts as `chex <check>`.
 
 ## Delivery
 
 ```mermaid
 flowchart LR
-  skills[zgeoff/skills green main] -. zgeoff-skills-sync .-> pin[pin pull request]
-  pin --> merge
   merge[merge to tools main] --> main[Main run green]
   main --> dispatch[sync-dispatch]
   dispatch -- zgeoff-tools-sync with the commit --> caller[repo-sync stub in each repo]
@@ -51,21 +44,8 @@ commit before that run's commit up to the newest green commit. When the diff tou
 source that either manifest lists, or a file whose content a repo's pin decides, the workflow sends
 a `repository_dispatch` event, `zgeoff-tools-sync`, to every repo that the sync App can reach, with
 the newest green commit in `client_payload.sha`. Two green runs that finish in either order cover
-every commit between them, because each run checks from the commit before its own. The pin file
-counts as a synced source, so a merge that moves it sends the dispatch. The dispatch needs only the
-App's contents write.
-
-A green push run on `main` of zgeoff/skills sends this repo a `zgeoff-skills-sync` event with its
-commit in `client_payload.sha`. The sync-dispatch workflow then moves `sync/skills-pin.json` to that
-commit in one pull request on the `skills-pin` branch, written as the App, with auto-merge on. It
-moves the pin only forward along `main` of zgeoff/skills, past both the pin on `main` here and the
-one the open pull request holds, so events may arrive in any order. The same pull request adds to
-`sync/manifest.json` each file of the new commit that sits in a skill folder an entry already ships
-and that the entry lacks, so the `check:sync` run on it passes with no hand edit. A skill folder
-that no entry ships stays out, as syncing a new skill is a choice made by hand. An event that the
-open pull request already covers turns its auto-merge on, when the pull request changes only the
-pin, or the pin and the manifest as the workflow writes it for that pin. Its merge is a synced
-change like any other.
+every commit between them, because each run checks from the commit before its own. The dispatch
+needs only the App's contents write.
 
 Each repo pins every call to a tools workflow to one commit on `main`, with a `# main` comment, and
 never at `main` itself, so a run of a test or doc audit never sees the shared files change under it.
@@ -117,8 +97,7 @@ An entry holds:
 
 - `name` — the branch suffix and the name that `skip` and `include` take.
 - `description` — one line, which the workflow writes into the pull request body.
-- `files` — `source` (a path in the source repo), `target` (a path in the downstream repo), an
-  optional `repo`, `zgeoff/tools` by default or `zgeoff/skills`, that holds the source, an optional
+- `files` — `source` (a path in this repo), `target` (a path in the downstream repo), an optional
   `mode` such as `0755`, and an optional `except`, the `owner/repo` names of the repos that never
   receive the file. The workflow copies each file verbatim, except that a workflow target's calls to
   `zgeoff/tools` workflows move to the commit the run syncs from, and a Markdown target loses the
@@ -145,6 +124,23 @@ A target under `.github/workflows/` needs the line `repo-sync delivers this file
 in its source. Without it, the workflow never overwrites a workflow file the repo wrote itself.
 `scripts/src/check-sync-manifest.sh` checks these rules in CI.
 
+A file that fits only some repos, such as a reference for a language a repo never uses, names the
+other repos in its `except`, so they never receive it. Every link to it in the entry's Markdown
+files sits in a block, which the workflow removes for an excepted repo, and the text outside the
+block reads whole without it:
+
+```markdown
+<!-- repo-sync needs ./references/rust.md -->
+
+For Rust, read [Rust testing](./references/rust.md).
+
+<!-- repo-sync end -->
+```
+
+The path is relative to the Markdown file. `scripts/src/check-sync-manifest.sh` fails on a link to
+an excepted file outside its block. The workflow leaves an excepted file in place, so a repo that
+holds a copy from before its `except` removes that copy itself.
+
 ## Workflow callers
 
 Files under [`workflow-callers/`](../../sync/src/workflow-callers/) are short workflows that each
@@ -158,64 +154,14 @@ since the copy is otherwise verbatim. `workflow-bun-pr` runs
 
 ## Skills
 
-The text of each shared skill lives in [zgeoff/skills](https://github.com/zgeoff/skills), under
-`skills/<name>/`, and its `skill-<name>` entry delivers it to `.claude/skills/<name>/`. Each repo
-keeps its skills in `.agents/skills/`, where Codex reads them, and links `.claude/skills`, where
-Claude Code reads them, to `../.agents/skills`, so the copy lands in `.agents/skills/<name>/`. The
-targets stay under `.claude/skills/`: in a repo whose `.claude/skills` is a folder, a target under
-`.agents/skills/` lands where Claude Code never reads, and the retired-file step deletes the copy it
-does read. The run checks out zgeoff/skills at the commit that `sync/skills-pin.json` holds in the
-tools commit it syncs, so a repo's sync pull request names both commits. A skill entry is opt-in,
-and a repo takes it when its stub lists it in `include` or an entry the repo takes needs it. These
-skill entries are not opt-in, and reach every repo:
+Repo-sync delivers no skill. Each agent loads the shared skills from its own install: the owner
+installs them on each machine, and boxxy installs the skills each job needs. A repo keeps its own
+rules in a `project-<name>` skill in `.agents/skills/`.
 
-- `skill-pr-evidence`, because every agent that opens a pull request needs it.
-- `skill-deslop`, because the skill gate makes an agent load it before a skill edit.
-- `skill-cold-read`, because each repo's AGENTS.md has an agent run a cold read on a skill it
-  changed.
-
-A skill links another skill by relative path, so an entry whose Markdown links a file of an opt-in
-entry needs that entry, directly or through an entry it needs. `scripts/src/check-sync-manifest.sh`
-fails on a link to a file that a repo taking the linking entry can lack: the file of an opt-in entry
-that neither the linking entry nor an entry reaching every repo needs. The check reads code blocks
-like other text, so an example link there passes only when it resolves to no delivered file. A repo
-whose stub skips a needed entry lacks it, and every entry that only it needs, and the copies that
-link them arrive with dead links.
-
-A repo keeps its own rules for the same area in a `project-<name>` skill beside it, which repo-sync
-never touches, and the shared skill tells the reader to load both. The entry lists every file in its
-skill folder, since the skill links its references by relative path;
-`scripts/src/check-sync-manifest.sh` fails on a file the entry omits, and reads zgeoff/skills from
-the tree that `bun run skills:install` unpacks. The docs-writing and skill-writing entries also
-deliver the docs check scripts from this repo.
-
-This repo takes skills from the same pin. `bun run skills:install`, which `bun install` runs,
-unpacks zgeoff/skills at the pinned commit into the git-ignored `.zgeoff-skills/<commit>/`, and
-links each skill that `defaultPinnedSkills` in
-[`write-pinned-skills.ts`](../../scripts/src/skills/write-pinned-skills.ts) lists from
-`.agents/skills/`, which the tracked link `.claude/skills` points to. The folder holds a tracked
-`.gitkeep`, so the link resolves in a fresh clone before the install runs: a Claude Code session
-that starts while the link is broken never registers the skills that the install links later.
-`bun run check:tracked-links` fails CI when the folder holds no tracked file. Two installs in one
-checkout run one at a time, through the lock file `.zgeoff-skills.lock`. The verb-contract test
-reads code-style's role table from that tree, and the function-verb test reads its banned verbs.
-
-A reference that fits only some repos, such as one for a language a repo never uses, names the other
-repos in its `except`, so they never load it. Every link to it in the entry's Markdown files sits in
-a block, which the workflow removes for an excepted repo, and the text outside the block reads whole
-without it:
-
-```markdown
-<!-- repo-sync needs ./references/rust.md -->
-
-For Rust, read [Rust testing](./references/rust.md).
-
-<!-- repo-sync end -->
-```
-
-The path is relative to the Markdown file. `scripts/src/check-sync-manifest.sh` fails on a link to
-an excepted file outside its block. The workflow leaves an excepted file in place, so a repo that
-holds a copy from before its `except` removes that copy itself.
+Earlier manifests delivered skills from zgeoff/skills, and each of those files names
+`repo: zgeoff/skills`. The run still checks out zgeoff/skills with its full history, because the
+retired-file step compares each old skill copy with that history, as [Retired files](#retired-files)
+describes.
 
 ## Hooks
 

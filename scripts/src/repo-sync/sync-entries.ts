@@ -58,10 +58,6 @@ interface SyncSettings {
   readonly branch: string;
   readonly marker: string;
   readonly commit: string;
-
-  // The commit of zgeoff/skills checked out for the entries that read it; empty for none.
-  readonly skillsCommit: string;
-
   readonly repo: string;
   readonly skip: string;
   readonly base: string;
@@ -143,15 +139,6 @@ function parseSyncSettings(env: Readonly<Record<string, string | undefined>>): S
     };
   }
 
-  const skillsCommit = env['SKILLS_REF'] ?? '';
-
-  if (skillsCommit !== '' && !isCommitID(skillsCommit)) {
-    return {
-      kind: 'refused',
-      message: `the zgeoff/skills ref '${skillsCommit.replaceAll(':', ' ')}' is not a full commit ID`,
-    };
-  }
-
   const entriesText = env['ENTRIES'] ?? '';
   const entriesJSON = entriesText === '' ? '[]' : entriesText;
   const entriesValue: unknown = JSON.parse(entriesJSON);
@@ -170,7 +157,6 @@ function parseSyncSettings(env: Readonly<Record<string, string | undefined>>): S
     branch: env['BRANCH'] ?? '',
     marker: env['MARKER'] ?? '',
     commit,
-    skillsCommit,
     repo: env['REPO'] ?? '',
     skip: env['SKIP'] ?? '',
     base: env['BASE'] ?? '',
@@ -335,6 +321,15 @@ async function writeEntry(context: SyncContext, entry: SyncEntry): Promise<strin
 }
 
 async function copyEntryFiles(context: SyncContext, entry: SyncEntry): Promise<string[] | null> {
+  // The zgeoff/skills checkout serves only the retired-file cleanup.
+  if (entry.files.some((file) => file.repo === 'zgeoff/skills')) {
+    context.writeOutput(
+      `::error::${entry.name} takes its sources from zgeoff/skills, which repo-sync no longer copies from\n`,
+    );
+
+    return null;
+  }
+
   const rows = selectSyncFiles(entry.files, context.repo);
 
   const existingWorkflows = await readExistingWorkflows(context, rows);
@@ -541,13 +536,7 @@ async function writePullRequest(
   synced: readonly SyncedEntry[],
 ): Promise<string> {
   const title = renderSyncPullRequestTitle(synced);
-
-  const body = renderSyncPullRequestBody({
-    commit: context.commit,
-    skillsCommit: context.skillsCommit,
-    entries: context.entries,
-    synced,
-  });
+  const body = renderSyncPullRequestBody({ commit: context.commit, synced });
 
   const listed = await runSyncCommand(context, [
     'gh',

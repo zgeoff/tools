@@ -2,14 +2,8 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "extends": ["./node_modules/@zgeoff/oxlint-config/oxlintrc.json"],
   // ignorePatterns don't propagate through extends — each consumer declares
-  // its own. .zgeoff-skills holds zgeoff/skills, whose files lint there.
-  "ignorePatterns": [
-    "**/node_modules/**",
-    "**/dist/**",
-    ".worktrees/**",
-    "**/*.json",
-    ".zgeoff-skills/**"
-  ],
+  // its own.
+  "ignorePatterns": ["**/node_modules/**", "**/dist/**", ".worktrees/**", "**/*.json"],
   "rules": {
     "zgeoff/feature-folders": "error"
   },

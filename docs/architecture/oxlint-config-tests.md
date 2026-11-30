@@ -181,8 +181,8 @@ The check takes the lanes and their limits from one source:
   `.oxlintrc.json`, beside the standard lanes of that rule.
 
 The check keeps its own copy of the standard limits, because neither chex nor the copy of the check
-that repo-sync puts in each repo can import the oxlint config package. A test pins both copies to
-the Lanes table of the testing skill.
+that repo-sync puts in each repo can import the oxlint config package. When a limit changes, change
+both copies and the Lanes table of the testing skill in the same change.
 
 ## `zgeoff/test-shape`
 

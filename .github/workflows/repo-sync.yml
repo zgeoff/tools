@@ -6,10 +6,11 @@
 # main of this repository reaches each repo as one pull request. A later run
 # while that pull request is open force-pushes the branch and updates the same
 # pull request. A new shared file is a manifest entry here with no change downstream.
-# An entry whose `repo` is zgeoff/skills copies its files from that repo at the
-# commit that sync/skills-pin.json in the synced commit pins.
 # A file that an earlier manifest delivered and the current one drops goes in
-# one more commit, as docs/architecture/repo-sync.md describes.
+# one more commit, as docs/architecture/repo-sync.md describes. Earlier
+# manifests also delivered skill files from zgeoff/skills, so the sync job
+# checks that repo out with its history for the cleanup alone, and copies no
+# file from it.
 #
 # Callers pin this workflow to a commit on main, and the run syncs the files of
 # the commit that `ref` names, or of the newest green commit on main when `ref`
@@ -80,7 +81,6 @@ jobs:
       contents: read
     outputs:
       entries: ${{ steps.manifest.outputs.entries }}
-      skills-ref: ${{ steps.manifest.outputs.skills-ref }}
       unread: ${{ steps.manifest.outputs.unread }}
       ref: ${{ steps.ref.outputs.ref }}
     steps:
@@ -125,7 +125,6 @@ jobs:
           ref: ${{ steps.ref.outputs.ref }}
           sparse-checkout: |
             sync/manifest.json
-            sync/skills-pin.json
           sparse-checkout-cone-mode: false
 
       # The synced commit can be newer than this workflow, so its manifest can
@@ -186,14 +185,13 @@ jobs:
           fetch-depth: 0
           filter: ''
 
-      # A tools commit from before the skill text moved holds no pin, and then
-      # no entry reads zgeoff/skills. The cleanup reads this history too.
+      # The retired-file cleanup matches each copy of a skill file that an
+      # earlier manifest delivered against every past version of its source in
+      # zgeoff/skills. No entry copies from this checkout.
       - name: Check out zgeoff/skills
-        if: ${{ needs.prepare.outputs.skills-ref != '' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: zgeoff/skills
-          ref: ${{ needs.prepare.outputs.skills-ref }}
           path: .repo-sync-skills
           persist-credentials: false
           fetch-depth: 0
@@ -252,7 +250,6 @@ jobs:
           BRANCH: repo-sync/zgeoff-tools
           MARKER: repo-sync delivers this file from zgeoff/tools
           TOOLS_REF: ${{ needs.prepare.outputs.ref }}
-          SKILLS_REF: ${{ needs.prepare.outputs.skills-ref }}
           UNREAD: ${{ needs.prepare.outputs.unread }}
           REPO: ${{ github.repository }}
           SKIP: ${{ inputs.skip }}

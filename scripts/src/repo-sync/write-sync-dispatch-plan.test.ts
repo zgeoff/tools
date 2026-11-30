@@ -251,39 +251,6 @@ test('it sends when a commit drops an entry, so the repos remove the retired cop
   expect(outputs).toBe(`send=true\ncommit=${commit}\n`);
 });
 
-test('it sends when a commit moves only the zgeoff/skills pin', async () => {
-  const ctx = await setupTest();
-
-  const previous = await ctx.writeToolsCommit({
-    'sync/manifest.json': JSON.stringify([
-      {
-        name: 'skill-kettle',
-        description: 'The kettle skill',
-        files: [
-          {
-            repo: 'zgeoff/skills',
-            source: 'skills/kettle/SKILL.md',
-            target: '.claude/skills/kettle/SKILL.md',
-          },
-        ],
-      },
-    ]),
-    'sync/skills-pin.json': JSON.stringify({ commit: '0123456789abcdef0123456789abcdef01234567' }),
-  });
-
-  const commit = await ctx.writeToolsCommit({
-    'sync/skills-pin.json': JSON.stringify({ commit: '89abcdef0123456789abcdef0123456789abcdef' }),
-  });
-
-  ctx.answerGreenCommits([commit, previous]);
-
-  await ctx.plan('workflow_run', commit);
-
-  const outputs = await ctx.readOutputs();
-
-  expect(outputs).toBe(`send=true\ncommit=${commit}\n`);
-});
-
 test('it sends nothing when a commit changes a file here at the path of a zgeoff/skills source', async () => {
   const ctx = await setupTest();
 

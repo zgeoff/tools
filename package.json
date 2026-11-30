@@ -57,7 +57,7 @@
   },
   "type": "module",
   "scripts": {
-    "prepare": "lefthook install --force || true; bun run build && bun run skills:install",
+    "prepare": "lefthook install --force || true; bun run build",
     "typecheck": "bun run --filter '*' typecheck && tsrs --fast -p .",
     "test": "bun scripts/src/test-cleanup/run-test-folder-sweep.ts && rig unit",
     "test:related": "bun scripts/src/test-cleanup/run-test-folder-sweep.ts && rig related",
@@ -66,7 +66,6 @@
     "test:host": "bun scripts/src/test-cleanup/run-test-folder-sweep.ts && rig host",
     "bench": "rig bench",
     "build": "bun run --filter '*' build",
-    "skills:install": "bun scripts/src/skills/write-pinned-skills.ts",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "lint:full": "TSRS_FAST=1 oxlint --type-aware --type-check --report-unused-disable-directives-severity error",
@@ -84,8 +83,7 @@
     "check:tracked-links": "bun scripts/src/tracked-links/run-tracked-links-check.ts",
     "ci:install-tool": "bun scripts/src/ci/run-pinned-tool-step.ts",
     "ci:plan-sync-dispatch": "bun scripts/src/repo-sync/write-sync-dispatch-plan.ts",
-    "ci:send-sync-dispatches": "bun scripts/src/repo-sync/write-sync-dispatches.ts",
-    "ci:write-skills-pin-pull-request": "bun scripts/src/repo-sync/write-skills-pin-pull-request.ts"
+    "ci:send-sync-dispatches": "bun scripts/src/repo-sync/write-sync-dispatches.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "catalog:",

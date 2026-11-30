@@ -8,7 +8,6 @@ import { parseSyncEntries } from './parse-sync-entries.ts';
 import type { SyncDispatchRange } from './pick-sync-dispatch-range.ts';
 import { pickSyncDispatchRange } from './pick-sync-dispatch-range.ts';
 import { readCommitPinnedSources } from './read-commit-pinned-sources.ts';
-import { skillsPinPath } from './skills-pin-path.ts';
 
 export interface WriteSyncDispatchPlanOptions {
   // A checkout of zgeoff/tools with the history of main.
@@ -93,7 +92,7 @@ function runPlanCommand(
 
 // A source of either manifest counts, so a change that drops an entry or moves its source sends the
 // sync that removes the retired copies. A file a caller's pin decides counts, as each caller runs
-// the workflows it pins, and so does the skills pin, which decides each zgeoff/skills source.
+// the workflows it pins.
 async function probeSyncedChange(
   options: Readonly<WriteSyncDispatchPlanOptions>,
   range: Extract<SyncDispatchRange, { readonly kind: 'range' }>,
@@ -124,7 +123,6 @@ async function probeSyncedChange(
 
   const sources = new Set([
     manifestPath,
-    skillsPinPath,
     ...(await readManifestSources(options, range.previous)),
     ...(await readManifestSources(options, range.commit)),
     ...(await readCommitPinnedSources({ ...tools, commit: range.previous })),

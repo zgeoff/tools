@@ -4,10 +4,8 @@
 # every source whose target is a workflow, a string `build` when present, a
 # `scripts` field that matches the package.json scripts the build writes, an
 # `except` that lists owner/repo names, no link to an excepted file outside a
-# block that needs it, a `repo` that names zgeoff/tools or zgeoff/skills, no
-# key the repo-sync scripts do not read,
-# a `needs` that lists entry names, every file under skills/<name>/ in
-# zgeoff/skills listed by the entry that ships that skill, except the tests,
+# block that needs it, a `repo` that names zgeoff/tools, no key the repo-sync
+# scripts do not read, a `needs` that lists entry names,
 # a manifest the repo-sync scripts can parse, no link from a Markdown source to
 # another entry's file unless that entry reaches every repo or the linking
 # entry needs it, every package a code source imports
@@ -15,33 +13,18 @@
 # delivered by the same entry, and this repo's own .claude/skill-gate.json
 # holding every ignore entry and gate of the source that targets that path.
 #
-# A source whose `repo` is zgeoff/skills resolves in the zgeoff/skills tree at
-# the commit sync/skills-pin.json pins, which bun run skills:install unpacks
-# under .zgeoff-skills/, or in the tree the second argument names.
-# Usage: check-sync-manifest.sh [manifest [skills-tree]]
+# Earlier manifests took files from zgeoff/skills, and repo-sync still parses
+# that `repo` to remove their retired copies, but copies no file from it.
+# Usage: check-sync-manifest.sh [manifest]
 set -euo pipefail
 
 manifest="${1:-sync/manifest.json}"
-skills_tree="${2:-}"
 marker='repo-sync delivers this file from zgeoff/tools'
 errors=0
 
 report() {
   echo "check-sync-manifest: $1" >&2
   errors=1
-}
-
-if [ -z "$skills_tree" ] && [ -f sync/skills-pin.json ]; then
-  skills_tree=".zgeoff-skills/$(jq -r '.commit' sync/skills-pin.json)"
-fi
-
-# Prints the path of a source, in this checkout or in the zgeoff/skills tree.
-source_path() {
-  if [ "$1" = zgeoff/skills ]; then
-    printf '%s/%s' "$skills_tree" "$2"
-  else
-    printf '%s' "$2"
-  fi
 }
 
 # A loop fed by a process substitution ignores the exit status of the jq that
@@ -122,9 +105,9 @@ done < <(jq -r '.[] | select((.build | type) == "string" or has("scripts"))
   | select((has("scripts") | not) or (.scripts | type == "object" and all(.[]; type == "string"))) | .name' "$manifest")
 
 while IFS=$'\t' read -r name source repo; do
-  report "entry '$name' gives $source the repo $repo, which is neither zgeoff/tools nor zgeoff/skills"
+  report "entry '$name' gives $source the repo $repo, but repo-sync copies only from zgeoff/tools"
 done < <(jq -r '.[] | .name as $n | .files[] | select(has("repo"))
-  | select(.repo != "zgeoff/tools" and .repo != "zgeoff/skills")
+  | select(.repo != "zgeoff/tools")
   | [$n, .source, (.repo | tojson)] | @tsv' "$manifest")
 
 # repo-sync leaves out an entry that holds a key its scripts do not read.
@@ -132,32 +115,27 @@ while IFS=$'\t' read -r name key; do
   report "entry '$name' holds $key, which the repo-sync scripts do not read"
 done < <(bun "$scripts_dir/repo-sync/collect-unread-manifest-keys.ts" "$manifest")
 
-if jq -e 'any(.[].files[]; .repo == "zgeoff/skills")' "$manifest" > /dev/null && [ ! -d "$skills_tree" ]; then
-  report "an entry reads zgeoff/skills, but its tree '$skills_tree' is missing; run bun run skills:install"
-  exit "$errors"
-fi
-
-while IFS=$'\t' read -r name repo source target; do
-  path=$(source_path "$repo" "$source")
-
-  if [ ! -f "$path" ]; then
-    report "entry '$name' lists source $source of $repo, which does not exist"
+# Every check below reads a source in this checkout, so it takes only the files
+# of zgeoff/tools; the check above reports any other repo.
+while IFS=$'\t' read -r name source target; do
+  if [ ! -f "$source" ]; then
+    report "entry '$name' lists source $source, which does not exist"
     continue
   fi
 
-  if [[ "$target" == .github/workflows/* ]] && ! grep -qF "$marker" "$path"; then
+  if [[ "$target" == .github/workflows/* ]] && ! grep -qF "$marker" "$source"; then
     report "entry '$name' targets $target, but $source lacks the line '$marker'"
   fi
-done < <(jq -r '.[] | .name as $n | .files[] | [$n, (.repo // "zgeoff/tools"), .source, .target] | @tsv' "$manifest")
+done < <(jq -r '.[] | .name as $n | .files[] | select((.repo // "zgeoff/tools") == "zgeoff/tools")
+  | [$n, .source, .target] | @tsv' "$manifest")
 
 # A repo that takes an entry lists only the packages the entry's `packages`
 # names, so a code source that imports any other package fails the repo's
 # dead-code check, and its run where the package is not installed.
-while IFS=$'\t' read -r name repo source packages; do
-  path=$(source_path "$repo" "$source")
-  [ -f "$path" ] || continue
+while IFS=$'\t' read -r name source packages; do
+  [ -f "$source" ] || continue
 
-  if ! imported=$(bun "$scripts_dir/collect-package-imports.ts" "$path"); then
+  if ! imported=$(bun "$scripts_dir/collect-package-imports.ts" "$source"); then
     report "entry '$name' delivers $source, whose imports cannot be read"
     continue
   fi
@@ -170,17 +148,17 @@ while IFS=$'\t' read -r name repo source packages; do
 done < <(jq -r '.[] | .name as $n
   | (.packages // [] | if type == "array" then tojson else "[]" end) as $p
   | .files[] | select(.source | test("\\.[cm]?[jt]sx?$"))
-  | [$n, (.repo // "zgeoff/tools"), .source, $p] | @tsv' "$manifest")
+  | select((.repo // "zgeoff/tools") == "zgeoff/tools")
+  | [$n, .source, $p] | @tsv' "$manifest")
 
 # A delivered code file that imports a relative path fails at load in a repo
 # that lacks the imported file, so the same entry delivers that file at the
 # target the import names.
-while IFS=$'\t' read -r name repo source target; do
-  path=$(source_path "$repo" "$source")
-  [ -f "$path" ] || continue
+while IFS=$'\t' read -r name source target; do
+  [ -f "$source" ] || continue
 
   # The package check above reports a source that does not parse.
-  imported=$(bun "$scripts_dir/collect-relative-imports.ts" "$path" 2> /dev/null) || continue
+  imported=$(bun "$scripts_dir/collect-relative-imports.ts" "$source" 2> /dev/null) || continue
 
   while IFS= read -r specifier; do
     [ -n "$specifier" ] || continue
@@ -208,7 +186,7 @@ while IFS=$'\t' read -r name repo source target; do
   done <<< "$imported"
 done < <(jq -r '.[] | .name as $n | .files[] | select(.source | test("\\.[cm]?[jt]sx?$"))
   | select((.repo // "zgeoff/tools") == "zgeoff/tools")
-  | [$n, "zgeoff/tools", .source, .target] | @tsv' "$manifest")
+  | [$n, .source, .target] | @tsv' "$manifest")
 
 while IFS=$'\t' read -r name source; do
   report "entry '$name' gives $source an except that is not a list of owner/repo names"
@@ -232,12 +210,11 @@ while IFS=$'\t' read -r name repo; do
     '.[] | select(.name == $name) | .files[]
       | select((.except // []) | map(ascii_downcase) | index($repo)) | .target' "$manifest")
 
-  while IFS=$'\t' read -r source_repo source target; do
-    path=$(source_path "$source_repo" "$source")
-    [ -f "$path" ] || continue
+  while IFS=$'\t' read -r source target; do
+    [ -f "$source" ] || continue
     copy="$root/$target"
     mkdir -p "$(dirname "$copy")"
-    cp "$path" "$copy"
+    cp "$source" "$copy"
 
     if ! problem=$(bash "$scripts_dir/remove-excluded-blocks.sh" "$copy" "${excluded[@]}" 2>&1); then
       report "entry '$name' cannot strip $source: ${problem#remove-excluded-blocks: }"
@@ -256,7 +233,8 @@ while IFS=$'\t' read -r name repo; do
     '.[] | select(.name == $name) | .files[]
       | select(.target | endswith(".md"))
       | select((.except // []) | map(ascii_downcase) | index($repo) | not)
-      | [(.repo // "zgeoff/tools"), .source, .target] | @tsv' "$manifest")
+      | select((.repo // "zgeoff/tools") == "zgeoff/tools")
+      | [.source, .target] | @tsv' "$manifest")
 done < <(jq -r '.[] | .name as $n
   | [.files[] | .except // [] | select(type == "array") | .[] | strings | ascii_downcase] | unique | .[]
   | [$n, .] | @tsv' "$manifest")
@@ -266,13 +244,12 @@ done < <(jq -r '.[] | .name as $n
 # must still hold every shared ignore entry and gate.
 own_rules=.claude/skill-gate.json
 
-while IFS=$'\t' read -r name repo source; do
-  path=$(source_path "$repo" "$source")
-  if [ ! -f "$path" ] || [ ! -f "$own_rules" ]; then
+while IFS=$'\t' read -r name source; do
+  if [ ! -f "$source" ] || [ ! -f "$own_rules" ]; then
     continue
   fi
 
-  if ! missing=$(jq -rn --slurpfile shared "$path" --slurpfile own "$own_rules" '
+  if ! missing=$(jq -rn --slurpfile shared "$source" --slurpfile own "$own_rules" '
     $shared[0] as $s | $own[0] as $o
     | (($s.ignore // [])[] | select(. as $i | ($o.ignore // []) | any(.[]; . == $i) | not)
       | "ignore entry \(tojson)"),
@@ -288,30 +265,14 @@ while IFS=$'\t' read -r name repo source; do
     fi
   done <<< "$missing"
 done < <(jq -r --arg target "$own_rules" '.[] | .name as $n | .files[] | select(.target == $target)
-  | [$n, (.repo // "zgeoff/tools"), .source] | @tsv' "$manifest")
-
-# A skill links its references by relative path, so a file the entry omits
-# arrives downstream as a dead link. Each entry that ships a file from a skill
-# folder of zgeoff/skills must ship the whole folder, since a caller can select
-# it alone.
-while IFS= read -r prefix; do
-  while IFS= read -r file; do
-    source=${file#"$skills_tree"/}
-
-    while IFS= read -r name; do
-      report "entry '$name' ships $prefix of zgeoff/skills, but omits $source"
-    done < <(jq -r --arg prefix "$prefix" --arg file "$source" \
-      '.[] | select(any(.files[]; .repo == "zgeoff/skills" and (.source | startswith($prefix))))
-        | select(any(.files[]; .repo == "zgeoff/skills" and .source == $file) | not) | .name' "$manifest")
-  done < <(find "$skills_tree/$prefix" -type f -not -name '*.test.ts' | sort)
-done < <(jq -r '[.[].files[] | select(.repo == "zgeoff/skills") | .source
-  | select(startswith("skills/")) | split("/")[0:2] | join("/") + "/"] | unique | .[]' "$manifest")
+  | select((.repo // "zgeoff/tools") == "zgeoff/tools")
+  | [$n, .source] | @tsv' "$manifest")
 
 # A repo takes an opt-in entry only when its stub includes it or an entry it
 # takes needs it, so a Markdown file that links another entry's file arrives
 # with a dead link unless that entry reaches every repo or is needed. A link
 # that resolves to no target, such as an example in a code block, passes.
-if links=$(bun "$scripts_dir/repo-sync/read-undelivered-links.ts" "$manifest" "$skills_tree" 2> "$staging/links.err"); then
+if links=$(bun "$scripts_dir/repo-sync/read-undelivered-links.ts" "$manifest" 2> "$staging/links.err"); then
   while IFS=$'\t' read -r name source link owners; do
     if [ -n "$name" ]; then
       report "entry '$name' links $link from $source, which $owners delivers; add it to the entry's needs"
