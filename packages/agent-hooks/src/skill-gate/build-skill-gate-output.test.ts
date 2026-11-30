@@ -70,7 +70,7 @@ test('it stays silent when no skill is missing and every rule is sound', () => {
 
 test('it warns without a denial when a rule names a skill the repo does not have', () => {
   const warning =
-    'skill-gate: the rule "**/*.md" in .claude/skill-gate.json names the skill "docs-writing", but none of .claude/skills, ~/.claude/skills and ~/.agents/skills holds docs-writing/SKILL.md. Fix the rule or add the skill; until then the gate skips that skill.';
+    'skill-gate: the rule "**/*.md" in .claude/skill-gate.json names the skill "docs-writing", but no skills folder that this session loads from holds docs-writing/SKILL.md. Fix the rule or add the skill; until then the gate skips that skill.';
 
   expect(
     buildSkillGateOutput('/repo/README.md', {
@@ -100,7 +100,7 @@ test('it warns without a denial when the rules file is broken', () => {
 
 test('it carries the rule warning on a denial for another skill', () => {
   const warning =
-    'skill-gate: the rule "**/*.test.ts" in .claude/skill-gate.json names the skill "project-testing", but none of .claude/skills, ~/.claude/skills and ~/.agents/skills holds project-testing/SKILL.md. Fix the rule or add the skill; until then the gate skips that skill.';
+    'skill-gate: the rule "**/*.test.ts" in .claude/skill-gate.json names the skill "project-testing", but no skills folder that this session loads from holds project-testing/SKILL.md. Fix the rule or add the skill; until then the gate skips that skill.';
 
   expect(
     buildSkillGateOutput('/repo/src/a.test.ts', {

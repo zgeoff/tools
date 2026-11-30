@@ -1,14 +1,15 @@
 import { expect, test } from 'bun:test';
 import { readAvailableReferences } from './read-available-references.ts';
 
-test('it keeps each reference whose file holds content, once, in gate order', async () => {
-  const files: Readonly<Record<string, Uint8Array>> = {
-    '/repo/.claude/skills/ticket-review/references/reasons.md': new TextEncoder().encode('# R\n'),
-    '/repo/.claude/skills/tracker/references/fields.md': new TextEncoder().encode('# F\n'),
-  };
+test('it maps each reference a skills folder holds to its path, once, in gate order', async () => {
+  const files = new Set([
+    '/repo/.claude/skills/ticket-review/references/reasons.md',
+    '/repo/.claude/skills/tracker/references/fields.md',
+  ]);
 
   const references = await readAvailableReferences(
-    (filePath) => Promise.resolve(files[filePath] ?? null),
+    (filePath) => Promise.resolve(files.has(filePath)),
+    '/repo',
     ['/repo/.claude/skills'],
     [
       {
@@ -24,19 +25,18 @@ test('it keeps each reference whose file holds content, once, in gate order', as
     ],
   );
 
-  expect(references).toStrictEqual([
-    'ticket-review/references/reasons.md',
-    'tracker/references/fields.md',
+  expect([...references]).toStrictEqual([
+    ['ticket-review/references/reasons.md', '.claude/skills/ticket-review/references/reasons.md'],
+    ['tracker/references/fields.md', '.claude/skills/tracker/references/fields.md'],
   ]);
 });
 
-test('it keeps a reference that only a later skills folder holds', async () => {
-  const files: Readonly<Record<string, Uint8Array>> = {
-    '/home/kit/.claude/skills/tracker/references/fields.md': new TextEncoder().encode('# F\n'),
-  };
+test('it maps a reference that only a folder outside the repo holds to its absolute path', async () => {
+  const files = new Set(['/home/kit/.claude/skills/tracker/references/fields.md']);
 
   const references = await readAvailableReferences(
-    (filePath) => Promise.resolve(files[filePath] ?? null),
+    (filePath) => Promise.resolve(files.has(filePath)),
+    '/repo',
     ['/repo/.claude/skills', '/home/kit/.claude/skills'],
     [
       {
@@ -47,5 +47,7 @@ test('it keeps a reference that only a later skills folder holds', async () => {
     ],
   );
 
-  expect(references).toStrictEqual(['tracker/references/fields.md']);
+  expect([...references]).toStrictEqual([
+    ['tracker/references/fields.md', '/home/kit/.claude/skills/tracker/references/fields.md'],
+  ]);
 });

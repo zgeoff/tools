@@ -14,7 +14,7 @@ export function collectRuleWarnings(
     ...(context.unknownKeys ?? []).map((key) => formatUnknownKeyWarning(key)),
     ...unknown.map(
       (entry) =>
-        `skill-gate: the rule "${entry.match}" in ${RULES_PATH} names the skill "${entry.skill}", but none of .claude/skills, ~/.claude/skills and ~/.agents/skills holds ${entry.skill}/SKILL.md. Fix the rule or add the skill; until then the gate skips that skill.`,
+        `skill-gate: the rule "${entry.match}" in ${RULES_PATH} names the skill "${entry.skill}", but no skills folder that this session loads from holds ${entry.skill}/SKILL.md. Fix the rule or add the skill; until then the gate skips that skill.`,
     ),
   ];
 }

@@ -24,10 +24,11 @@ Codex has no Skill tool, no Read tool, and no transcript format that hooks may r
 keeps its own ledger of what each session loaded. Three events write it:
 
 - A Bash command that reads `<name>/SKILL.md` under the repo's `.agents/skills` or `.claude/skills`,
-  or under `~/.claude/skills` or `~/.agents/skills`, loads that skill, and one that reads a file a
-  tool gate names as a reference records the reference as read. Only `cat`, `head`, `tail`,
-  `sed -n`, `nl`, `less` and `bat` count as reads, and the file has to exist. The path resolves
-  against the payload's `cwd`.
+  or under `~/.agents/skills`, loads that skill, and one that reads a file a tool gate names as a
+  reference records the reference as read. Only `cat`, `head`, `tail`, `sed -n`, `nl`, `less` and
+  `bat` count as reads, and the file has to exist. The path resolves against the payload's `cwd`,
+  and a leading unquoted `~/` against `HOME`. A path built from `$HOME` doesn't count, because the
+  hook can't see the variable's value.
 - A prompt that names a skill present under any of those folders as `$<name>` loads it. Codex puts
   that skill's text into the context with no tool call, so the prompt hook is the only place the
   gate sees it.

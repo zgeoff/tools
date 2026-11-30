@@ -47,7 +47,7 @@ test('it removes quotes and escapes from a word', () => {
 });
 
 test('it marks a word with a parameter, a substitution or a glob as not literal', () => {
-  expect(parseShellCommands('ls "$HOME" $(pwd)/a `pwd` *.ts ~/a')).toStrictEqual([
+  expect(parseShellCommands('ls "$HOME" $(pwd)/a `pwd` *.ts ~kit/a ~/*.ts')).toStrictEqual([
     {
       words: [
         { text: 'ls', literal: true },
@@ -55,7 +55,24 @@ test('it marks a word with a parameter, a substitution or a glob as not literal'
         { text: '/a', literal: false },
         { text: '', literal: false },
         { text: '*.ts', literal: false },
-        { text: '~/a', literal: false },
+        { text: '~kit/a', literal: false },
+        { text: '~/*.ts', literal: false },
+      ],
+      redirects: [],
+      stdin: null,
+      enters: 0,
+      leaves: 0,
+    },
+  ]);
+});
+
+test('it marks a word that starts with an unquoted ~/ as home-relative', () => {
+  expect(parseShellCommands("cat ~/a.md '~/b.md'")).toStrictEqual([
+    {
+      words: [
+        { text: 'cat', literal: true },
+        { text: '~/a.md', literal: false, homeRelative: true },
+        { text: '~/b.md', literal: true },
       ],
       redirects: [],
       stdin: null,

@@ -5,7 +5,10 @@ test('it denies the call and names each missing skill and reference', () => {
   expect(
     buildToolGateOutput('mcp__tracker__update_ticket', {
       missingSkills: ['ticket-review'],
-      missingReferences: ['ticket-review/references/reasons.md', 'tracker/references/fields.md'],
+      missingReferences: [
+        '.claude/skills/ticket-review/references/reasons.md',
+        '/home/kit/.claude/skills/tracker/references/fields.md',
+      ],
       unknown: [],
     }),
   ).toStrictEqual({
@@ -13,7 +16,7 @@ test('it denies the call and names each missing skill and reference', () => {
       hookEventName: 'PreToolUse',
       permissionDecision: 'deny',
       permissionDecisionReason:
-        'Before calling mcp__tracker__update_ticket, load the `ticket-review` skill with the Skill tool and read .claude/skills/ticket-review/references/reasons.md and .claude/skills/tracker/references/fields.md with the Read tool, then retry the call. .claude/skill-gate.json lists the skills and references each tool needs.',
+        'Before calling mcp__tracker__update_ticket, load the `ticket-review` skill with the Skill tool and read .claude/skills/ticket-review/references/reasons.md and /home/kit/.claude/skills/tracker/references/fields.md with the Read tool, then retry the call. .claude/skill-gate.json lists the skills and references each tool needs.',
     },
   });
 });
@@ -24,7 +27,7 @@ test('it tells the session to read the references again after a compaction', () 
       'mcp__tracker__update_ticket',
       {
         missingSkills: [],
-        missingReferences: ['ticket-review/references/reasons.md'],
+        missingReferences: ['.claude/skills/ticket-review/references/reasons.md'],
         unknown: [],
       },
       { compacted: true },
@@ -52,7 +55,7 @@ test('it stays silent when nothing is missing', () => {
 test('it warns and allows the call for a reference the repo lacks or a key it does not know', () => {
   const warning = [
     'skill-gate: .claude/skill-gate.json holds the key `commands`, which this version of @zgeoff/skill-gate does not know. The gate skips the key and keeps the rest of the rules; update the package or remove the key.',
-    'skill-gate: the tool gate "mcp__tracker__update_ticket" in .claude/skill-gate.json names the reference "ticket-review/references/gone.md", but none of .claude/skills, ~/.claude/skills and ~/.agents/skills holds ticket-review/references/gone.md. Fix the rule or add the file; until then the gate skips that reference.',
+    'skill-gate: the tool gate "mcp__tracker__update_ticket" in .claude/skill-gate.json names the reference "ticket-review/references/gone.md", but no skills folder that this session loads from holds ticket-review/references/gone.md. Fix the rule or add the file; until then the gate skips that reference.',
   ].join('\n');
 
   expect(

@@ -27,6 +27,7 @@ import { pickRulesRepair } from './pick-rules-repair.ts';
 import { planBashSkillGate } from './plan-bash-skill-gate.ts';
 import { planSkillGate } from './plan-skill-gate.ts';
 import { planToolGate } from './plan-tool-gate.ts';
+import { probeFile } from './probe-file.ts';
 import { readAvailableReferences } from './read-available-references.ts';
 import { readAvailableSkills } from './read-available-skills.ts';
 import { readCommitHashes } from './read-commit-hashes.ts';
@@ -39,6 +40,7 @@ import { readWorkTree } from './read-work-tree.ts';
 import { recordCommandReads } from './record-command-reads.ts';
 import { recordLifecycle } from './record-lifecycle.ts';
 import { resolveStateDir } from './resolve-state-dir.ts';
+import { toHookResult } from './to-hook-result.ts';
 import type {
   BashChangeHookOutput,
   BashComparison,
@@ -75,7 +77,7 @@ export async function runSkillGate(payload: unknown, context: RepoContext): Prom
   process.env['GIT_OPTIONAL_LOCKS'] = '0';
 
   const projectDir = context.projectDir;
-  const skillsDirs = buildSkillsDirs(projectDir, context.homeDir);
+  const skillsDirs = buildSkillsDirs(projectDir, context.homeDir, context.harness);
   const skillReadDirs = buildSkillReadDirs(projectDir, skillsDirs);
 
   const rulesState = await readRulesState(RULES_FILE_SYSTEM, path.join(projectDir, RULES_PATH));
@@ -95,7 +97,13 @@ export async function runSkillGate(payload: unknown, context: RepoContext): Prom
       checkUnreadableRules(parsedInput, { projectDir, git: simpleGit(projectDir) }, state),
     )
     .with({ kind: 'readable' }, (state) =>
-      checkRules(parsedInput, { projectDir, skillsDirs, skillReadDirs, rulesText: state.text }),
+      checkRules(parsedInput, {
+        projectDir,
+        skillsDirs,
+        skillReadDirs,
+        homeDir: context.homeDir,
+        rulesText: state.text,
+      }),
     )
     .exhaustive();
 }
@@ -191,6 +199,7 @@ interface RulesProject {
   readonly projectDir: string;
   readonly skillsDirs: readonly string[];
   readonly skillReadDirs: readonly string[];
+  readonly homeDir: string | null;
   readonly rulesText: string;
 }
 
@@ -209,7 +218,7 @@ async function checkRules(input: HookInput, project: RulesProject): Promise<Hook
 
   if (input.command !== null) {
     if (input.harness === 'codex' && input.event === 'PostToolUse') {
-      await recordCommandReads(input, input.command, project.skillReadDirs, project.rulesText);
+      await recordCommandReads(input, input.command, project);
     }
 
     return checkBash({ ...project, hookInput: input, command: input.command });
@@ -294,7 +303,8 @@ async function checkToolCall(check: ToolCallCheck): Promise<HookResult | null> {
     loads,
     availableSkills: await readAvailableSkills(check.skillsDirs),
     availableReferences: await readAvailableReferences(
-      readFileContent,
+      probeFile,
+      check.projectDir,
       check.skillsDirs,
       parsedRules.tools,
     ),
@@ -310,24 +320,6 @@ async function checkToolCall(check: ToolCallCheck): Promise<HookResult | null> {
 }
 
 // Each harness blocks a call when the hook exits 2, and takes its stderr as the reason.
-function toHookResult(output: GateOutput | null): HookResult {
-  if (output === null) {
-    return ALLOW;
-  }
-
-  if ('decision' in output) {
-    return { kind: 'block', message: output.reason };
-  }
-
-  const specific = output.hookSpecificOutput;
-
-  if ('permissionDecision' in specific && specific.permissionDecision === 'deny') {
-    return { kind: 'block', message: specific.permissionDecisionReason ?? '' };
-  }
-
-  return { kind: 'allow', output };
-}
-
 interface BashCheck extends RulesProject {
   readonly hookInput: HookInput;
   readonly command: string;

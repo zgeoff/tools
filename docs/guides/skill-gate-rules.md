@@ -78,9 +78,9 @@ Each tool gate in the optional `tools` list holds:
   [`PreToolUse` hook](https://code.claude.com/docs/en/hooks), such as `mcp__tracker__update_ticket`;
 - `skills`: the skills that the session loads before the call;
 - `references`: the files that the session reads before the call, each a path relative to a skills
-  folder, such as `ticket-review/references/reasons.md`. The hook finds the file under the repo's
-  `.claude/skills/`, `~/.claude/skills/` or `~/.agents/skills/`, and a read of it under any of those
-  or the repo's `.agents/skills/` counts.
+  folder, such as `ticket-review/references/reasons.md`. The hook looks for each one as
+  [Where the hook finds skills](#where-the-hook-finds-skills) says, and a read of it under the
+  repo's `.agents/skills/` counts too.
 
 A tool gate needs at least one skill or reference. Never name `Edit`, `Write`, `MultiEdit` or `Bash`
 in a tool gate, because the path gates check those tools. The hook reads a rules file that breaks
@@ -104,15 +104,24 @@ After you add or remove a tool gate, run `bunx agent-hooks init`. It writes the 
 in `.claude/settings.json` and `.codex/hooks.json`, which lists each gated tool. The hook never sees
 a call to a tool that the matcher leaves out.
 
-When the hook refuses a call, its message lists each missing skill and each reference to read.
+When the hook refuses a call, its message lists each missing skill and each reference to read, at
+the path where the hook found it.
+
+## Where the hook finds skills
+
+The hook looks for a skill or a reference in the repo's `.claude/skills/` first. Then it looks in
+the user's skills folder for the harness: `~/.claude/skills/` under Claude Code, and
+`~/.agents/skills/` under Codex. A skill in the other harness's folder doesn't count, because the
+session can't load it. The hook reads `~` from `HOME`, and with `HOME` unset it looks only in the
+repo.
 
 ## Mistakes the gate tolerates
 
 The hook skips a part of the rules that it cannot apply, and it keeps the rest:
 
-- It skips a skill or a reference that none of the repo's `.claude/skills`, `~/.claude/skills` and
-  `~/.agents/skills` holds, and it still requires the other skills and references of the same gate.
-  It reads `~` from `HOME`, and with `HOME` unset it looks only in the repo.
+- It skips a skill or a reference that no folder in
+  [Where the hook finds skills](#where-the-hook-finds-skills) holds, and it still requires the other
+  skills and references of the same gate.
 - It skips a key it does not know, at the top level or inside a gate. A rules file written for a
   later version of the package then still works.
 - It refuses no call when the rules file does not parse.
