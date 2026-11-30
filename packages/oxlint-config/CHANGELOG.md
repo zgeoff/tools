@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.1](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.14.0...@zgeoff/oxlint-config@0.14.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **oxlint-config:** pass storyboard suites and file-level skips ([#808](https://github.com/zgeoff/tools/issues/808)) ([51ec04b](https://github.com/zgeoff/tools/commit/51ec04b79d0bfae84384e3ac1919cad9fcb04e83))
+
 ## [0.14.0](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.13.1...@zgeoff/oxlint-config@0.14.0) (2026-11-30)
 
 
