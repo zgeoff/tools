@@ -143,6 +143,26 @@ test('it throws for a class instance, whose methods and private fields a copy ca
   expect(() => toExactOptional(new KettleError())).toThrowWithMessage(TypeError, /plain object/u);
 });
 
+test('it throws for an instance whose class prototype has a null prototype', () => {
+  const kettle = {};
+  const kettlePrototype = { constructor: Date };
+
+  Reflect.setPrototypeOf(kettlePrototype, null);
+  Reflect.setPrototypeOf(kettle, kettlePrototype);
+
+  expect(() => toExactOptional(kettle)).toThrowWithMessage(TypeError, /plain object/u);
+});
+
+test('it throws for a prototype whose constructor is a bound Object', () => {
+  const input = {};
+  const fakePrototype = { constructor: Object.bind(null) };
+
+  Reflect.setPrototypeOf(fakePrototype, null);
+  Reflect.setPrototypeOf(input, fakePrototype);
+
+  expect(() => toExactOptional(input)).toThrowWithMessage(TypeError, /plain object/u);
+});
+
 test('it throws for an object whose prototype is another object, before it reads a key', () => {
   const reads: string[] = [];
 

@@ -11,7 +11,7 @@ import type {
   SetupTypes,
 } from 'xstate';
 import { machineTypes } from './machine-types.ts';
-import type { MachineTypeKey } from './machine-types.ts';
+import type { MachineTypeBound, MachineTypeKey } from './machine-types.ts';
 
 type XStateTypeKey =
   | keyof SetupTypes<
@@ -57,15 +57,31 @@ test('it allows exactly the keys xstate reads from types', () => {
   });
 });
 
-test('it refuses a key xstate does not read', () => {
-  expectTypeOf(machineTypes).toEqualTypeOf<
-    <
-      T extends Partial<Readonly<Record<MachineTypeKey, unknown>>> &
-        Record<Exclude<keyof T, MachineTypeKey>, never>,
-    >() => T
-  >();
+test('it bounds its type argument by the keys xstate reads', () => {
+  expectTypeOf(machineTypes).toEqualTypeOf<<T extends MachineTypeBound<T>>() => T>();
 
   expect(machineTypes<{ events: BellEvent }>()).toBeEmpty();
+});
+
+test('it refuses a key xstate does not read', () => {
+  interface Spec {
+    readonly events: BellEvent;
+    readonly rings: true;
+  }
+
+  expectTypeOf<Spec>().not.toExtend<MachineTypeBound<Spec>>();
+});
+
+test('it refuses a union with a member that holds a key xstate does not read', () => {
+  type Spec = { readonly events: BellEvent } | { readonly events: BellEvent; readonly rings: true };
+
+  expectTypeOf<Spec>().not.toExtend<MachineTypeBound<Spec>>();
+});
+
+test('it accepts a union whose every member holds only keys xstate reads', () => {
+  type Spec = { readonly events: BellEvent } | { readonly context: Bell };
+
+  expectTypeOf<Spec>().toExtend<MachineTypeBound<Spec>>();
 });
 
 test('it types a machine with events only', () => {
