@@ -113,8 +113,8 @@ a number, or the first element of an array:
 Each report gives the file, the line and the rule, and tells the agent to fix the code, or to use
 the rule's exemption option where it has one. The check has the one exception that
 [Type assertions](#type-assertions) names. The `chex-lint-overrides` job of the
-[pre-push baseline](./pre-push-baseline.md) runs it. A slow test gets fixed or moves to a slower
-lane, and no setting exempts it.
+[pre-push baseline](./pre-push-baseline.md) runs it. Rewrite a slow test to finish within its lane's
+limit; no setting exempts it.
 
 ## `zgeoff/no-jsdoc` and `zgeoff/max-consecutive-line-comments`
 
