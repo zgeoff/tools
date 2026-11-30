@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
@@ -36,6 +36,13 @@ async function setupTest() {
 
       await $`git add --all`.cwd(directory).env(env);
       await $`git commit --quiet -m ${'chore: add the scenario'}`.cwd(directory).env(env);
+    },
+    async commitLink(path: string, target: string) {
+      await mkdir(dirname(join(directory, path)), { recursive: true });
+      await symlink(target, join(directory, path));
+
+      await $`git add --all`.cwd(directory).env(env);
+      await $`git commit --quiet -m ${'chore: link the config'}`.cwd(directory).env(env);
     },
     buildHelperOverride: (
       files = '["packages/std/src/types/to-tagged.ts"]',
@@ -269,6 +276,45 @@ test('it reads the files as HEAD holds them, not the working tree', async () => 
     join(ctx.directory, '.oxlintrc.json'),
     '{ "rules": { "zgeoff/no-class": "off" } }\n',
   );
+
+  const findings = ctx.runCheck();
+
+  expect(findings).toStrictEqual([]);
+});
+
+test('it reports a setting in the file that a linked config points at', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({ 'config/lint.json': '{ "rules": { "zgeoff/no-class": "off" } }\n' });
+  await ctx.commitLink('app/.oxlintrc.json', '../config/lint.json');
+
+  const findings = ctx.runCheck();
+
+  expect(findings).toStrictEqual([
+    {
+      path: 'app/.oxlintrc.json',
+      message: expect.stringContaining('sets zgeoff/no-class to off'),
+    },
+  ]);
+});
+
+test('it reports a linked config once when its target is a config too', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({ '.oxlintrc.json': '{ "rules": { "zgeoff/no-class": "off" } }\n' });
+  await ctx.commitLink('app/.oxlintrc.json', '../.oxlintrc.json');
+
+  const findings = ctx.runCheck();
+
+  expect(findings).toStrictEqual([
+    { path: '.oxlintrc.json', message: expect.stringContaining('sets zgeoff/no-class to off') },
+  ]);
+});
+
+test('it passes a linked config whose target HEAD does not hold', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitLink('.oxlintrc.json', '../outside/lint.json');
 
   const findings = ctx.runCheck();
 
