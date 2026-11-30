@@ -54,7 +54,7 @@ test('it passes a repo whose configs keep every house rule on', async () => {
     '.oxlintrc.json': '{ "rules": { "zgeoff/no-class": "error", "no-debugger": "off" } }\n',
   });
 
-  const findings = await ctx.runCheck();
+  const findings = ctx.runCheck();
 
   expect(findings).toStrictEqual([]);
 });
@@ -73,7 +73,7 @@ test.each([
     '.oxlintrc.json': `{\n  "rules": {\n    "zgeoff/no-class": ${setting}\n  }\n}\n`,
   });
 
-  const findings = await ctx.runCheck();
+  const findings = ctx.runCheck();
 
   expect(findings).toStrictEqual([
     {
@@ -98,7 +98,7 @@ test.each([
     'packages/kettle/.oxlintrc.json': `{\n  "overrides": [\n    {\n      "files": ["*.ts"],\n      // a comment\n      "rules": { "${rule}": "off", },\n    },\n  ],\n}\n`,
   });
 
-  const findings = await ctx.runCheck();
+  const findings = ctx.runCheck();
 
   expect(findings.map((finding) => finding.message)).toStrictEqual([
     `line 6 sets ${rule} to off; fix the types with a type guard, an annotation, \`satisfies\`, a schema parse or a \`@zgeoff/std\` helper, and set no override`,
@@ -113,7 +113,7 @@ test('it reports a rule that a second config file turns down, and names the opti
     '.oxlintrc.json': '{ "rules": { "zgeoff/max-test-timeout": "off" } }\n',
   });
 
-  const findings = await ctx.runCheck();
+  const findings = ctx.runCheck();
 
   expect(findings).toStrictEqual([
     {
@@ -137,7 +137,7 @@ test('it leaves alone a rule whose name only ends in a house rule name, and an e
       '{ "rules": { "acme/no-class": "off", "zgeoff/function-verb": ["error", { "exemptNames": ["off"] }] } }\n',
   });
 
-  const findings = await ctx.runCheck();
+  const findings = ctx.runCheck();
 
   expect(findings).toStrictEqual([]);
 });
@@ -151,7 +151,7 @@ test('it accepts the assertion switch-off for the std helper files in the tools 
     '.oxlintrc.json': ctx.buildHelperOverride(),
   });
 
-  const findings = await ctx.runCheck();
+  const findings = ctx.runCheck();
 
   expect(findings).toStrictEqual([]);
 });
@@ -165,7 +165,7 @@ test('it reports the std helper switch-off in a repo that is not tools', async (
     '.oxlintrc.json': ctx.buildHelperOverride(),
   });
 
-  const findings = await ctx.runCheck();
+  const findings = ctx.runCheck();
 
   expect(findings.map((finding) => finding.message)).toStrictEqual([
     expect.stringContaining('line 5 sets typescript/consistent-type-assertions to off'),
@@ -188,7 +188,7 @@ test.each([
     '.oxlintrc.json': ctx.buildHelperOverride(files),
   });
 
-  const findings = await ctx.runCheck();
+  const findings = ctx.runCheck();
 
   expect(findings).toHaveLength(1);
 });
@@ -202,7 +202,7 @@ test('it reports another rule that a std helper override of the tools repo sets'
     '.oxlintrc.json': ctx.buildHelperOverride(undefined, 'zgeoff/no-hidden-cast'),
   });
 
-  const findings = await ctx.runCheck();
+  const findings = ctx.runCheck();
 
   expect(findings).toHaveLength(1);
 });
@@ -216,7 +216,7 @@ test('it reports the helper rule at a warning in the tools repo', async () => {
     '.oxlintrc.json': ctx.buildHelperOverride(undefined, undefined, '"warn"'),
   });
 
-  const findings = await ctx.runCheck();
+  const findings = ctx.runCheck();
 
   expect(findings).toHaveLength(1);
 });
@@ -228,7 +228,7 @@ test('it reads a config file that holds more than one dotted suffix', async () =
     '.oxlintrc.ci.strict.json': '{ "rules": { "zgeoff/no-class": "off" } }\n',
   });
 
-  const findings = await ctx.runCheck();
+  const findings = ctx.runCheck();
 
   expect(findings.map((finding) => finding.path)).toStrictEqual(['.oxlintrc.ci.strict.json']);
 });
@@ -241,7 +241,7 @@ test('it leaves alone a rules key that sits below the settings of a config', asy
       '{ "settings": { "custom": { "rules": { "zgeoff/no-class": "off" } } }, "overrides": [{ "files": ["*.ts"], "settings": { "rules": { "zgeoff/no-class": "off" } } }] }\n',
   });
 
-  const findings = await ctx.runCheck();
+  const findings = ctx.runCheck();
 
   expect(findings).toStrictEqual([]);
 });
@@ -255,7 +255,7 @@ test('it reports the helper rule set to off in an array, for the std helper file
     '.oxlintrc.json': ctx.buildHelperOverride(undefined, undefined, '["off"]'),
   });
 
-  const findings = await ctx.runCheck();
+  const findings = ctx.runCheck();
 
   expect(findings).toHaveLength(1);
 });
@@ -270,7 +270,7 @@ test('it reads the files as HEAD holds them, not the working tree', async () => 
     '{ "rules": { "zgeoff/no-class": "off" } }\n',
   );
 
-  const findings = await ctx.runCheck();
+  const findings = ctx.runCheck();
 
   expect(findings).toStrictEqual([]);
 });

@@ -13,8 +13,7 @@ type IsUnion<T, Whole = T> = T extends unknown ? ([Whole] extends [T] ? false : 
 
 type MergeableMember<T> = T extends WholeValue ? never : T extends object ? T : never;
 
-type IsEqual<A, B> =
-  (<X>() => X extends A ? 1 : 2) extends <X>() => X extends B ? 1 : 2 ? true : false;
+type IsEqual<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 
 type IsSharedKey<T, K extends PropertyKey, Whole = T> = T extends unknown
   ? K extends keyof T

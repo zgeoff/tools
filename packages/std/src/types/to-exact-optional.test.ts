@@ -134,7 +134,7 @@ test('it keeps the prototype, the methods and the accessor of a class instance, 
   result.shout = 'y';
 
   expect({
-    prototype: Object.getPrototypeOf(result),
+    prototype: Reflect.getPrototypeOf(result),
     keys: Reflect.ownKeys(result),
     shout: result.shout,
     described: result.describe(),
@@ -147,7 +147,9 @@ test('it keeps the prototype, the methods and the accessor of a class instance, 
 });
 
 test('it keeps a getter that sits on the prototype of its input', () => {
-  const input: object = Object.create({
+  const input: object = {};
+
+  Reflect.setPrototypeOf(input, {
     get text() {
       return 'x';
     },

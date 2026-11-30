@@ -16,7 +16,9 @@ export type ExactOptional<T extends object> = T extends unknown
 // The copy keeps the prototype of the input, so a method or an accessor that a class defines stays
 // on it. The copy holds no `#private` field of the input, so an accessor that reads one throws.
 export function toExactOptional<T extends object>(value: T): ExactOptional<T> {
-  const copy: object = Object.create(Reflect.getPrototypeOf(value));
+  const copy: object = {};
+
+  Reflect.setPrototypeOf(copy, Reflect.getPrototypeOf(value));
 
   for (const key of Reflect.ownKeys(value)) {
     const entry: unknown = Reflect.get(value, key);

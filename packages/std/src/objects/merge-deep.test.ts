@@ -237,7 +237,7 @@ test('it refuses a patch that switches the member of a union', () => {
 });
 
 test('it takes a patch of a key that every member of a union shares with one type', () => {
-  expectTypeOf<{ name: string; brew: Record<never, never> }>().toExtend<PartialDeep<Cup>>();
+  expectTypeOf<{ name: string; brew: Record<string, never> }>().toExtend<PartialDeep<Cup>>();
 });
 
 test('it refuses a partial patch over a value that may be undefined', () => {
