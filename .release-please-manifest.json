@@ -1,7 +1,7 @@
 {
   "packages/bun-test-extended": "0.2.4",
   "packages/format-codemod": "0.4.0",
-  "packages/oxlint-config": "0.14.0",
+  "packages/oxlint-config": "0.14.1",
   "packages/tsconfig": "4.0.0",
   "packages/commitlint-config": "0.1.2",
   "packages/oxfmt-config": "0.1.2",
@@ -14,7 +14,7 @@
   "packages/diet": "0.3.6",
   "packages/agent-hooks": "0.3.7",
   "packages/rig": "0.3.6",
-  "packages/chex": "0.7.0",
+  "packages/chex": "0.7.1",
   "packages/testing": "0.5.2",
   "packages/storyboard": "0.2.2"
 }
