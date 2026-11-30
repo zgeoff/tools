@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.7.0](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.6.2...@zgeoff/chex@0.7.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **std:** add a path proxy helper, and take only plain objects to copy ([#806](https://github.com/zgeoff/tools/issues/806))
+
+### Features
+
+* **std:** add a path proxy helper, and take only plain objects to copy ([#806](https://github.com/zgeoff/tools/issues/806)) ([8fddbd8](https://github.com/zgeoff/tools/commit/8fddbd84a0ea69e5dd5752af5790760b75009300))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zgeoff/std bumped to 0.7.0
+  * devDependencies
+    * @zgeoff/oxlint-config bumped to 0.14.0
+    * @zgeoff/rig bumped to 0.3.6
+    * @zgeoff/std bumped to 0.7.0
+    * @zgeoff/testing bumped to 0.5.2
+
 ## [0.6.2](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.6.1...@zgeoff/chex@0.6.2) (2026-11-30)
 
 

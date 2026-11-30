@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.0](https://github.com/zgeoff/tools/compare/@zgeoff/std@0.6.0...@zgeoff/std@0.7.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **std:** add a path proxy helper, and take only plain objects to copy ([#806](https://github.com/zgeoff/tools/issues/806))
+
+### Features
+
+* **std:** add a path proxy helper, and take only plain objects to copy ([#806](https://github.com/zgeoff/tools/issues/806)) ([8fddbd8](https://github.com/zgeoff/tools/commit/8fddbd84a0ea69e5dd5752af5790760b75009300))
+
 ## [0.6.0](https://github.com/zgeoff/tools/compare/@zgeoff/std@0.5.0...@zgeoff/std@0.6.0) (2026-11-30)
 
 
