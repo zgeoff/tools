@@ -1,25 +1,26 @@
 # @zgeoff/oxlint-config
 
 `@zgeoff/oxlint-config` is the shareable oxlint config of the zgeoff repos, with a bundled JS plugin
-of `zgeoff/*` rules for the shapes that no native oxlint rule can express. This doc covers the
-config's ban on type assertions, its comment rules, its ban on require functions, the React overlay,
-and `zgeoff/no-restricted-words`. Five more docs cover the plugin's other rules:
-[code style](./oxlint-config-code-style.md), [test files](./oxlint-config-tests.md),
-[seeding](./oxlint-config-seeding.md), [import zones](./oxlint-config-import-zones.md) and
+of `zgeoff/*` rules for the shapes that no native oxlint rule can express or hold against a repo's
+own settings. This doc covers the config's ban on type assertions, its comment rules, its ban on
+require functions, the React overlay, and `zgeoff/no-restricted-words`. Five more docs cover the
+plugin's other rules: [code style](./oxlint-config-code-style.md),
+[test files](./oxlint-config-tests.md), [seeding](./oxlint-config-seeding.md),
+[import zones](./oxlint-config-import-zones.md) and
 [feature folders](./oxlint-config-feature-folders.md). The
 [package README](../../packages/oxlint-config/README.md) holds the install and the setup.
 
-The plugin's other rules each check one convention. `zgeoff/function-verb` bans the vague and
-near-synonym verbs of the shared function-naming rules, `zgeoff/verb-contract` checks the promise
-each role-table verb makes, `zgeoff/module-order` keeps a file in the shared module order,
+The rules that the five docs cover each check one convention. `zgeoff/function-verb` bans the vague
+and near-synonym verbs of the shared function-naming rules, `zgeoff/verb-contract` checks the
+promise each role-table verb makes, `zgeoff/module-order` keeps a file in the shared module order,
 `zgeoff/file-named-for-export` keeps a file named for its main export, `zgeoff/bench-shape` keeps a
 benchmark file to one `defineBench` benchmark, `zgeoff/test-beside-module` keeps each test file
 beside the module it tests, `zgeoff/import-zones` fails an import that crosses a module boundary the
 repo declares, `zgeoff/feature-folders` keeps a package's `src/` in feature folders,
-`zgeoff/no-restricted-words` keeps the words in its `words` option out of a path's text,
 `zgeoff/no-abbreviated-names` reports each abbreviated value name it lists with its full word,
-`zgeoff/no-file-snapshot` bans file snapshots, `zgeoff/setup-test-only` keeps a test file's module
-level to `setupTest()` and its tests, and `zgeoff/no-class` bans every class but a custom error.
+`zgeoff/no-file-snapshot` bans file snapshots, `zgeoff/max-test-timeout` keeps a test's timeout
+within its lane's limit, `zgeoff/setup-test-only` keeps a test file's module level to `setupTest()`
+and its tests, and `zgeoff/no-class` bans every class but a custom error.
 
 ## Type assertions
 
@@ -53,11 +54,11 @@ The rule needs no type information, so it matches by name: a method of another l
 name and a type argument is reported too. Read such a value as `unknown` and parse it with zod, or
 query through Kysely over declared table types.
 
-Every repo runs both rules as this config ships them. `zgeoff/no-comment-rule-override` reports a
-`.oxlintrc*.json` that sets either rule under any plugin prefix, with one exception: in the tools
-repo, an override whose `files` list only the `@zgeoff/std` helper files may turn
-`typescript/consistent-type-assertions` off. `chex lint-overrides` keeps the same exception, and a
-test holds the two lists of helper files equal.
+Every repo runs the assertion ban and `zgeoff/no-hidden-cast` as this config ships them.
+`zgeoff/no-comment-rule-override` reports a `.oxlintrc*.json` that sets either rule under any plugin
+prefix, with one exception: in the tools repo, an override whose `files` list only the `@zgeoff/std`
+helper files may turn `typescript/consistent-type-assertions` off. `chex lint-overrides` keeps the
+same exception, and a test holds the two lists of helper files equal.
 
 ## Inline disables
 
@@ -102,10 +103,18 @@ in `oxlintrc.test.ts` runs oxlint over a repo that extends the shared config for
 
 ## Refused settings
 
-A repo config may not switch off or weaken a house rule. `chex lint-overrides` reads every
-`.oxlintrc*.json` at any depth, as `HEAD` holds it, and reports each setting in `rules` or in any
-`overrides[].rules` that sets one of these rules to `off`, `warn`, `allow`, `0` or `1`, as a string,
-a number, or the first element of an array:
+A repo config may not switch off or weaken a house rule. `chex lint-overrides` reads these configs
+as `HEAD` holds them:
+
+- every `.oxlintrc*.json` or `.oxlintrc*.jsonc` at any depth;
+- the file that a symlinked config points at;
+- each relative `extends` target;
+- each file that a `package.json` script passes to oxlint with `-c` or `--config`.
+
+It fails a config it cannot read from `HEAD`. It also fails an `oxlint.config.*` file, since it
+reads only JSON. It reports each setting in `rules` or in any `overrides[].rules` that sets one of
+these rules to `off`, `warn`, `allow`, `0` or `1`, as a string, a number, or the first element of an
+array:
 
 - every `zgeoff/*` rule;
 - `consistent-type-assertions` and `ban-ts-comment`, under any plugin prefix or none.
@@ -113,8 +122,9 @@ a number, or the first element of an array:
 Each report gives the file, the line and the rule, and tells the agent to fix the code, or to use
 the rule's exemption option where it has one. The check has the one exception that
 [Type assertions](#type-assertions) names. The `chex-lint-overrides` job of the
-[pre-push baseline](./pre-push-baseline.md) runs it. Rewrite a slow test to finish within its lane's
-limit; no setting exempts it.
+[pre-push baseline](./pre-push-baseline.md) runs it, and the shared `bun-checks.yml` workflow runs
+it on each pull request and push. Fix a slow test by rewriting or splitting it until each test
+finishes within its lane's limit. No setting exempts a slow test.
 
 ## `zgeoff/no-jsdoc` and `zgeoff/max-consecutive-line-comments`
 
