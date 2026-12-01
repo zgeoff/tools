@@ -24,15 +24,15 @@
 # an entry alone. The earlier manifests come from the checkout's history, so a
 # shallow checkout fails.
 #
-# A file whose `repo` is zgeoff/skills names a source in that repo, so the
-# versions of that source and its renames come from the history of the
-# zgeoff/skills checkout. Without that checkout, a retired file whose sources
-# all sat in zgeoff/skills stays.
-# Usage: remove-retired-sync-files.sh <tools-checkout> <synced> [skip [copied [skills-checkout]]]
+# Earlier manifests took some files from zgeoff/skills, whose history this
+# script never reads, so a retired copy of such a source stays.
+# Usage: remove-retired-sync-files.sh <tools-checkout> <synced> [skip [copied]]
 set -euo pipefail
 
+# The step scripts of an older repo-sync pin pass a zgeoff/skills checkout as a
+# fifth argument, which this script ignores.
 if [ $# -lt 2 ] || [ $# -gt 5 ]; then
-  echo "usage: remove-retired-sync-files.sh <tools-checkout> <synced> [skip [copied [skills-checkout]]]" >&2
+  echo "usage: remove-retired-sync-files.sh <tools-checkout> <synced> [skip [copied]]" >&2
   exit 2
 fi
 
@@ -40,28 +40,11 @@ tools="$1"
 synced="$2"
 skip="${3:-}"
 copied_targets="${4:-}"
-skills="${5:-}"
 
-checkouts=("$tools")
-if [ -n "$skills" ]; then
-  checkouts+=("$skills")
+if [ "$(git -C "$tools" rev-parse --is-shallow-repository)" = true ]; then
+  echo "remove-retired-sync-files: $tools is a shallow clone, so it lacks the history the cleanup reads" >&2
+  exit 1
 fi
-
-for checkout in "${checkouts[@]}"; do
-  if [ "$(git -C "$checkout" rev-parse --is-shallow-repository)" = true ]; then
-    echo "remove-retired-sync-files: $checkout is a shallow clone, so it lacks the history the cleanup reads" >&2
-    exit 1
-  fi
-done
-
-# Prints the checkout of the repo that an entry names, or nothing when the run
-# has no checkout of it.
-checkout_of() {
-  case "$1" in
-    zgeoff/tools) printf '%s' "$tools" ;;
-    zgeoff/skills) printf '%s' "$skills" ;;
-  esac
-}
 
 here=$(dirname "${BASH_SOURCE[0]}")
 
@@ -73,14 +56,14 @@ here=$(dirname "${BASH_SOURCE[0]}")
 # needs more than 8 paths gets only its unchanged form, which keeps the copy
 # rather than hash 2^n forms.
 print_delivered_hashes() {
-  local checkout=$1 target=$2 blob=$3 work count mask index
+  local target=$1 blob=$2 work count mask index
   local needs=() excluded=()
   if [[ "$target" != *.md ]]; then
-    git -C "$checkout" cat-file blob "$blob" | to_delivered_form "$target" | git hash-object --stdin
+    git -C "$tools" cat-file blob "$blob" | to_delivered_form "$target" | git hash-object --stdin
     return
   fi
   work=$(mktemp -d)
-  git -C "$checkout" cat-file blob "$blob" > "$work/source.md"
+  git -C "$tools" cat-file blob "$blob" > "$work/source.md"
   mapfile -t needs < <(sed -nE 's/^<!-- repo-sync needs ([^[:space:]]+) -->$/\1/p' "$work/source.md" | sort -u)
   count=${#needs[@]}
   if [ "$count" -gt 8 ]; then
@@ -120,20 +103,16 @@ while IFS= read -r name; do
   listed["$name"]=1
 done < <(jq -r '.[].name' "$tools/sync/manifest.json")
 
-# Each earlier path of a source that an entry delivers now, keyed by the entry,
-# the source's repo and that path, maps to the source's current target.
-while IFS=$'\t' read -r name repo source target; do
-  checkout=$(checkout_of "$repo")
-  if [ -z "$checkout" ]; then
-    continue
-  fi
+# Each earlier path of a source that an entry delivers now, keyed by the entry
+# and that path, maps to the source's current target.
+while IFS=$'\t' read -r name source target; do
   while IFS= read -r path; do
     if [ -n "$path" ] && [ "$path" != "$source" ]; then
-      moved["$name"$'\t'"$repo"$'\t'"$path"]="$target"
+      moved["$name"$'\t'"$path"]="$target"
     fi
-  done < <(git -C "$checkout" log --follow --name-only --format= -- "$source" | sort -u)
-done < <(jq -r '.[] | .name as $name | .files[]
-  | [$name, (.repo // "zgeoff/tools"), .source, .target] | @tsv' "$tools/sync/manifest.json")
+  done < <(git -C "$tools" log --follow --name-only --format= -- "$source" | sort -u)
+done < <(jq -r '.[] | .name as $name | .files[] | select((.repo // "zgeoff/tools") == "zgeoff/tools")
+  | [$name, .source, .target] | @tsv' "$tools/sync/manifest.json")
 
 while IFS= read -r name; do
   if [ -n "$name" ]; then
@@ -167,8 +146,8 @@ while IFS=$'\t' read -r target name repo source; do
   fi
   entries["$target"]+="$name"$'\n'
   sources["$target"]+="$repo"$'\t'"$source"$'\n'
-  if [ -n "${moved[$name$'\t'$repo$'\t'$source]:-}" ]; then
-    renamed["$target"]="${moved[$name$'\t'$repo$'\t'$source]}"
+  if [ "$repo" = zgeoff/tools ] && [ -n "${moved[$name$'\t'$source]:-}" ]; then
+    renamed["$target"]="${moved[$name$'\t'$source]}"
   fi
 done <<< "$rows"
 
@@ -200,13 +179,12 @@ while IFS= read -r target; do
   fi
   delivered=$(
     printf '%s' "${sources[$target]}" | sort -u | while IFS=$'\t' read -r repo source; do
-      checkout=$(checkout_of "$repo")
-      if [ -z "$checkout" ]; then
+      if [ "$repo" != zgeoff/tools ]; then
         continue
       fi
-      git -C "$checkout" log --format=%H -- "$source" | while IFS= read -r commit; do
-        if blob=$(git -C "$checkout" rev-parse -q --verify "$commit:$source"); then
-          print_delivered_hashes "$checkout" "$target" "$blob"
+      git -C "$tools" log --format=%H -- "$source" | while IFS= read -r commit; do
+        if blob=$(git -C "$tools" rev-parse -q --verify "$commit:$source"); then
+          print_delivered_hashes "$target" "$blob"
         fi
       done
     done

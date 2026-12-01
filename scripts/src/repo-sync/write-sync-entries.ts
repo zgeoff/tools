@@ -56,8 +56,8 @@ export async function writeSyncEntries(
   const unreadNames = unread.map((found) => found.name);
   const entries = picked.entries.filter((entry) => !unreadNames.includes(entry.name));
 
-  // repo-sync copies no file from zgeoff/skills, and checks that repo out only for the retired-file
-  // cleanup, so an older tools ref whose entries read it fails here.
+  // repo-sync copies no file from zgeoff/skills, so an older tools ref whose entries read it fails
+  // here.
   const skillsEntries = entries.filter((entry) =>
     entry.files.some((file) => file.repo === 'zgeoff/skills'),
   );

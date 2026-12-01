@@ -3,14 +3,13 @@ import { existsSync } from 'node:fs';
 import { chmod, cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
-import { createGitCommit, readGitHead } from '@zgeoff/testing/git';
+import { readGitHead } from '@zgeoff/testing/git';
 import { $ } from 'bun';
 import { nodeFileSystem } from '../ci/node-file-system.ts';
 import { runCommand } from '../ci/run-command.ts';
 import { createSideGitCommit } from '../test-utils/create-side-git-commit.ts';
 import { createStubPullRequestGH } from '../test-utils/create-stub-pull-request-gh.ts';
 import { createTrackedGitCommit } from '../test-utils/create-tracked-git-commit.ts';
-import { createTrackedRepo } from '../test-utils/create-tracked-repo.ts';
 import { moveGitCommitToRemote } from '../test-utils/move-git-commit-to-remote.ts';
 import { syncEntries } from './sync-entries.ts';
 
@@ -25,7 +24,6 @@ async function setupTest() {
   const stubFolder = join(import.meta.dir, '..', '..');
   const origin = join(directory, 'origin.git');
   const tools = join(directory, 'tools');
-  const skills = join(directory, 'skills');
   const bin = join(directory, 'bin');
   const state = join(directory, 'pulls.json');
   const seed = join(directory, 'seed');
@@ -51,11 +49,6 @@ async function setupTest() {
   }
 
   await $`git -C ${tools} init -q`.env(env).quiet();
-
-  await mkdir(skills);
-  await createTrackedRepo(skills, {});
-  await createGitCommit(skills, env, {});
-
   await $`git init -q --bare -b main ${origin}`.env(env);
   await $`git clone -q ${origin} ${seed}`.env(env).quiet();
 
@@ -87,7 +80,6 @@ async function setupTest() {
 
     await afterClone();
     await cp(tools, join(caller, '.repo-sync'), { recursive: true });
-    await cp(skills, join(caller, '.repo-sync-skills'), { recursive: true });
 
     return syncEntries({
       fileSystem: nodeFileSystem,
@@ -222,10 +214,6 @@ async function setupTest() {
   return {
     origin,
     state,
-    env,
-
-    // The checkout of zgeoff/skills that each run copies in beside the tools checkout.
-    skills,
     output,
     runSync,
     writeMainCommit,
@@ -326,14 +314,12 @@ test('it opens one pull request that carries every changed file of every entry',
   ]);
 });
 
-test('it fails an entry that takes a file from zgeoff/skills and copies nothing from that checkout', async () => {
+test('it fails an entry that takes a file from zgeoff/skills and syncs the other entries', async () => {
   const ctx = await setupTest();
 
   await ctx.writeMainCommit('README.md', '# app\n');
   await ctx.writeManifestCommit([]);
   await ctx.writeSource('sync/editorconfig', 'root = true\n');
-
-  await createGitCommit(ctx.skills, ctx.env, { 'skills/kettle/SKILL.md': '# Kettle\n' });
 
   const exitCode = await ctx.runSync([
     {
@@ -365,7 +351,7 @@ test('it fails an entry that takes a file from zgeoff/skills and copies nothing 
   ]);
 });
 
-test('it deletes the retired copies of a skill that an earlier manifest took from zgeoff/skills', async () => {
+test('it keeps the retired copies of a skill that an earlier manifest took from zgeoff/skills', async () => {
   const ctx = await setupTest();
 
   await ctx.writeMainCommit('README.md', '# app\n');
@@ -393,18 +379,11 @@ test('it deletes the retired copies of a skill that an earlier manifest took fro
 
   await ctx.writeManifestCommit([]);
 
-  await createGitCommit(ctx.skills, ctx.env, {
-    'skills/kettle/SKILL.md': '# Kettle\n',
-    'skills/kettle/references/descaling.md': '# Descaling\n',
-  });
-
   const exitCode = await ctx.runSync([]);
-  const files = await ctx.readBranchFiles('repo-sync/zgeoff-tools');
-  const subjects = await ctx.readCommitSubjects('repo-sync/zgeoff-tools');
+  const pulls = await ctx.readPullRequests();
 
   expect(exitCode).toBe(0);
-  expect(files).toStrictEqual(['README.md']);
-  expect(subjects).toStrictEqual(['chore: remove the files zgeoff/tools no longer syncs']);
+  expect(pulls).toStrictEqual([]);
 });
 
 test('it updates the open pull request when a later release syncs before it merges', async () => {
