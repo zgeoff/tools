@@ -37,7 +37,6 @@ const valueOptions = new Set([
   '--config',
   '--env-file',
   '--tsconfig-override',
-  '--parallel',
   '--timings',
 ]);
 
