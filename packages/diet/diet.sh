@@ -80,24 +80,40 @@ parse_size() {
   echo "$((count << power))"
 }
 
-read_default_budget() {
-  local budget path cap
-  budget=$(($(sed -n 's/^MemTotal: *\([0-9]*\) kB$/\1/p' /proc/meminfo) * 1024))
-  path=$(sed -n 's/^0:://p' /proc/self/cgroup)
+# Prints the memory.max file of the given cgroup and of each one above it. The
+# root cgroup has no memory.max.
+list_cap_files() {
+  local path=$1
   while [ -n "$path" ]; do
-    # The root cgroup has no memory.max, and a cgroup with no cap holds max.
     if [ -f "/sys/fs/cgroup${path%/}/memory.max" ]; then
-      cap=$(< "/sys/fs/cgroup${path%/}/memory.max")
-      if [ "$cap" != max ] && [ "$cap" -lt "$budget" ]; then
-        budget=$cap
-      fi
+      echo "/sys/fs/cgroup${path%/}/memory.max"
     fi
     if [ "$path" = / ]; then
       break
     fi
     path=$(dirname "$path")
   done
-  echo "$budget"
+}
+
+# Sets host_budget to the host's memory budget: its total memory, or the
+# tightest of the given caps when that is lower. A cgroup with no cap holds
+# max. It runs on builtins alone, so the sampler can call it under the cap; a
+# read that fails there leaves host_budget at 0.
+read_host_budget() {
+  local key value file cap
+  host_budget=0
+  while read -r key value _; do
+    if [ "$key" = MemTotal: ]; then
+      host_budget=$((value * 1024))
+      break
+    fi
+  done < /proc/meminfo
+  for file; do
+    read -r cap < "$file" || continue
+    if [ "$cap" != max ] && [ "$cap" -lt "$host_budget" ]; then
+      host_budget=$cap
+    fi
+  done
 }
 
 format_size() {
@@ -129,9 +145,19 @@ forward_signal() {
   fi
 }
 
+# The third argument is the cgroup whose caps set the default budget, or empty
+# for a budget from --budget.
 run_and_report() {
-  local cgroup=$1 user=$2
-  shift 2
+  local cgroup=$1 user=$2 budget_cgroup=$3
+  shift 3
+
+  # A host that hot-plugs memory, such as an elastic VM, raises its total and
+  # the caps that follow it while the command runs, so the sampler raises the
+  # cap to match. It never lowers it, which could kill the command to fit.
+  local cap_files=()
+  if [ -n "$budget_cgroup" ]; then
+    mapfile -t cap_files < <(list_cap_files "$budget_cgroup")
+  fi
 
   # The OOM killer picks among every process in the cgroup, and a kill of this
   # shell or its sampler loses the report; a privileged shell takes itself out
@@ -154,6 +180,7 @@ run_and_report() {
     peak=0
     trap 'echo "$peak"; exit 0' TERM
     exec {tick_fd}<> <(:)
+    read -r cap < "$cgroup/memory.max"
     echo ready
     while :; do
       while read -r key value; do
@@ -161,6 +188,12 @@ run_and_report() {
           peak=$value
         fi
       done < "$cgroup/memory.stat"
+      if [ -n "$budget_cgroup" ]; then
+        read_host_budget "${cap_files[@]}"
+        if [ "$host_budget" -gt "$cap" ] && echo "$host_budget" > "$cgroup/memory.max"; then
+          cap=$host_budget
+        fi
+      fi
       read -rt 0.2 -u "$tick_fd"
     done
   )
@@ -262,8 +295,9 @@ if [ "${1:-}" = --inside ]; then
     launcher=(env -i bash "$0" --launch "$3")
   fi
   user=$2
-  shift 3
-  run_and_report "/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)" "$user" "${launcher[@]}" "$@"
+  budget_cgroup=$4
+  shift 4
+  run_and_report "/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)" "$user" "$budget_cgroup" "${launcher[@]}" "$@"
   exit "$status"
 fi
 
@@ -301,8 +335,13 @@ elif [ "$mode" != none ] && ! probe_mode "$mode"; then
   exit 2
 fi
 
+# A default budget follows the caps on this process's cgroup through the run.
+budget_cgroup=''
 if [ "$mode" != none ] && [ -z "$budget" ]; then
-  budget=$(read_default_budget)
+  budget_cgroup=$(sed -n 's/^0:://p' /proc/self/cgroup)
+  mapfile -t cap_files < <(list_cap_files "$budget_cgroup")
+  read_host_budget "${cap_files[@]}"
+  budget=$host_budget
 fi
 
 self=$(readlink -f "$0")
@@ -322,13 +361,13 @@ case "$mode" in
     exec sudo systemd-run --scope --quiet --collect \
       --unit="diet-$$" \
       -p MemoryMax="$budget" -p MemorySwapMax=0 -p OOMPolicy=continue \
-      -- bash "$self" --inside "$(id -un)" "$environment_file" "$@"
+      -- bash "$self" --inside "$(id -un)" "$environment_file" "$budget_cgroup" "$@"
     ;;
   systemd-user)
     exec systemd-run --user --scope --quiet --collect \
       --unit="diet-$$" \
       -p MemoryMax="$budget" -p MemorySwapMax=0 -p OOMPolicy=continue \
-      -- bash "$self" --inside '' '' "$@"
+      -- bash "$self" --inside '' '' "$budget_cgroup" "$@"
     ;;
   cgroupfs)
     own="/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)"
@@ -340,7 +379,7 @@ case "$mode" in
       echo 0 > "$cgroup/memory.swap.max"
     fi
     echo "$$" > "$cgroup/cgroup.procs"
-    run_and_report "$cgroup" '' "$@"
+    run_and_report "$cgroup" '' "$budget_cgroup" "$@"
     exit "$status"
     ;;
   none)
