@@ -98,7 +98,8 @@ list_cap_files() {
 # Sets host_budget to the host's memory budget: its total memory, or the
 # tightest of the given caps when that is lower. A cgroup with no cap holds
 # max. It runs on builtins alone, so the sampler can call it under the cap; a
-# read that fails there leaves host_budget at 0.
+# read that fails there sets host_budget to 0, because a cap it skipped could
+# be the tightest.
 read_host_budget() {
   local key value file cap
   host_budget=0
@@ -109,7 +110,10 @@ read_host_budget() {
     fi
   done < /proc/meminfo
   for file; do
-    read -r cap < "$file" || continue
+    if ! read -r cap < "$file"; then
+      host_budget=0
+      return
+    fi
     if [ "$cap" != max ] && [ "$cap" -lt "$host_budget" ]; then
       host_budget=$cap
     fi
@@ -180,7 +184,6 @@ run_and_report() {
     peak=0
     trap 'echo "$peak"; exit 0' TERM
     exec {tick_fd}<> <(:)
-    read -r cap < "$cgroup/memory.max"
     echo ready
     while :; do
       while read -r key value; do
@@ -188,10 +191,12 @@ run_and_report() {
           peak=$value
         fi
       done < "$cgroup/memory.stat"
-      if [ -n "$budget_cgroup" ]; then
+      # The cap is read again each time, since systemd can set it back to
+      # the scope's MemoryMax, and someone else can raise it.
+      if [ -n "$budget_cgroup" ] && read -r cap < "$cgroup/memory.max"; then
         read_host_budget "${cap_files[@]}"
-        if [ "$host_budget" -gt "$cap" ] && echo "$host_budget" > "$cgroup/memory.max"; then
-          cap=$host_budget
+        if [ "$cap" != max ] && [ "$host_budget" -gt "$cap" ]; then
+          echo "$host_budget" > "$cgroup/memory.max"
         fi
       fi
       read -rt 0.2 -u "$tick_fd"

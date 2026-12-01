@@ -490,7 +490,7 @@ test.skipIf(modesOutput === '')(
     // 64 MiB it started under. A scope that sudo made belongs to root.
     const command = `
       cap_file=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)/memory.max
-      echo 268435456 > "$OUTER_CAP_FILE" 2> /dev/null || echo 268435456 | sudo -n tee "$OUTER_CAP_FILE" > /dev/null
+      { echo 268435456 > "$OUTER_CAP_FILE"; } 2> /dev/null || echo 268435456 | sudo -n tee "$OUTER_CAP_FILE" > /dev/null
       for _ in $(seq 60); do
         [ "$(cat "$cap_file")" = 268435456 ] && break
         sleep 0.05
@@ -523,12 +523,51 @@ test.skipIf(modesOutput === '')(
 );
 
 test.skipIf(modesOutput === '')(
+  'it fails a command that allocates more than the default budget it raised to, and reports the OOM kill',
+  async () => {
+    const ctx = setupTest();
+
+    const command = `
+      cap_file=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)/memory.max
+      { echo 134217728 > "$OUTER_CAP_FILE"; } 2> /dev/null || echo 134217728 | sudo -n tee "$OUTER_CAP_FILE" > /dev/null
+      for _ in $(seq 60); do
+        [ "$(cat "$cap_file")" = 134217728 ] && break
+        sleep 0.05
+      done
+      exec "$BUN" -e "Buffer.alloc(256 * 1024 * 1024, 1); console.log('done')"
+    `;
+
+    const outerCommand = `
+      export OUTER_CAP_FILE=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)/memory.max
+      exec bash "$DIET_SCRIPT" -- bash -c "$COMMAND"
+    `;
+
+    const result = await $`bash ${ctx.scriptPath} --budget 64M -- bash -c ${outerCommand}`
+      .env({ ...ctx.env, BUN: ctx.bun, DIET_SCRIPT: ctx.scriptPath, COMMAND: command })
+      .nothrow()
+      .quiet();
+
+    expect({
+      exitCode: result.exitCode,
+      stdout: result.stdout.toString(),
+      stderr: result.stderr.toString(),
+    }).toStrictEqual({
+      exitCode: 1,
+      stdout: '',
+      stderr: expect.stringMatching(
+        /^diet: peaked at \d+(?:\.\d)? [KMG]?B of 128 MB\ndiet: the command went over its 128 MB budget, and the kernel OOM-killed 1 process\ndiet: peaked at \d+(?:\.\d)? [KMG]?B of 128 MB\n$/u,
+      ),
+    });
+  },
+);
+
+test.skipIf(modesOutput === '')(
   'it keeps a --budget fixed when a cgroup cap above it rises during the run',
   async () => {
     const ctx = setupTest();
 
     const command = `
-      echo 268435456 > "$OUTER_CAP_FILE" 2> /dev/null || echo 268435456 | sudo -n tee "$OUTER_CAP_FILE" > /dev/null
+      { echo 268435456 > "$OUTER_CAP_FILE"; } 2> /dev/null || echo 268435456 | sudo -n tee "$OUTER_CAP_FILE" > /dev/null
       exec "$BUN" -e "await Bun.sleep(600); Buffer.alloc(128 * 1024 * 1024, 1); console.log('done')"
     `;
 

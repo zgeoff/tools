@@ -33,17 +33,19 @@ into it.
 ## What a run reports
 
 The budget is the `--budget` size, or by default the host's memory budget, which
-[the worker count](#the-worker-count) defines. A host that hot-plugs memory, such as an elastic imp,
-grows its total memory and the cgroup caps that follow it while the command runs. With a default
-budget, `diet` reads the host's memory budget again at each sample and raises the cap when the
-budget has grown. It never lowers the cap, because that could make the kernel kill the command to
-fit. A `--budget` size stays fixed. `diet` refuses a budget too small for its own shell and sampler,
-which run under the cap, because the kernel would kill them and the report with them. In a mode that
-applies a cap, `diet` prints its peak and the budget on stderr after the command ends. `memory.peak`
-counts the page cache, which the kernel takes back under the cap, so `diet` samples the anonymous
-memory, which the kernel cannot take back, at a short interval, and reports the highest sample. A
-command that the kernel kills can climb to the cap between two samples, so after an OOM kill `diet`
-reports `memory.peak` when it is higher, and prints a second line with the count of OOM kills.
+[the worker count](#the-worker-count) defines. A VM whose hypervisor hot-plugs memory into it can
+gain memory while a command runs. The VM's total memory grows, and so does any cgroup cap that the
+VM sets from its total. With a default budget, `diet` reads the host's memory budget again at each
+sample, and raises the command's cap to it when it has grown. `diet` never lowers the cap during a
+run, because a lower cap could make the kernel kill the command. A `--budget` size stays fixed.
+
+`diet` refuses a budget too small for its own shell and sampler, which run under the cap, because
+the kernel would kill them and the report with them. In a mode that applies a cap, `diet` prints the
+command's peak and the budget it ended with on stderr after the command ends. `memory.peak` counts
+the page cache, which the kernel takes back under the cap, so `diet` samples the anonymous memory,
+which the kernel cannot take back, at a short interval, and reports the highest sample. A command
+that the kernel kills can climb to the cap between two samples, so after an OOM kill `diet` reports
+`memory.peak` when it is higher, and prints a second line with the count of OOM kills.
 
 `diet` exits with the command's status, or 1 when the kernel OOM-killed a process in the cgroup. In
 GitHub Actions, the OOM line is an error annotation. The `none` mode prints only its warning, before
