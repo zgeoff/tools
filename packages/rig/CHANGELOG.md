@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.9](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.8...@zgeoff/rig@0.3.9) (2026-12-01)
+
+
+### Bug Fixes
+
+* **rig:** run the tests a shared helper or bunfig reaches in rig related ([#817](https://github.com/zgeoff/tools/issues/817)) ([8e15c19](https://github.com/zgeoff/tools/commit/8e15c19703dcd31aed87170add1885f611375b18))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zgeoff/diet bumped to 0.3.9
+
 ## [0.3.8](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.7...@zgeoff/rig@0.3.8) (2026-11-30)
 
 

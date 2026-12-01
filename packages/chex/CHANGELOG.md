@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.8.3](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.2...@zgeoff/chex@0.8.3) (2026-12-01)
+
+
+### Bug Fixes
+
+* **rig:** run the tests a shared helper or bunfig reaches in rig related ([#817](https://github.com/zgeoff/tools/issues/817)) ([8e15c19](https://github.com/zgeoff/tools/commit/8e15c19703dcd31aed87170add1885f611375b18))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/oxlint-config bumped to 0.15.3
+    * @zgeoff/rig bumped to 0.3.9
+
 ## [0.8.2](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.1...@zgeoff/chex@0.8.2) (2026-11-30)
 
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.15.3](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.15.2...@zgeoff/oxlint-config@0.15.3) (2026-12-01)
+
+
+### Bug Fixes
+
+* **oxlint-config:** allow seed functions in test kit packages ([#819](https://github.com/zgeoff/tools/issues/819)) ([e65a8c1](https://github.com/zgeoff/tools/commit/e65a8c1d01697d604603033fe29f60183df63142))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/rig bumped to 0.3.9
+
 ## [0.15.2](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.15.1...@zgeoff/oxlint-config@0.15.2) (2026-11-30)
 
 
