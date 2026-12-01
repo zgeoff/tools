@@ -1,12 +1,23 @@
-import { expect, test } from 'bun:test';
-import { symlink } from 'node:fs/promises';
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtemp, rm, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { readRunFolderPrefix } from '@zgeoff/testing/fs';
+import { $ } from 'bun';
 import { createLintTree } from './src/test-utils/create-lint-tree.ts';
 import { runLintIn } from './src/test-utils/run-lint-in.ts';
 import { runLintMessages } from './src/test-utils/run-lint-messages.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
 import { runLint } from './src/test-utils/run-lint.ts';
 import { runOxlint } from './src/test-utils/run-oxlint.ts';
+
+async function setupTest() {
+  const directory = await mkdtemp(join(tmpdir(), readRunFolderPrefix('oxlint-config-pack-')));
+
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+
+  return { directory };
+}
 
 test('it flags a multi-line JSDoc block', async () => {
   const source = '/**\n * Documents the export.\n */\nexport const answer = 42;\n';
@@ -354,7 +365,7 @@ test.each([
   expect(result.exitCode).toBe(1);
 
   expect(result.stdout).toInclude(
-    "'seedKettle' starts with 'seed', which only test code in a `test-utils` folder may use",
+    "'seedKettle' starts with 'seed', which only test code in a `test-utils` folder or a test kit",
   );
 });
 
@@ -370,6 +381,101 @@ test.each([
   const result = await runLintTree({ [path]: source }, path, { 'zgeoff/function-verb': 'error' });
 
   expect(result.exitCode).toBe(0);
+});
+
+test.each([
+  ['a scoped test kit', '@kettle/testing'],
+  ['an unscoped test kit', 'testing'],
+])('it accepts a seed in %s package', async (_, name) => {
+  const result = await runLintTree(
+    {
+      'packages/testing/package.json': JSON.stringify({ name }),
+      'packages/testing/src/start-kettle.ts': 'export function seedKettle(): void {}\n',
+    },
+    'packages/testing/src/start-kettle.ts',
+    { 'zgeoff/function-verb': 'error' },
+  );
+
+  expect(result.exitCode).toBe(0);
+});
+
+test.each([
+  ['a package whose name only ends in testing', '@kettle/load-testing'],
+  ['a package with another name in a folder named testing', '@kettle/brew'],
+  ['a package whose unscoped name only looks scoped', 'kettle/testing'],
+  ['a package with a scope npm refuses', '@tea room/testing'],
+])('it reports a seed in %s', async (_, name) => {
+  const result = await runLintTree(
+    {
+      'packages/testing/package.json': JSON.stringify({ name }),
+      'packages/testing/src/start-kettle.ts': 'export function seedKettle(): void {}\n',
+    },
+    'packages/testing/src/start-kettle.ts',
+    { 'zgeoff/function-verb': 'error' },
+  );
+
+  expect(result.stdout).toInclude("'seedKettle' starts with 'seed'");
+});
+
+test('it reports a seed under a nearest package.json that does not parse inside a test kit', async () => {
+  const result = await runLintTree(
+    {
+      'packages/testing/package.json': JSON.stringify({ name: '@kettle/testing' }),
+      'packages/testing/fixtures/brew/package.json': '{',
+      'packages/testing/fixtures/brew/src/start-kettle.ts':
+        'export function seedKettle(): void {}\n',
+    },
+    'packages/testing/fixtures/brew/src/start-kettle.ts',
+    { 'zgeoff/function-verb': 'error' },
+  );
+
+  expect(result.stdout).toInclude("'seedKettle' starts with 'seed'");
+});
+
+test("it stops the test kit lookup at the root of the file's checkout", async () => {
+  const result = await runLintTree(
+    {
+      'packages/testing/package.json': JSON.stringify({ name: '@kettle/testing' }),
+      'packages/testing/vendor/brew/.git/HEAD': '',
+      'packages/testing/vendor/brew/src/start-kettle.ts': 'export function seedKettle(): void {}\n',
+    },
+    'packages/testing/vendor/brew/src/start-kettle.ts',
+    { 'zgeoff/function-verb': 'error' },
+  );
+
+  expect(result.stdout).toInclude("'seedKettle' starts with 'seed'");
+});
+
+test('it loads the plugin from the packed package', async () => {
+  const ctx = await setupTest();
+
+  const tarball = await $`bun pm pack --destination ${ctx.directory} --quiet`
+    .cwd(import.meta.dir)
+    .text();
+
+  await $`tar -xzf ${tarball.trim()}`.cwd(ctx.directory);
+
+  await symlink(
+    join(import.meta.dir, 'node_modules'),
+    join(ctx.directory, 'package', 'node_modules'),
+  );
+
+  expect(import(join(ctx.directory, 'package', 'plugin.js'))).resolves.toBeObject();
+});
+
+test('it reads the test kit from the nearest package.json', async () => {
+  const result = await runLintTree(
+    {
+      'packages/testing/package.json': JSON.stringify({ name: '@kettle/testing' }),
+      'packages/testing/fixtures/brew/package.json': JSON.stringify({ name: '@kettle/brew' }),
+      'packages/testing/fixtures/brew/src/start-kettle.ts':
+        'export function seedKettle(): void {}\n',
+    },
+    'packages/testing/fixtures/brew/src/start-kettle.ts',
+    { 'zgeoff/function-verb': 'error' },
+  );
+
+  expect(result.stdout).toInclude("'seedKettle' starts with 'seed'");
 });
 
 test('it reads test-utils below the repo root only', async () => {
