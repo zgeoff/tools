@@ -36,7 +36,7 @@ so a run that outgrows its memory budget fails alone when `diet` finds a
 ## Commands
 
 - `rig unit` runs the unit tests in random order with the host's worker count.
-- `rig related <paths...>` runs the unit tests beside the changed files, for a pre-push hook.
+- `rig related <paths...>` runs up to 50 unit tests that the changed files reach, for pre-push.
 - `rig <lane>` runs one lane: `e2e`, `browser`, `docker`, `host`, `agent-sdk`, `model-api`, or a
   lane the repo declares.
 - `rig bench [name]` and `rig eval [name]` run the benchmarks and the evaluation suites, or the one

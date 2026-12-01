@@ -30,6 +30,7 @@ function setupTest() {
         probeFile: () => Promise.reject(new Error('no init here')),
       },
       readWorkerCount: () => Promise.resolve({ kind: 'count' as const, count: 2 }),
+      readImportEdges: () => Promise.reject(new Error('no related run here')),
       importModule: () => Promise.resolve({}),
       createWorkFolder: () => Promise.reject(new Error('no bench here')),
       readText: () => Promise.reject(new Error('no bench here')),

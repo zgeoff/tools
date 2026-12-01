@@ -85,13 +85,19 @@ notice and passes.
 ## The related tests
 
 The chex-test job runs unit tests only, through `rig related`, which leaves out the lane files that
-[rig's lane table](./rig.md#the-lane-table) names. It skips, and passes with a notice that CI runs
-the full suite, in two cases:
+[rig's lane table](./rig.md#the-lane-table) names. It runs these tests, in this order:
 
-- The branch changes a shared test input, a file under a `test-utils/` folder, a `bunfig.toml` or a
-  bunfig that `rig.config.ts` names, which reaches tests beyond the siblings of the files it
-  changes.
-- The branch has more than 50 related unit test files.
+1. The test beside each changed file, and each changed test file.
+2. For a changed file under a `test-utils/` folder, each unit test that imports the file, directly
+   or through other files, nearest first. Bun resolves each import as the test run would, so a test
+   that imports the helper through another package's export counts.
+3. For a changed `bunfig.toml`, or a bunfig that `rig.config.ts` names, the unit tests that run
+   under it, taken one package at a time: the first test of each package, then the second, and so
+   on. No import names a bunfig, and a broken preload fails any test under it.
+
+The job runs at most 50 test files, the first 50 in that order, and says how many it leaves to CI.
+It prints each test it runs with the reason it chose the test. When no unit test sits beside,
+imports or runs under a changed file, it says so and passes.
 
 The job runs each related test under a bunfig that `rig.config.ts` names when an entry matches the
 test, from the folder of its package when that package has its own tracked `bunfig.toml`, and from

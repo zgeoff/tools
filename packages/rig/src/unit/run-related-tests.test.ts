@@ -2,6 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import type { CommandOptions } from '../command/run-command.ts';
 import { defineRig } from '../config/define-rig.ts';
 import { makeRecordingStub } from '../test-utils/make-recording-stub.ts';
+import type { ImportEdge } from './read-import-edges.ts';
 import type { WorkerCount } from './read-worker-count.ts';
 import { runRelatedTests } from './run-related-tests.ts';
 
@@ -15,7 +16,11 @@ function setupTest() {
   const output = { out: makeRecordingStub(), err: makeRecordingStub() };
   const readWorkerCount = mock<() => Promise<WorkerCount>>();
 
-  return { signal, runCommand, readWorkerCount, output };
+  const readImportEdges = mock<
+    (repoRoot: string, files: readonly string[]) => Promise<readonly ImportEdge[]>
+  >(() => Promise.resolve([]));
+
+  return { signal, runCommand, readWorkerCount, readImportEdges, output };
 }
 
 test('it runs the unit lane on the related test and returns its exit code', async () => {
@@ -34,6 +39,7 @@ test('it runs the unit lane on the related test and returns its exit code', asyn
       readTrackedFiles: () => Promise.resolve([]),
       sources: { cwd: '/repo', probeFile: () => true },
       readWorkerCount: ctx.readWorkerCount,
+      readImportEdges: ctx.readImportEdges,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -71,6 +77,7 @@ test('it leaves every lane out of the run, as the unit run does', async () => {
       readTrackedFiles: () => Promise.resolve([]),
       sources: { cwd: '/repo', probeFile: () => true },
       readWorkerCount: ctx.readWorkerCount,
+      readImportEdges: ctx.readImportEdges,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -97,6 +104,7 @@ test('it adds the slow-host timeout when the host gets 1 worker', async () => {
       readTrackedFiles: () => Promise.resolve([]),
       sources: { cwd: '/repo', probeFile: () => true },
       readWorkerCount: ctx.readWorkerCount,
+      readImportEdges: ctx.readImportEdges,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -124,13 +132,18 @@ test('it says so and exits 0 when no path has a related test', async () => {
       readTrackedFiles: () => Promise.resolve([]),
       sources: { cwd: '/repo', probeFile: () => false },
       readWorkerCount: ctx.readWorkerCount,
+      readImportEdges: ctx.readImportEdges,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
   );
 
   expect(exitCode).toBe(0);
-  expect(ctx.output.out).toHaveBeenCalledExactlyOnceWith('rig related: no related tests\n');
+
+  expect(ctx.output.out).toHaveBeenCalledExactlyOnceWith(
+    'rig related: runs no tests, because no unit test sits beside a changed file\n',
+  );
+
   expect(ctx.runCommand).not.toHaveBeenCalled();
 });
 
@@ -149,13 +162,18 @@ test('it runs no test for a changed file under a path that the config ignores', 
       readTrackedFiles: () => Promise.resolve([]),
       sources: { cwd: '/repo', probeFile: () => true },
       readWorkerCount: ctx.readWorkerCount,
+      readImportEdges: ctx.readImportEdges,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
   );
 
   expect(exitCode).toBe(0);
-  expect(ctx.output.out).toHaveBeenCalledExactlyOnceWith('rig related: no related tests\n');
+
+  expect(ctx.output.out).toHaveBeenCalledExactlyOnceWith(
+    'rig related: runs no tests, because no unit test sits beside a changed file\n',
+  );
+
   expect(ctx.runCommand).not.toHaveBeenCalled();
 });
 
@@ -176,6 +194,7 @@ test('it runs 50 related test files, the default cap', async () => {
       readTrackedFiles: () => Promise.resolve([]),
       sources: { cwd: '/repo', probeFile: () => true },
       readWorkerCount: ctx.readWorkerCount,
+      readImportEdges: ctx.readImportEdges,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -186,104 +205,6 @@ test('it runs 50 related test files, the default cap', async () => {
   expect(ctx.runCommand.mock.calls[0]?.[0].slice(-50)).toStrictEqual(
     paths.map((path) => `./${path}`),
   );
-});
-
-test('it skips with the CI notice past 50 related test files', async () => {
-  const ctx = setupTest();
-
-  ctx.readWorkerCount.mockResolvedValue({ kind: 'count', count: 2 });
-
-  const paths = Array.from({ length: 51 }, (_, index) => `src/t${index}.test.ts`);
-
-  const exitCode = await runRelatedTests(
-    paths,
-    defineRig({}),
-    { repoRoot: '/repo', environment: {}, signal: ctx.signal, runID: '4417' },
-    {
-      dietScript: '/diet.sh',
-      probeWorkspaceRepo: () => Promise.resolve(false),
-      readTrackedFiles: () => Promise.resolve([]),
-      sources: { cwd: '/repo', probeFile: () => true },
-      readWorkerCount: ctx.readWorkerCount,
-      runCommand: ctx.runCommand,
-      output: ctx.output,
-    },
-  );
-
-  expect(exitCode).toBe(0);
-
-  expect(ctx.output.out).toHaveBeenCalledExactlyOnceWith(
-    'rig related: skipped, because the branch has 51 related unit test files, over the cap of 50; CI runs the full suite\n',
-  );
-
-  expect(ctx.runCommand).not.toHaveBeenCalled();
-});
-
-test.each([
-  ['test-utils/build-order.ts'],
-  ['packages/shop/test-utils/build-cart.ts'],
-  ['bunfig.toml'],
-])(
-  'it skips with the CI notice when the branch changes the shared test input %s',
-  async (shared) => {
-    const ctx = setupTest();
-
-    ctx.readWorkerCount.mockResolvedValue({ kind: 'count', count: 2 });
-
-    const exitCode = await runRelatedTests(
-      ['src/a.ts', shared],
-      defineRig({}),
-      { repoRoot: '/repo', environment: {}, signal: ctx.signal, runID: '4417' },
-      {
-        dietScript: '/diet.sh',
-        probeWorkspaceRepo: () => Promise.resolve(false),
-        readTrackedFiles: () => Promise.resolve([]),
-        sources: { cwd: '/repo', probeFile: () => true },
-        readWorkerCount: ctx.readWorkerCount,
-        runCommand: ctx.runCommand,
-        output: ctx.output,
-      },
-    );
-
-    expect(exitCode).toBe(0);
-
-    expect(ctx.output.out).toHaveBeenCalledExactlyOnceWith(
-      `rig related: skipped, because the branch changes ${shared}, a shared test helper or config; CI runs the full suite\n`,
-    );
-
-    expect(ctx.runCommand).not.toHaveBeenCalled();
-  },
-);
-
-test('it skips with the CI notice when the branch changes a bunfig that the config names', async () => {
-  const ctx = setupTest();
-
-  ctx.readWorkerCount.mockResolvedValue({ kind: 'count', count: 2 });
-
-  const exitCode = await runRelatedTests(
-    ['packages/shop/src/counter.tsx', 'bunfig.window.toml'],
-    defineRig({
-      bunfigs: [{ path: 'bunfig.window.toml', files: ['packages/shop/**/*.test.tsx'] }],
-    }),
-    { repoRoot: '/repo', environment: {}, signal: ctx.signal, runID: '4417' },
-    {
-      dietScript: '/diet.sh',
-      probeWorkspaceRepo: () => Promise.resolve(false),
-      readTrackedFiles: () => Promise.resolve([]),
-      sources: { cwd: '/repo', probeFile: () => true },
-      readWorkerCount: ctx.readWorkerCount,
-      runCommand: ctx.runCommand,
-      output: ctx.output,
-    },
-  );
-
-  expect(exitCode).toBe(0);
-
-  expect(ctx.output.out).toHaveBeenCalledExactlyOnceWith(
-    'rig related: skipped, because the branch changes bunfig.window.toml, a shared test helper or config; CI runs the full suite\n',
-  );
-
-  expect(ctx.runCommand).not.toHaveBeenCalled();
 });
 
 test('it runs the related tests of each package with its own bunfig.toml from that package', async () => {
@@ -307,6 +228,7 @@ test('it runs the related tests of each package with its own bunfig.toml from th
         ]),
       sources: { cwd: '/repo', probeFile: () => true },
       readWorkerCount: ctx.readWorkerCount,
+      readImportEdges: ctx.readImportEdges,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -318,33 +240,6 @@ test('it runs the related tests of each package with its own bunfig.toml from th
     ['/repo/packages/kettle', './src/boil.test.ts'],
     ['/repo/packages/oven', './src/heat.test.ts'],
   ]);
-});
-
-test('it names the shared test input over the file cap when the branch changes both', async () => {
-  const ctx = setupTest();
-
-  ctx.readWorkerCount.mockResolvedValue({ kind: 'count', count: 2 });
-
-  const paths = Array.from({ length: 51 }, (_, index) => `src/t${index}.test.ts`);
-
-  await runRelatedTests(
-    [...paths, 'bunfig.toml'],
-    defineRig({}),
-    { repoRoot: '/repo', environment: {}, signal: ctx.signal, runID: '4417' },
-    {
-      dietScript: '/diet.sh',
-      probeWorkspaceRepo: () => Promise.resolve(false),
-      readTrackedFiles: () => Promise.resolve([]),
-      sources: { cwd: '/repo', probeFile: () => true },
-      readWorkerCount: ctx.readWorkerCount,
-      runCommand: ctx.runCommand,
-      output: ctx.output,
-    },
-  );
-
-  expect(ctx.output.out).toHaveBeenCalledExactlyOnceWith(
-    'rig related: skipped, because the branch changes bunfig.toml, a shared test helper or config; CI runs the full suite\n',
-  );
 });
 
 test.each([['--max-files=2'], ['--max-file=2']])(
@@ -364,6 +259,7 @@ test.each([['--max-files=2'], ['--max-file=2']])(
         readTrackedFiles: () => Promise.resolve([]),
         sources: { cwd: '/repo', probeFile: () => true },
         readWorkerCount: ctx.readWorkerCount,
+        readImportEdges: ctx.readImportEdges,
         runCommand: ctx.runCommand,
         output: ctx.output,
       },
@@ -397,6 +293,7 @@ test('it exits 2 with the reason and runs no test for a worker count it refuses'
       readTrackedFiles: () => Promise.resolve([]),
       sources: { cwd: '/repo', probeFile: () => true },
       readWorkerCount: ctx.readWorkerCount,
+      readImportEdges: ctx.readImportEdges,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -409,4 +306,226 @@ test('it exits 2 with the reason and runs no test for a worker count it refuses'
   );
 
   expect(ctx.runCommand).not.toHaveBeenCalled();
+});
+
+test('it runs the unit tests that import a changed test helper and names each one', async () => {
+  const ctx = setupTest();
+
+  ctx.readWorkerCount.mockResolvedValue({ kind: 'count', count: 2 });
+
+  ctx.readImportEdges.mockResolvedValue([
+    { importer: 'src/cart.test.ts', imported: 'src/test-utils/build-cart.ts' },
+    { importer: 'src/till.test.ts', imported: 'src/cart.ts' },
+  ]);
+
+  const exitCode = await runRelatedTests(
+    ['src/test-utils/build-cart.ts'],
+    defineRig({}),
+    { repoRoot: '/repo', environment: {}, signal: ctx.signal, runID: '4417' },
+    {
+      dietScript: '/diet.sh',
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () =>
+        Promise.resolve([
+          'src/cart.ts',
+          'src/cart.test.ts',
+          'src/till.test.ts',
+          'src/test-utils/build-cart.ts',
+        ]),
+      sources: { cwd: '/repo', probeFile: () => false },
+      readWorkerCount: ctx.readWorkerCount,
+      readImportEdges: ctx.readImportEdges,
+      runCommand: ctx.runCommand,
+      output: ctx.output,
+    },
+  );
+
+  expect({
+    exitCode,
+    files: ctx.runCommand.mock.calls[0]?.[0].slice(-1),
+    out: ctx.output.out.mock.calls,
+  }).toStrictEqual({
+    exitCode: 0,
+    files: ['./src/cart.test.ts'],
+    out: [
+      [
+        'rig related: runs 1 unit test file related to the branch\n  src/cart.test.ts, which imports src/test-utils/build-cart.ts\n',
+      ],
+    ],
+  });
+});
+
+test('it reads the imports of the tracked TypeScript files that the config does not ignore', async () => {
+  const ctx = setupTest();
+
+  ctx.readWorkerCount.mockResolvedValue({ kind: 'count', count: 2 });
+
+  await runRelatedTests(
+    ['src/test-utils/build-cart.ts'],
+    defineRig({ ignore: ['spike/**'] }),
+    { repoRoot: '/repo', environment: {}, signal: ctx.signal, runID: '4417' },
+    {
+      dietScript: '/diet.sh',
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () =>
+        Promise.resolve([
+          'README.md',
+          'src/cart.test.ts',
+          'src/types.d.ts',
+          'src/view.tsx',
+          'spike/oven.ts',
+          'src/test-utils/build-cart.ts',
+        ]),
+      sources: { cwd: '/repo', probeFile: () => false },
+      readWorkerCount: ctx.readWorkerCount,
+      readImportEdges: ctx.readImportEdges,
+      runCommand: ctx.runCommand,
+      output: ctx.output,
+    },
+  );
+
+  expect(ctx.readImportEdges).toHaveBeenCalledExactlyOnceWith('/repo', [
+    'src/cart.test.ts',
+    'src/view.tsx',
+    'src/test-utils/build-cart.ts',
+  ]);
+});
+
+test('it says no unit test reaches a changed test helper that nothing imports, and exits 0', async () => {
+  const ctx = setupTest();
+
+  ctx.readWorkerCount.mockResolvedValue({ kind: 'count', count: 2 });
+
+  const exitCode = await runRelatedTests(
+    ['test-utils/start-oven.ts'],
+    defineRig({}),
+    { repoRoot: '/repo', environment: {}, signal: ctx.signal, runID: '4417' },
+    {
+      dietScript: '/diet.sh',
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () => Promise.resolve(['test-utils/start-oven.ts', 'src/a.test.ts']),
+      sources: { cwd: '/repo', probeFile: () => false },
+      readWorkerCount: ctx.readWorkerCount,
+      readImportEdges: ctx.readImportEdges,
+      runCommand: ctx.runCommand,
+      output: ctx.output,
+    },
+  );
+
+  expect(exitCode).toBe(0);
+
+  expect(ctx.output.out).toHaveBeenCalledExactlyOnceWith(
+    'rig related: runs no tests, because no unit test sits beside a changed file, imports test-utils/start-oven.ts or runs under it\n',
+  );
+
+  expect(ctx.runCommand).not.toHaveBeenCalled();
+});
+
+test('it runs the first 50 of 51 related test files and says CI runs the rest', async () => {
+  const ctx = setupTest();
+
+  ctx.readWorkerCount.mockResolvedValue({ kind: 'count', count: 2 });
+  ctx.runCommand.mockResolvedValue(1);
+
+  const paths = Array.from({ length: 51 }, (_, index) => `src/t${index}.test.ts`);
+
+  const exitCode = await runRelatedTests(
+    paths,
+    defineRig({}),
+    { repoRoot: '/repo', environment: {}, signal: ctx.signal, runID: '4417' },
+    {
+      dietScript: '/diet.sh',
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () => Promise.resolve([]),
+      sources: { cwd: '/repo', probeFile: () => true },
+      readWorkerCount: ctx.readWorkerCount,
+      readImportEdges: ctx.readImportEdges,
+      runCommand: ctx.runCommand,
+      output: ctx.output,
+    },
+  );
+
+  expect(exitCode).toBe(1);
+
+  expect(ctx.runCommand.mock.calls[0]?.[0].slice(-50)).toStrictEqual(
+    paths.slice(0, 50).map((path) => `./${path}`),
+  );
+
+  expect(ctx.output.out).toHaveBeenCalledExactlyOnceWith(
+    expect.toStartWith(
+      'rig related: runs 50 of the 51 unit test files related to the branch, the nearest first, because 50 is the cap; CI runs the rest\n  src/t0.test.ts, which the branch changes\n',
+    ),
+  );
+});
+
+test('it runs a test from each package under a changed root bunfig.toml', async () => {
+  const ctx = setupTest();
+
+  ctx.readWorkerCount.mockResolvedValue({ kind: 'count', count: 2 });
+
+  await runRelatedTests(
+    ['bunfig.toml'],
+    defineRig({}),
+    { repoRoot: '/repo', environment: {}, signal: ctx.signal, runID: '4417' },
+    {
+      dietScript: '/diet.sh',
+      probeWorkspaceRepo: () => Promise.resolve(true),
+      readTrackedFiles: () =>
+        Promise.resolve([
+          'bunfig.toml',
+          'package.json',
+          'packages/oven/package.json',
+          'packages/oven/src/bake.test.ts',
+          'packages/oven/src/heat.test.ts',
+          'packages/till/package.json',
+          'packages/till/src/pay.test.ts',
+        ]),
+      sources: { cwd: '/repo', probeFile: () => false },
+      readWorkerCount: ctx.readWorkerCount,
+      readImportEdges: ctx.readImportEdges,
+      runCommand: ctx.runCommand,
+      output: ctx.output,
+    },
+  );
+
+  expect(ctx.runCommand.mock.calls[0]?.[0].slice(-3)).toStrictEqual([
+    './packages/oven/src/bake.test.ts',
+    './packages/till/src/pay.test.ts',
+    './packages/oven/src/heat.test.ts',
+  ]);
+
+  expect(ctx.readImportEdges).not.toHaveBeenCalled();
+});
+
+test('it runs the tests that a changed bunfig, which the config names, runs', async () => {
+  const ctx = setupTest();
+
+  ctx.readWorkerCount.mockResolvedValue({ kind: 'count', count: 2 });
+
+  await runRelatedTests(
+    ['bunfig.window.toml'],
+    defineRig({
+      bunfigs: [{ path: 'bunfig.window.toml', files: ['packages/shop/**/*.test.tsx'] }],
+    }),
+    { repoRoot: '/repo', environment: {}, signal: ctx.signal, runID: '4417' },
+    {
+      dietScript: '/diet.sh',
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () =>
+        Promise.resolve([
+          'bunfig.window.toml',
+          'packages/shop/src/counter.test.tsx',
+          'packages/shop/src/price.test.ts',
+        ]),
+      sources: { cwd: '/repo', probeFile: () => false },
+      readWorkerCount: ctx.readWorkerCount,
+      readImportEdges: ctx.readImportEdges,
+      runCommand: ctx.runCommand,
+      output: ctx.output,
+    },
+  );
+
+  expect(ctx.runCommand.mock.calls.map(([command]) => command.slice(-1))).toStrictEqual([
+    ['./packages/shop/src/counter.test.tsx'],
+  ]);
 });
