@@ -346,6 +346,10 @@ if [ "$mode" != none ] && [ -z "$budget" ]; then
   budget_cgroup=$(sed -n 's/^0:://p' /proc/self/cgroup)
   mapfile -t cap_files < <(list_cap_files "$budget_cgroup")
   read_host_budget "${cap_files[@]}"
+  if [ "$host_budget" = 0 ]; then
+    echo "diet: could not read the host's memory budget from /proc/meminfo and the cgroup caps above $budget_cgroup" >&2
+    exit 2
+  fi
   budget=$host_budget
 fi
 

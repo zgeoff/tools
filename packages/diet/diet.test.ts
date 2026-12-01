@@ -522,7 +522,7 @@ test.skipIf(modesOutput === '')(
   },
 );
 
-test.skipIf(modesOutput === '')(
+test.skipIf(modesOutput === '' || !hasMemoryPeak)(
   'it fails a command that allocates more than the default budget it raised to, and reports the OOM kill',
   async () => {
     const ctx = setupTest();
@@ -555,7 +555,7 @@ test.skipIf(modesOutput === '')(
       exitCode: 1,
       stdout: '',
       stderr: expect.stringMatching(
-        /^diet: peaked at \d+(?:\.\d)? [KMG]?B of 128 MB\ndiet: the command went over its 128 MB budget, and the kernel OOM-killed 1 process\ndiet: peaked at \d+(?:\.\d)? [KMG]?B of 128 MB\n$/u,
+        /^diet: peaked at 128 MB of 128 MB\ndiet: the command went over its 128 MB budget, and the kernel OOM-killed 1 process\ndiet: peaked at \d+(?:\.\d)? [KMG]?B of 128 MB\n$/u,
       ),
     });
   },
