@@ -21,7 +21,11 @@ async function setupTest() {
     gitEnv: readGitEnv(directory),
     rigModulePath: join(import.meta.dir, '..', 'src', 'index.ts'),
     runRig: (args: readonly string[]) =>
-      run(rig.command, { args: [...args], cwd: repoRoot, env: { TMPDIR: tmpdir() } }),
+      run(rig.command, {
+        args: [...args],
+        cwd: repoRoot,
+        env: { TMPDIR: tmpdir(), RIG_ALLOW_WIDE_RUN: '1' },
+      }),
   };
 }
 

@@ -18,6 +18,7 @@ import { readImportEdges } from './unit/read-import-edges.ts';
 import { readWorkerCount } from './unit/read-worker-count.ts';
 import { resolveDietScript } from './unit/resolve-diet-script.ts';
 import { probeWorkspaceRepo } from './workspace/probe-workspace-repo.ts';
+import { readBranchFiles } from './workspace/read-branch-files.ts';
 import { readGitCommonDir } from './workspace/read-git-common-dir.ts';
 import { readTrackedFiles } from './workspace/read-tracked-files.ts';
 
@@ -71,6 +72,8 @@ try {
       probeWorkspaceRepo,
       readTrackedFiles,
       readImportEdges,
+      readBranchFiles: (folder, environment) =>
+        readBranchFiles(folder, environment, { readCommandOutput: readOutput }),
       initFiles,
       readWorkerCount: () =>
         readWorkerCount({

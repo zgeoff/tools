@@ -231,6 +231,7 @@ test('it runs the start hook of the bench lane first, hands its environment on, 
   expect(commands.runCommand.mock.calls[0]?.[1].environment).toStrictEqual({
     PATH: '/bin',
     KILN_URL: 'http://localhost:7001',
+    RIG_TEST_RUN: '1',
   });
 });
 
@@ -864,8 +865,11 @@ test('it runs the lane hooks of each side from its own root and hands each side 
       ['/repo/hooks/stop-kiln.ts'],
     ],
     benches: [
-      ['/repo/.git/rig-bench/run-1/base', { PATH: '/bin', OVEN_URL: 'http://localhost:7002' }],
-      ['/repo', { PATH: '/bin', KILN_URL: 'http://localhost:7001' }],
+      [
+        '/repo/.git/rig-bench/run-1/base',
+        { PATH: '/bin', OVEN_URL: 'http://localhost:7002', RIG_TEST_RUN: '1' },
+      ],
+      ['/repo', { PATH: '/bin', KILN_URL: 'http://localhost:7001', RIG_TEST_RUN: '1' }],
     ],
     lastCommand: ['git', 'worktree', 'remove', '--force', '/repo/.git/rig-bench/run-1/base'],
     removed: [['/repo/.git/rig-bench/run-1']],

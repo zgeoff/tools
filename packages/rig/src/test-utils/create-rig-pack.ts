@@ -51,7 +51,9 @@ export default async function createRigPack(
   ).runsDir;
 
   await runBrowserWarmUp(warmUpRoot, chromeRunsDir, {
-    runRigBrowser: (repoRoot) => dependencies.runCommand([binPath, 'browser'], repoRoot),
+    // The warm-up runs the whole browser lane of a stub repo on purpose, which rig refuses outside CI.
+    runRigBrowser: (repoRoot) =>
+      dependencies.runCommand(['env', 'RIG_ALLOW_WIDE_RUN=1', binPath, 'browser'], repoRoot),
   });
 
   return { environment: {} };

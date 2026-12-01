@@ -35,12 +35,12 @@ so a run that outgrows its memory budget fails alone when `diet` finds a
 
 ## Commands
 
-- `rig unit` runs the unit tests in random order with the host's worker count.
-- `rig related <paths...>` runs up to 50 unit tests that the changed files reach, for pre-push.
+- `rig unit` runs the unit tests in random order with the host's worker count. Outside CI, it runs
+  only named test files; see [Runs outside CI](../../docs/architecture/rig.md#runs-outside-ci).
+- `rig related [paths...]` runs up to 50 unit tests that the paths, or the branch's changes, reach.
 - `rig <lane>` runs one lane: `e2e`, `browser`, `docker`, `host`, `agent-sdk`, `model-api`, or a
   lane the repo declares.
-- `rig bench [name]` and `rig eval [name]` run the benchmarks and the evaluation suites, or the one
-  named `name`.
+- `rig bench [name]` and `rig eval [name]` run every benchmark and eval, or the one named.
 - `rig init` adds each missing `test` (as `rig unit`), `test:related`, `test:<lane>`, `bench` and
   `eval` script the repo has files for, keeps its other scripts, and writes a starter config.
 

@@ -2,6 +2,8 @@ import { expect, mock, test } from 'bun:test';
 import type { CommandOptions } from '../command/run-command.ts';
 import { defineRig } from '../config/define-rig.ts';
 import { makeRecordingStub } from '../test-utils/make-recording-stub.ts';
+import type { RigRun } from '../types.ts';
+import type { BranchFiles } from '../workspace/read-branch-files.ts';
 import type { ImportEdge } from './read-import-edges.ts';
 import type { WorkerCount } from './read-worker-count.ts';
 import { runRelatedTests } from './run-related-tests.ts';
@@ -20,7 +22,11 @@ function setupTest() {
     (repoRoot: string, files: readonly string[]) => Promise<readonly ImportEdge[]>
   >(() => Promise.resolve([]));
 
-  return { signal, runCommand, readWorkerCount, readImportEdges, output };
+  const readBranchFiles = mock<
+    (folder: string, environment: RigRun['environment']) => Promise<BranchFiles>
+  >(() => Promise.reject(new Error('the run names its paths')));
+
+  return { signal, runCommand, readWorkerCount, readImportEdges, readBranchFiles, output };
 }
 
 test('it runs the unit lane on the related test and returns its exit code', async () => {
@@ -40,6 +46,7 @@ test('it runs the unit lane on the related test and returns its exit code', asyn
       sources: { cwd: '/repo', probeFile: () => true },
       readWorkerCount: ctx.readWorkerCount,
       readImportEdges: ctx.readImportEdges,
+      readBranchFiles: ctx.readBranchFiles,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -78,6 +85,7 @@ test('it leaves every lane out of the run, as the unit run does', async () => {
       sources: { cwd: '/repo', probeFile: () => true },
       readWorkerCount: ctx.readWorkerCount,
       readImportEdges: ctx.readImportEdges,
+      readBranchFiles: ctx.readBranchFiles,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -105,6 +113,7 @@ test('it adds the slow-host timeout when the host gets 1 worker', async () => {
       sources: { cwd: '/repo', probeFile: () => true },
       readWorkerCount: ctx.readWorkerCount,
       readImportEdges: ctx.readImportEdges,
+      readBranchFiles: ctx.readBranchFiles,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -133,6 +142,7 @@ test('it says so and exits 0 when no path has a related test', async () => {
       sources: { cwd: '/repo', probeFile: () => false },
       readWorkerCount: ctx.readWorkerCount,
       readImportEdges: ctx.readImportEdges,
+      readBranchFiles: ctx.readBranchFiles,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -163,6 +173,7 @@ test('it runs no test for a changed file under a path that the config ignores', 
       sources: { cwd: '/repo', probeFile: () => true },
       readWorkerCount: ctx.readWorkerCount,
       readImportEdges: ctx.readImportEdges,
+      readBranchFiles: ctx.readBranchFiles,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -195,6 +206,7 @@ test('it runs 50 related test files, the default cap', async () => {
       sources: { cwd: '/repo', probeFile: () => true },
       readWorkerCount: ctx.readWorkerCount,
       readImportEdges: ctx.readImportEdges,
+      readBranchFiles: ctx.readBranchFiles,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -229,6 +241,7 @@ test('it runs the related tests of each package with its own bunfig.toml from th
       sources: { cwd: '/repo', probeFile: () => true },
       readWorkerCount: ctx.readWorkerCount,
       readImportEdges: ctx.readImportEdges,
+      readBranchFiles: ctx.readBranchFiles,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -260,6 +273,7 @@ test.each([['--max-files=2'], ['--max-file=2']])(
         sources: { cwd: '/repo', probeFile: () => true },
         readWorkerCount: ctx.readWorkerCount,
         readImportEdges: ctx.readImportEdges,
+        readBranchFiles: ctx.readBranchFiles,
         runCommand: ctx.runCommand,
         output: ctx.output,
       },
@@ -294,6 +308,7 @@ test('it exits 2 with the reason and runs no test for a worker count it refuses'
       sources: { cwd: '/repo', probeFile: () => true },
       readWorkerCount: ctx.readWorkerCount,
       readImportEdges: ctx.readImportEdges,
+      readBranchFiles: ctx.readBranchFiles,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -335,6 +350,7 @@ test('it runs the unit tests that import a changed test helper and names each on
       sources: { cwd: '/repo', probeFile: () => false },
       readWorkerCount: ctx.readWorkerCount,
       readImportEdges: ctx.readImportEdges,
+      readBranchFiles: ctx.readBranchFiles,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -380,6 +396,7 @@ test('it reads the imports of every tracked script file, an ignored one too', as
       sources: { cwd: '/repo', probeFile: () => false },
       readWorkerCount: ctx.readWorkerCount,
       readImportEdges: ctx.readImportEdges,
+      readBranchFiles: ctx.readBranchFiles,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -410,6 +427,7 @@ test('it runs the tests under the bunfig of a changed test helper that no unit t
       sources: { cwd: '/repo', probeFile: () => false },
       readWorkerCount: ctx.readWorkerCount,
       readImportEdges: ctx.readImportEdges,
+      readBranchFiles: ctx.readBranchFiles,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -444,6 +462,7 @@ test('it says the changed test helper reaches no unit test, and exits 0, when th
       sources: { cwd: '/repo', probeFile: () => false },
       readWorkerCount: ctx.readWorkerCount,
       readImportEdges: ctx.readImportEdges,
+      readBranchFiles: ctx.readBranchFiles,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -477,6 +496,7 @@ test('it runs the first 50 of 51 related test files and says CI runs the rest', 
       sources: { cwd: '/repo', probeFile: () => true },
       readWorkerCount: ctx.readWorkerCount,
       readImportEdges: ctx.readImportEdges,
+      readBranchFiles: ctx.readBranchFiles,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -520,6 +540,7 @@ test('it runs a test from each package under a changed root bunfig.toml', async 
       sources: { cwd: '/repo', probeFile: () => false },
       readWorkerCount: ctx.readWorkerCount,
       readImportEdges: ctx.readImportEdges,
+      readBranchFiles: ctx.readBranchFiles,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -557,6 +578,7 @@ test('it runs the tests that a changed bunfig, which the config names, runs', as
       sources: { cwd: '/repo', probeFile: () => false },
       readWorkerCount: ctx.readWorkerCount,
       readImportEdges: ctx.readImportEdges,
+      readBranchFiles: ctx.readBranchFiles,
       runCommand: ctx.runCommand,
       output: ctx.output,
     },
@@ -565,4 +587,66 @@ test('it runs the tests that a changed bunfig, which the config names, runs', as
   expect(ctx.runCommand.mock.calls.map(([command]) => command.slice(-1))).toStrictEqual([
     ['./packages/shop/src/counter.test.tsx'],
   ]);
+});
+
+test("it runs the tests beside the branch's changed files when it gets no paths", async () => {
+  const ctx = setupTest();
+
+  ctx.readWorkerCount.mockResolvedValue({ kind: 'count', count: 2 });
+  ctx.readBranchFiles.mockResolvedValue({ kind: 'files', paths: ['src/a.ts', 'src/gone.ts'] });
+
+  const exitCode = await runRelatedTests(
+    [],
+    defineRig({}),
+    { repoRoot: '/repo', environment: { PATH: '/usr/bin' }, signal: ctx.signal, runID: '4417' },
+    {
+      dietScript: '/diet.sh',
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () => Promise.resolve([]),
+      sources: { cwd: '/repo', probeFile: (path) => path === '/repo/src/a.test.ts' },
+      readWorkerCount: ctx.readWorkerCount,
+      readImportEdges: ctx.readImportEdges,
+      readBranchFiles: ctx.readBranchFiles,
+      runCommand: ctx.runCommand,
+      output: ctx.output,
+    },
+  );
+
+  expect(exitCode).toBe(0);
+  expect(ctx.readBranchFiles).toHaveBeenCalledExactlyOnceWith('/repo', { PATH: '/usr/bin' });
+  expect(ctx.runCommand.mock.calls[0]?.[0]).toContain('./src/a.test.ts');
+});
+
+test("it exits 2 with the reason and runs no test when it cannot read the branch's changed files", async () => {
+  const ctx = setupTest();
+
+  ctx.readBranchFiles.mockResolvedValue({
+    kind: 'invalid',
+    message: 'origin/main is missing; run git fetch origin main',
+  });
+
+  const exitCode = await runRelatedTests(
+    [],
+    defineRig({}),
+    { repoRoot: '/repo', environment: {}, signal: ctx.signal, runID: '4417' },
+    {
+      dietScript: '/diet.sh',
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () => Promise.resolve([]),
+      sources: { cwd: '/repo', probeFile: () => true },
+      readWorkerCount: ctx.readWorkerCount,
+      readImportEdges: ctx.readImportEdges,
+      readBranchFiles: ctx.readBranchFiles,
+      runCommand: ctx.runCommand,
+      output: ctx.output,
+    },
+  );
+
+  expect(exitCode).toBe(2);
+
+  expect(ctx.output.err).toHaveBeenCalledExactlyOnceWith(
+    'rig related: origin/main is missing; run git fetch origin main\n',
+  );
+
+  expect(ctx.runCommand).not.toHaveBeenCalled();
 });

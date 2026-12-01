@@ -84,7 +84,7 @@ async function setupTest() {
     startLane: () => {
       const lane = Bun.spawn([...rig.command, 'browser'], {
         cwd: repoRoot,
-        env: { ...process.env, TMPDIR: laneTmpdir },
+        env: { ...process.env, TMPDIR: laneTmpdir, RIG_ALLOW_WIDE_RUN: '1' },
         stdout: 'pipe',
         stderr: 'ignore',
         detached: true,
