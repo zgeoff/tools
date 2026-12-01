@@ -73,7 +73,7 @@ function formatReason(entry: RelatedTest): string {
     .with(
       { kind: 'unimported' },
       (unimported) =>
-        `${unimported.test}, which runs under ${unimported.bunfig}, because no unit test imports ${unimported.helper}`,
+        `${unimported.test}, a test under the same bunfig as ${unimported.helper}, which no unit test imports`,
     )
     .exhaustive();
 }

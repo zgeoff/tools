@@ -422,7 +422,7 @@ test('it runs the tests under the bunfig of a changed test helper that no unit t
     files: ['./src/a.test.ts'],
     out: [
       [
-        'rig related: runs 1 unit test file related to the branch\n  src/a.test.ts, which runs under bunfig.toml, because no unit test imports test-utils/preload-oven.ts\n',
+        'rig related: runs 1 unit test file related to the branch\n  src/a.test.ts, a test under the same bunfig as test-utils/preload-oven.ts, which no unit test imports\n',
       ],
     ],
   });

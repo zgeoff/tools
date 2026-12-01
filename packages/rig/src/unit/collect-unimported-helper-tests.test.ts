@@ -17,7 +17,6 @@ test('it takes the tests under the bunfig.toml of the package that holds the hel
       kind: 'unimported',
       test: 'packages/oven/src/heat.test.ts',
       helper: 'packages/oven/src/test-utils/preload.ts',
-      bunfig: 'packages/oven/bunfig.toml',
     },
   ]);
 });

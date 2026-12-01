@@ -28,6 +28,5 @@ export function collectUnimportedHelperTests(
     kind: 'unimported',
     test: entry.test,
     helper,
-    bunfig,
   }));
 }

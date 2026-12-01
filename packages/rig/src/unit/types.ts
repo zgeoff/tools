@@ -17,5 +17,4 @@ export type RelatedTest =
       readonly kind: 'unimported';
       readonly test: string;
       readonly helper: string;
-      readonly bunfig: string;
     };
