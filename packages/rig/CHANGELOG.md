@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.10](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.9...@zgeoff/rig@0.3.10) (2026-12-01)
+
+
+### Features
+
+* **rig:** refuse wide local test runs and read the branch in related ([#822](https://github.com/zgeoff/tools/issues/822)) ([8863a6c](https://github.com/zgeoff/tools/commit/8863a6c77556bad43a10c4dc2593958574542c75))
+
 ## [0.3.9](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.8...@zgeoff/rig@0.3.9) (2026-12-01)
 
 
