@@ -37,6 +37,20 @@ test('it leaves out a package with one copy fixable in range and another blocked
   expect(parseFixablePackages(output)).toStrictEqual([]);
 });
 
+test('it leaves out a package whose fix is younger than the release-age gate', () => {
+  const output = JSON.stringify({
+    dryRun: true,
+    fixes: [
+      { name: 'left-pad', from: '1.3.0', to: '1.3.1', newerThanMinimumReleaseAge: true },
+      { name: 'right-pad', from: '2.0.0', to: '2.0.1', newerThanMinimumReleaseAge: false },
+    ],
+    blocked: [],
+    unfixable: [],
+  });
+
+  expect(parseFixablePackages(output)).toStrictEqual(['right-pad']);
+});
+
 test('it leaves out a package with one copy that has no patched release', () => {
   const output = JSON.stringify({
     dryRun: true,

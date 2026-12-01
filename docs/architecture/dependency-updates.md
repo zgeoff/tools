@@ -138,7 +138,7 @@ two hours, and by hand with an optional dry run. Each run covers every repo wher
 GitHub App is installed. A repo opts in with its own `renovate.json`, and Renovate skips a repo
 without one and opens no onboarding pull request. The two-hour cadence puts a run inside the
 preset's Monday window, so the weekly groups open on schedule, and a new `@zgeoff/*` release reaches
-each repo within two hours.
+each repo within two hours, or within four when its `init` fails.
 
 The job mints an installation token from the App, and Renovate commits as the App's bot user. The
 App needs the repository permissions in Renovate's
@@ -218,7 +218,9 @@ working tree, and fails on each entry the repo can remove:
   ignores it. An override that pins the version the root `workspaces.catalog` holds stays, because
   without it a dependent's range can resolve to a newer release than the catalog's.
 - An `--ignore` flag in the `audit` script whose advisory `bun audit` no longer reports, or whose
-  package `bun audit fix` can move to a patched release in range.
+  package `bun audit fix` can move, within its range, to a patched release older than
+  `minimumReleaseAge`. The check passes the ignore while the patched release is younger, because
+  `bun install` refuses that release without an exclude.
 
 The check runs `bun audit` only when the `audit` script ignores an advisory, and reads the registry
 only in a repo with an age gate, so a repo with neither needs no network. The registry read asks
