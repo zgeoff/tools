@@ -145,8 +145,8 @@ pre-push:
       run: '{clear-git-env} bun x --no-install diet -- bun x --no-install chex dependency-gates'
     - name: chex-typecheck
       run: '{clear-git-env} bun x --no-install diet -- bun run typecheck'
-    # A bunfig.toml reaches the job too, because a change to it skips the
-    # related tests.
+    # A bunfig.toml reaches the job too, because rig related runs a spread
+    # of the tests under a changed bunfig.
     - name: chex-test
       files:
         unset $(git rev-parse --local-env-vars); bun

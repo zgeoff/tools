@@ -14,6 +14,7 @@ import type { CommandOutput, ReadCommandOptions } from './command/read-command-o
 import { runCommand } from './command/run-command.ts';
 import { readRigConfig } from './config/read-rig-config.ts';
 import { initFiles } from './init/init-files.ts';
+import { readImportEdges } from './unit/read-import-edges.ts';
 import { readWorkerCount } from './unit/read-worker-count.ts';
 import { resolveDietScript } from './unit/resolve-diet-script.ts';
 import { probeWorkspaceRepo } from './workspace/probe-workspace-repo.ts';
@@ -69,6 +70,7 @@ try {
         readRigConfig(root, { probeFile: existsSync, importModule: (path) => import(path) }),
       probeWorkspaceRepo,
       readTrackedFiles,
+      readImportEdges,
       initFiles,
       readWorkerCount: () =>
         readWorkerCount({

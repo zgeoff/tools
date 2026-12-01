@@ -85,23 +85,30 @@ notice and passes.
 ## The related tests
 
 The chex-test job runs unit tests only, through `rig related`, which leaves out the lane files that
-[rig's lane table](./rig.md#the-lane-table) names. It skips, and passes with a notice that CI runs
-the full suite, in two cases:
+[rig's lane table](./rig.md#the-lane-table) names. It picks the tests in this order:
 
-- The branch changes a shared test input, a file under a `test-utils/` folder, a `bunfig.toml` or a
-  bunfig that `rig.config.ts` names, which reaches tests beyond the siblings of the files it
-  changes.
-- The branch has more than 50 related unit test files.
+1. The test beside each changed file, and each changed test file.
+2. For a changed file under a `test-utils/` folder, each unit test that imports the file, directly
+   or through other files, with the fewest files between them first. Bun resolves each import as the
+   test run would, so an import through another package's export counts.
+3. For a changed `bunfig.toml`, or a bunfig that `rig.config.ts` names, the unit tests that run
+   under it, taken from each package in turn: the first test of each package, then the second, and
+   so on. A bunfig reaches its tests through their run, never through an import, and a broken
+   preload fails any test under it.
+4. For a changed file under `test-utils/` that no unit test imports, such as a preload, the tests
+   under the bunfig that a test beside the file would run under, taken the same way.
 
-The job runs each related test under a bunfig that `rig.config.ts` names when an entry matches the
-test, from the folder of its package when that package has its own tracked `bunfig.toml`, and from
-the repo root otherwise, as [The bunfig of each test](./rig.md#the-bunfig-of-each-test) describes.
+The job runs the first 50 test files in that order and prints how many it leaves to CI. It prints
+each test it runs with the reason rig chose the test. When the changed files reach no unit test, it
+prints that and passes.
+
+Each test runs under the bunfig that [The bunfig of each test](./rig.md#the-bunfig-of-each-test)
+gives it.
 
 The job passes `bun test` the [worker count](./memory-caps.md#the-worker-count) as `--parallel`,
-with `--no-isolate`, so the files of a worker share one global, as they do in the repo's own test
-run. With one worker it also raises the per-test timeout, because a host with one worker runs each
-file slower than CI does. The runner's command builder holds that timeout as one constant, the only
-place a run may raise the timeout.
+with `--no-isolate`, so the files of a worker share one `globalThis`, as they do in the repo's own
+test run. With one worker, the job raises the per-test timeout, because a host with one worker runs
+each file slower than CI does. `rig unit` keeps the default timeout of `bun test` on every host.
 
 ## Limits of the baseline
 
