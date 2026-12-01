@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.9](https://github.com/zgeoff/tools/compare/@zgeoff/diet@0.3.8...@zgeoff/diet@0.3.9) (2026-12-01)
+
+
+### Bug Fixes
+
+* **diet:** raise a default budget as the host's memory grows ([#818](https://github.com/zgeoff/tools/issues/818)) ([78195d8](https://github.com/zgeoff/tools/commit/78195d8ad6e54f6421742b73598ee93a3d548fcc))
+
 ## [0.3.8](https://github.com/zgeoff/tools/compare/@zgeoff/diet@0.3.7...@zgeoff/diet@0.3.8) (2026-11-30)
 
 
