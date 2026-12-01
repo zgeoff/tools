@@ -71,8 +71,33 @@ test('it calls the start hook with the lane context and adds the environment it 
 
   expect(outcome).toStrictEqual({
     kind: 'proceed',
-    environment: { PATH: '/usr/bin', KILN_URL: 'http://localhost:7001' },
+    environment: { PATH: '/usr/bin', KILN_URL: 'http://localhost:7001', RIG_TEST_RUN: '1' },
   });
+});
+
+test("it keeps RIG_TEST_RUN when the start hook's environment sets it", async () => {
+  const ctx = setupTest();
+
+  const lane = defineRig({
+    lanes: { kiln: { limit: '15s', start: 'test-utils/start-kiln.ts' } },
+  }).lanes.find((candidate) => candidate.name === 'kiln');
+
+  invariant(lane);
+
+  const start = makeResolvingStub({ environment: { RIG_TEST_RUN: '0' } });
+
+  const hooks = makeRepoLaneHooks({
+    context: { repoRoot: '/repo', lane, runID: '4417', environment: {} },
+    dietScript: '/diet.sh',
+    parallel: 1,
+    signal: ctx.signal,
+    importModule: () => Promise.resolve({ default: start }),
+    runCommand: ctx.runCommand,
+  });
+
+  const outcome = await hooks.start();
+
+  expect(outcome).toStrictEqual({ kind: 'proceed', environment: { RIG_TEST_RUN: '1' } });
 });
 
 test('it refuses a start module that default-exports no function', async () => {

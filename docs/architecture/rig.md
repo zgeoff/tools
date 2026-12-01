@@ -82,16 +82,18 @@ A second run changes nothing.
 
 A folder, a lane or the whole suite can run for many minutes on a small agent host, and time out
 tests that the change didn't break. When the `CI` variable is unset, empty, `0` or `false`,
-`rig unit` and each lane command run only when every path they get names a test file that exists.
-When they get no path, or a folder or a bare word, rig prints why, names `bun run test:related` and
-named test files as the runs to use, and exits 2. It runs this check before every other step, so it
-exits 2 even when git tracks no test file. rig never refuses `rig related` for its width. To run
-wide outside CI, set `RIG_ALLOW_WIDE_RUN=1`.
+`rig unit` and each lane command run only when every path they get names a test file that git
+tracks. When they get no path, a folder, a bare word, or an option such as `--reporter-outfile`
+whose value would be the next argument, rig prints why, names `bun run test:related` and named test
+files as the runs to use, and exits 2. It runs this check before every other step, so it exits 2
+even when git tracks no test file. rig never refuses `rig related` for its width. To run wide
+outside CI, set `RIG_ALLOW_WIDE_RUN=1`.
 
 `rig related` with no paths reads the branch's changes itself: each path that differs from the merge
 base of `HEAD` and `origin/main`, whether committed, staged or unstaged, a deleted path and both
 paths of a rename, and each untracked file that `.gitignore` keeps. When `origin/main` is missing or
-shares no history with `HEAD`, it exits 2 with `git fetch origin main` in its message.
+shares no history with `HEAD`, it exits 2 with `git fetch origin main:refs/remotes/origin/main` in
+its message. It reads the names through the folder it runs in, even when a hook exports `GIT_DIR`.
 
 rig sets `RIG_TEST_RUN=1` on every process it starts, so a repo's test preload can tell rig's runs
 from a bare `bun test` and refuse the bare one.

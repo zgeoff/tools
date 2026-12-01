@@ -7,6 +7,7 @@ import { runInit } from '../init/run-init.ts';
 import type { InitDeps } from '../init/run-init.ts';
 import type { LaneDeps } from '../lanes/run-lane.ts';
 import { runLane } from '../lanes/run-lane.ts';
+import { RIG_TEST_RUN_MARKER } from '../rig-test-run-marker.ts';
 import type { RigConfig, RigRun } from '../types.ts';
 import { findTimeoutArg } from '../unit/find-timeout-arg.ts';
 import type { RelatedTestDeps } from '../unit/run-related-tests.ts';
@@ -14,22 +15,18 @@ import { runRelatedTests } from '../unit/run-related-tests.ts';
 import { runUnit } from '../unit/run-unit.ts';
 import type { UnitDeps } from '../unit/run-unit.ts';
 import { commandNames, isCommandName } from './is-command-name.ts';
+import { pickWideRunRefusal } from './pick-wide-run-refusal.ts';
 import { readCLIArgs } from './read-cli-args.ts';
-import { readWideRunRefusal } from './read-wide-run-refusal.ts';
 
 export interface CLIDeps
   extends LaneDeps, UnitDeps, RelatedTestDeps, InitDeps, BenchDeps, EvalDeps {}
-
-// Every process that rig starts gets this variable, so a repo's test preload can tell a run that
-// rig started from a bare `bun test`.
-export const rigRunMarkerName = 'RIG_TEST_RUN';
 
 export async function runCLI(
   argv: readonly string[],
   outerRun: RigRun,
   deps: CLIDeps,
 ): Promise<number> {
-  const run = { ...outerRun, environment: { ...outerRun.environment, [rigRunMarkerName]: '1' } };
+  const run = { ...outerRun, environment: { ...outerRun.environment, [RIG_TEST_RUN_MARKER]: '1' } };
 
   const args = await readCLIArgs(argv);
 
@@ -78,12 +75,12 @@ export async function runCLI(
     return 2;
   }
 
-  const refusal = readWideRunRefusal({
+  const refusal = pickWideRunRefusal({
     command,
     args: args.extraArgs,
     repoRoot: run.repoRoot,
     environment: outerRun.environment,
-    probeFile: deps.sources.probeFile,
+    trackedFiles: await deps.readTrackedFiles(run.repoRoot),
   });
 
   if (refusal !== null) {

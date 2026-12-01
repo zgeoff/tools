@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import type { CommandOptions } from '../command/run-command.ts';
+import { RIG_TEST_RUN_MARKER } from '../rig-test-run-marker.ts';
 import type { LaneContext } from '../types.ts';
 import { buildDietCommand } from '../unit/build-diet-command.ts';
 import { testRunArgs } from '../unit/test-run-args.ts';
@@ -39,6 +40,9 @@ export function makeRepoLaneHooks(options: RepoLaneOptions): LaneHooks {
         environment: {
           ...options.context.environment,
           ...parseLaneStart(started, lane.start).environment,
+
+          // A start hook can't take the marker away from the lane's tests.
+          [RIG_TEST_RUN_MARKER]: '1',
         },
       };
     },

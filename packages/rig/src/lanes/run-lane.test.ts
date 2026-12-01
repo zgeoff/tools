@@ -107,7 +107,7 @@ test('it runs a repo lane under diet with its limit, its suffix filter and the s
     ],
     {
       cwd: '/repo',
-      environment: { PATH: '/usr/bin', KILN_URL: 'http://localhost:7001' },
+      environment: { PATH: '/usr/bin', KILN_URL: 'http://localhost:7001', RIG_TEST_RUN: '1' },
       signal: ctx.signal,
     },
   );

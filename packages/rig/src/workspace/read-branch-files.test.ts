@@ -70,9 +70,9 @@ test('it lists committed, staged, unstaged, untracked, deleted and both sides of
       'src/kiln.ts',
       'src/loaf.ts',
       'src/oven.ts',
+      'src/tray.ts',
       'src/scale.ts',
       'src/timer.ts',
-      'src/tray.ts',
       'src/bun.ts',
     ],
   });
@@ -120,7 +120,7 @@ test('it gives the fetch command when origin/main is missing', async () => {
   expect(files).toStrictEqual({
     kind: 'invalid',
     message:
-      "origin/main is missing, so the branch's changed files are unknown; run git fetch origin main, or name the changed files",
+      "origin/main is missing, so the branch's changed files are unknown; run git fetch origin main:refs/remotes/origin/main, or name the changed files",
   });
 });
 
@@ -137,6 +137,51 @@ test('it gives the fetch command when HEAD shares no history with origin/main', 
   expect(files).toStrictEqual({
     kind: 'invalid',
     message:
-      "HEAD shares no history with origin/main, so the branch's changed files are unknown; run git fetch origin main, or name the changed files",
+      "HEAD shares no history with origin/main, so the branch's changed files are unknown; run git fetch origin main:refs/remotes/origin/main, adding --unshallow in a shallow clone, or name the changed files",
   });
+});
+
+test('it lists a committed change that the work tree puts back', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runGit(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+
+  await writeFile(join(ctx.repoRoot, 'src/loaf.ts'), 'export const loaf = 2;\n');
+
+  await ctx.runGit(['commit', '--quiet', '-am', 'change the loaf']);
+
+  await writeFile(join(ctx.repoRoot, 'src/loaf.ts'), 'export const loaf = 1;\n');
+
+  const files = await ctx.readBranchFiles(ctx.repoRoot);
+
+  expect(files).toStrictEqual({ kind: 'files', paths: ['src/loaf.ts'] });
+});
+
+test('it reads paths from its own folder when a hook exports GIT_DIR', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runGit(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+
+  await writeFile(join(ctx.repoRoot, 'src/loaf.ts'), 'export const loaf = 2;\n');
+  await writeFile(join(ctx.repoRoot, 'docs/recipe.md'), '# Recipe two\n');
+
+  const files = await readBranchFiles(
+    join(ctx.repoRoot, 'src'),
+    { ...ctx.gitEnv, GIT_DIR: join(ctx.repoRoot, '.git') },
+    {
+      readCommandOutput: (command, options) => readCommandOutput(command, options, processRuntime),
+    },
+  );
+
+  expect(files).toStrictEqual({ kind: 'files', paths: ['loaf.ts'] });
+});
+
+test('it gives the fetch command when only a tag is named origin/main', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runGit(['tag', 'origin/main']);
+
+  const files = await ctx.readBranchFiles(ctx.repoRoot);
+
+  expect(files).toMatchObject({ kind: 'invalid' });
 });

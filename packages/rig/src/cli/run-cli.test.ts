@@ -233,7 +233,7 @@ test.each([
   expect(ctx.output.err).toHaveBeenCalledExactlyOnceWith(
     [
       `You may be running in a small sandbox. A run over a folder, a lane or the whole suite is slow there and can time out tests your change didn't break, so rig refused \`rig ${argv.join(' ')}\`.`,
-      "Instead, run `bun run test:related` for the tests your change reaches, or name the test files you're working on.",
+      "Instead, run `bun run test:related` for the tests your change reaches, or name the test files you're working on, after you `git add` a new one.",
       'CI runs the full suite on every push.',
       'If you mean to run it here, set RIG_ALLOW_WIDE_RUN=1.',
       '',
