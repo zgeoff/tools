@@ -40,7 +40,8 @@ diet: peaked at 1.2 GB of 4 GB
 ## Features
 
 - A budget in bytes or in binary units, such as `512M` or `4G`, or by default the host's memory
-  budget: its total memory, or the tightest cgroup cap above the process when that is lower.
+  budget: its total memory, or the tightest cgroup cap above the process when that is lower. When
+  the host's memory grows during the run, as an elastic VM's does, the default budget grows with it.
 - A cap through a systemd scope, with or without sudo, or through a cgroup that `diet` writes
   itself, as [the modes](../../docs/architecture/memory-caps.md#the-modes) describe.
 - The peak anonymous memory of the run, which the kernel cannot take back under the cap. After an
