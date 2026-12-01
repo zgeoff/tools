@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.6](https://github.com/zgeoff/tools/compare/@zgeoff/storyboard@0.2.5...@zgeoff/storyboard@0.2.6) (2026-12-01)
+
+
+### Features
+
+* **rig:** refuse wide local test runs and read the branch in related ([#822](https://github.com/zgeoff/tools/issues/822)) ([8863a6c](https://github.com/zgeoff/tools/commit/8863a6c77556bad43a10c4dc2593958574542c75))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/rig bumped to 0.3.10
+  * peerDependencies
+    * @zgeoff/rig bumped to 0.3.10
+
 ## [0.2.5](https://github.com/zgeoff/tools/compare/@zgeoff/storyboard@0.2.4...@zgeoff/storyboard@0.2.5) (2026-12-01)
 
 
