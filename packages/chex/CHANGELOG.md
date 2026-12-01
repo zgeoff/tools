@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.5](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.4...@zgeoff/chex@0.8.5) (2026-12-01)
+
+
+### Bug Fixes
+
+* **chex:** keep audit ignores while the fix is too young ([#825](https://github.com/zgeoff/tools/issues/825)) ([498023e](https://github.com/zgeoff/tools/commit/498023ebed03dc5929088018c4df362799683c15))
+
 ## [0.8.4](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.3...@zgeoff/chex@0.8.4) (2026-12-01)
 
 
