@@ -11,11 +11,13 @@ export interface BranchFilesDeps {
 
 // The full name, because git resolves a tag or a local branch named origin/main first.
 const baseRef = 'refs/remotes/origin/main';
-const fetchCommand = 'git fetch origin main:refs/remotes/origin/main';
+
+const fetchCommand =
+  'git fetch origin main:refs/remotes/origin/main, adding --unshallow in a shallow clone';
 
 // A hook exports these, and they point git at the repo root, so a diff from a package folder would
-// list the paths of the whole repo.
-const repoVariables = new Set(['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX']);
+// list the paths of the whole repo. GIT_INDEX_FILE stays, because it holds the staged changes.
+const repoVariables = new Set(['GIT_DIR', 'GIT_WORK_TREE', 'GIT_PREFIX']);
 
 // Lists every path the branch touches against its merge base with origin/main: committed, staged,
 // unstaged and untracked, with a deleted path and both sides of a rename, relative to the folder
@@ -46,7 +48,7 @@ export async function readBranchFiles(
   if (base.exitCode !== 0) {
     return {
       kind: 'invalid',
-      message: `HEAD shares no history with origin/main, so the branch's changed files are unknown; run ${fetchCommand}, adding --unshallow in a shallow clone, or name the changed files`,
+      message: `HEAD shares no history with origin/main, so the branch's changed files are unknown; run ${fetchCommand}, or name the changed files`,
     };
   }
 

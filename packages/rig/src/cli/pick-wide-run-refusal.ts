@@ -38,6 +38,7 @@ const valueOptions = new Set([
   '--env-file',
   '--tsconfig-override',
   '--parallel',
+  '--timings',
 ]);
 
 // Outside CI a lane command runs only the test files it names, because a folder, a lane or the

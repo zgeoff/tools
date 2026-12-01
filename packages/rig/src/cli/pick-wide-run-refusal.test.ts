@@ -41,6 +41,7 @@ test.each([
   [['src/fixtures.test.ts'], {}],
   [['./src/a.test.ts', '--reporter-outfile'], {}],
   [['-t', 'src/a.test.ts'], {}],
+  [['src/a.test.ts', '--timings'], {}],
 ])('it refuses rig unit %p given %p', (args, environment) => {
   expect(setupTest().pickRefusal(args, environment)).toStartWith(
     'You may be running in a small sandbox.',

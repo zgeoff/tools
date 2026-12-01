@@ -120,7 +120,7 @@ test('it gives the fetch command when origin/main is missing', async () => {
   expect(files).toStrictEqual({
     kind: 'invalid',
     message:
-      "origin/main is missing, so the branch's changed files are unknown; run git fetch origin main:refs/remotes/origin/main, or name the changed files",
+      "origin/main is missing, so the branch's changed files are unknown; run git fetch origin main:refs/remotes/origin/main, adding --unshallow in a shallow clone, or name the changed files",
   });
 });
 
