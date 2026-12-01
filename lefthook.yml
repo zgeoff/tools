@@ -58,17 +58,26 @@ pre-push:
         - 'packages/chex/src/lefthook/build-lefthook-guard.ts'
       run: bun run --silent check:lefthook-guard
 
-# The hook stub in .claude/hooks/ loads @zgeoff/agent-hooks from its dist/ build. A pull or a
-# branch switch changes the source without a bun install, so rebuild it here, or the hooks run
-# stale code.
+# The hook stub in .claude/hooks/ loads @zgeoff/agent-hooks from its dist/ build. A pull, a rebase
+# or a branch switch changes the source without a bun install, so rebuild it here, or the hooks run
+# stale code. Each job skips a checkout with no bun or no node_modules yet.
 post-merge:
   jobs:
     - name: build-agent-hooks
-      run: '[ ! -d node_modules ] || bun run --filter @zgeoff/agent-hooks build >/dev/null'
+      run:
+        '! command -v bun >/dev/null || [ ! -d node_modules ] || bun run --filter
+        @zgeoff/agent-hooks build >/dev/null'
 
 post-checkout:
   jobs:
     - name: build-agent-hooks
       run:
-        '[ "{3}" = 0 ] || [ ! -d node_modules ] || bun run --filter @zgeoff/agent-hooks build
-        >/dev/null'
+        '[ "{3}" = 0 ] || [ "{1}" = "{2}" ] || ! command -v bun >/dev/null || [ ! -d node_modules ]
+        || bun run --filter @zgeoff/agent-hooks build >/dev/null'
+
+post-rewrite:
+  jobs:
+    - name: build-agent-hooks
+      run:
+        '[ "{1}" != rebase ] || ! command -v bun >/dev/null || [ ! -d node_modules ] || bun run
+        --filter @zgeoff/agent-hooks build >/dev/null'
