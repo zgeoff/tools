@@ -70,5 +70,10 @@ function formatReason(entry: RelatedTest): string {
       (importer) => `${importer.test}, which imports ${importer.helper} through other files`,
     )
     .with({ kind: 'bunfig' }, (bunfig) => `${bunfig.test}, which runs under ${bunfig.bunfig}`)
+    .with(
+      { kind: 'unimported' },
+      (unimported) =>
+        `${unimported.test}, which runs under ${unimported.bunfig}, because no unit test imports ${unimported.helper}`,
+    )
     .exhaustive();
 }

@@ -355,7 +355,7 @@ test('it runs the unit tests that import a changed test helper and names each on
   });
 });
 
-test('it reads the imports of the tracked TypeScript files that the config does not ignore', async () => {
+test('it reads the imports of every tracked script file, an ignored one too', async () => {
   const ctx = setupTest();
 
   ctx.readWorkerCount.mockResolvedValue({ kind: 'count', count: 2 });
@@ -371,6 +371,7 @@ test('it reads the imports of the tracked TypeScript files that the config does 
         Promise.resolve([
           'README.md',
           'src/cart.test.ts',
+          'src/legacy.js',
           'src/types.d.ts',
           'src/view.tsx',
           'spike/oven.ts',
@@ -386,12 +387,48 @@ test('it reads the imports of the tracked TypeScript files that the config does 
 
   expect(ctx.readImportEdges).toHaveBeenCalledExactlyOnceWith('/repo', [
     'src/cart.test.ts',
+    'src/legacy.js',
     'src/view.tsx',
+    'spike/oven.ts',
     'src/test-utils/build-cart.ts',
   ]);
 });
 
-test('it says no unit test reaches a changed test helper that nothing imports, and exits 0', async () => {
+test('it runs the tests under the bunfig of a changed test helper that no unit test imports', async () => {
+  const ctx = setupTest();
+
+  ctx.readWorkerCount.mockResolvedValue({ kind: 'count', count: 2 });
+
+  await runRelatedTests(
+    ['test-utils/preload-oven.ts'],
+    defineRig({}),
+    { repoRoot: '/repo', environment: {}, signal: ctx.signal, runID: '4417' },
+    {
+      dietScript: '/diet.sh',
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () => Promise.resolve(['test-utils/preload-oven.ts', 'src/a.test.ts']),
+      sources: { cwd: '/repo', probeFile: () => false },
+      readWorkerCount: ctx.readWorkerCount,
+      readImportEdges: ctx.readImportEdges,
+      runCommand: ctx.runCommand,
+      output: ctx.output,
+    },
+  );
+
+  expect({
+    files: ctx.runCommand.mock.calls.map(([command]) => command.at(-1)),
+    out: ctx.output.out.mock.calls,
+  }).toStrictEqual({
+    files: ['./src/a.test.ts'],
+    out: [
+      [
+        'rig related: runs 1 unit test file related to the branch\n  src/a.test.ts, which runs under bunfig.toml, because no unit test imports test-utils/preload-oven.ts\n',
+      ],
+    ],
+  });
+});
+
+test('it says the changed test helper reaches no unit test, and exits 0, when the repo has none', async () => {
   const ctx = setupTest();
 
   ctx.readWorkerCount.mockResolvedValue({ kind: 'count', count: 2 });
@@ -403,7 +440,7 @@ test('it says no unit test reaches a changed test helper that nothing imports, a
     {
       dietScript: '/diet.sh',
       probeWorkspaceRepo: () => Promise.resolve(false),
-      readTrackedFiles: () => Promise.resolve(['test-utils/start-oven.ts', 'src/a.test.ts']),
+      readTrackedFiles: () => Promise.resolve(['test-utils/start-oven.ts']),
       sources: { cwd: '/repo', probeFile: () => false },
       readWorkerCount: ctx.readWorkerCount,
       readImportEdges: ctx.readImportEdges,

@@ -72,11 +72,11 @@ exit code was. A command that exits on its own has the rest of its group stopped
 `rig unit` builds its `bun test` command from the same table: `--randomize --no-isolate`, and one
 path ignore for every lane suffix and for the `e2e` folders. A lane declared in `rig.config.ts`
 therefore leaves the unit run without any ignore list in `package.json`. Like a lane, `rig unit`
-exits 0 when git tracks no unit test file. `rig related` runs the unit lane in its own process, as
-[The related tests](./pre-push-baseline.md#the-related-tests) describes. `rig init` adds each
-missing `test` (as `rig unit`), `test:related`, lane, `bench` and `eval` script, keeps the repo's
-other scripts, an existing `test` among them, and writes a starter config. A second run changes
-nothing.
+exits 0 when git tracks no unit test file. `rig related` runs the unit lane on the tests that the
+changed files reach, as [The related tests](./pre-push-baseline.md#the-related-tests) describes.
+`rig init` adds each missing `test` (as `rig unit`), `test:related`, lane, `bench` and `eval`
+script, keeps the repo's other scripts, an existing `test` among them, and writes a starter config.
+A second run changes nothing.
 
 ### Ignored paths
 

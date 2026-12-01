@@ -1,4 +1,5 @@
-import { dirname, join, relative } from 'node:path';
+import { dirname, extname, join, relative } from 'node:path';
+import { readOptionalText } from '@zgeoff/std';
 
 // One import between two files that git tracks, both relative to the repo root.
 export interface ImportEdge {
@@ -19,13 +20,20 @@ export async function readImportEdges(
   const transpilers = {
     ts: new Bun.Transpiler({ loader: 'ts' }),
     tsx: new Bun.Transpiler({ loader: 'tsx' }),
+    js: new Bun.Transpiler({ loader: 'js' }),
+    jsx: new Bun.Transpiler({ loader: 'jsx' }),
   };
 
   const perFile = await Promise.all(
     files.map(async (importer) => {
-      const text = await Bun.file(join(repoRoot, importer)).text();
+      // git lists a file that a sparse checkout or an unstaged deletion leaves off the disk.
+      const text = await readOptionalText(join(repoRoot, importer));
 
-      const transpiler = importer.endsWith('.tsx') ? transpilers.tsx : transpilers.ts;
+      if (text === undefined) {
+        return [];
+      }
+
+      const transpiler = transpilers[pickLoader(importer)];
       const folder = dirname(join(repoRoot, importer));
 
       return parseSpecifiers(text, transpiler).flatMap((specifier) => {
@@ -39,6 +47,18 @@ export async function readImportEdges(
   return perFile.flat();
 }
 
+function pickLoader(path: string): 'ts' | 'tsx' | 'js' | 'jsx' {
+  const extension = extname(path);
+
+  if (extension === '.tsx' || extension === '.jsx') {
+    return extension === '.tsx' ? 'tsx' : 'jsx';
+  }
+
+  return /^\.[cm]?js$/u.test(extension) ? 'js' : 'ts';
+}
+
+const commentPattern = /\/\*[\s\S]*?\*\/|(?<![:'"`])\/\/[^\n]*/gu;
+
 const fallbackImportPattern =
   /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"](?<specifier>[^'"]+)['"]/gu;
 
@@ -48,8 +68,8 @@ function parseSpecifiers(text: string, transpiler: Bun.Transpiler): string[] {
   try {
     return transpiler.scanImports(text).map((entry) => entry.path);
   } catch {
-    return [...text.matchAll(fallbackImportPattern)].flatMap((found) =>
-      found.groups?.['specifier'] === undefined ? [] : [found.groups['specifier']],
+    return [...text.replaceAll(commentPattern, '').matchAll(fallbackImportPattern)].flatMap(
+      (found) => (found.groups?.['specifier'] === undefined ? [] : [found.groups['specifier']]),
     );
   }
 }
@@ -68,7 +88,8 @@ function resolveTrackedFile(
     return undefined;
   }
 
-  const path = relative(repoRoot, resolved);
+  // Bun keeps a query such as `?raw` on the path it resolves.
+  const path = relative(repoRoot, resolved.replace(/\?.*$/u, ''));
 
   return tracked.has(path) ? path : undefined;
 }

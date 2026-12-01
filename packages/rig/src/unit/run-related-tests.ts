@@ -1,11 +1,12 @@
 import { basename } from 'node:path';
 import { parseArgs } from 'node:util';
 import invariant from 'tiny-invariant';
-import { makeIgnoreCheck } from '../config/make-ignore-check.ts';
+import { match } from 'ts-pattern';
 import type { RigConfig, RigRun } from '../types.ts';
 import { buildTestSelection } from './build-test-selection.ts';
 import { collectBunfigTests } from './collect-bunfig-tests.ts';
 import { collectImportingTests } from './collect-importing-tests.ts';
+import { collectUnimportedHelperTests } from './collect-unimported-helper-tests.ts';
 import { pickRelatedTestPlan } from './pick-related-test-plan.ts';
 import type { ImportEdge } from './read-import-edges.ts';
 import type { WorkerCount } from './read-worker-count.ts';
@@ -15,9 +16,6 @@ import type { UnitRunDeps } from './run-unit-tests.ts';
 import { runUnitTests } from './run-unit-tests.ts';
 import type { RelatedTest } from './types.ts';
 
-// A host with one worker runs each file slower than CI, and a test that passes there must not fail
-// the push.
-const slowHostTestTimeoutMs = 15_000;
 const maxTestFiles = 50;
 
 export interface RelatedTestDeps extends UnitRunDeps {
@@ -54,31 +52,10 @@ export async function runRelatedTests(
 
   deps.output.out(`rig related: ${plan.message}\n`);
 
-  if (plan.kind === 'none') {
-    return 0;
-  }
-
-  const workers = await deps.readWorkerCount();
-
-  if (workers.kind === 'invalid') {
-    deps.output.err(`rig related: ${workers.message}\n`);
-
-    return 2;
-  }
-
-  const timeoutArgs = workers.count === 1 ? [`--timeout=${slowHostTestTimeoutMs}`] : [];
-
-  return runUnitTests(
-    config,
-    {
-      workerCount: workers.count,
-      flags: timeoutArgs,
-      tests: plan.tests.map((entry) => entry.test),
-      isDiscovery: false,
-    },
-    run,
-    deps,
-  );
+  return match(plan)
+    .with({ kind: 'none' }, () => 0)
+    .with({ kind: 'run' }, (runPlan) => runPlanTests(runPlan.tests, config, run, deps))
+    .exhaustive();
 }
 
 type RelatedTestArgs =
@@ -123,25 +100,28 @@ async function readRelatedTests(
 
   const bunfigs = shared.filter((path) => isBunfig(path, config));
   const helpers = shared.filter((path) => !isBunfig(path, config));
-  const isIgnored = makeIgnoreCheck(config.ignore);
+  const bunfigRequest = { bunfigs: config.bunfigs, trackedFiles, unitTests };
 
+  // An ignored file holds no test, but a test can still reach a helper through it.
   const edges =
     helpers.length === 0
       ? []
       : await deps.readImportEdges(
           run.repoRoot,
-          trackedFiles.filter(
-            (file) => /\.tsx?$/u.test(file) && !file.endsWith('.d.ts') && !isIgnored(file),
-          ),
+          trackedFiles.filter((file) => /\.[cm]?[jt]sx?$/u.test(file) && !file.endsWith('.d.ts')),
         );
 
-  const importers = collectImportingTests(helpers, edges, new Set(unitTests));
+  const unitTestSet = new Set(unitTests);
 
-  const bunfigTests = bunfigs.flatMap((bunfig) =>
-    collectBunfigTests(bunfig, { bunfigs: config.bunfigs, trackedFiles, unitTests }),
-  );
+  const importers = collectImportingTests(helpers, edges, unitTestSet);
 
-  return [...nearby, ...importers, ...bunfigTests];
+  const unimported = helpers
+    .filter((helper) => collectImportingTests([helper], edges, unitTestSet).length === 0)
+    .flatMap((helper) => collectUnimportedHelperTests(helper, bunfigRequest));
+
+  const bunfigTests = bunfigs.flatMap((bunfig) => collectBunfigTests(bunfig, bunfigRequest));
+
+  return [...nearby, ...importers, ...bunfigTests, ...unimported];
 }
 
 // A shared helper, a bunfig.toml or a bunfig that the config names reaches tests beyond the
@@ -173,5 +153,40 @@ async function readUnitTests(
     args: { paths: [], flags: [] },
   });
 
-  return selection.kind === 'lane' ? selection.files : [];
+  return match(selection)
+    .with({ kind: 'lane' }, (lane) => lane.files)
+    .otherwise(() => []);
+}
+
+// A host with one worker runs each file slower than CI, and a test that passes there must not fail
+// the push.
+const slowHostTestTimeoutMs = 15_000;
+
+async function runPlanTests(
+  tests: readonly RelatedTest[],
+  config: RigConfig,
+  run: RigRun,
+  deps: Readonly<RelatedTestDeps>,
+): Promise<number> {
+  const workers = await deps.readWorkerCount();
+
+  if (workers.kind === 'invalid') {
+    deps.output.err(`rig related: ${workers.message}\n`);
+
+    return 2;
+  }
+
+  const timeoutArgs = workers.count === 1 ? [`--timeout=${slowHostTestTimeoutMs}`] : [];
+
+  return runUnitTests(
+    config,
+    {
+      workerCount: workers.count,
+      flags: timeoutArgs,
+      tests: tests.map((entry) => entry.test),
+      isDiscovery: false,
+    },
+    run,
+    deps,
+  );
 }

@@ -53,3 +53,20 @@ test('it ends on an import cycle and takes each test once across helpers', () =>
     { kind: 'importer', test: 'src/cart.test.ts', helper: 'test-utils/a.ts', depth: 1 },
   ]);
 });
+
+test('it gives a test that two changed helpers reach the nearer one, whatever their order', () => {
+  const edges = [
+    { importer: 'test-utils/b.ts', imported: 'test-utils/a.ts' },
+    { importer: 'src/cart.test.ts', imported: 'test-utils/b.ts' },
+  ];
+
+  expect(
+    collectImportingTests(
+      ['test-utils/a.ts', 'test-utils/b.ts'],
+      edges,
+      new Set(['src/cart.test.ts']),
+    ),
+  ).toStrictEqual([
+    { kind: 'importer', test: 'src/cart.test.ts', helper: 'test-utils/b.ts', depth: 1 },
+  ]);
+});

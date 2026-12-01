@@ -48,16 +48,43 @@ test('it reads the imports between tracked files, through a workspace package ex
   ]);
 });
 
-test('it reads the imports of a TSX file that the scanner refuses', async () => {
+test('it reads the imports of a TSX file that the scanner refuses, but not one in a comment', async () => {
   const ctx = await setupTest();
 
   await writeTreeFiles(ctx.repoRoot, {
     'src/shelf.tsx':
-      'import { Loaf } from \'./loaf\';\nexport const Shelf = (props: object) => <Loaf {...props} key="a" />;\n',
+      "import { Loaf } from './loaf';\n// import { Crumb } from './crumb';\nexport const Shelf = (props: object) => <Loaf {...props} key=\"a\" />;\n",
     'src/loaf.tsx': 'export const Loaf = () => null;\n',
+    'src/crumb.ts': 'export const Crumb = 1;\n',
   });
 
-  const edges = await readImportEdges(ctx.repoRoot, ['src/shelf.tsx', 'src/loaf.tsx']);
+  const edges = await readImportEdges(ctx.repoRoot, [
+    'src/shelf.tsx',
+    'src/loaf.tsx',
+    'src/crumb.ts',
+  ]);
 
   expect(edges).toStrictEqual([{ importer: 'src/shelf.tsx', imported: 'src/loaf.tsx' }]);
+});
+
+test('it reads the imports of a JavaScript file and one with a query, and skips a file off the disk', async () => {
+  const ctx = await setupTest();
+
+  await writeTreeFiles(ctx.repoRoot, {
+    'src/oven.test.js': "import './test-utils/heat.ts';\nimport recipe from './recipe.md?raw';\n",
+    'src/test-utils/heat.ts': 'export {};\n',
+    'src/recipe.md': '# Bread\n',
+  });
+
+  const edges = await readImportEdges(ctx.repoRoot, [
+    'src/oven.test.js',
+    'src/test-utils/heat.ts',
+    'src/recipe.md',
+    'src/sparse.ts',
+  ]);
+
+  expect(edges).toStrictEqual([
+    { importer: 'src/oven.test.js', imported: 'src/test-utils/heat.ts' },
+    { importer: 'src/oven.test.js', imported: 'src/recipe.md' },
+  ]);
 });

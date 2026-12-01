@@ -51,3 +51,13 @@ test('it takes no test for a bunfig.toml that no run reads', () => {
     }),
   ).toBeEmpty();
 });
+
+test('it takes the tests of the default run and of a config entry that both read the root bunfig.toml', () => {
+  expect(
+    collectBunfigTests('bunfig.toml', {
+      bunfigs: [{ path: 'bunfig.toml', files: ['apps/oven/**'] }],
+      trackedFiles: ['bunfig.toml'],
+      unitTests: ['apps/oven/heat.test.ts', 'apps/till/pay.test.ts'],
+    }).map((entry) => entry.test),
+  ).toStrictEqual(['apps/oven/heat.test.ts', 'apps/till/pay.test.ts']);
+});

@@ -14,9 +14,7 @@ export function collectImportingTests(
     importers.set(edge.imported, [...(importers.get(edge.imported) ?? []), edge.importer]);
   }
 
-  const found: Extract<RelatedTest, { kind: 'importer' }>[] = [];
-
-  const chosen = new Set<string>();
+  const nearest = new Map<string, Extract<RelatedTest, { kind: 'importer' }>>();
 
   for (const helper of helpers) {
     const seen = new Set([helper]);
@@ -31,9 +29,8 @@ export function collectImportingTests(
       for (const file of next) {
         seen.add(file);
 
-        if (unitTests.has(file) && !chosen.has(file)) {
-          chosen.add(file);
-          found.push({ kind: 'importer', test: file, helper, depth });
+        if (unitTests.has(file) && depth < (nearest.get(file)?.depth ?? Infinity)) {
+          nearest.set(file, { kind: 'importer', test: file, helper, depth });
         }
       }
 
@@ -41,7 +38,7 @@ export function collectImportingTests(
     }
   }
 
-  return found.toSorted(
+  return [...nearest.values()].toSorted(
     (first, second) => first.depth - second.depth || first.test.localeCompare(second.test),
   );
 }

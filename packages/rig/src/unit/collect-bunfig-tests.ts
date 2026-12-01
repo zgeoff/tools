@@ -18,7 +18,7 @@ export function collectBunfigTests(
   bunfig: string,
   request: Readonly<BunfigTestRequest>,
 ): RelatedTest[] {
-  const isDeclared = request.bunfigs.some((declaration) => declaration.path === bunfig);
+  const isPackageBunfig = posix.basename(bunfig) === 'bunfig.toml';
   const folder = posix.dirname(bunfig) === '.' ? '' : posix.dirname(bunfig);
 
   const tests = collectTestRuns({
@@ -27,8 +27,10 @@ export function collectBunfigTests(
     tests: request.unitTests,
     isDiscovery: false,
   })
-    .filter((testRun) =>
-      isDeclared ? testRun.bunfig === bunfig : testRun.bunfig === null && testRun.folder === folder,
+    .filter(
+      (testRun) =>
+        testRun.bunfig === bunfig ||
+        (isPackageBunfig && testRun.bunfig === null && testRun.folder === folder),
     )
     .flatMap((testRun) => testRun.files ?? []);
 
