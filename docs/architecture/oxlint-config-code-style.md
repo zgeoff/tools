@@ -82,13 +82,13 @@ parse of every file in the package. To find such an entry:
 
 The rule reports a function, method, or function-valued variable or property whose name starts with
 a banned verb, and it names the role-table verb to use instead (`fetchUser` → use `read`). It also
-reports a bare template prefix, such as a function named `on`. The role table keeps the `seed` verb
-for test code, so the rule reports a function whose name starts with `seed` in a file outside a
-`test-utils` folder below the repo root. A name that does not start with a lowercase letter passes.
-Each message names the `exemptNames` option, which lists names that a library contract fixes. An
-object-literal method or property named `fetch` passes with no entry, because `Bun.serve`, oRPC's
-`RPCLink` and fetch adapters take their request handler under that key. A top-level function or
-variable named `fetch…` stays reported.
+reports a bare template prefix, such as a function named `on`. A name that does not start with a
+lowercase letter passes. Each message names the `exemptNames` option, which lists names that a
+library contract fixes. A `seed…` name passes only in test code: in a `test-utils` folder below the
+repo root, or in a package whose nearest `package.json` names it `testing` or `@<scope>/testing`, as
+a published test kit keeps its code in `src/`. An object-literal method or property named `fetch`
+passes with no entry, because `Bun.serve`, oRPC's `RPCLink` and fetch adapters take their request
+handler under that key. A top-level function or variable named `fetch…` stays reported.
 
 ```jsonc
 {

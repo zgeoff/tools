@@ -1,7 +1,9 @@
+import { relative } from 'node:path';
 import findFunctionName from './find-function-name.js';
 import isInTestUtils from './is-in-test-utils.js';
 import isVerbMatch from './is-verb-match.js';
-import resolveRepoPath from './resolve-repo-path.js';
+import probeTestKit from './probe-test-kit.js';
+import resolveRepoRoot from './resolve-repo-root.js';
 
 const exemptHint =
   'When a library fixes this name, add it to the `exemptNames` option of zgeoff/function-verb.';
@@ -17,7 +19,7 @@ const functionVerb = {
       bareTemplate: `'{{name}}' is a bare prefix — add what it applies to, as in \`{{name}}Thing\`. ${
         exemptHint
       }`,
-      seedOutsideTestUtils: `'{{name}}' starts with 'seed', which only test code in a \`test-utils\` folder may use — move the seed to the package's \`src/test-utils/\`, or name what the function does. ${
+      seedOutsideTestUtils: `'{{name}}' starts with 'seed', which only test code in a \`test-utils\` folder or a test kit package (a package named \`testing\` or \`@<scope>/testing\`) may use — move the seed to the package's \`src/test-utils/\`, or name what the function does. ${
         exemptHint
       }`,
     },
@@ -34,8 +36,14 @@ const functionVerb = {
   create(context) {
     const exemptNames = new Set(context.options[0]?.exemptNames);
 
-    const probeSeedAllowed = () =>
-      isInTestUtils(resolveRepoPath(context.physicalFilename, context.cwd));
+    let seedAllowed;
+
+    // a file with several seeds checks the disk once
+    const probeSeedAllowed = () => {
+      seedAllowed ??= probeTestCode(context);
+
+      return seedAllowed;
+    };
 
     const checkFunction = (node) => {
       const id = findFunctionName(node);
@@ -58,6 +66,16 @@ const functionVerb = {
 };
 
 export default functionVerb;
+
+function probeTestCode(context) {
+  const root = resolveRepoRoot(context.physicalFilename);
+
+  if (isInTestUtils(relative(root ?? context.cwd, context.physicalFilename))) {
+    return true;
+  }
+
+  return probeTestKit(context.physicalFilename, root);
+}
 
 // `Bun.serve`, oRPC's `RPCLink` and fetch adapters take their request handler under the key `fetch`
 function isLibraryHandler(id) {
