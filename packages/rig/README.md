@@ -36,7 +36,7 @@ so a run that outgrows its memory budget fails alone when `diet` finds a
 ## Commands
 
 - `rig unit` runs the unit tests in random order with the host's worker count. Outside CI, it runs
-  only named test files, as [Runs outside CI](../../docs/architecture/rig.md#runs-outside-ci) says.
+  only named test files; see [Runs outside CI](../../docs/architecture/rig.md#runs-outside-ci).
 - `rig related [paths...]` runs up to 50 unit tests that the paths, or the branch's changes, reach.
 - `rig <lane>` runs one lane: `e2e`, `browser`, `docker`, `host`, `agent-sdk`, `model-api`, or a
   lane the repo declares.

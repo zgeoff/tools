@@ -81,11 +81,12 @@ A second run changes nothing.
 ### Runs outside CI
 
 A folder, a lane or the whole suite can run for many minutes on a small agent host, and time out
-tests that the change didn't break. So when the `CI` variable is unset, empty, `0` or `false`,
+tests that the change didn't break. When the `CI` variable is unset, empty, `0` or `false`,
 `rig unit` and each lane command run only when every path they get names a test file that exists.
-With no path, a folder or a bare word among them, rig prints why, names `bun run test:related` and
-named test files as the runs to use, and exits 2 before it starts anything. `rig related` always
-runs. A person who means to run wide outside CI sets `RIG_ALLOW_WIDE_RUN=1`.
+When they get no path, or a folder or a bare word, rig prints why, names `bun run test:related` and
+named test files as the runs to use, and exits 2. It runs this check before every other step, so it
+exits 2 even when git tracks no test file. rig never refuses `rig related` for its width. To run
+wide outside CI, set `RIG_ALLOW_WIDE_RUN=1`.
 
 `rig related` with no paths reads the branch's changes itself: each path that differs from the merge
 base of `HEAD` and `origin/main`, whether committed, staged or unstaged, a deleted path and both

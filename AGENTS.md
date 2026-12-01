@@ -71,16 +71,17 @@ changes every repo that takes it. Change skill text in zgeoff/skills, as
 
 ## Commands
 
-- Run `bun run test:related` from the repo root, or `bun run test <file>` for the test files you're
-  working on. `test:related` runs the unit tests that the branch's changes reach. Outside CI, rig
-  refuses a folder, a lane and the whole suite, because CI runs them on every push. A related run
-  takes seconds to a minute or two; if it runs longer, stop it and report it as friction.
-  `bun run test` runs `rig unit`, which hands `bun test` this host's worker count and leaves out
-  every lane in `rig.config.ts` and its built-in table. The other lanes have their own scripts:
-  `bun run test:host`, `bun run test:e2e` and `bun run test:browser`, which need no ignore list. The
-  jest-extended preload lives in the root `bunfig.toml`, so a run from a package folder lacks the
-  extra matchers. The workflow-lint tests run `actionlint`, so put it on the `PATH` first: the
-  pinned build lands in `<dir>/actionlint-bin` after
+- Run `bun run test:related` from the repo root. It runs the unit tests that the branch's changes
+  reach. Rerun the test files you're working on with `bun run test <file>`. Outside CI, rig refuses
+  to run a folder, a lane or the whole suite (`bun run test` with no file), because a wide run on a
+  small host is slow and can time out tests your change didn't break. CI runs them on every push.
+  Expect a related run to take seconds to a minute or two. When one runs longer, stop it and report
+  it as friction. `bun run test` runs `rig unit`, which hands `bun test` this host's worker count
+  and leaves out every lane in `rig.config.ts` and its built-in table. The other lanes have their
+  own scripts: `bun run test:host`, `bun run test:e2e` and `bun run test:browser`, which need no
+  ignore list. Run tests from the repo root: the jest-extended preload is in the root `bunfig.toml`,
+  so a run from a package folder lacks the extra matchers. The workflow-lint tests run `actionlint`,
+  so put it on the `PATH` first: the pinned build lands in `<dir>/actionlint-bin` after
   `PART=all RUNNER_TEMP=<dir> GITHUB_PATH=<dir>/path bun run ci:install-tool actionlint`.
 - `bun run format` fixes formatting. lefthook runs the light checks before a commit and a push, and
   CI runs the rest.
