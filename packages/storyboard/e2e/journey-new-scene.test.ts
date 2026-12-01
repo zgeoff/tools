@@ -37,7 +37,11 @@ async function setupTest() {
     runUnitSuite: () =>
       run(['bun'], { args: ['test', 'scripts/storyboard/storyboard.test.ts'], cwd: repoRoot }),
     runBrowserLane: () =>
-      run(rig.command, { args: ['browser'], cwd: repoRoot, env: { TMPDIR: laneTmpdir } }),
+      run(rig.command, {
+        args: ['browser'],
+        cwd: repoRoot,
+        env: { TMPDIR: laneTmpdir, RIG_ALLOW_WIDE_RUN: '1' },
+      }),
 
     // What `bun add -d @zgeoff/storyboard @zgeoff/rig` leaves in a repo, linked to this checkout.
     createEmptyRepo: async () => {

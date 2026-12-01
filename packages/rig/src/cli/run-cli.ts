@@ -15,11 +15,22 @@ import { runUnit } from '../unit/run-unit.ts';
 import type { UnitDeps } from '../unit/run-unit.ts';
 import { commandNames, isCommandName } from './is-command-name.ts';
 import { readCLIArgs } from './read-cli-args.ts';
+import { readWideRunRefusal } from './read-wide-run-refusal.ts';
 
 export interface CLIDeps
   extends LaneDeps, UnitDeps, RelatedTestDeps, InitDeps, BenchDeps, EvalDeps {}
 
-export async function runCLI(argv: readonly string[], run: RigRun, deps: CLIDeps): Promise<number> {
+// Every process that rig starts gets this variable, so a repo's test preload can tell a run that
+// rig started from a bare `bun test`.
+export const rigRunMarkerName = 'RIG_TEST_RUN';
+
+export async function runCLI(
+  argv: readonly string[],
+  outerRun: RigRun,
+  deps: CLIDeps,
+): Promise<number> {
+  const run = { ...outerRun, environment: { ...outerRun.environment, [rigRunMarkerName]: '1' } };
+
   const args = await readCLIArgs(argv);
 
   if (typeof args === 'string') {
@@ -63,6 +74,20 @@ export async function runCLI(argv: readonly string[], run: RigRun, deps: CLIDeps
     deps.output.err(
       `rig: rig ${command} refuses --isolate, because every lane runs its files in one global per process\n`,
     );
+
+    return 2;
+  }
+
+  const refusal = readWideRunRefusal({
+    command,
+    args: args.extraArgs,
+    repoRoot: run.repoRoot,
+    environment: outerRun.environment,
+    probeFile: deps.sources.probeFile,
+  });
+
+  if (refusal !== null) {
+    deps.output.err(refusal);
 
     return 2;
   }

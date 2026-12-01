@@ -38,7 +38,11 @@ async function setupTest() {
   return {
     repoRoot,
     runLane: () =>
-      run(rig.command, { args: ['browser'], cwd: repoRoot, env: { TMPDIR: laneTmpdir } }),
+      run(rig.command, {
+        args: ['browser'],
+        cwd: repoRoot,
+        env: { TMPDIR: laneTmpdir, RIG_ALLOW_WIDE_RUN: '1' },
+      }),
   };
 }
 

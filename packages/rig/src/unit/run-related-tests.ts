@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { RigConfig, RigRun } from '../types.ts';
+import type { BranchFiles } from '../workspace/read-branch-files.ts';
 import { buildTestSelection } from './build-test-selection.ts';
 import { collectBunfigTests } from './collect-bunfig-tests.ts';
 import { collectImportingTests } from './collect-importing-tests.ts';
@@ -27,6 +28,11 @@ export interface RelatedTestDeps extends UnitRunDeps {
     repoRoot: string,
     files: readonly string[],
   ) => Promise<readonly ImportEdge[]>;
+
+  readonly readBranchFiles: (
+    folder: string,
+    environment: RigRun['environment'],
+  ) => Promise<BranchFiles>;
 }
 
 // The related run is the unit lane, in this process, on the tests that the changed files reach.
@@ -44,9 +50,21 @@ export async function runRelatedTests(
     return 2;
   }
 
+  // With no paths, the run takes the branch's own changes, so an agent needs no file list.
+  const paths =
+    options.paths.length > 0
+      ? { kind: 'files' as const, paths: options.paths }
+      : await deps.readBranchFiles(run.repoRoot, run.environment);
+
+  if (paths.kind === 'invalid') {
+    deps.output.err(`rig related: ${paths.message}\n`);
+
+    return 2;
+  }
+
   const plan = pickRelatedTestPlan({
-    related: await readRelatedTests(options.paths, config, run, deps),
-    shared: options.paths.filter((path) => isSharedTestInput(path, config)),
+    related: await readRelatedTests(paths.paths, config, run, deps),
+    shared: paths.paths.filter((path) => isSharedTestInput(path, config)),
     maxTestFiles,
   });
 

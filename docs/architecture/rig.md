@@ -78,6 +78,23 @@ changed files reach, as [The related tests](./pre-push-baseline.md#the-related-t
 script, keeps the repo's other scripts, an existing `test` among them, and writes a starter config.
 A second run changes nothing.
 
+### Runs outside CI
+
+A folder, a lane or the whole suite can run for many minutes on a small agent host, and time out
+tests that the change didn't break. So when the `CI` variable is unset, empty, `0` or `false`,
+`rig unit` and each lane command run only when every path they get names a test file that exists.
+With no path, a folder or a bare word among them, rig prints why, names `bun run test:related` and
+named test files as the runs to use, and exits 2 before it starts anything. `rig related` always
+runs. A person who means to run wide outside CI sets `RIG_ALLOW_WIDE_RUN=1`.
+
+`rig related` with no paths reads the branch's changes itself: each path that differs from the merge
+base of `HEAD` and `origin/main`, whether committed, staged or unstaged, a deleted path and both
+paths of a rename, and each untracked file that `.gitignore` keeps. When `origin/main` is missing or
+shares no history with `HEAD`, it exits 2 with `git fetch origin main` in its message.
+
+rig sets `RIG_TEST_RUN=1` on every process it starts, so a repo's test preload can tell rig's runs
+from a bare `bun test` and refuse the bare one.
+
 ### Ignored paths
 
 The config's `ignore` list holds globs, relative to the repo root, of paths that no lane tests, such

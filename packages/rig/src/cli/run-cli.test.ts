@@ -16,7 +16,7 @@ function setupTest() {
     output,
     run: {
       repoRoot: '/repo',
-      environment: {},
+      environment: { CI: 'true' },
       signal: new AbortController().signal,
       runID: '4417',
     },
@@ -31,6 +31,7 @@ function setupTest() {
       },
       readWorkerCount: () => Promise.resolve({ kind: 'count' as const, count: 2 }),
       readImportEdges: () => Promise.reject(new Error('no related run here')),
+      readBranchFiles: () => Promise.reject(new Error('no branch read here')),
       importModule: () => Promise.resolve({}),
       createWorkFolder: () => Promise.reject(new Error('no bench here')),
       readText: () => Promise.reject(new Error('no bench here')),
@@ -204,4 +205,104 @@ test('it exits 2 with the parser message for a command line it refuses', async (
   expect(ctx.output.err).toHaveBeenCalledExactlyOnceWith(
     "rig: Positional argument 'command' is required\n",
   );
+});
+
+test.each([
+  [['unit']],
+  [['unit', 'modules/oven']],
+  [['unit', 'oven']],
+  [['unit', 'src/a.test.ts', 'modules/oven']],
+  [['kiln', '--bail']],
+])('it exits 2 with the reason and runs nothing for rig %p outside CI', async (argv) => {
+  const ctx = setupTest();
+
+  const exitCode = await runCLI(
+    argv,
+    { ...ctx.run, environment: {} },
+    {
+      ...ctx.deps,
+      sources: { cwd: '/repo', probeFile: (path) => path === '/repo/src/a.test.ts' },
+      readConfig: () => Promise.resolve(defineRig({ lanes: { kiln: { limit: '15s' } } })),
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () => Promise.resolve(['src/a.test.ts', 'modules/oven/b.test.ts']),
+    },
+  );
+
+  expect(exitCode).toBe(2);
+
+  expect(ctx.output.err).toHaveBeenCalledExactlyOnceWith(
+    [
+      `You may be running in a small sandbox. A run over a folder, a lane or the whole suite is slow there and can time out tests your change didn't break, so rig refused \`rig ${argv.join(' ')}\`.`,
+      "Instead, run `bun run test:related` for the tests your change reaches, or name the test files you're working on.",
+      'CI runs the full suite on every push.',
+      'If you mean to run it here, set RIG_ALLOW_WIDE_RUN=1.',
+      '',
+    ].join('\n'),
+  );
+
+  expect(ctx.runCommand).not.toHaveBeenCalled();
+});
+
+test.each([
+  [{}, ['unit', './src/a.test.ts', '--seed=1']],
+  [{ RIG_ALLOW_WIDE_RUN: '1' }, ['unit']],
+  [{ CI: 'true' }, ['kiln']],
+])('it runs the tests outside CI given %p and %p', async (environment, argv) => {
+  const ctx = setupTest();
+
+  const exitCode = await runCLI(
+    argv,
+    { ...ctx.run, environment },
+    {
+      ...ctx.deps,
+      sources: { cwd: '/repo', probeFile: (path) => path === '/repo/src/a.test.ts' },
+      readConfig: () => Promise.resolve(defineRig({ lanes: { kiln: { limit: '15s' } } })),
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () => Promise.resolve(['src/a.test.ts', 'src/a.kiln.test.ts']),
+    },
+  );
+
+  expect(exitCode).toBe(0);
+  expect(ctx.runCommand).toHaveBeenCalled();
+});
+
+test('it runs the related tests outside CI', async () => {
+  const ctx = setupTest();
+
+  const exitCode = await runCLI(
+    ['related', 'src/a.ts'],
+    { ...ctx.run, environment: {} },
+    {
+      ...ctx.deps,
+      sources: { cwd: '/repo', probeFile: () => true },
+      readConfig: () => Promise.resolve(defineRig({})),
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () => Promise.resolve([]),
+    },
+  );
+
+  expect(exitCode).toBe(0);
+  expect(ctx.runCommand.mock.calls[0]?.[0]).toContain('./src/a.test.ts');
+});
+
+test('it sets RIG_TEST_RUN on the bun test it starts', async () => {
+  const ctx = setupTest();
+
+  await runCLI(
+    ['unit'],
+    { ...ctx.run, environment: { CI: 'true', PATH: '/usr/bin' } },
+    {
+      ...ctx.deps,
+      sources: { cwd: '/repo', probeFile: () => true },
+      readConfig: () => Promise.resolve(defineRig({})),
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () => Promise.resolve(['src/a.test.ts']),
+    },
+  );
+
+  expect(ctx.runCommand.mock.calls[0]?.[1].environment).toStrictEqual({
+    CI: 'true',
+    PATH: '/usr/bin',
+    RIG_TEST_RUN: '1',
+  });
 });
