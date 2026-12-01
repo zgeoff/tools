@@ -89,12 +89,14 @@ The chex-test job runs unit tests only, through `rig related`, which leaves out 
 
 1. The test beside each changed file, and each changed test file.
 2. For a changed file under a `test-utils/` folder, each unit test that imports the file, directly
-   or through other files, nearest first. Bun resolves each import as the test run would, so an
-   import through another package's export counts.
+   or through other files, with the fewest files between them first. Bun resolves each import as the
+   test run would, so an import through another package's export counts.
 3. For a changed `bunfig.toml`, or a bunfig that `rig.config.ts` names, the unit tests that run
-   under it, one package at a time: the first test of each package, then the second, and so on. A
-   bunfig reaches its tests through their run, never through an import, and a broken preload fails
-   any test under it.
+   under it, taken from each package in turn: the first test of each package, then the second, and
+   so on. A bunfig reaches its tests through their run, never through an import, and a broken
+   preload fails any test under it.
+4. For a changed file under `test-utils/` that no unit test imports, such as a preload, the tests
+   under the bunfig that a test beside the file would run under, taken the same way.
 
 The job runs the first 50 test files in that order and prints how many it leaves to CI. It prints
 each test it runs with the reason rig chose the test. When the changed files reach no unit test, it
