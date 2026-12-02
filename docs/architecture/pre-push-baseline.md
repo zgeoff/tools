@@ -44,9 +44,9 @@ when the branch changes a file that matches their glob, and the other jobs run o
 The repo's `check:docs` script names the docs checks it takes, such as `chex prose length links`.
 [`chex init`](../../packages/chex/README.md) writes a default when the repo has none. A repo with no
 `check:docs` script fails the docs job, because the job never picks checks by the files a repo has.
-The baseline adds no job to `pre-commit`, so a commit runs only the repo's own staged-file jobs. The
-whole-tree type check runs on push, where it is the one that stops a broken type leaving the
-machine.
+The baseline adds no job to `pre-commit`, so a commit runs only the repo's own jobs: its staged-file
+fixers and the `chex-baseline` guard. The whole-tree type check runs on push, where it is the one
+that stops a broken type leaving the machine.
 
 The uncommitted check runs first. It fails the push when a file the branch changes or deletes
 differs from the pushed commit on disk or in the index, such as a staged change or a deleted file
