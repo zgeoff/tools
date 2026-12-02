@@ -164,7 +164,7 @@ test('it fails a push in a checkout with no node_modules, and names the missing 
   );
 });
 
-test("it fails the commit when typecheck fails, after the repo's own pre-commit job runs", async () => {
+test("it commits without a typecheck, and runs only the repo's own pre-commit job", async () => {
   const ctx = await setupTest();
 
   await createChexBaselineRepo(ctx.worktree, ctx.install, {
@@ -194,8 +194,8 @@ test("it fails the commit when typecheck fails, after the repo's own pre-commit 
 
   const ran = await readFile(join(ctx.worktree, 'ran.txt'), 'utf8');
 
-  expect(result.exitCode).toBe(1);
-  expect(ran).toBe('fixer\ntypecheck\n');
+  expect(result.exitCode).toBe(0);
+  expect(ran).toBe('fixer\n');
 });
 
 test("it runs the repo's own pre-push typecheck job, and the baseline's chex-typecheck after it", async () => {

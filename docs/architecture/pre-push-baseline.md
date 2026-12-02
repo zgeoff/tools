@@ -44,15 +44,16 @@ when the branch changes a file that matches their glob, and the other jobs run o
 The repo's `check:docs` script names the docs checks it takes, such as `chex prose length links`.
 [`chex init`](../../packages/chex/README.md) writes a default when the repo has none. A repo with no
 `check:docs` script fails the docs job, because the job never picks checks by the files a repo has.
-The baseline also runs `typecheck` before a commit that stages a code or JSON file, after the repo's
-own pre-commit jobs, so the type check sees what the fixers wrote.
+The baseline adds no job to `pre-commit`, so a commit runs only the repo's own jobs: its staged-file
+fixers and the `chex-baseline` guard. The whole-tree type check runs on push, where it is the one
+that stops a broken type leaving the machine.
 
-The uncommitted check runs first. It fails the push when a file the branch changes or deletes
-differs from the pushed commit on disk or in the index, such as a staged change or a deleted file
-back on disk, and it names each such file. The checks after it read the files on disk, so a fixed
-copy on disk would hide a fault in the commit that the push sends. A change to a file the branch
-leaves unchanged passes. A deleted path that a folder link on disk reaches, such as a skill under a
-`.claude/skills` link to `.agents/skills`, passes: git tracks no file beyond a link.
+Of the baseline's jobs, the uncommitted check runs first. It fails the push when a file the branch
+changes or deletes differs from the pushed commit on disk or in the index, such as a staged change
+or a deleted file back on disk, and it names each such file. The checks after it read the files on
+disk, so a fixed copy on disk would hide a fault in the commit that the push sends. A change to a
+file the branch leaves unchanged passes. A deleted path that a folder link on disk reaches, such as
+a skill under a `.claude/skills` link to `.agents/skills`, passes: git tracks no file beyond a link.
 
 A check whose program the machine lacks, such as `shfmt` or `actionlint`, prints a notice and
 passes, because CI installs the program and runs the check. The workflow lint below is the
