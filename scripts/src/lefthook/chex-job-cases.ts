@@ -151,7 +151,7 @@ export const chexJobCases: readonly BaselineJobCase[] = [
     },
   },
   {
-    title: 'the typecheck job skips a commit that stages no code or config file',
+    title: 'a commit that stages a code file runs no typecheck',
     check: async (sandbox) => {
       const gitEnv = readGitEnv(sandbox.repo, `${sandbox.bin}:${process.env['PATH'] ?? ''}`);
 
@@ -170,9 +170,9 @@ export const chexJobCases: readonly BaselineJobCase[] = [
         JSON.stringify({ scripts: { typecheck: 'exit 1' } }),
       );
 
-      await writeFile(join(sandbox.repo, 'notes.md'), '# Notes\n');
+      await writeFile(join(sandbox.repo, 'kettle.ts'), 'export const kettle = 1;\n');
 
-      await $`git add notes.md`.cwd(sandbox.repo).env(gitEnv).quiet();
+      await $`git add kettle.ts`.cwd(sandbox.repo).env(gitEnv).quiet();
 
       const result = await $`${process.execPath} ${lefthookPath} run pre-commit`
         .cwd(sandbox.repo)
@@ -182,10 +182,9 @@ export const chexJobCases: readonly BaselineJobCase[] = [
 
       const output = result.stdout.toString();
 
-      return result.exitCode === 0 &&
-        output.includes('chex-typecheck (skip) no matching staged files')
+      return result.exitCode === 0 && !output.includes('chex-typecheck')
         ? null
-        : `lefthook exited ${result.exitCode} without skipping typecheck: ${output.trim()}`;
+        : `lefthook exited ${result.exitCode} or ran typecheck on a commit: ${output.trim()}`;
     },
   },
 ];

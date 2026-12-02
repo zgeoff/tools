@@ -5,9 +5,9 @@
 #
 # It checks what the branch changes, plus the whole-tree gates that fit a
 # small host: format:check and typecheck. CI runs every whole-tree check. It
-# also runs typecheck before a commit that changes code or config, after the
-# repo's own pre-commit fixers. A repo adds its own jobs under
-# pre-commit.jobs and pre-push.jobs in lefthook.yml; they run before these.
+# runs nothing before a commit, so a commit costs only the repo's own staged-file
+# fixers. A repo adds its own jobs under pre-commit.jobs and pre-push.jobs in
+# lefthook.yml; the pre-push ones run before these.
 # lefthook 2.2.2 lets a job of an extended file replace the job of the same
 # name in lefthook.yml, so each job name here starts with chex-.
 # Each job runs under diet's memory cap, so a run that outgrows the host fails
@@ -24,15 +24,6 @@
 # unsets the same variables itself.
 templates:
   clear-git-env: unset $(git rev-parse --local-env-vars);
-
-pre-commit:
-  # Sequential, so typecheck reads the files the fixers before it rewrote.
-  piped: true
-  jobs:
-    # lefthook skips the job when no staged file matches the glob.
-    - name: chex-typecheck
-      glob: '*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,jsonc}'
-      run: '{clear-git-env} bun x --no-install diet -- bun run typecheck'
 
 pre-push:
   # Sequential, to bound memory on a small host or with parallel agents.
