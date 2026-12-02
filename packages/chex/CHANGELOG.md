@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.6](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.5...@zgeoff/chex@0.8.6) (2026-12-02)
+
+
+### Performance Improvements
+
+* **chex:** drop the whole-repo typecheck from pre-commit ([#830](https://github.com/zgeoff/tools/issues/830)) ([74e9336](https://github.com/zgeoff/tools/commit/74e93366e358178c11d7a39905d2da2e1c8ac4b6))
+
 ## [0.8.5](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.4...@zgeoff/chex@0.8.5) (2026-12-01)
 
 
