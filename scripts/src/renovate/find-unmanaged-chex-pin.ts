@@ -4,6 +4,7 @@ import { isRecord } from '../../../packages/std/src/guards/is-record.ts';
 export const chexPinPaths = [
   '.github/workflows/bun-checks.yml',
   '.github/workflows/checks.yml',
+  '.github/workflows/pick-tests.yml',
   '.github/workflows/pr-body-check.yml',
 ] as const;
 

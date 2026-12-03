@@ -1,0 +1,96 @@
+# Reusable workflow: chooses which slow tests a repo's main run needs, from
+# `slow-tests` in its .github/ci.yml, which `chex ci-plan --json` reads.
+#
+# On a push it diffs github.sha against the newest commit whose push run of
+# Main on main passed. A `run-when-changed` test runs when a changed file
+# matches one of its paths; an `always` test runs on every run; a `daily` test
+# runs on the schedule, or when a dispatch names it. Every test but the daily
+# ones runs when a lockfile, a toolchain file or a workflow changed (other
+# than a change that only moves zgeoff/tools pins), when no push run has
+# passed, or when the base is not an ancestor of github.sha. The schedule runs
+# every test. A dispatch with empty
+# `only` runs every test that isn't daily; with `only` set it runs just the
+# tests it names, and fails on a name slow-tests lacks.
+#
+# The caller grants contents: read and actions: read, which the runs API needs.
+name: Pick tests (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      only:
+        description:
+          Space-separated slow-test job names a dispatch runs; empty runs every test but the daily
+          ones
+        type: string
+        required: false
+        default: ''
+    outputs:
+      runs:
+        description: JSON object with one key per slow test, true when it runs
+        value: ${{ jobs.pick.outputs.runs }}
+
+# The chex release that reads .github/ci.yml. Renovate bumps it.
+env:
+  CHEX: '@zgeoff/chex@0.8.7'
+
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      runs: ${{ steps.pick.outputs.runs }}
+    steps:
+      # The pin check reads the old workflow file with git show. A blobless
+      # clone would fetch that blob later without credentials, which a private
+      # repo refuses, so the clone takes every blob up front.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: ''
+          persist-credentials: false
+
+      # actionlint does not know job.workflow_repository or job.workflow_sha,
+      # so the step reads them through toJSON.
+      - name: Download the step script downloader
+        env: &tools-url
+          TOOLS_URL:
+            https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
+            fromJSON(toJSON(job)).workflow_sha }}
+        run:
+          curl -fsSL --retry 3 --retry-all-errors --create-dirs -o "$RUNNER_TEMP/tools/.bun-version"
+          "$TOOLS_URL/.bun-version" -o "$RUNNER_TEMP/tools/package.json" "$TOOLS_URL/package.json"
+          -o "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
+          "$TOOLS_URL/scripts/src/ci/download-step-scripts.ts"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: ${{ runner.temp }}/tools/.bun-version
+
+      # Bun reads bunfig.toml, and its preloads, from its working folder, so
+      # each Bun command runs in the downloaded folder and reads the checkout
+      # through git and the plan.
+      - name: Download the pick script
+        working-directory: ${{ runner.temp }}/tools
+        env: *tools-url
+        run: bun run --silent ci:download-step-scripts pick-tests
+
+      - name: Pick the slow tests
+        id: pick
+        working-directory: ${{ runner.temp }}/tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+          ONLY: ${{ inputs.only }}
+          CHECKOUT: ${{ github.workspace }}
+          # In tools, which calls its own workflows by local path, a change to
+          # the step scripts or the sync sources runs every test.
+          EXTRA_RUN_ALL: ${{ github.repository == 'zgeoff/tools' && 'scripts/** sync/**' || '' }}
+        run: bun run --silent ci:pick-slow-tests

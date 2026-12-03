@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { findUnmanagedChexPin } from './find-unmanaged-chex-pin.ts';
+import { chexPinPaths, findUnmanagedChexPin } from './find-unmanaged-chex-pin.ts';
 
 test('it finds no fault when a regex manager of the workflow captures the chex pin', () => {
   const renovateText = JSON.stringify({
@@ -119,4 +119,20 @@ test('it checks the pin of the workflow it is given', () => {
   ).toBe(
     'renovate.json: no custom manager captures the @zgeoff/chex pin in .github/workflows/pr-body-check.yml, so Renovate never bumps it',
   );
+});
+
+test('it checks every workflow of this repo that pins chex', async () => {
+  const root = new URL('../../../', import.meta.url).pathname;
+
+  const pinned: string[] = [];
+
+  for await (const path of new Bun.Glob('.github/workflows/*.yml').scan({ cwd: root })) {
+    const text = await Bun.file(`${root}${path}`).text();
+
+    if (text.includes("CHEX: '@zgeoff/chex@")) {
+      pinned.push(path);
+    }
+  }
+
+  expect(pinned.toSorted()).toStrictEqual([...chexPinPaths].toSorted());
 });

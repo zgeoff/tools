@@ -35,7 +35,7 @@ test('it exits 0 when renovate.json captures the chex pin of the workflow', asyn
         {
           customType: 'regex',
           managerFilePatterns: [
-            String.raw`/^\.github/workflows/(bun-checks|checks|pr-body-check)\.yml$/`,
+            String.raw`/^\.github/workflows/(bun-checks|checks|pick-tests|pr-body-check)\.yml$/`,
           ],
           matchStrings: ["CHEX: '(?<depName>@zgeoff/chex)@(?<currentValue>[^']+)'"],
         },
@@ -43,6 +43,7 @@ test('it exits 0 when renovate.json captures the chex pin of the workflow', asyn
     }),
     '.github/workflows/bun-checks.yml': "env:\n  CHEX: '@zgeoff/chex@0.3.1'\n",
     '.github/workflows/checks.yml': "env:\n  CHEX: '@zgeoff/chex@0.9.0'\n",
+    '.github/workflows/pick-tests.yml': "env:\n  CHEX: '@zgeoff/chex@0.3.1'\n",
     '.github/workflows/pr-body-check.yml': "env:\n  CHEX: '@zgeoff/chex@0.4.2'\n",
   });
 
@@ -58,6 +59,7 @@ test('it exits 1 on stderr when renovate.json has no manager for the chex pin', 
     'renovate.json': JSON.stringify({ extends: ['github>zgeoff/tools'] }),
     '.github/workflows/bun-checks.yml': "env:\n  CHEX: '@zgeoff/chex@0.3.1'\n",
     '.github/workflows/checks.yml': "env:\n  CHEX: '@zgeoff/chex@0.9.0'\n",
+    '.github/workflows/pick-tests.yml': "env:\n  CHEX: '@zgeoff/chex@0.3.1'\n",
     '.github/workflows/pr-body-check.yml': "env:\n  CHEX: '@zgeoff/chex@0.4.2'\n",
   });
 
@@ -68,6 +70,7 @@ test('it exits 1 on stderr when renovate.json has no manager for the chex pin', 
     errors: [
       'renovate.json: no custom manager captures the @zgeoff/chex pin in .github/workflows/bun-checks.yml, so Renovate never bumps it\n',
       'renovate.json: no custom manager captures the @zgeoff/chex pin in .github/workflows/checks.yml, so Renovate never bumps it\n',
+      'renovate.json: no custom manager captures the @zgeoff/chex pin in .github/workflows/pick-tests.yml, so Renovate never bumps it\n',
       'renovate.json: no custom manager captures the @zgeoff/chex pin in .github/workflows/pr-body-check.yml, so Renovate never bumps it\n',
     ],
   });
@@ -81,13 +84,16 @@ test('it exits 1 when only the pr-body workflow pin is unmanaged', async () => {
       customManagers: [
         {
           customType: 'regex',
-          managerFilePatterns: [String.raw`/^\.github/workflows/(bun-checks|checks)\.yml$/`],
+          managerFilePatterns: [
+            String.raw`/^\.github/workflows/(bun-checks|checks|pick-tests)\.yml$/`,
+          ],
           matchStrings: ["CHEX: '(?<depName>@zgeoff/chex)@(?<currentValue>[^']+)'"],
         },
       ],
     }),
     '.github/workflows/bun-checks.yml': "env:\n  CHEX: '@zgeoff/chex@0.3.1'\n",
     '.github/workflows/checks.yml': "env:\n  CHEX: '@zgeoff/chex@0.9.0'\n",
+    '.github/workflows/pick-tests.yml': "env:\n  CHEX: '@zgeoff/chex@0.3.1'\n",
     '.github/workflows/pr-body-check.yml': "env:\n  CHEX: '@zgeoff/chex@0.4.2'\n",
   });
 
