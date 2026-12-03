@@ -3,6 +3,7 @@ import { rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readOptionalText } from '@zgeoff/std';
 import { runCIPlanCommand } from './ci-plan/write-check-plan.ts';
+import { writeCIPlanJSON } from './ci-plan/write-ci-plan-json.ts';
 import { makeCheckRunner } from './cli/make-check-runner.ts';
 import { runChex } from './cli/run-chex.ts';
 import { runCommitsCommand } from './commits/run-commits-check.ts';
@@ -48,6 +49,14 @@ process.exitCode = await runChex(process.argv.slice(2), {
       },
     }),
   runCIPlan: runCIPlanCommand,
+  runCIPlanJSON: () =>
+    writeCIPlanJSON({
+      cwd: process.cwd(),
+      readText: readOptionalText,
+      writeOutput: (text) => {
+        process.stdout.write(text);
+      },
+    }),
   writeOutput: (text) => {
     process.stdout.write(text);
   },

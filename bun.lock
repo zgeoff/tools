@@ -103,6 +103,7 @@
         "@zgeoff/std": "workspace:*",
         "oxc-parser": "catalog:",
         "ts-pattern": "catalog:",
+        "yaml": "catalog:",
       },
       "devDependencies": {
         "@types/bun": "catalog:",
@@ -435,6 +436,7 @@
     "type-fest": "5.10.0",
     "typescript": "7.0.2",
     "xstate": "5.33.3",
+    "yaml": "2.9.1",
     "zod": "4.6.7",
     "zustand": "5.1.0",
   },

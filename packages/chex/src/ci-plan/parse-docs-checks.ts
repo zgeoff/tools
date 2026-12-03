@@ -32,6 +32,7 @@ export function parseDocsChecks(script: string | undefined): DocsChecks {
     )
     .with({ kind: 'init' }, () => refusal)
     .with({ kind: 'ci-plan' }, () => refusal)
+    .with({ kind: 'ci-plan-json' }, () => refusal)
     .with({ kind: 'refused' }, () => refusal)
     .exhaustive();
 }

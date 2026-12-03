@@ -83,7 +83,8 @@ Some docs checks skip files even when you name them:
 `chex init` writes the `extends` line and a
 [`chex-baseline` job](../../docs/architecture/pre-push-baseline.md#a-checkout-without-the-baseline)
 into `lefthook.yml`, adds a `check:docs` script of `chex prose length links readmes skill` when the
-repo has none, and changes nothing on a second run. `chex ci-plan` plans a `bun-checks` run.
+repo has none, and changes nothing on a second run. `chex ci-plan` plans a `bun-checks` run, and
+`--json` prints the [`.github/ci.yml`](../../docs/guides/ci-settings.md) plan.
 
 ## The pre-push baseline
 
