@@ -1,0 +1,7 @@
+{
+  "GHSA-ghv9-86vm-4v8m": {
+    "package": "cross-spawn",
+    "reason": "Command injection on Windows only, and no runner here is Windows. The fixed 7.1.0 has no npm provenance, so it waits out the release-age gate, which it passes on 2026-12-05.",
+    "expires": "2026-12-06"
+  }
+}
