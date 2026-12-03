@@ -173,3 +173,42 @@ test('it reports a conflict for a repo workflow when the source calls no shared 
 
   expect(plan.conflicts).toStrictEqual(['.github/workflows/lint.yml']);
 });
+
+test('it overwrites a pr.yml that the bun-pr entry delivered when workflow-pr takes the same target', () => {
+  const marker = 'repo-sync delivers this file from zgeoff/tools';
+
+  const plan = buildCopyPlan({
+    rows: [
+      {
+        action: 'copy',
+        source: 'sync/src/workflow-callers/pr-checks.yml',
+        target: '.github/workflows/pr.yml',
+        mode: '0644',
+      },
+    ],
+    existingWorkflows: new Map([
+      [
+        '.github/workflows/pr.yml',
+        {
+          targetText: `# ${marker}\njobs:\n  pr:\n    uses: zgeoff/tools/.github/workflows/bun-checks.yml@abc # main\n`,
+          sourceText: `# ${marker}\njobs:\n  checks:\n    uses: zgeoff/tools/.github/workflows/checks.yml@main\n`,
+        },
+      ],
+    ]),
+    marker,
+  });
+
+  expect(plan).toStrictEqual({
+    copies: [
+      {
+        source: 'sync/src/workflow-callers/pr-checks.yml',
+        target: '.github/workflows/pr.yml',
+        mode: '0644',
+        isPinned: true,
+      },
+    ],
+    conflicts: [],
+    excluded: [],
+    strippedTargets: [],
+  });
+});

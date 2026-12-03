@@ -198,10 +198,11 @@ removes it itself.
 
 Files under [`workflow-callers/`](../../sync/src/workflow-callers/) are short workflows that each
 call a reusable workflow in this repo. Each is an opt-in entry, except `workflow-repo-sync-guard`,
-because every sync pull request merges on its own, as [Auto-merge](#auto-merge) describes, and
-`workflow-pr-body` and `workflow-pr-title`, which run
-[the PR-body and PR-title checks](pr-body-check.md) in every repo. A caller reads repo-specific
-values from repo variables, which its header comment names.
+because every sync pull request [merges on its own](#auto-merge), and `workflow-pr-body` and
+`workflow-pr-title`, which run [the PR-body and PR-title checks](pr-body-check.md). A caller reads
+repo-specific values from repo variables, which its header comment names. `workflow-pr` delivers
+[`pr-checks.yml`](../../sync/src/workflow-callers/pr-checks.yml), which calls `checks.yml` and
+`pr-gate.yml`, to the `pr.yml` that `workflow-bun-pr` writes, so a repo lists one of the two.
 
 ## Hooks
 

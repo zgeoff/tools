@@ -921,3 +921,50 @@ test('it fails on a shallow checkout of zgeoff/skills', async () => {
     stderr: `remove-retired-sync-files: ${skills} is a shallow clone, so it lacks the history the cleanup reads\n`,
   });
 });
+
+test('it keeps the old pr.yml for the copy to overwrite, when the repo swaps one entry for the other', async () => {
+  const ctx = await setupTest();
+
+  const oldPr = '# repo-sync delivers this file from zgeoff/tools\nname: PR\n# old\n';
+  const newPr = '# repo-sync delivers this file from zgeoff/tools\nname: PR\n# new\n';
+
+  await createGitCommit(ctx.tools, ctx.env, {
+    'sync/pr.yml': oldPr,
+    'sync/manifest.json': JSON.stringify([
+      {
+        name: 'workflow-bun-pr',
+        files: [{ source: 'sync/pr.yml', target: '.github/workflows/pr.yml' }],
+      },
+    ]),
+  });
+
+  await createGitCommit(ctx.tools, ctx.env, {
+    'sync/pr-checks.yml': newPr,
+    'sync/manifest.json': JSON.stringify([
+      {
+        name: 'workflow-bun-pr',
+        files: [{ source: 'sync/pr.yml', target: '.github/workflows/pr.yml' }],
+      },
+      {
+        name: 'workflow-pr',
+        files: [{ source: 'sync/pr-checks.yml', target: '.github/workflows/pr.yml' }],
+      },
+    ]),
+  });
+
+  await writeTreeFiles(ctx.caller, { '.github/workflows/pr.yml': oldPr });
+
+  const result =
+    await $`bash ${ctx.scriptPath} ${ctx.tools} workflow-pr, '' .github/workflows/pr.yml`
+      .cwd(ctx.caller)
+      .nothrow()
+      .quiet();
+
+  const left = await Bun.file(join(ctx.caller, '.github/workflows/pr.yml')).text();
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout.toString(), left }).toStrictEqual({
+    exitCode: 0,
+    stdout: '',
+    left: oldPr,
+  });
+});

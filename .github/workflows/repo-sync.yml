@@ -41,7 +41,11 @@
 # lists its name in the `include` input, or when an entry the caller takes
 # lists it in `needs`. `include` fails the run on a name that is not an opt-in
 # entry, because listing it has no effect. `skip` leaves out any entry, opt-in,
-# needed or not.
+# needed or not. Two entries that deliver one file, such as `workflow-bun-pr`
+# and `workflow-pr`, fail the run when a caller takes both, but only a pin at or
+# after the commit that added the check refuses them: an older pin copies both,
+# and the last one wins. A caller lists one of the two, never both, not even
+# for one run.
 name: Repo sync (reusable)
 
 on:
@@ -130,6 +134,7 @@ jobs:
       - name: Drop the skipped and the unrequested entries
         id: manifest
         env:
+          REPO: ${{ github.repository }}
           SKIP: ${{ inputs.skip }}
           INCLUDE: ${{ inputs.include }}
         run: bun "$RUNNER_TEMP/tools/scripts/src/repo-sync/write-sync-entries.ts"

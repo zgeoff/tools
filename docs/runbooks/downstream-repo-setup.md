@@ -91,6 +91,25 @@ A repo opts in to the `hook-start` entry in five steps, plus a sixth for a repo 
    `agent-hooks init wrote .claude/settings.json and .codex/hooks.json`.
 6. For a repo that also uses Codex, trust the hook definitions in the Codex CLI with `/hooks`.
 
+## Moving to the shared checks workflow
+
+A repo that lists `workflow-bun-pr` in `include` moves to the `pr.yml` that calls the shared
+`checks` and `pr-gate` workflows. The old `pr.yml` forwards the repo variables `BUN_CHECK_SCRIPTS`,
+`NODE_VERSION` and `BUN_CHECK_TIMEOUT_MINUTES` to `bun-checks.yml`. The new one reads none of them:
+it takes the same settings from `.github/ci.yml`. List one entry only, never both, not even for one
+run. A repo-sync pin older than the refusal copies both entries, and the later one wins.
+
+1. In `.github/ci.yml`, move each variable the repo sets. Write `BUN_CHECK_SCRIPTS` as the `scripts`
+   list, `NODE_VERSION` as `node-version`, and `BUN_CHECK_TIMEOUT_MINUTES` as `timeout-minutes`. A
+   repo that sets none of them skips this step. Merge this change first, because the new `pr.yml`
+   would otherwise run the standard script list, with no Node and a 20-minute limit.
+2. Replace `workflow-bun-pr` with `workflow-pr` in `include` in `.github/workflows/repo-sync.yml`,
+   and merge that pull request into the default branch. A dispatch runs the stub on the default
+   branch, so a dispatch before the merge still runs the old `include`.
+3. Dispatch repo-sync with `gh workflow run repo-sync.yml -R zgeoff/<repo>`, and merge its pull
+   request. Expect `.github/workflows/pr.yml` to call `checks.yml` and `pr-gate.yml`.
+4. Delete the three repo variables once the new `pr.yml` is merged and green.
+
 ## Opting in to the knip runner
 
 knip run in a worktree inside another checkout, such as `<clone>/.worktrees/<branch>`, where

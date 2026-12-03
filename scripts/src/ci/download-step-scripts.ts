@@ -48,6 +48,7 @@ export const stepScriptSets = {
   ],
   'pr-body-check': [
     'scripts/src/pr-checks/check-pr-body.sh',
+    'scripts/src/pr-checks/write-pr-gate-call.ts',
     'scripts/src/pr-checks/tick-chex-box.sh',
   ],
   'pr-title-check': ['scripts/src/pr-checks/lint-pr-title.sh'],

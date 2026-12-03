@@ -111,22 +111,21 @@ jobs:
         run: bun "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts" pr-body-check
 
       # A repo whose pr.yml calls pr-gate.yml ticks the box there, so this job
-      # leaves it alone. grep fails when the file doesn't name pr-gate.yml.
+      # leaves it alone.
       - name: Find pr-gate
         id: pr-gate
-        continue-on-error: true
-        run: grep -qs pr-gate.yml .github/workflows/pr.yml
+        run: bun "$RUNNER_TEMP/tools/scripts/src/pr-checks/write-pr-gate-call.ts"
 
       # The result decides the box, so a failure here still reaches the tick
       # step, which fails the job again.
       - name: Check docs
         id: docs
-        if: steps.pr-gate.outcome == 'failure'
+        if: steps.pr-gate.outputs.called == 'false'
         continue-on-error: true
         run: bun x "$CHEX" prose links skill
 
       - name: Tick the chex box
-        if: ${{ !cancelled() && steps.pr-gate.outcome == 'failure' }}
+        if: ${{ !cancelled() && steps.pr-gate.outputs.called == 'false' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

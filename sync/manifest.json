@@ -59,6 +59,17 @@
     ]
   },
   {
+    "name": "workflow-pr",
+    "description": "The pull-request workflow that runs the shared checks and the PR gate",
+    "optIn": true,
+    "files": [
+      {
+        "source": "sync/src/workflow-callers/pr-checks.yml",
+        "target": ".github/workflows/pr.yml"
+      }
+    ]
+  },
+  {
     "name": "workflow-audit-fix",
     "description": "The workflow that turns a red bun audit into a fix pull request, or a pull request that records an ignore with a reason and an expiry",
     "optIn": true,
