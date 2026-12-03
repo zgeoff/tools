@@ -76,12 +76,13 @@ changes every repo that takes it. Change skill text in zgeoff/skills, as
   to run a folder, a lane or the whole suite (`bun run test` with no file), because a wide run on a
   small host is slow and can time out tests your change didn't break. CI runs them on every push.
   Expect a related run to take seconds to a minute or two. When one runs longer, stop it and report
-  it as friction. `bun run test` runs `rig unit`, which hands `bun test` this host's worker count
-  and leaves out every lane in `rig.config.ts` and its built-in table. The other lanes have their
-  own scripts: `bun run test:host`, `bun run test:e2e` and `bun run test:browser`, which need no
-  ignore list. Run tests from the repo root: the jest-extended preload is in the root `bunfig.toml`,
-  so a run from a package folder lacks the extra matchers. The workflow-lint tests run `actionlint`,
-  so put it on the `PATH` first: the pinned build lands in `<dir>/actionlint-bin` after
+  it as friction. `bun run test` runs `rig unit`, which refuses a run with no file outside CI. With
+  a file, it hands `bun test` this host's worker count and leaves out every lane in `rig.config.ts`
+  and its built-in table. The other lanes have their own scripts: `bun run test:host`,
+  `bun run test:e2e` and `bun run test:browser`, which need no ignore list. Run tests from the repo
+  root: the jest-extended preload is in the root `bunfig.toml`, so a run from a package folder lacks
+  the extra matchers. The workflow-lint tests run `actionlint`, so put it on the `PATH` first: the
+  pinned build lands in `<dir>/actionlint-bin` after
   `PART=all RUNNER_TEMP=<dir> GITHUB_PATH=<dir>/path bun run ci:install-tool actionlint`.
 - `bun run format` fixes formatting. lefthook runs the light checks before a commit and a push, and
   CI runs the rest.
