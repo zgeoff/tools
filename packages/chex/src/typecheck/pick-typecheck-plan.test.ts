@@ -103,6 +103,22 @@ test.each<
     { kind: 'whole', reason: "chex cannot read the turbo config's globalDependencies" },
   ],
   [
+    'runs the whole typecheck when a non-breaking space could change how sh splits the script',
+    { files: ['libs/spout/src/pour.ts'], script: 'turbo run typecheck\u00A0-extra' },
+    {
+      kind: 'whole',
+      reason: 'the typecheck script holds no single `turbo run typecheck` to narrow',
+    },
+  ],
+  [
+    'runs the whole typecheck when a redirect follows the task with no space',
+    { files: ['libs/spout/src/pour.ts'], script: 'turbo run typecheck>check.log' },
+    {
+      kind: 'whole',
+      reason: 'the typecheck script holds no single `turbo run typecheck` to narrow',
+    },
+  ],
+  [
     'runs the whole typecheck in a repo it cannot narrow',
     {
       files: ['libs/spout/src/pour.ts'],

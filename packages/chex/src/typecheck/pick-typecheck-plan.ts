@@ -107,8 +107,10 @@ function isTypeFile(file: string): boolean {
   return typeFilePattern.test(file) || lockfileNames.has(basename(file));
 }
 
-// The task name ends at a space, a shell operator or the end, so typecheck-extra never matches.
-const turboTypecheckPattern = /\bturbo run typecheck(?=$|[\s;&|)])/gu;
+// sh splits words only on ASCII blanks, so a script with a character outside printable ASCII,
+// such as a non-breaking space, runs whole rather than risk a filter in the wrong word.
+const turboTypecheckPattern = /\bturbo run typecheck(?=$|[ \t\n;&|)])/gu;
+const nonASCIIPattern = /[^\t\n\r -~]/u;
 
 function pickTurboPlan(
   script: string | null,
@@ -137,7 +139,7 @@ function pickTurboPlan(
 
   const turboCalls = script?.match(turboTypecheckPattern)?.length ?? 0;
 
-  if (script === null || turboCalls !== 1) {
+  if (script === null || turboCalls !== 1 || nonASCIIPattern.test(script)) {
     return {
       kind: 'whole',
       reason: 'the typecheck script holds no single `turbo run typecheck` to narrow',

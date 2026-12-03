@@ -139,14 +139,15 @@ chex counts each `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs`
 JSON it counts includes a `tsconfig`, a `package.json` and a file that code imports. It counts the
 lockfile because the lockfile pins the version of each package's types.
 
-A repo can be narrowed when its `typecheck` script holds `turbo run typecheck` once, the repo has no
-`pretypecheck` or `posttypecheck` script, turbo is installed, `turbo ls` lists two or more packages,
-and the turbo config parses when the repo has one. chex reads `turbo.json`, or `turbo.jsonc` when
-the repo has no `turbo.json`, as turbo does. In such a repo, chex adds a `--filter=...<package>` to
-that `turbo run typecheck` for each package that holds a changed file, so turbo checks the package
-and every package that depends on it. The rest of the script runs as it is, such as nixie's root
-`tsrs` pass and its worker count. In tools and wringer, whose scripts run
-`bun run --filter '*' typecheck`, a change to a type file runs the whole script.
+A repo can be narrowed when its `typecheck` script holds `turbo run typecheck` once and only
+printable ASCII, the repo has no `pretypecheck` or `posttypecheck` script, turbo is installed,
+`turbo ls` lists two or more packages, and chex can read and parse the turbo config when the repo
+has one. chex reads `turbo.json`, or `turbo.jsonc` when the repo has no `turbo.json`, as turbo does.
+In such a repo, chex adds a `--filter=...<package>` to that `turbo run typecheck` for each package
+that holds a changed file, so turbo checks the package and every package that depends on it. The
+rest of the script runs as it is, such as nixie's root `tsrs` pass and its worker count. In tools
+and wringer, whose scripts run `bun run --filter '*' typecheck`, a change to a type file runs the
+whole script.
 
 chex picks the whole run itself when the branch changes one of these, because turbo's own selection
 misses them:

@@ -97,12 +97,11 @@ async function readPackageScripts(
 async function readGlobalDependencies(
   options: Readonly<TypecheckCheckOptions>,
 ): Promise<string[] | null> {
-  const json = await options.readText(join(options.cwd, 'turbo.json'));
+  const text = await readTurboConfigText(options);
 
-  const jsonc =
-    json === undefined ? await options.readText(join(options.cwd, 'turbo.jsonc')) : undefined;
-
-  const text = json ?? jsonc;
+  if (text === null) {
+    return null;
+  }
 
   if (text === undefined) {
     return [];
@@ -115,6 +114,23 @@ async function readGlobalDependencies(
     return Array.isArray(entries) && entries.every((entry) => typeof entry === 'string')
       ? entries
       : null;
+  } catch {
+    return null;
+  }
+}
+
+// A config chex cannot read, such as a folder named turbo.jsonc, returns null.
+async function readTurboConfigText(
+  options: Readonly<TypecheckCheckOptions>,
+): Promise<string | undefined | null> {
+  try {
+    const json = await options.readText(join(options.cwd, 'turbo.json'));
+
+    if (json !== undefined) {
+      return json;
+    }
+
+    return await options.readText(join(options.cwd, 'turbo.jsonc'));
   } catch {
     return null;
   }

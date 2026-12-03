@@ -1,6 +1,6 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { existsSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readOptionalText } from '@zgeoff/std';
@@ -230,4 +230,26 @@ test('it reads globalDependencies from turbo.jsonc, even when the repo has no tu
   expect(ctx.output).toStrictEqual([
     'typecheck: the whole repo, because the typecheck script does not run turbo\n',
   ]);
+});
+
+test('it runs the whole typecheck when chex cannot read the turbo config, such as a folder named turbo.jsonc', async () => {
+  const ctx = await setupTest('turbo run typecheck');
+
+  ctx.writeTurbo();
+
+  await runGit(ctx.repo, ctx.env, ['rm', '--quiet', 'turbo.json']);
+
+  await ctx.createCommit({ 'libs/spout/README.md': '# Spout\n' });
+
+  await mkdir(join(ctx.repo, 'turbo.jsonc'));
+
+  const exitCode = await ctx.runCheck();
+
+  expect({ exitCode, output: ctx.output, argv: ctx.runScript.mock.calls[0]?.[0] }).toStrictEqual({
+    exitCode: 0,
+    output: [
+      "typecheck: the whole repo, because chex cannot read the turbo config's globalDependencies\n",
+    ],
+    argv: ['bun', 'run', 'typecheck'],
+  });
 });
