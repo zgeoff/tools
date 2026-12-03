@@ -62,7 +62,7 @@ test.each<
     {
       kind: 'whole',
       reason:
-        'the branch changes apps/lid/src/brew.d.ts, which turbo.json lists in globalDependencies',
+        'the branch changes apps/lid/src/brew.d.ts, which the turbo config lists in globalDependencies',
     },
   ],
   [
@@ -75,7 +75,8 @@ test.each<
     { files: ['config/brew.yaml'] },
     {
       kind: 'whole',
-      reason: 'the branch changes config/brew.yaml, which turbo.json lists in globalDependencies',
+      reason:
+        'the branch changes config/brew.yaml, which the turbo config lists in globalDependencies',
     },
   ],
   [
@@ -95,6 +96,11 @@ test.each<
       kind: 'whole',
       reason: 'the typecheck script holds no single `turbo run typecheck` to narrow',
     },
+  ],
+  [
+    'runs the whole typecheck for any changed file when it cannot read the turbo config',
+    { files: ['schema.yaml'], globalDependencies: null },
+    { kind: 'whole', reason: "chex cannot read the turbo config's globalDependencies" },
   ],
   [
     'runs the whole typecheck in a repo it cannot narrow',

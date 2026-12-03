@@ -26,8 +26,9 @@ export interface TypecheckPlanInput {
 
   readonly scope: TypecheckScope;
 
-  // The globalDependencies globs of the turbo config, relative to the repo root; empty without one.
-  readonly globalDependencies: readonly string[];
+  // The globalDependencies globs of the turbo config, relative to the repo root; empty without a
+  // config, and null for a config chex cannot read, where any changed file could be one.
+  readonly globalDependencies: readonly string[] | null;
 }
 
 export type TypecheckPlan =
@@ -54,7 +55,14 @@ function pickBranchPlan(
   input: Readonly<TypecheckPlanInput>,
   files: readonly string[],
 ): TypecheckPlan {
-  const globalFiles = files.filter((file) => isGlobalDependency(file, input.globalDependencies));
+  if (input.globalDependencies === null) {
+    return files.length === 0
+      ? { kind: 'skip', reason: 'the branch changes no file' }
+      : { kind: 'whole', reason: "chex cannot read the turbo config's globalDependencies" };
+  }
+
+  const globalDependencies = input.globalDependencies;
+  const globalFiles = files.filter((file) => isGlobalDependency(file, globalDependencies));
   const typeFiles = files.filter((file) => isTypeFile(file));
 
   if (globalFiles.length === 0 && typeFiles.length === 0) {
@@ -113,7 +121,7 @@ function pickTurboPlan(
   if (globalFile !== undefined) {
     return {
       kind: 'whole',
-      reason: `the branch changes ${globalFile}, which turbo.json lists in globalDependencies`,
+      reason: `the branch changes ${globalFile}, which the turbo config lists in globalDependencies`,
     };
   }
 

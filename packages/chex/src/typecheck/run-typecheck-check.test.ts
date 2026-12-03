@@ -128,7 +128,7 @@ test('it runs the whole typecheck when the branch changes a globalDependencies f
 
   expect({ output: ctx.output, argv: ctx.runScript.mock.calls[0]?.[0] }).toStrictEqual({
     output: [
-      'typecheck: the whole repo, because the branch changes tsconfig.base.json, which turbo.json lists in globalDependencies\n',
+      'typecheck: the whole repo, because the branch changes tsconfig.base.json, which the turbo config lists in globalDependencies\n',
     ],
     argv: ['bun', 'run', 'typecheck'],
   });

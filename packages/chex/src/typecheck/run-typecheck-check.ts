@@ -39,7 +39,7 @@ export async function runTypecheckCheck(options: Readonly<TypecheckCheckOptions>
     branchFiles: readTypecheckBranchFiles(options),
     script,
     scope: readTypecheckScope(options, scripts, globalDependencies),
-    globalDependencies: globalDependencies ?? [],
+    globalDependencies,
   });
 
   return match(plan)

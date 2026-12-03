@@ -26,20 +26,20 @@ jobs run only when the branch changes a file that matches their glob, and the ot
 every push. CI runs the dependency gates check on every pull request, and the baseline leaves it
 out, because it asks the npm registry about each package and takes most of a minute.
 
-| Job                 | Runs                                     | Reads                                     |
-| ------------------- | ---------------------------------------- | ----------------------------------------- |
-| chex-uncommitted    | `chex uncommitted`                       | the files the branch changes              |
-| chex-format:check   | the repo's `format:check` script         | the whole tree                            |
-| chex-lint           | `oxlint --no-error-on-unmatched-pattern` | the changed code files                    |
-| chex-shell          | `shellcheck` and `shfmt -d`              | the changed shell files                   |
-| chex-docs           | the repo's `check:docs` script           | the docs each check picks                 |
-| chex-workflows      | `actionlint`, then `chex workflows`      | the changed workflows                     |
-| chex-commits        | `chex commits --pushed-refs`             | the pushed commits                        |
-| chex-local-paths    | `chex local-paths --pushed-refs`         | the pushed commits                        |
-| chex-test-timeouts  | `chex test-timeouts`                     | the files `HEAD` holds                    |
-| chex-lint-overrides | `chex lint-overrides`                    | the files `HEAD` holds                    |
-| chex-typecheck      | `chex typecheck`                         | the changed packages and their dependents |
-| chex-test           | `rig related`                            | the changed code files                    |
+| Job                 | Runs                                     | Reads                                                           |
+| ------------------- | ---------------------------------------- | --------------------------------------------------------------- |
+| chex-uncommitted    | `chex uncommitted`                       | the files the branch changes                                    |
+| chex-format:check   | the repo's `format:check` script         | the whole tree                                                  |
+| chex-lint           | `oxlint --no-error-on-unmatched-pattern` | the changed code files                                          |
+| chex-shell          | `shellcheck` and `shfmt -d`              | the changed shell files                                         |
+| chex-docs           | the repo's `check:docs` script           | the docs each check picks                                       |
+| chex-workflows      | `actionlint`, then `chex workflows`      | the changed workflows                                           |
+| chex-commits        | `chex commits --pushed-refs`             | the pushed commits                                              |
+| chex-local-paths    | `chex local-paths --pushed-refs`         | the pushed commits                                              |
+| chex-test-timeouts  | `chex test-timeouts`                     | the files `HEAD` holds                                          |
+| chex-lint-overrides | `chex lint-overrides`                    | the files `HEAD` holds                                          |
+| chex-typecheck      | `chex typecheck`                         | the changed packages, as [The type check](#the-type-check) says |
+| chex-test           | `rig related`                            | the changed code files                                          |
 
 The repo's `check:docs` script names the docs checks it takes, such as `chex prose length links`.
 [`chex init`](../../packages/chex/README.md) writes a default when the repo has none. A repo with no
@@ -145,8 +145,8 @@ misses them:
   holds it.
 
 It also runs the whole script when it cannot read the branch's files, such as with no origin to
-compare with. chex prints one line that names the run it picked and why, before the typecheck's own
-output.
+compare with, or when the turbo config does not parse. chex prints one line that names the run it
+picked and why, before the typecheck's own output.
 
 ## Limits of the baseline
 
