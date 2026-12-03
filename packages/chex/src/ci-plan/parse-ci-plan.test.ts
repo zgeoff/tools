@@ -142,13 +142,25 @@ test.each([
     'a duplicate top-level key',
     'scripts: []\nscripts: [lint]\n',
     { lint: 'x' },
-    'key "scripts" twice',
+    'repeats a key at line 2',
+  ],
+  [
+    'a duplicate key in a flow map',
+    '{scripts: [], scripts: [lint]}\n',
+    { lint: 'x' },
+    'repeats a key',
+  ],
+  [
+    'a duplicate nested key',
+    'slow-tests:\n  e2e: always\n  e2e: daily\n',
+    {},
+    'repeats a key at line 3',
   ],
   [
     'a duplicate quoted top-level key',
     '"timeout-minutes": 5\ntimeout-minutes: 6\n',
     {},
-    'key "timeout-minutes" twice',
+    'repeats a key at line 2',
   ],
   ['a scalar root', 'lint\n', {}, 'must be a map of settings'],
   [

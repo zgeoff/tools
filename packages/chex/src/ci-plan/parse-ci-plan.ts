@@ -1,5 +1,5 @@
+import { LineCounter, parseDocument } from 'yaml';
 import { collectSharedChecks } from './collect-shared-checks.ts';
-import { collectTopLevelKeys } from './collect-top-level-keys.ts';
 import { laneNames } from './plan-check-scripts.ts';
 
 export type SlowTestRule = { readonly runWhenChanged: readonly string[] } | 'always' | 'daily';
@@ -59,10 +59,6 @@ export function parseCIPlan(source: CIPlanSource): CIPlanOutcome {
         `${settingsFile} has the unknown key "${key}"; remove it, or use one of ${knownKeys.join(', ')}.`,
     );
 
-  const duplicateKeys = collectDuplicates(collectTopLevelKeys(source.settingsText)).map(
-    (key) => `${settingsFile} has the key "${key}" twice; keep one.`,
-  );
-
   const scripts = parseScripts(document['scripts'], source.packageScripts, standard);
   const nodeVersion = parseNodeVersion(document['node-version']);
   const timeoutMinutes = parseTimeoutMinutes(document['timeout-minutes']);
@@ -70,7 +66,6 @@ export function parseCIPlan(source: CIPlanSource): CIPlanOutcome {
 
   const errors = [
     ...unknownKeys,
-    ...duplicateKeys,
     ...scripts.errors,
     ...nodeVersion.errors,
     ...timeoutMinutes.errors,
@@ -101,16 +96,25 @@ function parseYAMLText(
 ):
   | { readonly kind: 'parsed'; readonly value: unknown }
   | { readonly kind: 'invalid'; readonly errors: readonly string[] } {
-  try {
-    return { kind: 'parsed', value: Bun.YAML.parse(text) };
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
+  const lineCounter = new LineCounter();
 
+  const document = parseDocument(text, { lineCounter, uniqueKeys: true });
+
+  if (document.errors.length > 0) {
     return {
       kind: 'invalid',
-      errors: [`${settingsFile} is not valid YAML (${reason}); fix the syntax.`],
+      errors: document.errors.map((error) => {
+        const line = error.linePos?.[0].line;
+        const place = line === undefined ? '' : ` at line ${line}`;
+
+        return error.code === 'DUPLICATE_KEY'
+          ? `${settingsFile} repeats a key${place}; keep one.`
+          : `${settingsFile} is not valid YAML (${error.message.split('\n')[0]}); fix the syntax.`;
+      }),
     };
   }
+
+  return { kind: 'parsed', value: document.toJS() };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -119,10 +123,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function invalid(errors: readonly string[]): CIPlanOutcome {
   return { kind: 'invalid', errors };
-}
-
-function collectDuplicates(keys: readonly string[]): string[] {
-  return [...new Set(keys.filter((key, index) => keys.indexOf(key) !== index))];
 }
 
 interface Read<Value> {
