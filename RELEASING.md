@@ -28,10 +28,11 @@ package version that npm lacks.
    [`run-sync-release-pr.ts`](./scripts/src/release/run-sync-release-pr.ts), because the lockfile
    records versions too. Then [`merge-release-prs.sh`](./scripts/src/merge-release-prs.sh) waits up
    to 15 minutes for every check on the PR's head, and for each check a ruleset on `main` requires,
-   then merges the PR. It fails the run when a check fails. GitHub creates a reusable workflow's
-   checks only when the called workflow starts, so the script waits for a required check that has
-   not appeared yet. When the checks run longer, it leaves the PR open, with auto-merge on when a
-   ruleset on `main` requires every check still running. A person can merge the PR by hand instead.
+   from the App the rule names, then merges the PR. It fails the run when a check fails. GitHub
+   creates a reusable workflow's checks only when the called workflow starts, so the script waits
+   for a required check that has not appeared yet. When the checks run longer, it leaves the PR
+   open, with auto-merge on when a ruleset on `main` requires every check still running. A person
+   can merge the PR by hand instead.
 5. Merging the release PR tags nothing by itself. The `Main` run of that merge, or of a later commit
    that contains it, tags it.
    [`pick-release-tag-mode.sh`](./scripts/src/release/pick-release-tag-mode.sh) tells release-please
@@ -74,15 +75,17 @@ a released package get a patch bump automatically (`node-workspace` plugin).
 ## Hold a release
 
 The release job leaves a held release PR open: a draft, or one labelled `autorelease: hold`. It
-never marks the draft ready, removes the label, or turns on auto-merge for it, and release-please
-keeps both when it updates the PR.
+never marks the draft ready, removes the label, or turns on auto-merge for it, and it turns off an
+auto-merge that an earlier run turned on. release-please keeps the draft and the label when it
+updates the PR.
 
 To hold a release:
 
 1. Mark the release PR as a draft, or add the label:
    `gh pr edit <number> --add-label 'autorelease: hold'`. The first time, create the label:
    `gh label create 'autorelease: hold'`.
-2. If the PR shows auto-merge as on, turn it off: `gh pr merge <number> --disable-auto`.
+2. If the PR shows auto-merge as on, turn it off: `gh pr merge <number> --disable-auto`. The next
+   release job also turns it off, but GitHub can merge the PR before that job runs.
 
 To release it:
 
