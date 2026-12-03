@@ -32,7 +32,7 @@ on:
 
 # The chex release that reads .github/ci.yml. Renovate bumps it.
 env:
-  CHEX: '@zgeoff/chex@0.8.7'
+  CHEX: '@zgeoff/chex@0.8.8'
 
 jobs:
   pick:
