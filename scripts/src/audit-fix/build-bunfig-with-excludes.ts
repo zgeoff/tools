@@ -1,3 +1,4 @@
+import { parseExcludeNames } from './parse-exclude-names.ts';
 import { hasListComment, renderExcludeList } from './render-exclude-list.ts';
 
 export interface ReleaseAgeExclude {
@@ -18,7 +19,7 @@ export function buildBunfigWithExcludes(
   excludes: readonly ReleaseAgeExclude[],
 ): string {
   const existing = excludesLine.exec(bunfig);
-  const current = existing === null ? [] : parseExcludeNames(bunfig, existing.index);
+  const current = existing === null ? [] : collectExcludeNames(bunfig, existing.index);
   const added = excludes.filter((exclude) => !current.includes(exclude.name));
 
   if (added.length === 0) {
@@ -52,7 +53,7 @@ export function buildBunfigWithExcludes(
   return `${bunfig.slice(0, end)}\n\n${comments}${list}${bunfig.slice(end)}`;
 }
 
-function parseExcludeNames(bunfig: string, start: number): string[] {
+function collectExcludeNames(bunfig: string, start: number): string[] {
   const end = bunfig.indexOf(']', start);
 
   if (end === -1) {
@@ -61,7 +62,7 @@ function parseExcludeNames(bunfig: string, start: number): string[] {
 
   const body = bunfig.slice(bunfig.indexOf('[', start) + 1, end);
 
-  return [...body.matchAll(/"(?<name>[^"]+)"/gu)].map((match) => match.groups?.['name'] ?? '');
+  return parseExcludeNames(body);
 }
 
 function renderExcludeComment(exclude: ReleaseAgeExclude): string {
@@ -70,7 +71,7 @@ function renderExcludeComment(exclude: ReleaseAgeExclude): string {
 
 function buildListWithNames(listUpToBracket: string, names: readonly string[]): string {
   // A comma after a `#` on the last entry's line would sit inside the TOML comment.
-  const lastQuote = listUpToBracket.lastIndexOf('"');
+  const lastQuote = Math.max(listUpToBracket.lastIndexOf('"'), listUpToBracket.lastIndexOf("'"));
   const isEmpty = lastQuote === -1;
   const rest = listUpToBracket.slice(lastQuote + 1);
 

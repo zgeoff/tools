@@ -189,3 +189,22 @@ test('it fills an empty list on one line', () => {
     'minimumReleaseAge = 604800\n# hono 4.13.0 (published 2026-10-15, patches GHSA-8j4g-w8fx-2239) ages past the gate ~2026-10-22 — remove then (audit-fix)\nminimumReleaseAgeExcludes = ["hono"]\n',
   );
 });
+
+test('it keeps a single-quoted name in the list when it adds an exclude', () => {
+  const bunfig = "minimumReleaseAge = 604800\nminimumReleaseAgeExcludes = ['beta']\n";
+
+  const result = buildBunfigWithExcludes(bunfig, [
+    {
+      name: 'alpha',
+      version: '1.0.0',
+      publishedOn: '2026-10-15',
+      agesPastGateOn: '2026-10-22',
+      advisories: ['GHSA-8j4g-w8fx-2239'],
+    },
+  ]);
+
+  expect(Bun.TOML.parse(result)).toStrictEqual({
+    minimumReleaseAge: 604_800,
+    minimumReleaseAgeExcludes: ['beta', 'alpha'],
+  });
+});

@@ -103,3 +103,13 @@ test('it drops an aged exclude whose comment oxfmt indented inside the array', (
     minimumReleaseAgeExcludes: ['qs'],
   });
 });
+
+test('it keeps a single-quoted name in the list when it drops an aged exclude', () => {
+  const bunfig = `minimumReleaseAge = 604800\n# alpha 1.0.0 (published 2026-10-08, patches GHSA-8j4g-w8fx-2239) ages past the gate ~2026-10-15 — remove then (audit-fix)\nminimumReleaseAgeExcludes = ["alpha", 'beta']\n`;
+  const result = buildBunfigWithoutExpiredExcludes(bunfig, '2026-10-17');
+
+  expect(result).toStrictEqual({
+    bunfig: 'minimumReleaseAge = 604800\nminimumReleaseAgeExcludes = ["beta"]\n',
+    removed: ['alpha'],
+  });
+});

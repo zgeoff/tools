@@ -1,3 +1,4 @@
+import { parseExcludeNames } from './parse-exclude-names.ts';
 import { hasListComment, renderExcludeList } from './render-exclude-list.ts';
 
 interface BunfigWithoutExpiredExcludes {
@@ -51,9 +52,7 @@ function buildBunfigWithoutNames(bunfig: string, names: readonly string[]): stri
   const list = bunfig.slice(start.index, end);
 
   if (!hasListComment(list)) {
-    const kept = [...list.matchAll(/"(?<name>[^"]+)"/gu)]
-      .map((match) => match.groups?.['name'] ?? '')
-      .filter((name) => !names.includes(name));
+    const kept = parseExcludeNames(list).filter((name) => !names.includes(name));
 
     return `${bunfig.slice(0, start.index)}${renderExcludeList(kept)}${bunfig.slice(end + 1)}`;
   }
@@ -65,11 +64,13 @@ function buildListWithoutNames(source: string, names: readonly string[]): string
   let list = source;
 
   for (const name of names) {
-    const quoted = `"${name}"`;
+    const escaped = RegExp.escape(name);
+
+    const entry = new RegExp(`(?:"${escaped}"|'${escaped}')\\s*,?[ \\t]*`, 'u');
 
     list = list
       .split('\n')
-      .map((line) => line.replace(new RegExp(`${RegExp.escape(quoted)}\\s*,?[ \\t]*`, 'u'), ''))
+      .map((line) => line.replace(entry, ''))
       .filter(
         (line, index, lines) => index === 0 || index === lines.length - 1 || line.trim() !== '',
       )
