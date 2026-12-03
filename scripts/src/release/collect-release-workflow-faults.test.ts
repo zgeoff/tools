@@ -87,7 +87,7 @@ function setupTest() {
       merge,
       ...(extraTagStep ? [extra] : []),
       pick,
-    ].filter((block) => omit === '' || !block[0]?.includes(omit));
+    ].filter((block) => omit === '' || block[0]?.includes(omit) !== true);
 
     return [
       'jobs:',

@@ -13,7 +13,7 @@ export function parsePendingLabels(configText: string | null): string[] {
   const config: unknown = JSON.parse(configText);
   const packages = findField(config, 'packages');
 
-  const packageSettings =
+  const packageSettings: unknown[] =
     typeof packages === 'object' && packages !== null ? Object.values(packages) : [];
 
   const labels = [config, ...packageSettings].flatMap((settings) => {

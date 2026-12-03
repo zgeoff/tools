@@ -58,14 +58,22 @@ export function parseWorkflowStep(text: string, job: string, step: string): Work
     step: {
       index,
       id: typeof id === 'string' ? id : null,
-      condition: condition === undefined ? null : String(condition),
+      condition: toYamlText(condition),
       uses: typeof uses === 'string' ? uses : null,
       run: typeof run === 'string' ? run : null,
-      continueOnError: continueOnError === undefined ? null : String(continueOnError),
+      continueOnError: toYamlText(continueOnError),
       inputs: toTextRecord(findField(found, 'with')),
       env: toTextRecord(findField(found, 'env')),
     },
   };
+}
+
+function toYamlText(value: unknown): string | null {
+  if (value === undefined) {
+    return null;
+  }
+
+  return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
 function toTextRecord(value: unknown): Record<string, string> {
