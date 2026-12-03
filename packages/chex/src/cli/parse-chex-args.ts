@@ -5,6 +5,7 @@ import { checkNames, isCheckName } from './check-names.ts';
 export type ChexRequest =
   | { readonly kind: 'init' }
   | { readonly kind: 'ci-plan' }
+  | { readonly kind: 'ci-plan-json' }
   | {
       readonly kind: 'checks';
       readonly names: readonly CheckName[];
@@ -22,7 +23,7 @@ const checksWithArgs: ReadonlySet<CheckName> = new Set([
   'pr-body',
 ]);
 
-export const chexUsage = `usage: chex <check>... | chex <check> [args...] | chex init | chex ci-plan
+export const chexUsage = `usage: chex <check>... | chex <check> [args...] | chex init | chex ci-plan [--json]
 checks: ${checkNames.join(', ')}`;
 
 export function parseChexArgs(argv: readonly string[]): ChexRequest {
@@ -39,6 +40,10 @@ export function parseChexArgs(argv: readonly string[]): ChexRequest {
   }
 
   if (first === 'ci-plan') {
+    if (rest.length === 1 && rest[0] === '--json') {
+      return { kind: 'ci-plan-json' };
+    }
+
     return rest.length === 0
       ? { kind: 'ci-plan' }
       : { kind: 'refused', message: 'ci-plan takes no arguments' };

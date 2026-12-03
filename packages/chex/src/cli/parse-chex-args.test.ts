@@ -16,6 +16,10 @@ test('it reads ci-plan alone as the CI plan request', () => {
   expect(parseChexArgs(['ci-plan'])).toStrictEqual({ kind: 'ci-plan' });
 });
 
+test('it reads ci-plan --json as the JSON plan request', () => {
+  expect(parseChexArgs(['ci-plan', '--json'])).toStrictEqual({ kind: 'ci-plan-json' });
+});
+
 test('it refuses ci-plan with an argument', () => {
   expect(parseChexArgs(['ci-plan', 'static'])).toStrictEqual({
     kind: 'refused',

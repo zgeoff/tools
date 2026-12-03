@@ -6,6 +6,7 @@ function setupTest() {
   const lines: string[] = [];
   const runInit = mock(() => Promise.resolve(0));
   const runCIPlan = mock(() => Promise.resolve(1));
+  const runCIPlanJSON = mock(() => Promise.resolve(0));
 
   const writeOutput = (text: string) => {
     lines.push(`out ${text}`);
@@ -15,7 +16,7 @@ function setupTest() {
     lines.push(`err ${text}`);
   };
 
-  return { lines, runInit, runCIPlan, writeOutput, writeError };
+  return { lines, runInit, runCIPlan, runCIPlanJSON, writeOutput, writeError };
 }
 
 test('it prints cleared with the name of each check that passes', async () => {
@@ -140,6 +141,17 @@ test('it exits with the exit code of the CI plan for the ci-plan command, and pr
   expect(ctx.runInit).not.toHaveBeenCalled();
 });
 
+test('it runs the JSON plan, not the step plan, for ci-plan --json', async () => {
+  const ctx = setupTest();
+  const stub = buildStubCheckRunner({});
+
+  const exitCode = await runChex(['ci-plan', '--json'], { ...ctx, runCheck: stub.runCheck });
+
+  expect({ exitCode, lines: ctx.lines }).toStrictEqual({ exitCode: 0, lines: [] });
+  expect(ctx.runCIPlanJSON).toHaveBeenCalledTimes(1);
+  expect(ctx.runCIPlan).not.toHaveBeenCalled();
+});
+
 test('it exits 2 with the usage and runs nothing for an unknown check', async () => {
   const ctx = setupTest();
   const stub = buildStubCheckRunner({});
@@ -150,7 +162,7 @@ test('it exits 2 with the usage and runs nothing for an unknown check', async ()
     exitCode: 2,
     lines: [
       'err chex: unknown check "spelling"\n' +
-        'usage: chex <check>... | chex <check> [args...] | chex init | chex ci-plan\n' +
+        'usage: chex <check>... | chex <check> [args...] | chex init | chex ci-plan [--json]\n' +
         'checks: prose, length, links, readmes, vision, skill, commits, local-paths, test-timeouts, lint-overrides, test-layout, workflows, dependency-gates, uncommitted, pr-body\n',
     ],
   });

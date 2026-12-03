@@ -42,6 +42,7 @@
     "./src/make-file-probe.ts": "./src/uncommitted/make-file-probe.ts",
     "./src/parse-added-lines.ts": "./src/local-paths/parse-added-lines.ts",
     "./src/parse-chex-args.ts": "./src/cli/parse-chex-args.ts",
+    "./src/parse-ci-plan.ts": "./src/ci-plan/parse-ci-plan.ts",
     "./src/parse-lane-limits.ts": "./src/test-timeouts/parse-lane-limits.ts",
     "./src/parse-lefthook-config.ts": "./src/lefthook/parse-lefthook-config.ts",
     "./src/parse-pushed-refs.ts": "./src/push/parse-pushed-refs.ts",
@@ -66,6 +67,7 @@
     "./src/run-workflows-check.ts": "./src/workflows/run-workflows-check.ts",
     "./src/shell-escape-parsers.ts": "./src/shell/shell-escape-parsers.ts",
     "./src/workflow-context.ts": "./src/workflows/workflow-context.ts",
+    "./src/write-ci-plan-json.ts": "./src/ci-plan/write-ci-plan-json.ts",
     "./src/write-step-outputs.ts": "./src/output/write-step-outputs.ts",
     "./src/write-text-file.ts": "./src/output/write-text-file.ts",
     "./*": "./*"

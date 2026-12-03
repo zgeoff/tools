@@ -1,0 +1,280 @@
+import { checkNames } from '../cli/check-names.ts';
+import { laneNames } from './plan-check-scripts.ts';
+
+export type SlowTestRule = { readonly runWhenChanged: readonly string[] } | 'always' | 'daily';
+
+export interface CIPlan {
+  readonly scripts: readonly string[];
+  readonly nodeVersion: string | null;
+  readonly timeoutMinutes: number;
+  readonly slowTests: Readonly<Record<string, SlowTestRule>>;
+}
+
+export type CIPlanOutcome =
+  | { readonly kind: 'planned'; readonly plan: CIPlan }
+  | { readonly kind: 'invalid'; readonly errors: readonly string[] };
+
+export interface CIPlanSource {
+  // The text of .github/ci.yml, or undefined when the repo has no such file.
+  readonly settingsText: string | undefined;
+
+  // The names of the scripts package.json defines; empty without a package.json.
+  readonly definedScripts: readonly string[];
+}
+
+export const standardScripts = ['format:check', 'lint', 'typecheck', 'deadcode', 'test'] as const;
+const defaultTimeoutMinutes = 20;
+const knownKeys = ['scripts', 'node-version', 'timeout-minutes', 'slow-tests'];
+const settingsFile = '.github/ci.yml';
+
+export function parseCIPlan(source: CIPlanSource): CIPlanOutcome {
+  const standard = standardScripts.filter((name) => source.definedScripts.includes(name));
+
+  if (source.settingsText === undefined || source.settingsText.trim() === '') {
+    return { kind: 'planned', plan: buildPlan(standard, null, defaultTimeoutMinutes, {}) };
+  }
+
+  const parsed = parseYAMLText(source.settingsText);
+
+  if (parsed.kind === 'invalid') {
+    return parsed;
+  }
+
+  const document = parsed.value;
+
+  if (!isRecord(document)) {
+    return invalid([`${settingsFile} must be a map of settings; write keys such as scripts.`]);
+  }
+
+  const unknownKeys = Object.keys(document)
+    .filter((key) => !knownKeys.includes(key))
+    .map(
+      (key) =>
+        `${settingsFile} has the unknown key "${key}"; remove it, or use one of ${knownKeys.join(', ')}.`,
+    );
+
+  const scripts = parseScripts(document['scripts'], source.definedScripts, standard);
+  const nodeVersion = parseNodeVersion(document['node-version']);
+  const timeoutMinutes = parseTimeoutMinutes(document['timeout-minutes']);
+  const slowTests = parseSlowTests(document['slow-tests']);
+
+  const errors = [
+    ...unknownKeys,
+    ...scripts.errors,
+    ...nodeVersion.errors,
+    ...timeoutMinutes.errors,
+    ...slowTests.errors,
+  ];
+
+  if (errors.length > 0) {
+    return invalid(errors);
+  }
+
+  return {
+    kind: 'planned',
+    plan: buildPlan(scripts.value, nodeVersion.value, timeoutMinutes.value, slowTests.value),
+  };
+}
+
+function buildPlan(
+  scripts: readonly string[],
+  nodeVersion: string | null,
+  timeoutMinutes: number,
+  slowTests: Readonly<Record<string, SlowTestRule>>,
+): CIPlan {
+  return { scripts, nodeVersion, timeoutMinutes, slowTests };
+}
+
+function parseYAMLText(
+  text: string,
+):
+  | { readonly kind: 'parsed'; readonly value: unknown }
+  | { readonly kind: 'invalid'; readonly errors: readonly string[] } {
+  try {
+    return { kind: 'parsed', value: Bun.YAML.parse(text) };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+
+    return {
+      kind: 'invalid',
+      errors: [`${settingsFile} is not valid YAML (${reason}); fix the syntax.`],
+    };
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function invalid(errors: readonly string[]): CIPlanOutcome {
+  return { kind: 'invalid', errors };
+}
+
+interface Read<Value> {
+  readonly value: Value;
+  readonly errors: readonly string[];
+}
+
+function parseScripts(
+  value: unknown,
+  defined: readonly string[],
+  standard: readonly string[],
+): Read<readonly string[]> {
+  if (value === undefined || value === null) {
+    return { value: standard, errors: [] };
+  }
+
+  if (!Array.isArray(value) || !value.every((name) => typeof name === 'string')) {
+    return {
+      value: [],
+      errors: [`${settingsFile} scripts must be a list of package.json script names.`],
+    };
+  }
+
+  const names: string[] = value;
+  const errors: string[] = [];
+
+  for (const [index, name] of names.entries()) {
+    if (names.indexOf(name) !== index) {
+      errors.push(`${settingsFile} names the script "${name}" twice; list it once.`);
+    }
+
+    errors.push(...collectScriptErrors(name, defined));
+  }
+
+  return { value: names, errors };
+}
+
+// The shared checks that every run already makes, so a listed script that repeats one runs it twice.
+const sharedCheckScripts: ReadonlySet<string> = new Set([...checkNames, 'check:docs']);
+
+function collectScriptErrors(name: string, defined: readonly string[]): string[] {
+  if (name === 'audit') {
+    return [
+      `${settingsFile} lists "audit", which the shared checks already run; remove it from scripts.`,
+    ];
+  }
+
+  if (laneNames.some((lane) => name === `test:${lane}`)) {
+    return [
+      `${settingsFile} lists "${name}", a test lane; remove it from scripts and give it a slow-tests entry.`,
+    ];
+  }
+
+  if (sharedCheckScripts.has(name)) {
+    return [
+      `${settingsFile} lists "${name}", which repeats a shared check that every run already makes; remove it from scripts.`,
+    ];
+  }
+
+  if (!defined.includes(name)) {
+    return [
+      `${settingsFile} lists "${name}", but package.json defines no script of that name; add the script or remove it from scripts.`,
+    ];
+  }
+
+  return [];
+}
+
+function parseNodeVersion(value: unknown): Read<string | null> {
+  if (value === undefined || value === null) {
+    return { value: null, errors: [] };
+  }
+
+  if (typeof value === 'string' || typeof value === 'number') {
+    return { value: String(value), errors: [] };
+  }
+
+  return {
+    value: null,
+    errors: [`${settingsFile} node-version must be a version such as 24.`],
+  };
+}
+
+function parseTimeoutMinutes(value: unknown): Read<number> {
+  if (value === undefined || value === null) {
+    return { value: defaultTimeoutMinutes, errors: [] };
+  }
+
+  if (typeof value === 'number' && Number.isInteger(value) && value > 0) {
+    return { value, errors: [] };
+  }
+
+  return {
+    value: defaultTimeoutMinutes,
+    errors: [`${settingsFile} timeout-minutes must be a whole number of minutes above 0.`],
+  };
+}
+
+function parseSlowTests(value: unknown): Read<Record<string, SlowTestRule>> {
+  if (value === undefined || value === null) {
+    return { value: {}, errors: [] };
+  }
+
+  if (!isRecord(value)) {
+    return {
+      value: {},
+      errors: [`${settingsFile} slow-tests must be a map with one entry per slow-test job.`],
+    };
+  }
+
+  const rules: Record<string, SlowTestRule> = {};
+  const errors: string[] = [];
+
+  for (const [name, entry] of Object.entries(value)) {
+    const read = parseSlowTestRule(name, entry);
+
+    if (read.kind === 'rule') {
+      rules[name] = read.rule;
+    } else {
+      errors.push(read.message);
+    }
+  }
+
+  return { value: rules, errors };
+}
+
+type SlowTestParse =
+  | { readonly kind: 'rule'; readonly rule: SlowTestRule }
+  | { readonly kind: 'invalid'; readonly message: string };
+
+const slowTestForms =
+  'write it as always, daily, or { run-when-changed: [globs] } with at least one glob';
+
+function parseSlowTestRule(name: string, entry: unknown): SlowTestParse {
+  if (entry === 'always' || entry === 'daily') {
+    return { kind: 'rule', rule: entry };
+  }
+
+  const notValid: SlowTestParse = {
+    kind: 'invalid',
+    message: `${settingsFile} slow-tests entry "${name}" is not valid; ${slowTestForms}.`,
+  };
+
+  if (!isRecord(entry)) {
+    return notValid;
+  }
+
+  const unknownKey = Object.keys(entry).find((key) => key !== 'run-when-changed');
+
+  if (unknownKey !== undefined) {
+    return {
+      kind: 'invalid',
+      message: `${settingsFile} slow-tests entry "${name}" has the unknown key "${unknownKey}"; ${slowTestForms}.`,
+    };
+  }
+
+  const globs = entry['run-when-changed'];
+
+  if (
+    !Array.isArray(globs) ||
+    globs.length === 0 ||
+    !globs.every((glob) => typeof glob === 'string' && glob !== '')
+  ) {
+    return notValid;
+  }
+
+  const runWhenChanged: string[] = globs;
+
+  return { kind: 'rule', rule: { runWhenChanged } };
+}

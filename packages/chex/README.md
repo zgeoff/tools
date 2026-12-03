@@ -85,6 +85,9 @@ Some docs checks skip files even when you name them:
 into `lefthook.yml`, adds a `check:docs` script of `chex prose length links readmes skill` when the
 repo has none, and changes nothing on a second run. `chex ci-plan` plans a `bun-checks` run.
 
+`chex ci-plan --json` prints the plan that [`.github/ci.yml`](../../docs/guides/ci-settings.md) and
+`package.json` give, as one line of JSON. It prints each fault as `::error::<message>` and exits 1.
+
 ## The pre-push baseline
 
 Add one line to a repo's `lefthook.yml` to take the baseline; `chex init` writes it:
