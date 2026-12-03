@@ -16,11 +16,13 @@ async function setupTest() {
   const root = join(directory, 'repo');
 
   await mkdir(stubs);
-  await mkdir(join(root, 'packages/ledger/dist'), { recursive: true });
+  await mkdir(join(root, 'packages/ledger'), { recursive: true });
 
   await writeFile(
     join(stubs, 'bun'),
-    '#!/usr/bin/env bash\necho "bun $*" >> "$(dirname "$0")/calls.log"\n',
+
+    // The stand-in build writes dist/, as a real build does.
+    '#!/usr/bin/env bash\necho "bun $*" >> "$(dirname "$0")/calls.log"\nmkdir -p packages/ledger/dist\n',
     { mode: 0o755 },
   );
 
@@ -35,7 +37,11 @@ async function setupTest() {
       cwd: root,
     });
 
-  const writeDist = (file: string) => writeFile(join(root, 'packages/ledger/dist', file), '');
+  const writeDist = async (file: string) => {
+    await mkdir(join(root, 'packages/ledger/dist'), { recursive: true });
+    await writeFile(join(root, 'packages/ledger/dist', file), '');
+  };
+
   const markerExists = () => Bun.file(join(root, 'packages/ledger/dist/.build-complete')).exists();
 
   const readCalls = async () => {

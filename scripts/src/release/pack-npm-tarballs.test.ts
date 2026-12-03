@@ -107,12 +107,18 @@ test('it builds every package once, from the repo root, before the first pack', 
     { folder: 'packages/skill-gate', name: '@zgeoff/skill-gate', version: '2.0.0' },
   ]);
 
-  await ctx.run();
-
+  const result = await ctx.run();
   const calls = await ctx.readCalls();
+  const packed = await ctx.readPacked();
 
+  expect(result.exitCode).toBe(0);
   expect(calls.filter((call) => call.includes(' run '))).toStrictEqual(['bun repo run build']);
   expect(calls[0]).toBe('bun repo run build');
+
+  expect(packed).toStrictEqual([
+    expect.objectContaining({ name: '@zgeoff/agent-hooks' }),
+    expect.objectContaining({ name: '@zgeoff/skill-gate' }),
+  ]);
 });
 
 test('it packs nothing and fails when the build fails', async () => {
