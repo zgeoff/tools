@@ -43,6 +43,8 @@ The docs of tools: how its shared files and packages work, and the steps a contr
 
 ## Guides
 
+- [CI settings](./guides/ci-settings.md): write `.github/ci.yml`, the scripts and slow tests a
+  repo's CI runs, and check it with `chex ci-plan --json`.
 - [Memory budgets](./guides/memory-budgets.md): the peak memory a pre-push job and a test suite keep
   to on each kind of host.
 - [Writing skill-gate rules](./guides/skill-gate-rules.md): path gates, tool gates, and the mistakes

@@ -26,6 +26,8 @@ lists the other subcommands.
   `package.json` lacks.
 - Leave `audit` and any script that runs a shared check, such as `chex prose`, out of `scripts`:
   every run already makes the shared checks, so a listed one runs twice.
+- Give each `run-when-changed` at least one path. The file fails on an empty list, and on a
+  `slow-tests` entry that isn't `always`, `daily` or `run-when-changed`.
 - Give each test lane (`test:e2e`, `test:browser`, `test:docker`, `test:host`, `test:agent-sdk`) a
   `slow-tests` entry, and leave it out of `scripts`. The file fails when `scripts` names one.
 - A `slow-tests` entry is `always`, `daily`, or `run-when-changed` with a list of globs.

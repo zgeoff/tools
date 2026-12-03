@@ -23,7 +23,7 @@ test('it reads ci-plan --json as the JSON plan request', () => {
 test('it refuses ci-plan with an argument', () => {
   expect(parseChexArgs(['ci-plan', 'static'])).toStrictEqual({
     kind: 'refused',
-    message: 'ci-plan takes no arguments',
+    message: 'ci-plan takes no argument but --json',
   });
 });
 

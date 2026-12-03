@@ -46,7 +46,7 @@ export function parseChexArgs(argv: readonly string[]): ChexRequest {
 
     return rest.length === 0
       ? { kind: 'ci-plan' }
-      : { kind: 'refused', message: 'ci-plan takes no arguments' };
+      : { kind: 'refused', message: 'ci-plan takes no argument but --json' };
   }
 
   // Each check parses its own options, so the tokens only mark where the check names end.
