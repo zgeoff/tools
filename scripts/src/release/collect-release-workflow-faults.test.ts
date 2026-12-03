@@ -42,7 +42,7 @@ function setupTest() {
       '      - name: Decide whether this run may tag',
       ...(decideId === null ? [] : [`        id: ${decideId}`]),
       ...(options.decideLines ?? []),
-      `        run: ${options.decideRun ?? 'bun run-pick-release-tag-mode.ts'}`,
+      `        run: ${options.decideRun ?? 'bun run --silent ci:pick-release-tag-mode'}`,
     ];
 
     const release = [
@@ -57,7 +57,7 @@ function setupTest() {
 
     const report = [
       '      - name: Report a tag that names an untested commit',
-      `        run: ${options.reportRun ?? 'bun run-verify-release-tags.ts'}`,
+      `        run: ${options.reportRun ?? 'bun run --silent ci:verify-release-tags'}`,
     ];
 
     const merge = [
@@ -222,12 +222,12 @@ test.each([
   {
     title: 'a decide step that runs another script',
     options: { decideRun: 'echo skip' },
-    fault: 'Decide whether this run may tag must run run-pick-release-tag-mode.ts',
+    fault: 'Decide whether this run may tag must run ci:pick-release-tag-mode',
   },
   {
     title: 'a report step that runs another script',
     options: { reportRun: 'echo ok' },
-    fault: 'Report a tag that names an untested commit must run run-verify-release-tags.ts',
+    fault: 'Report a tag that names an untested commit must run ci:verify-release-tags',
   },
 ])('it reports $title', (row) => {
   const ctx = setupTest();

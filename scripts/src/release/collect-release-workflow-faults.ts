@@ -132,12 +132,12 @@ function collectGateFaults(
 ): string[] {
   return [
     ...(decide.id === 'mode' ? [] : ['Decide whether this run may tag must have id: mode']),
-    ...(decide.run?.includes('run-pick-release-tag-mode.ts') === true
+    ...(decide.run?.includes('ci:pick-release-tag-mode') === true
       ? []
-      : ['Decide whether this run may tag must run run-pick-release-tag-mode.ts']),
-    ...(report.run?.includes('run-verify-release-tags.ts') === true
+      : ['Decide whether this run may tag must run ci:pick-release-tag-mode']),
+    ...(report.run?.includes('ci:verify-release-tags') === true
       ? []
-      : ['Report a tag that names an untested commit must run run-verify-release-tags.ts']),
+      : ['Report a tag that names an untested commit must run ci:verify-release-tags']),
     ...(release.inputs['skip-github-release'] === skipExpression
       ? []
       : [`Run release-please must pass skip-github-release: ${skipExpression}`]),

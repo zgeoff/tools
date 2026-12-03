@@ -45,9 +45,10 @@ package version that npm lacks.
    can be newer. The job's summary names both. The pinned release-please action reads the live
    branch again, so a release PR that merged after that decision can still get a tag at a newer
    commit. [`run-verify-release-tags.ts`](./scripts/src/release/run-verify-release-tags.ts) checks
-   each tag after the call and fails the job for one that names a commit the tested one does not
-   contain. That stops this run's publish, and the push run of the tagged commit tests it and
-   publishes the version that npm lacks.
+   each tag after the call. For one that names a commit the tested one does not contain, it deletes
+   the tag and its release, marks the release PR pending again and fails the job. That stops this
+   run's publish, and the push run of that commit tests it, tags it and publishes the version that
+   npm lacks.
 6. The App token holds no Workflows permission, and GitHub still lets it tag a commit after a later
    workflow change, so the job needs no check of `main`'s head. When release-please fails to tag
    with `Resource not accessible by integration`, follow

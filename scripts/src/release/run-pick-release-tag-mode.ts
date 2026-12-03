@@ -11,7 +11,8 @@ import { pickNewestReleasePR } from './pick-newest-release-pr.ts';
 import { pickReleaseTagMode } from './pick-release-tag-mode.ts';
 
 export interface ReleaseTagModeStep {
-  // A clone that holds the history of GITHUB_SHA.
+  // A clone that holds the history of GITHUB_SHA; the CHECKOUT variable names it when a run starts
+  // in another folder.
   readonly cwd: string;
 
   // GH_TOKEN, a token that reads pull requests, GITHUB_REPOSITORY, GITHUB_SHA, and the step's
@@ -105,7 +106,7 @@ export async function runPickReleaseTagMode(step: Readonly<ReleaseTagModeStep>):
 
 if (import.meta.main) {
   process.exitCode = await runPickReleaseTagMode({
-    cwd: process.cwd(),
+    cwd: process.env['CHECKOUT'] ?? process.cwd(),
     env: process.env,
     runCommand,
     fileSystem: nodeFileSystem,

@@ -5,7 +5,9 @@ name: Release Please
 # check on its head passes. Merging tags nothing by itself. The run of the
 # merge, or of a later commit that contains it, tags the merge commit, and
 # only when that commit is github.sha or an ancestor of it, so a tag never
-# names a commit newer than the one the run tested. The caller ships the
+# names a commit newer than the one the run tested. A release PR that merges
+# during the run can still get a newer tag from the action; the job deletes
+# that tag and fails. The caller ships the
 # release from this workflow's outputs, in jobs of its own, so each repo's
 # npm trusted publisher keeps naming the caller's workflow.
 #
@@ -59,6 +61,12 @@ on:
     secrets:
       app-private-key:
         description: The release App's private key
+        required: false
+      RELEASE_APP_PRIVATE_KEY:
+        description:
+          The release App's private key, when the caller passes no app-private-key; a caller that
+          keeps the key in its release environment passes nothing, and the job reads the
+          environment's secret of this name
         required: false
     outputs:
       releases_created:
@@ -124,7 +132,8 @@ jobs:
             fromJSON(toJSON(job)).workflow_sha }}
         run:
           curl -fsSL --retry 3 --retry-all-errors --create-dirs -o "$RUNNER_TEMP/tools/.bun-version"
-          "$TOOLS_URL/.bun-version" -o "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
+          "$TOOLS_URL/.bun-version" -o "$RUNNER_TEMP/tools/package.json" "$TOOLS_URL/package.json"
+          -o "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
           "$TOOLS_URL/scripts/src/ci/download-step-scripts.ts"
 
       # No cache: a job that holds the App token must not run a Bun binary
@@ -136,8 +145,9 @@ jobs:
           no-cache: true
 
       - name: Download the release scripts
+        working-directory: ${{ runner.temp }}/tools
         env: *tools-url
-        run: bun "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts" release
+        run: bun run --silent ci:download-step-scripts release
 
       # github.sha, with its whole history, since the tag decision asks
       # whether a merge commit is an ancestor of it.
@@ -151,10 +161,11 @@ jobs:
 
       - name: Decide whether this run may tag
         id: mode
-        working-directory: tested
+        working-directory: ${{ runner.temp }}/tools
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
-        run: bun "$RUNNER_TEMP/tools/scripts/src/release/run-pick-release-tag-mode.ts"
+          CHECKOUT: ${{ github.workspace }}/tested
+        run: bun run --silent ci:pick-release-tag-mode
 
       - name: Run release-please
         id: release
@@ -179,20 +190,24 @@ jobs:
           no-cache: true
       - name: Sync the release PR
         if: steps.release.outputs.prs_created == 'true' && inputs.sync-command != ''
-        working-directory: release-pr
+        working-directory: ${{ runner.temp }}/tools
         env:
+          CHECKOUT: ${{ github.workspace }}/release-pr
           SYNC_COMMAND: ${{ inputs.sync-command }}
-        run: bun "$RUNNER_TEMP/tools/scripts/src/release/run-sync-release-pr.ts"
+        run: bun run --silent ci:sync-release-pr
 
       # The pinned action reads the live branch again, so a release PR that
       # merged after the decision can get a tag at a commit newer than the
-      # tested one. This step fails the job then, which stops this run's
-      # publish; the push run of that commit tests it and publishes it.
+      # tested one. This step deletes that tag and its release, marks the
+      # PR pending again, and fails the job, which stops this run's publish;
+      # the push run of that commit tests it and tags it.
       - name: Report a tag that names an untested commit
-        working-directory: tested
+        working-directory: ${{ runner.temp }}/tools
         env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          CHECKOUT: ${{ github.workspace }}/tested
           RELEASE_OUTPUTS: ${{ toJSON(steps.release.outputs) }}
-        run: bun "$RUNNER_TEMP/tools/scripts/src/release/run-verify-release-tags.ts"
+        run: bun run --silent ci:verify-release-tags
 
       # Reads no release-please outputs on purpose: prs_created is false
       # when the open release PR needed no update (a previous run failed
@@ -214,4 +229,5 @@ jobs:
         id: pick
         env:
           RELEASE_OUTPUTS: ${{ toJSON(steps.release.outputs) }}
-        run: bun "$RUNNER_TEMP/tools/scripts/src/release/run-release-outputs-step.ts"
+        working-directory: ${{ runner.temp }}/tools
+        run: bun run --silent ci:pick-release-outputs
