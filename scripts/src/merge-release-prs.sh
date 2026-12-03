@@ -7,12 +7,15 @@
 # can still name the old head, whose checks already passed. A head with no
 # checks yet counts as pending, because GitHub starts them a few seconds after
 # the push. A check that a ruleset on the base branch requires counts as
-# pending until it passes: GitHub creates a reusable workflow's checks only
-# when the called workflow starts, after the caller's own jobs have passed. The merge names the checked commit, so a later push can't slip in.
+# pending until it passes, from the App the rule names, if any: GitHub creates
+# a reusable workflow's checks only when the called workflow starts, after the
+# caller's own jobs have passed. The script reads the rules again each time
+# the other checks have passed, so a rule added during the wait counts. The merge names the checked commit, so a later push can't slip in.
 # After a merge, it writes merged=true to $GITHUB_OUTPUT, so the release job
 # can tag the merge in the same run. A held release PR, a draft or one
 # labelled "autorelease: hold", stays open: the script reads the hold before
-# the wait and again before each merge attempt, and changes neither.
+# the wait and again before each merge attempt, and turns off an auto-merge
+# that an earlier run turned on.
 # Usage: merge-release-prs.sh <owner/repo> [<release branch>]
 #        (default branch: release-please--branches--main)
 # Env: CHECKS_TIMEOUT_MINUTES, the whole minutes to wait for the checks
@@ -36,26 +39,40 @@ hold_filter='if .isDraft == true then "a draft"
   elif any(.labels[]?; .name == "autorelease: hold") then "labelled autorelease: hold"
   else empty end'
 
-listed=$(gh pr list --repo "$repo" --head "$branch" --json number,isDraft,labels,baseRefName |
-  jq -c '.[0] // empty')
+# Leaves a held release PR open, and exits. An auto-merge that an earlier run
+# turned on would still merge it, so it goes off.
+# Usage: leave_held <reason> <PR JSON>
+leave_held() {
+  if [ "$(jq -r '.autoMergeRequest != null' <<< "$2")" = true ] &&
+    ! gh pr merge "$pr" --repo "$repo" --disable-auto; then
+    echo "release PR #$pr is held ($1), and its auto-merge did not turn off" >&2
+    exit 1
+  fi
+  echo "release PR #$pr is held ($1); leaving it open"
+  exit 0
+}
+
+# Prints each check that a ruleset on the base branch requires, one per line,
+# as <name><tab><App ID>, with an empty ID when the rule takes any App. Every
+# page, because the rules API pages its results.
+read_required() {
+  gh api --paginate "repos/$repo/rules/branches/$base" |
+    jq -r '.[] | select(.type == "required_status_checks")
+      | .parameters.required_status_checks[]?
+      | "\(.context)\t\(.integration_id // "")"'
+}
+
+listed=$(gh pr list --repo "$repo" --head "$branch" \
+  --json number,isDraft,labels,baseRefName,autoMergeRequest | jq -c '.[0] // empty')
 if [ -z "$listed" ]; then
   echo "no open release PR"
   exit 0
 fi
 pr=$(jq -r .number <<< "$listed")
+base=$(jq -r '.baseRefName // "main"' <<< "$listed")
 hold=$(jq -r "$hold_filter" <<< "$listed")
 if [ -n "$hold" ]; then
-  echo "release PR #$pr is held ($hold); leaving it open"
-  exit 0
-fi
-
-# The checks that a ruleset on the base branch requires, one per line.
-base=$(jq -r '.baseRefName // empty' <<< "$listed")
-required_upfront=''
-if [ -n "$base" ]; then
-  required_upfront=$(gh api "repos/$repo/rules/branches/$base" |
-    jq -r '.[] | select(.type == "required_status_checks")
-      | .parameters.required_status_checks[]?.context')
+  leave_held "$hold" "$listed"
 fi
 
 # One query returns the branch head and the checks on it, so the two always
@@ -73,7 +90,7 @@ query='query($owner: String!, $name: String!, $ref: String!) {
             contexts(first: 100) {
               nodes {
                 __typename
-                ... on CheckRun { name status conclusion checkSuite { app { slug } } }
+                ... on CheckRun { name status conclusion checkSuite { app { slug databaseId } } }
                 ... on StatusContext { context state }
               }
             }
@@ -83,19 +100,21 @@ query='query($owner: String!, $name: String!, $ref: String!) {
     }
   }
 }'
-# Prints the head commit, then one line per check: pass:<name>, pending:<name>
-# or fail:<name>, plus an "actions" line per GitHub Actions check. A head with
-# no checks yet has a null rollup and prints no lines.
+# Prints the head commit, then one line per check: pass:<name><tab><App ID>,
+# pending:<name> or fail:<name>, plus an "actions" line per GitHub Actions
+# check. A commit status has no App ID. A head with no checks yet has a null
+# rollup and prints no lines.
 filter='.data.repository.ref.target
   | (.oid // error("no release branch")),
     (.statusCheckRollup.contexts.nodes // [] | .[]
       | if .__typename == "CheckRun" then
           (if .checkSuite.app.slug == "github-actions" then "actions" else empty end),
           if .status != "COMPLETED" then "pending:" + .name
-          elif (.conclusion | IN("SUCCESS", "NEUTRAL", "SKIPPED")) then "pass:" + .name
+          elif (.conclusion | IN("SUCCESS", "NEUTRAL", "SKIPPED")) then
+            "pass:" + .name + "\t" + (.checkSuite.app.databaseId // "" | tostring)
           else "fail:" + .name end
         elif (.state | IN("PENDING", "EXPECTED")) then "pending:" + .context
-        elif .state == "SUCCESS" then "pass:" + .context
+        elif .state == "SUCCESS" then "pass:" + .context + "\t"
         else "fail:" + .context end)'
 
 # The clock is a command, not $SECONDS, so a test can set the time.
@@ -121,11 +140,24 @@ while :; do
     exit 1
   fi
   # Other apps' checks, such as a review bot's status, can pass before
-  # GitHub Actions creates this repo's own checks, so wait for those too.
-  missing=$(awk -v states="$states" 'BEGIN { n = split(states, lines, "\n"); for (i = 1; i <= n; i++) if (lines[i] ~ /^pass:/) passed[substr(lines[i], 6)] = 1 }
-    $0 != "" && !($0 in passed)' <<< "$required_upfront")
-  if grep -qx actions <<< "$states" && ! grep -q '^pending:' <<< "$states" && [ -z "$missing" ]; then
-    break
+  # GitHub Actions creates this repo's own checks, so wait for those too. A
+  # failed read of the rules counts as a pending poll too.
+  if grep -qx actions <<< "$states" && ! grep -q '^pending:' <<< "$states" &&
+    required=$(read_required); then
+    # ENVIRON, not awk -v, which would read a backslash in a name as an escape.
+    missing=$(STATES=$states awk -F '\t' '
+      BEGIN {
+        n = split(ENVIRON["STATES"], lines, "\n")
+        for (i = 1; i <= n; i++) if (lines[i] ~ /^pass:/) {
+          split(substr(lines[i], 6), check, "\t")
+          passed[check[1]] = 1
+          passed[check[1] "\t" check[2]] = 1
+        }
+      }
+      $1 != "" && !(($2 == "" ? $1 : $1 "\t" $2) in passed) { print $1 }' <<< "$required")
+    if [ -z "$missing" ]; then
+      break
+    fi
   fi
   # Checks that outlast the wait leave the PR open, and the run stays green.
   # Auto-merge waits only for the checks a ruleset requires, so it turns on
@@ -133,18 +165,15 @@ while :; do
   # rules require every pending one; otherwise GitHub could merge before a
   # check passes, and the next push to main runs this wait again.
   if [ "$(now)" -ge "$deadline" ]; then
-    view=$(gh pr view "$pr" --repo "$repo" --json isDraft,labels,baseRefName)
+    view=$(gh pr view "$pr" --repo "$repo" --json isDraft,labels,baseRefName,autoMergeRequest)
     hold=$(jq -r "$hold_filter" <<< "$view")
     if [ -n "$hold" ]; then
-      echo "release PR #$pr is held ($hold); leaving it open"
-      exit 0
+      leave_held "$hold" "$view"
     fi
     base=$(jq -r .baseRefName <<< "$view")
-    required=$(gh api "repos/$repo/rules/branches/$base" |
-      jq -r '.[] | select(.type == "required_status_checks")
-        | .parameters.required_status_checks[]?.context')
+    required=$(read_required | cut -f1)
     unrequired=$(sed -n 's/^pending://p' <<< "$states" |
-      awk -v required="$required" 'BEGIN { split(required, names, "\n"); for (i in names) known[names[i]] = 1 }
+      REQUIRED=$required awk 'BEGIN { split(ENVIRON["REQUIRED"], names, "\n"); for (i in names) known[names[i]] = 1 }
         !($0 in known) { print $0 == "" ? "(unknown)" : $0 }')
     if ! grep -qx actions <<< "$states" || [ -n "$unrequired" ]; then
       echo "release PR #$pr checks on $sha did not finish within ${timeout}s; a ruleset on $base does not require every pending check, so the next push to $base merges it"
@@ -166,15 +195,14 @@ done
 # merge the PR during the wait; a merged PR reads UNKNOWN for good, and the
 # run of its merge commit tags it.
 for _ in $(seq 1 12); do
-  view=$(gh pr view "$pr" --repo "$repo" --json mergeable,state,isDraft,labels)
+  view=$(gh pr view "$pr" --repo "$repo" --json mergeable,state,isDraft,labels,autoMergeRequest)
   if [ "$(jq -r .state <<< "$view")" = MERGED ]; then
     echo "release PR #$pr is already merged; the run of its merge commit tags it"
     exit 0
   fi
   hold=$(jq -r "$hold_filter" <<< "$view")
   if [ -n "$hold" ]; then
-    echo "release PR #$pr is held ($hold); leaving it open"
-    exit 0
+    leave_held "$hold" "$view"
   fi
   state=$(jq -r .mergeable <<< "$view")
   if [ "$state" = "CONFLICTING" ]; then

@@ -550,7 +550,7 @@ test('it exits cleanly when no release PR is open', async () => {
   });
 
   expect(calls).toStrictEqual([
-    'pr list --repo zgeoff/tools --head release-please--branches--main --json number,isDraft,labels,baseRefName',
+    'pr list --repo zgeoff/tools --head release-please--branches--main --json number,isDraft,labels,baseRefName,autoMergeRequest',
   ]);
 
   const output = await ctx.readOutput();
@@ -582,8 +582,9 @@ test('it merges the release PR of the branch it is given', async () => {
   });
 
   expect(calls.filter((call) => !call.startsWith('pr view'))).toStrictEqual([
-    'pr list --repo zgeoff/tools --head release-please--branches--main--components--@acme/kettle --json number,isDraft,labels,baseRefName',
+    'pr list --repo zgeoff/tools --head release-please--branches--main--components--@acme/kettle --json number,isDraft,labels,baseRefName,autoMergeRequest',
     'api graphql -f owner=zgeoff -f name=tools -f ref=refs/heads/release-please--branches--main--components--@acme/kettle',
+    'api --paginate repos/zgeoff/tools/rules/branches/main',
     'pr merge 212 --repo zgeoff/tools --squash --match-head-commit cafe12',
   ]);
 });
@@ -626,7 +627,7 @@ test.each([
     });
 
     expect(calls).toStrictEqual([
-      'pr list --repo zgeoff/tools --head release-please--branches--main --json number,isDraft,labels,baseRefName',
+      'pr list --repo zgeoff/tools --head release-please--branches--main --json number,isDraft,labels,baseRefName,autoMergeRequest',
     ]);
 
     expect(output).toBe('');
@@ -728,4 +729,121 @@ test('it waits for a required check that GitHub has not created yet, then merges
         'api graphql -f owner=zgeoff -f name=tools -f ref=refs/heads/release-please--branches--main',
     ),
   ).toHaveLength(2);
+});
+
+test('it reads the rules again when the first read fails, then merges', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145, baseRefName: 'main' }]]);
+
+  await ctx.writeResponses('rules', [
+    'error',
+    [
+      {
+        type: 'required_status_checks',
+        parameters: { required_status_checks: [{ context: 'pr / checks' }] },
+      },
+    ],
+  ]);
+
+  const passed = buildMockHeadResponse('abc123', [
+    { name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+  ]);
+
+  await ctx.writeResponses('heads', [passed, passed]);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
+    exitCode: 0,
+    stdout: 'merged release PR #145 at abc123\n',
+  });
+});
+
+test('it waits for a required check from the App the rule names, not one of the same name', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145, baseRefName: 'main' }]]);
+
+  await ctx.writeResponses('rules', [
+    [
+      {
+        type: 'required_status_checks',
+        parameters: {
+          required_status_checks: [{ context: 'pr / checks', integration_id: 15_368 }],
+        },
+      },
+    ],
+  ]);
+
+  await ctx.writeResponses('heads', [
+    buildMockHeadResponse('abc123', [
+      { name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS', app: 'other-app' },
+      { name: 'renovate-config', status: 'COMPLETED', conclusion: 'SUCCESS' },
+    ]),
+  ]);
+
+  const result = await ctx.runScript(['zgeoff/tools'], { CHECKS_TIMEOUT_MINUTES: '0' });
+  const calls = await ctx.readCalls();
+
+  expect(result.exitCode).toBe(0);
+
+  expect(calls.filter((call) => call.startsWith('pr merge'))).not.toContain(
+    'pr merge 145 --repo zgeoff/tools --squash --match-head-commit abc123',
+  );
+});
+
+test('it matches a required check whose name holds a backslash', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145, baseRefName: 'main' }]]);
+
+  await ctx.writeResponses('rules', [
+    [
+      {
+        type: 'required_status_checks',
+        parameters: { required_status_checks: [{ context: String.raw`ci\test` }] },
+      },
+    ],
+  ]);
+
+  await ctx.writeResponses('heads', [
+    buildMockHeadResponse('abc123', [
+      { name: String.raw`ci\test`, status: 'COMPLETED', conclusion: 'SUCCESS' },
+    ]),
+  ]);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
+    exitCode: 0,
+    stdout: 'merged release PR #145 at abc123\n',
+  });
+});
+
+test('it turns off the auto-merge of a release PR that is held', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [
+    [
+      {
+        number: 145,
+        baseRefName: 'main',
+        labels: [{ name: 'autorelease: hold' }],
+        autoMergeRequest: { enabledAt: '2026-12-01T00:00:00Z' },
+      },
+    ],
+  ]);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+  const calls = await ctx.readCalls();
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
+    exitCode: 0,
+    stdout: 'release PR #145 is held (labelled autorelease: hold); leaving it open\n',
+  });
+
+  expect(calls.filter((call) => call.startsWith('pr merge'))).toStrictEqual([
+    'pr merge 145 --repo zgeoff/tools --disable-auto',
+  ]);
 });
