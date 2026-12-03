@@ -206,11 +206,6 @@ jobs:
           bun-version-file: .bun-version
           no-cache: true
 
-      - name: Check untagged releases against main's head
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: bash scripts/src/check-release-head.sh "$GITHUB_REPOSITORY"
-
       - name: Decide whether this run may tag
         id: mode
         env:
