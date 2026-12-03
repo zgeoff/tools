@@ -1,3 +1,5 @@
+import { hasListComment, renderExcludeList } from './render-exclude-list.ts';
+
 export interface ReleaseAgeExclude {
   readonly name: string;
   readonly version: string;
@@ -28,9 +30,14 @@ export function buildBunfigWithExcludes(
 
   if (existing !== null) {
     const end = bunfig.indexOf(']', existing.index);
-    const list = buildListWithNames(bunfig.slice(existing.index, end), names);
+    const currentList = bunfig.slice(existing.index, end);
 
-    return `${bunfig.slice(0, existing.index)}${comments}${list}${bunfig.slice(end)}`;
+    // oxfmt keeps a list with comments as written, so only a list with none is laid out afresh.
+    const list = hasListComment(currentList)
+      ? `${buildListWithNames(currentList, names)}]`
+      : renderExcludeList([...current, ...names]);
+
+    return `${bunfig.slice(0, existing.index)}${comments}${list}${bunfig.slice(end + 1)}`;
   }
 
   const gate = gateLine.exec(bunfig);
@@ -40,7 +47,7 @@ export function buildBunfigWithExcludes(
   }
 
   const end = gate.index + gate[0].length;
-  const list = renderNewList(names);
+  const list = renderExcludeList(names);
 
   return `${bunfig.slice(0, end)}\n\n${comments}${list}${bunfig.slice(end)}`;
 }
@@ -74,25 +81,5 @@ function buildListWithNames(listUpToBracket: string, names: readonly string[]): 
 
   const body = separated.trimEnd();
 
-  if (listUpToBracket.includes('\n')) {
-    return `${body}\n${names.map((name) => `  "${name}",\n`).join('')}`;
-  }
-
-  const quoted = names.map((name) => `"${name}"`).join(', ');
-
-  return isEmpty ? `${body}${quoted}` : `${body} ${quoted}`;
-}
-
-// oxfmt prints a list on one line when it fits in its print width, so the new list takes the shape
-// that `format:check` expects.
-const printWidth = 100;
-
-function renderNewList(names: readonly string[]): string {
-  const oneLine = `minimumReleaseAgeExcludes = [${names.map((name) => `"${name}"`).join(', ')}]`;
-
-  if (oneLine.length <= printWidth) {
-    return oneLine;
-  }
-
-  return `minimumReleaseAgeExcludes = [\n${names.map((name) => `  "${name}",\n`).join('')}]`;
+  return `${body}\n${names.map((name) => `  "${name}",\n`).join('')}`;
 }
