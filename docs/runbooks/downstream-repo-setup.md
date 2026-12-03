@@ -158,12 +158,12 @@ its jobs one at a time, so a push fits a 2 GiB host:
 3. Edit `check:docs` to name the docs checks the repo takes, such as
    `chex prose length links vision`. CI runs each check that it names as its own step.
 4. In `lefthook.yml`, delete `parallel` and the baseline's jobs from `pre-push`, because lefthook
-   refuses to run a hook that sets both `parallel` and the baseline's `piped`. The baseline adds no
-   job to `pre-commit`, so that hook keeps whatever `parallel` or `piped` the repo sets. A job the
-   repo keeps under `pre-push.jobs` runs before the baseline's, so keep only cheap repo-specific
-   gates there. To keep a job of the repo's own in place of a baseline job, such as a typecheck
-   under a lower memory cap, list the baseline job's name, such as `chex-typecheck`, under the
-   hook's `exclude_tags`, as
+   refuses to run a hook that sets both `parallel` and the baseline's `piped`. In `pre-commit`, the
+   baseline adds only its `chex-baseline` job and sets neither, so that hook keeps whatever
+   `parallel` or `piped` the repo sets. A job the repo keeps under `pre-push.jobs` runs before the
+   baseline's, so keep only cheap repo-specific gates there. To keep a job of the repo's own in
+   place of a baseline job, such as a typecheck under a lower memory cap, list the baseline job's
+   name, such as `chex-typecheck`, under the hook's `exclude_tags`, as
    [Limits of the baseline](../architecture/pre-push-baseline.md#limits-of-the-baseline) shows.
 5. Move every whole-tree check the baseline drops, such as type-aware lint, dead code and the full
    suite, into CI as a required check, if CI does not run it already.

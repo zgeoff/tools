@@ -152,13 +152,13 @@ pinned commit, which delivers nothing, when the Actions API fails. A run older t
 repo's `main` or open sync pull request changes nothing, and a run that cannot order those pins
 fails.
 
-The step scripts come from the pinned commit, never from `ref`, so a script change reaches a repo
-once its next sync pull request merges, and an entry with a manifest key those scripts do not read
-fails. The block stripper and the retired-file cleanup run from the synced commit, through stubs at
+The block stripper and the retired-file cleanup run from the synced commit, through stubs at
 `scripts/remove-excluded-blocks.sh` and `scripts/remove-retired-sync-files.sh` that every pin has.
-When the open sync pull request has a failing check and is a day old, the alarm job opens one issue
-for it with the repo's own token, so the stub grants `issues: write`, `pull-requests: read`,
-`checks: read`, `statuses: read` and `actions: read`.
+Apart from those two, the step scripts come from the pinned commit, never from `ref`, so a script
+change reaches a repo once its next sync pull request merges, and an entry with a manifest key those
+scripts do not read fails. When the open sync pull request has a failing check and is a day old, the
+alarm job opens one issue for it with the repo's own token, so the stub grants `issues: write`,
+`pull-requests: read`, `checks: read`, `statuses: read` and `actions: read`.
 
 ## Manifest entries
 
