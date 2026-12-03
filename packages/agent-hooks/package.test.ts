@@ -57,8 +57,8 @@ async function setupTest() {
         mkdir(join(templateProject, '.claude/hooks'), { recursive: true }),
       ]);
 
-      // prepare's build writes the shared dist, which an overlapping run would race, so the pack
-      // skips it and the bundle builds into the unpacked copy instead.
+      // A build writes the shared dist, which an overlapping run would race, so the pack skips it
+      // and the bundle builds into the unpacked copy instead.
       await $`bun pm pack --ignore-scripts --destination ${buildDirectory}`
         .cwd(import.meta.dir)
         .env(env)

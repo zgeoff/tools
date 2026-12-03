@@ -73,6 +73,20 @@ changes every repo that takes it. Change skill text in zgeoff/skills, as
 
 ## Commands
 
+- `bun install` builds no package in CI. `prepare` only installs the git hooks. Outside CI,
+  `postinstall` builds `@zgeoff/agent-hooks`, because the hook stub in `.claude/hooks/` loads its
+  `dist/`. A package's `bin` that points at `dist/` gets no launcher in `node_modules/.bin` from the
+  install that builds it, only from a later `bun install`. Nothing in this repo runs such a
+  launcher: `format` and `format:check` run `format-codemod` from `src/cli.ts`, and the hook stub
+  loads the `agent-hooks` `dist/` file itself. `bun run typecheck`, `bun run lint:full` and the
+  pre-push hook run `bun run build` first, since packages import each other's `dist/` types.
+  `bun run lint`, `lint:fix`, the pre-commit oxlint job and every `test*` script run
+  `bun run build:rig` first, because oxlint loads `rig.config.ts` under Node. A `build:<package>`
+  script builds one package unless `dist/.build-complete` exists. That marker is the last file a
+  build writes and each build starts by deleting `dist/`, so a build that stopped part way builds
+  again. A script that needs another package's `dist/` builds it first. The pack job builds every
+  package once before it packs the first one. `bun run check:build-scripts` fails when a script or
+  hook above loses its build, and CI runs it.
 - Run `bun run test:related` from the repo root. It runs the unit tests that the branch's changes
   reach. Rerun the test files you're working on with `bun run test <file>`. Outside CI, rig refuses
   to run a folder, a lane or the whole suite (`bun run test` with no file), because a wide run on a

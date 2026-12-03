@@ -17,6 +17,9 @@ async function setupTest(packages: readonly MockPackage[]) {
   // folder as its content.
   const bunStub = `#!/usr/bin/env bash
 echo "bun $(basename "$PWD") $*" >> "$(dirname "$0")/calls.log"
+if [ "$1 $2" = "run build" ] && [ -f "$(dirname "$0")/build-fails" ]; then
+  exit 1
+fi
 if [ "$1 $2" = "pm pack" ]; then
   basename "$PWD" > "$4/$(basename "$PWD")-1.0.0.tgz"
 fi
@@ -69,7 +72,9 @@ fi
     return log.split('\n');
   };
 
-  return { run, readPacked, readCalls, tarballs: join(directory, 'tarballs') };
+  const failBuild = () => writeFile(join(stubs, 'build-fails'), '');
+
+  return { run, readPacked, readCalls, failBuild, tarballs: join(directory, 'tarballs') };
 }
 
 test('it packs a package and lists its tarball with the SHA-256 of the file', async () => {
@@ -96,17 +101,30 @@ test('it packs a package and lists its tarball with the SHA-256 of the file', as
   expect(tarball).toBe('std\n');
 });
 
-test('it builds a package before it packs it', async () => {
-  const ctx = await setupTest([{ folder: 'packages/std', name: '@zgeoff/std', version: '1.2.0' }]);
+test('it builds every package once, from the repo root, before the first pack', async () => {
+  const ctx = await setupTest([
+    { folder: 'packages/agent-hooks', name: '@zgeoff/agent-hooks', version: '1.0.0' },
+    { folder: 'packages/skill-gate', name: '@zgeoff/skill-gate', version: '2.0.0' },
+  ]);
 
   await ctx.run();
 
   const calls = await ctx.readCalls();
 
-  expect(calls.slice(0, 2)).toStrictEqual([
-    'bun std run --if-present build',
-    expect.stringMatching(/^bun std pm pack --destination \S+\/tarballs\/std$/u),
-  ]);
+  expect(calls.filter((call) => call.includes(' run '))).toStrictEqual(['bun repo run build']);
+  expect(calls[0]).toBe('bun repo run build');
+});
+
+test('it packs nothing and fails when the build fails', async () => {
+  const ctx = await setupTest([{ folder: 'packages/std', name: '@zgeoff/std', version: '1.2.0' }]);
+
+  await ctx.failBuild();
+
+  const result = await ctx.run();
+  const calls = await ctx.readCalls();
+
+  expect(result.exitCode).not.toBe(0);
+  expect(calls.filter((call) => call.includes(' pm pack '))).toStrictEqual([]);
 });
 
 test('it skips a private package', async () => {
