@@ -94,8 +94,12 @@ function collectChecksFindings(
           },
         ];
 
+  // A main gate whose workflow-level group never cancels queues every run, so no job beside the
+  // release needs a cancelling group of its own: a newer run cancels nothing.
+  const isMainQueue = isMainGate(context) && isQueueGroup(workflowConcurrency);
+
   const jobFindings =
-    deployJobs.length === 0
+    deployJobs.length === 0 || isMainQueue
       ? []
       : otherJobs
           .filter((job) => !isChecksGroup(context, findMember(job.definition, 'concurrency')))

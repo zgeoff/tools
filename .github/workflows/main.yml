@@ -1,145 +1,279 @@
 name: Main
 
+# Each merge, a daily run and a dispatch run the same checks and the slow tests. On a push, the
+# release job then ships the commit that the run tested, once every other job passed or was skipped:
+# release-please opens or updates the release PR and tags a merged one, and the publish job sends
+# each package version that npm lacks, from tarballs that a test-stage job packed. The sync
+# dispatch and pick-tests count a commit as passed only when this run's push run succeeded.
 on:
   push:
     branches: [main]
-  # The publish run, which a push run dispatches at the release tag, and the
-  # recovery path for a release that tagged but failed to publish: it skips
-  # the release job and publishes the given package dirs after the checks
-  # pass. Already-published versions are skipped, so listing extra paths is
-  # safe.
+  schedule:
+    - cron: '41 4 * * *'
   workflow_dispatch:
     inputs:
-      republish_paths:
-        description: 'JSON array of package dirs to republish, e.g. ["packages/format-codemod"]'
-        required: true
+      tests:
+        description:
+          Space-separated slow-test job names to run; empty runs every test but the daily ones
         type: string
+        required: false
+        default: ''
+      # The recovery path for a release that tagged but failed to publish, and only on main: it runs
+      # the checks, packs the packages and publishes the listed folders. Already-published versions
+      # are skipped, so listing extra paths is safe.
+      republish_paths:
+        description:
+          'JSON array of package dirs to republish from main, e.g. ["packages/format-codemod"];
+          empty runs the tests'
+        type: string
+        required: false
+        default: ''
+
+# Pushes queue in one group and are never cancelled. The schedule and each dispatch get a group of
+# their own, so neither replaces a waiting push run.
+concurrency:
+  group:
+    ${{ github.event_name == 'push' && 'main-run-push' || format('main-run-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
-  # Each push's checks run to the end, so every merged commit is tested. Two
-  # runs of one commit, such as a rerun, wait for each other.
+  pick-tests:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/pick-tests.yml
+    with:
+      # A recovery dispatch runs only the pack job.
+      only: ${{ inputs.republish_paths != '' && 'pack' || inputs.tests }}
+
   checks:
-    if: github.event_name == 'push'
+    uses: ./.github/workflows/checks.yml
+
+  renovate-config:
+    needs: [pick-tests, checks]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['renovate-config'] }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    concurrency:
-      group: main-checks-${{ github.sha }}
-      cancel-in-progress: false
-    env:
-      PART: all
-    steps: &check-steps
+    timeout-minutes: 10
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # oxlint runs its JS plugin under Node, which reads rig.config.ts and
-      # strips its types from Node 22.18.
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+      - name: Validate default.json and renovate.json
+        run: bun run --silent check:renovate-config
+
+  # The three lanes each start as `always` in .github/ci.yml.
+  test-browser:
+    needs: [pick-tests, checks]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-browser'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # oxlint runs its JS plugin under Node, which reads rig.config.ts and strips its types from
+      # Node 22.18.
+      - &setup-node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - &setup-bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      # The tests of the check steps and the pre-push jobs run shfmt and
-      # actionlint, which the runner image lacks. The script holds the pins
-      # that bun-checks.yml installs too.
+      # The browser lane drives the Chrome that the ubuntu-latest image holds.
+      - run: bun run test:browser
+
+  test-e2e:
+    needs: [pick-tests, checks]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-e2e'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *setup-node
+      - *setup-bun
+      - run: bun install --frozen-lockfile
+      - run: bun run test:e2e
+
+  test-host:
+    needs: [pick-tests, checks]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-host'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *setup-node
+      - *setup-bun
+      - run: bun install --frozen-lockfile
+      # The tests of the host lane run shfmt and actionlint, which the runner image lacks. The
+      # script holds the pins that checks.yml installs too.
       - name: Setup shfmt
         run: bun run --silent ci:install-tool shfmt
       - name: Setup actionlint
         run: bun run --silent ci:install-tool actionlint
-      - run: bun run check:sync
-      - run: bun run check:release-workflow
-      - run: bun run check:repo-sync-workflows
-      - run: bun run check:chex-pin
-      - run: bun run check:lefthook-guard
-      - run: bun run check:baseline-jobs
-      - run: bun run check:test-layout
-      - run: bun run check:tracked-links
-      - run: bun run format:check
-      - run: bun run lint:full
-      - run: bun run typecheck
-      - run: bun run test
-      # The browser lane drives the Chrome that the ubuntu-latest image holds.
-      - run: bun run test:browser
-      - run: bun run test:e2e
       - run: bun run test:host
 
-  # The same checks gate a dispatched publish run. The run ID gives each
-  # dispatch a group of its own, so no push and no other dispatch cancels the
-  # checks that its publish waits for.
-  release-checks:
-    name: Check the release before publish
-    if: github.event_name == 'workflow_dispatch'
+  # Packs each public package with no credential, so a package's build script never shares a runner
+  # with one. The release publishes these tarballs, after it checks their digests.
+  pack:
+    needs: [pick-tests, checks]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['pack'] }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    concurrency:
-      group: main-release-checks-${{ github.run_id }}
-      cancel-in-progress: false
+    timeout-minutes: 15
     env:
-      PART: all
-    steps: *check-steps
+      LEFTHOOK: 0
+      TARBALLS: ${{ github.workspace }}/npm-tarballs
+    outputs:
+      packed: ${{ steps.pack.outputs.packed }}
+    steps:
+      - *checkout
+      - *setup-bun
+      - run: bun install --frozen-lockfile
+      - name: Pack each public package
+        id: pack
+        run: bash scripts/src/release/pack-npm-tarballs.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-tarballs
+          path: ${{ env.TARBALLS }}
+          if-no-files-found: error
+          retention-days: 7
 
-  # A release takes two runs:
-  # - Run 1, after a releasable commit lands on main: the shared
-  #   release-please job opens or updates the release PR (version bumps +
-  #   changelogs), makes it pass the checks job, merges it, and tags the
-  #   merge (release-please.yml). The dispatch job then starts run 2.
-  # - Run 2, dispatched at the tag: the publish job ships each released
-  #   package to npm via OIDC, after the checks of the tagged commit pass.
-  # The release job waits for no checks job: the release PR passed its own
-  # checks, and the push of a release PR's merge must reach the tag while
-  # the merge commit is still main's head. Its queue keeps every waiting
-  # run; the default replaces a waiting run, which would skip its release.
+  # Runs on a push only, after every other job succeeded or was skipped, so it ships the commit
+  # that the run tested. It holds the release App's credentials, in the release environment, which
+  # admits main alone. Its queue keeps every waiting run; the default replaces a waiting run, which
+  # would skip its release.
+  #
+  # release-please opens or updates the release PR on every passed run, the job syncs bun.lock on
+  # the PR branch and merges it once its checks pass, and the run of a later commit tags the
+  # merge, as pick-release-tag-mode.sh decides, so a tag never names a commit newer than the one
+  # tested. The job installs nothing from the tested commit while it holds the App token, apart
+  # from the sync of the release PR.
+  # chex-allow release-shape: publish needs release, so release cannot need publish
   release:
-    if: github.event_name == 'push'
+    needs: [pick-tests, checks, renovate-config, test-browser, test-e2e, test-host, pack]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-latest
+    # The merge step alone waits up to 15 minutes, and an expression cannot add the rest of the job
+    # to it.
+    timeout-minutes: 60
+    environment: release
     concurrency:
-      group: main-release
+      group: release
       cancel-in-progress: false
       queue: max
     permissions:
       contents: write
       pull-requests: write
-    uses: ./.github/workflows/release-please.yml
-    with:
-      app-id: ${{ vars.RELEASE_APP_ID }}
-      merge: true
-    secrets:
-      app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-
-  # npm provenance names GITHUB_SHA as the source commit, and the signing
-  # certificate binds the run's own commit, so a push run never publishes:
-  # release-please can tag a merge that the run's commit does not hold. A
-  # GITHUB_TOKEN workflow_dispatch starts a run, unlike its pushes, and the
-  # run at the tag has the tagged commit as its github.sha.
-  dispatch-publish:
-    name: Dispatch the release publish
-    needs: release
-    if: needs.release.outputs.releases_created == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    # queue: max keeps every waiting dispatch; the default replaces a waiting
-    # one, whose tagged release would then never publish.
-    concurrency:
-      group: main-dispatch-publish
-      cancel-in-progress: false
-      queue: max
-    permissions:
-      actions: write
+    env:
+      # bun install's prepare script installs git hooks that re-run the checks and would reject
+      # this job's bot pushes.
+      LEFTHOOK: '0'
     steps:
+      - name: Mint GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      # github.sha, with its whole history, since the tag decision asks whether a merge commit is an
+      # ancestor of it.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
-          sparse-checkout: scripts/src/release
-      - name: Dispatch publish at the release tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_OUTPUTS: ${{ needs.release.outputs.release-outputs }}
-        run: bash scripts/src/release/dispatch-tag-publish.sh
 
-  # queue: max keeps every waiting run; the default replaces a waiting run,
-  # which would cancel a pending publish dispatch.
-  publish:
-    name: Publish the release
-    needs: release-checks
-    if: github.event_name == 'workflow_dispatch'
+      # No cache: a job that holds the App token must not run a Bun binary that another run's cache
+      # entry could have replaced.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+          no-cache: true
+
+      - name: Check untagged releases against main's head
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: bash scripts/src/check-release-head.sh "$GITHUB_REPOSITORY"
+
+      - name: Decide whether this run may tag
+        id: mode
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: bash scripts/src/release/pick-release-tag-mode.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+
+      - name: Run release-please
+        id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          skip-github-release: ${{ steps.mode.outputs.skip-github-release }}
+
+      - name: Check out the release PR
+        if: steps.release.outputs.prs_created == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: release-please--branches--main
+          path: release-pr
+          token: ${{ steps.app-token.outputs.token }}
+      # The sync command runs with the release PR's Bun.
+      - name: Set up the release PR's bun
+        if: steps.release.outputs.prs_created == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: release-pr/.bun-version
+          no-cache: true
+      - name: Sync the release PR
+        if: steps.release.outputs.prs_created == 'true'
+        working-directory: release-pr
+        env:
+          SYNC_COMMAND: bun install && bun run format
+        run: bun "$GITHUB_WORKSPACE/scripts/src/release/run-sync-release-pr.ts"
+
+      # The pinned action reads the live branch, and release-please opens no release PR while a
+      # merged one is untagged, so no newer release PR can merge between the decision and the tag.
+      # This step checks that, and warns when a tag names a commit the tested one does not contain.
+      - name: Report a tag that names an untested commit
+        env:
+          RELEASE_OUTPUTS: ${{ toJSON(steps.release.outputs) }}
+        run: bash scripts/src/release/verify-release-tags.sh "$GITHUB_SHA"
+
+      # Reads no release-please outputs on purpose: prs_created is false when the open release PR
+      # needed no update. The script waits, with a time bound, for the checks on the release
+      # branch's head, and fails only when one fails. The merge starts a push run, which tags it.
+      - name: Auto-merge release PRs
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          CHECKS_TIMEOUT_MINUTES: 15
+        run:
+          bash scripts/src/merge-release-prs.sh "$GITHUB_REPOSITORY" release-please--branches--main
+
+  # Sends each package version that npm lacks, from the tarballs that this run packed. A failed
+  # publish fails the run, and the next passed push run tries again. A dispatch on main with
+  # republish_paths runs no release job and publishes only those packages. queue: max keeps every
+  # waiting run; the default replaces a waiting run.
+  # chex-allow main-run-shape: a publish job, not a test, and it runs on the republish dispatch too
+  publish: # chex-allow publish-outside-release: the republish dispatch runs no release job
+    needs: [release, pack]
+    if: >-
+      ${{ !cancelled() && needs.pack.result == 'success' && (needs.release.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && inputs.republish_paths != '' && github.ref ==
+      'refs/heads/main')) }}
     concurrency:
       group: publish
       cancel-in-progress: false
@@ -149,4 +283,9 @@ jobs:
       id-token: write
     uses: ./.github/workflows/npm-publish.yml
     with:
+      artifact: npm-tarballs
+      packed: ${{ needs.pack.outputs.packed }}
       paths: ${{ inputs.republish_paths }}
+    # The job in npm-publish.yml that holds the token sets the release environment, and reads it
+    # there.
+    secrets: inherit

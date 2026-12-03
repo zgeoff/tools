@@ -1,0 +1,28 @@
+# The CI settings of this repo: the package scripts that every pull request and every main run must
+# pass, how they run, and when each slow test in workflows/main.yml runs. @zgeoff/chex reads it.
+# checks.yml runs the shared checks and each test lane's script in main.yml, so neither is listed.
+scripts:
+  - check:sync
+  - check:release-workflow
+  - check:repo-sync-workflows
+  - check:chex-pin
+  - check:lefthook-guard
+  - check:baseline-jobs
+  - check:tracked-links
+  - format:check
+  - lint:full
+  - typecheck
+  - test
+
+# oxlint runs its JS plugin under Node, which reads rig.config.ts and strips its types from
+# Node 22.18.
+node-version: 26
+
+# Every slow test starts as `always`, so it runs on every merge until its files are known.
+# renovate-config and pack are not slow, but main.yml runs them after the same gates as a slow test.
+slow-tests:
+  renovate-config: always
+  pack: always
+  test-browser: always
+  test-e2e: always
+  test-host: always

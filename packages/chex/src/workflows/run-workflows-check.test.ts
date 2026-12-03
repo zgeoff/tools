@@ -515,6 +515,55 @@ test('it reports a release or deploy job that a newer run can cancel', async () 
   ]);
 });
 
+test('it passes a main gate beside a release job when its workflow group queues every run', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({
+    '.github/workflows/main.yml': [
+      'on:',
+      '  push:',
+      '    branches: [main]',
+      '  schedule:',
+      "    - cron: '41 4 * * *'",
+      'concurrency:',
+      `  group: \${{ github.event_name == 'push' && 'main-run-push' || format('main-run-{0}', github.run_id) }}`,
+      '  cancel-in-progress: false',
+      'jobs:',
+      '  checks:',
+      '    runs-on: ubuntu-latest',
+      '    timeout-minutes: 5',
+      '    steps:',
+      '      - run: bun run lint',
+      '  release:',
+      '    needs: checks',
+      '    runs-on: ubuntu-latest',
+      '    timeout-minutes: 5',
+      '    steps:',
+      '      - run: bun run release',
+      '  publish:',
+      '    needs: release',
+      '    concurrency:',
+      '      group: publish',
+      '      cancel-in-progress: false',
+      '    runs-on: ubuntu-latest',
+      '    timeout-minutes: 5',
+      '    steps:',
+      '      - run: bun run publish',
+      '',
+    ].join('\n'),
+  });
+
+  const findings = runWorkflowsCheck({
+    cwd: ctx.directory,
+    env: ctx.env,
+    paths: [],
+    profile: undefined,
+    runProgram,
+  });
+
+  expect(findings).toStrictEqual([]);
+});
+
 test.each([
   ['github.run_id', 'true'],
   ['github.run_id', `\${{ github.event_name == 'push' }}`],

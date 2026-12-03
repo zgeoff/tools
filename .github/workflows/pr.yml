@@ -6,28 +6,15 @@ on:
   pull_request:
 
 concurrency:
-  group: pr-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
-  pr:
-    # The gitleaks scan comments each finding on the pull request.
-    permissions:
-      contents: read
-      pull-requests: write
-    uses: ./.github/workflows/bun-checks.yml
-    with:
-      scripts:
-        check:sync check:release-workflow check:repo-sync-workflows check:chex-pin
-        check:lefthook-guard check:baseline-jobs check:test-layout check:tracked-links format:check
-        lint:full typecheck test test:browser test:e2e test:host
-      # oxlint runs its JS plugin under Node, which reads rig.config.ts and
-      # strips its types from Node 22.18.
-      node-version: 26
-      # The tests of the check steps and the pre-push jobs run shfmt and
-      # actionlint, in the test job, which runs no check step.
-      setup-shfmt: true
-      setup-actionlint: true
+  checks:
+    uses: ./.github/workflows/checks.yml
 
   # Validates the shared Renovate preset as a repo config, which is how each
   # repo's renovate.json loads it. The validator takes its version from
@@ -38,8 +25,6 @@ jobs:
   renovate-config:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -50,3 +35,17 @@ jobs:
           bun-version-file: .bun-version
       - name: Validate default.json and renovate.json
         run: bun run --silent check:renovate-config
+
+  # The required check, `pr / checks`. It needs every other job in this file. It holds the only
+  # write token, so it calls a pinned commit of the gate: a local path would run the pull request's
+  # own gate and scripts, and a same-repo pull request could then run its code with that token.
+  pr:
+    needs: [checks, renovate-config]
+    if: always()
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: read
+    uses: zgeoff/tools/.github/workflows/pr-gate.yml@9b7175714a7fd51dea69f587db47a135890c2f2a # main
+    with:
+      needs: ${{ toJSON(needs) }}
