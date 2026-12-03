@@ -136,6 +136,12 @@ while :; do
   fi
   failed=$(sed -n 's/^fail://p' <<< "$states" | awk 'NR > 1 { printf ", " } { printf "%s", $0 }')
   if [ -n "$failed" ]; then
+    # A hold set during the wait still turns off an earlier auto-merge.
+    view=$(gh pr view "$pr" --repo "$repo" --json isDraft,labels,autoMergeRequest)
+    hold=$(jq -r "$hold_filter" <<< "$view")
+    if [ -n "$hold" ]; then
+      leave_held "$hold" "$view"
+    fi
     echo "release PR #$pr has failing checks on $sha: $failed" >&2
     exit 1
   fi

@@ -847,3 +847,35 @@ test('it turns off the auto-merge of a release PR that is held', async () => {
     'pr merge 145 --repo zgeoff/tools --disable-auto',
   ]);
 });
+
+test('it turns off the auto-merge of a release PR held during the wait when a check fails', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145, baseRefName: 'main' }]]);
+
+  await ctx.writeResponses('mergeable', [
+    {
+      isDraft: false,
+      labels: [{ name: 'autorelease: hold' }],
+      autoMergeRequest: { enabledAt: '2026-12-01T00:00:00Z' },
+    },
+  ]);
+
+  await ctx.writeResponses('heads', [
+    buildMockHeadResponse('abc123', [
+      { name: 'pr / checks', status: 'COMPLETED', conclusion: 'FAILURE' },
+    ]),
+  ]);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+  const calls = await ctx.readCalls();
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
+    exitCode: 0,
+    stdout: 'release PR #145 is held (labelled autorelease: hold); leaving it open\n',
+  });
+
+  expect(calls.filter((call) => call.startsWith('pr merge'))).toStrictEqual([
+    'pr merge 145 --repo zgeoff/tools --disable-auto',
+  ]);
+});
