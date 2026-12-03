@@ -48,6 +48,6 @@ jobs:
       contents: read
       pull-requests: write
       actions: read
-    uses: zgeoff/tools/.github/workflows/pr-gate.yml@dce70ffb5fee90a85a1806133e897e809c1c5d4a # main
+    uses: zgeoff/tools/.github/workflows/pr-gate.yml@02d43997beba642b508f01efb665ec30ecf3a4ec # main
     with:
       needs: ${{ toJSON(needs) }}
