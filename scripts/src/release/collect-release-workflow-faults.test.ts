@@ -12,6 +12,11 @@ function setupTest() {
     readonly mergeCondition?: string;
     readonly pickOutputs?: string;
     readonly omit?: string;
+    readonly decideLines?: readonly string[];
+    readonly decideRun?: string;
+    readonly releaseUses?: string;
+    readonly releaseLines?: readonly string[];
+    readonly reportRun?: string;
   }
 
   const buildWorkflow = (options: WorkflowOptions = {}): string => {
@@ -36,13 +41,15 @@ function setupTest() {
     const decide = [
       '      - name: Decide whether this run may tag',
       ...(decideId === null ? [] : [`        id: ${decideId}`]),
-      '        run: bash pick-release-tag-mode.sh',
+      ...(options.decideLines ?? []),
+      `        run: ${options.decideRun ?? 'bun run-pick-release-tag-mode.ts'}`,
     ];
 
     const release = [
       '      - name: Run release-please',
       '        id: release',
-      '        uses: acme/release-action@abc123',
+      ...(options.releaseLines ?? []),
+      `        uses: ${options.releaseUses ?? 'googleapis/release-please-action@abc123'}`,
       ...(skipInput === null
         ? []
         : ['        with:', `          skip-github-release: ${skipInput}`]),
@@ -50,7 +57,7 @@ function setupTest() {
 
     const report = [
       '      - name: Report a tag that names an untested commit',
-      '        run: bash verify-release-tags.sh',
+      `        run: ${options.reportRun ?? 'bun run-verify-release-tags.ts'}`,
     ];
 
     const merge = [
@@ -61,7 +68,7 @@ function setupTest() {
 
     const extra = [
       '      - name: Tag the merged release',
-      '        uses: acme/release-action@def456',
+      '        uses: googleapis/release-please-action@def456',
     ];
 
     const pick = [
@@ -113,22 +120,18 @@ test('it reports a release job outside the release environment', () => {
   );
 });
 
-test('it reports each step the release job lacks', () => {
+test.each([
+  'Decide whether this run may tag',
+  'Run release-please',
+  'Auto-merge release PRs',
+  'Report a tag that names an untested commit',
+  'Pick the release outputs',
+])('it reports the release job lacking the %s step', (step) => {
   const ctx = setupTest();
 
-  const steps = [
-    'Decide whether this run may tag',
-    'Run release-please',
-    'Auto-merge release PRs',
-    'Report a tag that names an untested commit',
-    'Pick the release outputs',
-  ];
-
-  for (const step of steps) {
-    expect(collectReleaseWorkflowFaults(ctx.buildWorkflow({ omit: step }))).toStrictEqual([
-      `the release job has no step named ${step}`,
-    ]);
-  }
+  expect(collectReleaseWorkflowFaults(ctx.buildWorkflow({ omit: step }))).toStrictEqual([
+    `the release job has no step named ${step}`,
+  ]);
 });
 
 test('it reports a decide step that runs after release-please', () => {
@@ -176,17 +179,60 @@ test('it reports a second step on the release-please action', () => {
   const ctx = setupTest();
 
   expect(collectReleaseWorkflowFaults(ctx.buildWorkflow({ extraTagStep: true }))).toStrictEqual([
-    '2 steps use acme/release-action, but only Run release-please may, so no step tags a commit newer than the tested one',
+    '2 steps use googleapis/release-please-action, but only Run release-please may, so no step tags a commit newer than the tested one',
   ]);
 });
 
 test('it reports a release-please step that runs a script', () => {
   const ctx = setupTest();
-  const text = ctx.buildWorkflow().replace('        uses: acme/release-action@abc123\n', '');
+
+  const text = ctx
+    .buildWorkflow()
+    .replace('        uses: googleapis/release-please-action@abc123\n', '');
 
   expect(collectReleaseWorkflowFaults(text)).toStrictEqual([
-    'Run release-please must use the release-please action',
+    'Run release-please must use googleapis/release-please-action',
   ]);
+});
+
+test('it reports another action in place of release-please', () => {
+  const ctx = setupTest();
+
+  expect(
+    collectReleaseWorkflowFaults(ctx.buildWorkflow({ releaseUses: 'acme/release-action@abc123' })),
+  ).toStrictEqual(['Run release-please must use googleapis/release-please-action']);
+});
+
+test.each([
+  {
+    title: 'a decide step with a condition',
+    options: { decideLines: ['        if: false'] },
+    fault: 'Decide whether this run may tag must run on every call, with no if:',
+  },
+  {
+    title: 'a decide step that ignores its failure',
+    options: { decideLines: ['        continue-on-error: true'] },
+    fault: 'Decide whether this run may tag must not set continue-on-error',
+  },
+  {
+    title: 'a release-please step with a condition',
+    options: { releaseLines: ['        if: always()'] },
+    fault: 'Run release-please must run on every call, with no if:',
+  },
+  {
+    title: 'a decide step that runs another script',
+    options: { decideRun: 'echo skip' },
+    fault: 'Decide whether this run may tag must run run-pick-release-tag-mode.ts',
+  },
+  {
+    title: 'a report step that runs another script',
+    options: { reportRun: 'echo ok' },
+    fault: 'Report a tag that names an untested commit must run run-verify-release-tags.ts',
+  },
+])('it reports $title', (row) => {
+  const ctx = setupTest();
+
+  expect(collectReleaseWorkflowFaults(ctx.buildWorkflow(row.options))).toStrictEqual([row.fault]);
 });
 
 test('it reports an auto-merge step that runs without an App token or with merge off', () => {

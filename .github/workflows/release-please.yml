@@ -12,8 +12,8 @@ name: Release Please
 # The job runs in the caller's release environment, which admits main alone.
 # A caller whose App ID lives only in that environment leaves app-id empty,
 # and the job reads vars.RELEASE_APP_ID there: the caller's job can't see it.
-# A secret that the caller passes, such as RELEASE_APP_PRIVATE_KEY, reaches
-# this job from the environment.
+# The private key comes from the app-private-key secret that the caller
+# passes, or from the environment's RELEASE_APP_PRIVATE_KEY secret.
 #
 # The App token exists because GITHUB_TOKEN events don't trigger workflows: a
 # GITHUB_TOKEN commit to the release PR would get no checks. With merge off
@@ -109,7 +109,7 @@ jobs:
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ inputs.app-id || vars.RELEASE_APP_ID }}
-          private-key: ${{ secrets.app-private-key }}
+          private-key: ${{ secrets.app-private-key || secrets.RELEASE_APP_PRIVATE_KEY }}
 
       # The scripts live in this repo, not in the caller's checkout, so the
       # job downloads them from the commit that defines it: a caller at a sync
@@ -154,9 +154,7 @@ jobs:
         working-directory: tested
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
-        run:
-          bash "$RUNNER_TEMP/tools/scripts/src/release/pick-release-tag-mode.sh"
-          "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+        run: bun "$RUNNER_TEMP/tools/scripts/src/release/run-pick-release-tag-mode.ts"
 
       - name: Run release-please
         id: release
@@ -186,15 +184,15 @@ jobs:
           SYNC_COMMAND: ${{ inputs.sync-command }}
         run: bun "$RUNNER_TEMP/tools/scripts/src/release/run-sync-release-pr.ts"
 
-      # The pinned action reads the live branch, and release-please opens no
-      # release PR while a merged one is untagged, so no newer release PR can
-      # merge between the decision and the tag. This step checks that, and
-      # warns when a tag names a commit the tested one does not contain.
+      # The pinned action reads the live branch again, so a release PR that
+      # merged after the decision can get a tag at a commit newer than the
+      # tested one. This step fails the job then, which stops this run's
+      # publish; the push run of that commit tests it and publishes it.
       - name: Report a tag that names an untested commit
         working-directory: tested
         env:
           RELEASE_OUTPUTS: ${{ toJSON(steps.release.outputs) }}
-        run: bash "$RUNNER_TEMP/tools/scripts/src/release/verify-release-tags.sh" "$GITHUB_SHA"
+        run: bun "$RUNNER_TEMP/tools/scripts/src/release/run-verify-release-tags.ts"
 
       # Reads no release-please outputs on purpose: prs_created is false
       # when the open release PR needed no update (a previous run failed

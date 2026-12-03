@@ -158,7 +158,7 @@ jobs:
   #
   # release-please opens or updates the release PR on every passed run, the job syncs bun.lock on
   # the PR branch and merges it once its checks pass, and the run of a later commit tags the
-  # merge, as pick-release-tag-mode.sh decides, so a tag never names a commit newer than the one
+  # merge, as the ci:pick-release-tag-mode script decides, so a tag never names a commit newer than the one
   # tested. The job installs nothing from the tested commit while it holds the App token, apart
   # from the sync of the release PR.
   # chex-allow release-shape: publish needs release, so release cannot need publish
@@ -210,7 +210,7 @@ jobs:
         id: mode
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: bash scripts/src/release/pick-release-tag-mode.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+        run: bun run --silent ci:pick-release-tag-mode
 
       - name: Run release-please
         id: release
@@ -240,13 +240,13 @@ jobs:
           SYNC_COMMAND: bun install && bun run format
         run: bun "$GITHUB_WORKSPACE/scripts/src/release/run-sync-release-pr.ts"
 
-      # The pinned action reads the live branch, and release-please opens no release PR while a
-      # merged one is untagged, so no newer release PR can merge between the decision and the tag.
-      # This step checks that, and warns when a tag names a commit the tested one does not contain.
+      # The pinned action reads the live branch again, so a release PR that merged after the
+      # decision can get a tag at a commit newer than the tested one. This step fails the job then,
+      # which stops this run's publish; the push run of that commit tests it and publishes it.
       - name: Report a tag that names an untested commit
         env:
           RELEASE_OUTPUTS: ${{ toJSON(steps.release.outputs) }}
-        run: bash scripts/src/release/verify-release-tags.sh "$GITHUB_SHA"
+        run: bun run --silent ci:verify-release-tags
 
       # Reads no release-please outputs on purpose: prs_created is false when the open release PR
       # needed no update. The script waits, with a time bound, for the checks on the release

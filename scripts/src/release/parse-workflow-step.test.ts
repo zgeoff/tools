@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { parseWorkflowJob, parseWorkflowStep } from './parse-workflow-step.ts';
+import { parseWorkflowStep } from './parse-workflow-step.ts';
 
 test('it returns the condition, action, inputs and env of the named step', () => {
   const text = [
@@ -12,6 +12,7 @@ test('it returns the condition, action, inputs and env of the named step', () =>
     '        id: kettle',
     "        if: steps.kettle.outputs.hot == 'true'",
     '        uses: acme/brew-action@v2',
+    '        continue-on-error: true',
     '        with:',
     `          token: \${{ steps.token.outputs.token }}`,
     '          strong: true',
@@ -30,6 +31,8 @@ test('it returns the condition, action, inputs and env of the named step', () =>
       id: 'kettle',
       condition: "steps.kettle.outputs.hot == 'true'",
       uses: 'acme/brew-action@v2',
+      run: null,
+      continueOnError: 'true',
       inputs: {
         token: `\${{ steps.token.outputs.token }}`,
         strong: 'true',
@@ -59,6 +62,8 @@ test('it returns no action, condition, inputs or env for a script step without t
       id: null,
       condition: null,
       uses: null,
+      run: 'echo "hello"',
+      continueOnError: null,
       inputs: {},
       env: {},
     },
@@ -93,46 +98,19 @@ test('it reports a job with no steps as missing', () => {
   });
 });
 
-test('it returns the environment and the action of each step of a job', () => {
+test('it returns a condition that YAML reads as a boolean as text', () => {
   const text = [
     'jobs:',
     '  build:',
-    '    environment: kitchen',
     '    steps:',
     '      - name: Greet',
+    '        if: false',
     '        run: echo "hello"',
-    '      - name: Brew',
-    '        uses: acme/brew-action@v2',
     '',
   ].join('\n');
 
-  expect(parseWorkflowJob(text, 'build')).toStrictEqual({
+  expect(parseWorkflowStep(text, 'build', 'Greet')).toMatchObject({
     kind: 'parsed',
-    job: { environment: 'kitchen', stepActions: [null, 'acme/brew-action@v2'] },
-  });
-});
-
-test('it returns no environment for a job without one', () => {
-  const text = [
-    'jobs:',
-    '  build:',
-    '    steps:',
-    '      - name: Greet',
-    '        run: echo',
-    '',
-  ].join('\n');
-
-  expect(parseWorkflowJob(text, 'build')).toStrictEqual({
-    kind: 'parsed',
-    job: { environment: null, stepActions: [null] },
-  });
-});
-
-test('it reports a job with no steps as missing', () => {
-  const text = ['jobs:', '  build:', '    runs-on: ubuntu-latest', ''].join('\n');
-
-  expect(parseWorkflowJob(text, 'build')).toStrictEqual({
-    kind: 'missing',
-    message: 'the build job has no steps',
+    step: { condition: 'false' },
   });
 });

@@ -90,10 +90,12 @@
     "ci:download-step-scripts": "bun scripts/src/ci/download-step-scripts.ts",
     "ci:install-tool": "bun scripts/src/ci/run-pinned-tool-step.ts",
     "ci:pick-central-sync-commit": "bun scripts/src/repo-sync/pick-central-sync-commit.ts",
+    "ci:pick-release-tag-mode": "bun scripts/src/release/run-pick-release-tag-mode.ts",
     "ci:pick-slow-tests": "bun scripts/src/pick-tests/pick-slow-tests.ts",
     "ci:plan-sync-dispatch": "bun scripts/src/repo-sync/write-sync-dispatch-plan.ts",
     "ci:run-central-sync": "bun scripts/src/repo-sync/run-central-sync.ts",
-    "ci:send-sync-dispatches": "bun scripts/src/repo-sync/write-sync-dispatches.ts"
+    "ci:send-sync-dispatches": "bun scripts/src/repo-sync/write-sync-dispatches.ts",
+    "ci:verify-release-tags": "bun scripts/src/release/run-verify-release-tags.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "catalog:",

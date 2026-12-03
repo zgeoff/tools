@@ -1,3 +1,5 @@
+import { findField } from './find-field.ts';
+
 export interface WorkflowStepFields {
   // The step's position in its job, from 0.
   readonly index: number;
@@ -9,6 +11,12 @@ export interface WorkflowStepFields {
 
   // null for a step that runs a script
   readonly uses: string | null;
+
+  // null for a step that runs an action
+  readonly run: string | null;
+
+  // null for a step that leaves continue-on-error unset
+  readonly continueOnError: string | null;
 
   readonly inputs: Readonly<Record<string, string>>;
 
@@ -42,63 +50,22 @@ export function parseWorkflowStep(text: string, job: string, step: string): Work
   const id = findField(found, 'id');
   const condition = findField(found, 'if');
   const uses = findField(found, 'uses');
+  const run = findField(found, 'run');
+  const continueOnError = findField(found, 'continue-on-error');
 
   return {
     kind: 'parsed',
     step: {
       index,
       id: typeof id === 'string' ? id : null,
-      condition: typeof condition === 'string' ? condition : null,
+      condition: condition === undefined ? null : String(condition),
       uses: typeof uses === 'string' ? uses : null,
+      run: typeof run === 'string' ? run : null,
+      continueOnError: continueOnError === undefined ? null : String(continueOnError),
       inputs: toTextRecord(findField(found, 'with')),
       env: toTextRecord(findField(found, 'env')),
     },
   };
-}
-
-export interface WorkflowJobFields {
-  // null for a job with no environment
-  readonly environment: string | null;
-
-  // The action each step uses, in step order; null for a step that runs a script.
-  readonly stepActions: readonly (string | null)[];
-}
-
-export type WorkflowJobResult =
-  | { readonly kind: 'parsed'; readonly job: WorkflowJobFields }
-  | { readonly kind: 'missing'; readonly message: string };
-
-export function parseWorkflowJob(text: string, job: string): WorkflowJobResult {
-  const workflow: unknown = Bun.YAML.parse(text);
-  const found = findField(findField(workflow, 'jobs'), job);
-  const steps = findField(found, 'steps');
-
-  if (!Array.isArray(steps)) {
-    return { kind: 'missing', message: `the ${job} job has no steps` };
-  }
-
-  const list: unknown[] = steps;
-  const environment = findField(found, 'environment');
-
-  return {
-    kind: 'parsed',
-    job: {
-      environment: typeof environment === 'string' ? environment : null,
-      stepActions: list.map((step) => {
-        const uses = findField(step, 'uses');
-
-        return typeof uses === 'string' ? uses : null;
-      }),
-    },
-  };
-}
-
-function findField(value: unknown, key: string): unknown {
-  if (typeof value !== 'object' || value === null) {
-    return undefined;
-  }
-
-  return Object.entries(value).find(([name]) => name === key)?.[1];
 }
 
 function toTextRecord(value: unknown): Record<string, string> {
