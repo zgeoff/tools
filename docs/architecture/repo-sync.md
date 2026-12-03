@@ -152,13 +152,13 @@ pinned commit, which delivers nothing, when the Actions API fails. A run older t
 repo's `main` or open sync pull request changes nothing, and a run that cannot order those pins
 fails.
 
-The step scripts come from the pinned commit, never from `ref`, so a script change reaches a repo
-once its next sync pull request merges, and an entry with a manifest key those scripts do not read
-fails. The block stripper and the retired-file cleanup run from the synced commit, through stubs at
+The block stripper and the retired-file cleanup run from the synced commit, through stubs at
 `scripts/remove-excluded-blocks.sh` and `scripts/remove-retired-sync-files.sh` that every pin has.
-When the open sync pull request has a failing check and is a day old, the alarm job opens one issue
-for it with the repo's own token, so the stub grants `issues: write`, `pull-requests: read`,
-`checks: read`, `statuses: read` and `actions: read`.
+Apart from those two, the step scripts come from the pinned commit, never from `ref`, so a script
+change reaches a repo once its next sync pull request merges, and an entry with a manifest key those
+scripts do not read fails. When the open sync pull request has a failing check and is a day old, the
+alarm job opens one issue for it with the repo's own token, so the stub grants `issues: write`,
+`pull-requests: read`, `checks: read`, `statuses: read` and `actions: read`.
 
 ## Manifest entries
 
@@ -198,10 +198,11 @@ removes it itself.
 
 Files under [`workflow-callers/`](../../sync/src/workflow-callers/) are short workflows that each
 call a reusable workflow in this repo. Each is an opt-in entry, except `workflow-repo-sync-guard`,
-because every sync pull request merges on its own, as [Auto-merge](#auto-merge) describes, and
-`workflow-pr-body` and `workflow-pr-title`, which run
-[the PR-body and PR-title checks](pr-body-check.md) in every repo. A caller reads repo-specific
-values from repo variables, which its header comment names.
+because every sync pull request [merges on its own](#auto-merge), and `workflow-pr-body` and
+`workflow-pr-title`, which run [the PR-body and PR-title checks](pr-body-check.md). A caller reads
+repo-specific values from repo variables, which its header comment names. `workflow-pr` delivers
+[`pr-checks.yml`](../../sync/src/workflow-callers/pr-checks.yml), which calls `checks.yml` and
+`pr-gate.yml`, to the `pr.yml` that `workflow-bun-pr` writes, so a repo lists one of the two.
 
 ## Hooks
 

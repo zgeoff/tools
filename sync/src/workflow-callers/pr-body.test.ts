@@ -179,5 +179,6 @@ test('it downloads the step scripts that its steps run', async () => {
 
   expect(reusable).toContain('download-step-scripts.ts" pr-body-check');
   expect(downloader).toContain('scripts/src/pr-checks/check-pr-body.sh');
+  expect(downloader).toContain('scripts/src/pr-checks/write-pr-gate-call.ts');
   expect(downloader).toContain('scripts/src/pr-checks/tick-chex-box.sh');
 });

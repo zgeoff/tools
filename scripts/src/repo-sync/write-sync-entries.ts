@@ -9,6 +9,7 @@ import { pickSyncEntries } from './pick-sync-entries.ts';
 
 export interface WriteSyncEntriesOptions {
   readonly cwd: string;
+  readonly repo: string;
   readonly skip: string;
   readonly include: string;
   readonly outputPath: string;
@@ -32,7 +33,12 @@ export async function writeSyncEntries(
     return 1;
   }
 
-  const picked = pickSyncEntries({ manifest, skip: options.skip, include: options.include });
+  const picked = pickSyncEntries({
+    manifest,
+    repo: options.repo,
+    skip: options.skip,
+    include: options.include,
+  });
 
   if (picked.kind === 'refused') {
     options.writeOutput(`::error::${picked.message}\n`);
@@ -87,6 +93,7 @@ function findManifestEntry(manifest: unknown, name: string): unknown {
 if (import.meta.main) {
   process.exitCode = await writeSyncEntries({
     cwd: process.cwd(),
+    repo: process.env['REPO'] ?? '',
     skip: process.env['SKIP'] ?? '',
     include: process.env['INCLUDE'] ?? '',
     outputPath: process.env['GITHUB_OUTPUT'] ?? '',

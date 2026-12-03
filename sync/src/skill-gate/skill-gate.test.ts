@@ -48,7 +48,14 @@ async function setupTest() {
     const manifestJSON: unknown = await Bun.file(manifestPath).json();
 
     const manifest = parseSyncEntries(manifestJSON);
-    const picked = pickSyncEntries({ manifest: manifest ?? [], skip: '', include: '' });
+
+    const picked = pickSyncEntries({
+      manifest: manifest ?? [],
+      repo: 'example/app',
+      skip: '',
+      include: '',
+    });
+
     const entries = picked.kind === 'picked' ? picked.entries : [];
 
     return buildCopyPlan({

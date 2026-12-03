@@ -110,15 +110,22 @@ jobs:
         env: *tools-url
         run: bun "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts" pr-body-check
 
+      # A repo whose pr.yml calls pr-gate.yml ticks the box there, so this job
+      # leaves it alone.
+      - name: Find pr-gate
+        id: pr-gate
+        run: bun "$RUNNER_TEMP/tools/scripts/src/pr-checks/write-pr-gate-call.ts"
+
       # The result decides the box, so a failure here still reaches the tick
       # step, which fails the job again.
       - name: Check docs
         id: docs
+        if: steps.pr-gate.outputs.called == 'false'
         continue-on-error: true
         run: bun x "$CHEX" prose links skill
 
       - name: Tick the chex box
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.pr-gate.outputs.called == 'false' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

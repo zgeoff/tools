@@ -40,6 +40,7 @@ export async function readRepoChanges(
 ): Promise<RepoChanges> {
   const picked = pickSyncEntries({
     manifest: request.manifest,
+    repo: request.repo,
     skip: request.settings.skip.join(','),
     include: request.settings.include.join(','),
   });

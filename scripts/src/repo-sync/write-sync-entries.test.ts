@@ -55,6 +55,7 @@ test('it outputs the entries it keeps as compact JSON in the sync entry contract
 
   const exitCode = await writeSyncEntries({
     cwd: ctx.directory,
+    repo: 'example/app',
     skip: ' socket ',
     include: 'workflow-demo',
     outputPath: ctx.outputPath,
@@ -108,6 +109,7 @@ test('it leaves out each entry that holds a key these scripts do not read, and o
 
   const exitCode = await writeSyncEntries({
     cwd: ctx.directory,
+    repo: 'example/app',
     skip: '',
     include: '',
     outputPath: ctx.outputPath,
@@ -151,6 +153,7 @@ test('it fails with an error and writes no output when an entry it takes reads z
 
   const exitCode = await writeSyncEntries({
     cwd: ctx.directory,
+    repo: 'example/app',
     skip: '',
     include: '',
     outputPath: ctx.outputPath,
@@ -197,6 +200,7 @@ test('it outputs the other entries when skip names the entry that reads zgeoff/s
 
   const exitCode = await writeSyncEntries({
     cwd: ctx.directory,
+    repo: 'example/app',
     skip: 'skill-kettle',
     include: '',
     outputPath: ctx.outputPath,
@@ -231,6 +235,7 @@ test('it fails with an error and writes no output when include names an entry th
 
   const exitCode = await writeSyncEntries({
     cwd: ctx.directory,
+    repo: 'example/app',
     skip: '',
     include: 'editorconfig,ghost::x',
     outputPath: ctx.outputPath,
@@ -267,6 +272,7 @@ test('it fails with an error and writes no output when skip and include name the
 
   const exitCode = await writeSyncEntries({
     cwd: ctx.directory,
+    repo: 'example/app',
     skip: 'workflow-demo',
     include: 'workflow-demo',
     outputPath: ctx.outputPath,
@@ -292,6 +298,7 @@ test.each([
 
   const exitCode = await writeSyncEntries({
     cwd: ctx.directory,
+    repo: 'example/app',
     skip: '',
     include: '',
     outputPath: ctx.outputPath,
