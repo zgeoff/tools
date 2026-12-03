@@ -112,6 +112,9 @@ test('it passes a push that clears every job, runs each repo check through chex 
     [...result.output.matchAll(/^(?:cleared|bounced): \S+$/gmu)].map((line) => line[0]),
   ).toStrictEqual([
     'cleared: uncommitted',
+
+    // The branch adds package.json, so the chex-workflow-config job runs the workflow lint.
+    'cleared: workflows',
     'cleared: commits',
     'cleared: local-paths',
     'cleared: test-timeouts',

@@ -22,8 +22,9 @@ the job prints the path and `run bun install, then try again`, and fails the com
 The baseline runs `format:check`, `typecheck` and the
 [dependency gates check](./dependency-updates.md#the-dependency-gates-check) over the whole tree,
 and plain `oxlint`, the shell, docs and workflows checks and the sibling tests over the files the
-branch changes. The chex-lint, chex-shell, chex-docs, chex-workflows and chex-test jobs run only
-when the branch changes a file that matches their glob, and the other jobs run on every push:
+branch changes. The chex-lint, chex-shell, chex-docs, chex-workflows, chex-workflow-config and
+chex-test jobs run only when the branch changes a file that matches their glob, and the other jobs
+run on every push:
 
 | Job                   | Runs                                     | Reads                        |
 | --------------------- | ---------------------------------------- | ---------------------------- |
@@ -33,6 +34,7 @@ when the branch changes a file that matches their glob, and the other jobs run o
 | chex-shell            | `shellcheck` and `shfmt -d`              | the changed shell files      |
 | chex-docs             | the repo's `check:docs` script           | the docs each check picks    |
 | chex-workflows        | `actionlint`, then `chex workflows`      | the changed workflows        |
+| chex-workflow-config  | `chex workflows`                         | the changed config files     |
 | chex-commits          | `chex commits --pushed-refs`             | the pushed commits           |
 | chex-local-paths      | `chex local-paths --pushed-refs`         | the pushed commits           |
 | chex-test-timeouts    | `chex test-timeouts`                     | the files `HEAD` holds       |
@@ -72,7 +74,18 @@ The workflow lint checks the rules that the ci-design skill's
 [Step scripts](https://github.com/zgeoff/skills/blob/main/skills/ci-design/SKILL.md#step-scripts)
 section lists, over the changed files under `.github/workflows/` and `sync/src/workflow-callers/`,
 where tools keeps the callers it delivers. It runs even when the machine lacks actionlint or
-actionlint fails, and it prints each fault and fails the push.
+actionlint fails, and it prints each fault and fails the push. In a repo that calls the shared
+`checks.yml` it also checks the ci-design skill's rules for `pr.yml` and `main.yml`, and reads every
+workflow and the pre-push hook when the branch changes a workflow, `.github/ci.yml`, `package.json`
+or a lefthook file, because the rules read across those files. The chex-workflow-config job runs
+`chex workflows` for `.github/ci.yml`, `package.json` and a lefthook file, which actionlint does not
+read.
+
+To turn off one `chex workflows` rule, write `# chex-allow <rule>: <reason>` on a job's key line or
+on the line above it. Each finding starts with its rule's name. For a rule on the whole workflow,
+write the comment above `on:` or `concurrency:`, and for a pre-push command, on its line in the
+lefthook file or above it. Only a YAML comment counts. A comment without a reason, or with a rule
+name that doesn't exist, is a finding itself.
 
 Each job runs its command under [`diet`](./memory-caps.md), so in a
 [mode](./memory-caps.md#the-modes) that caps, a job that outgrows the host fails alone, and every
@@ -119,8 +132,9 @@ the checked-out branch's files, not the pushed branch's, and CI catches what the
 A job that a repo adds in its `lefthook.yml` runs before the uncommitted check, so it can read an
 uncommitted copy of a file the branch changes.
 
-A repo changes what the `format:check`, `typecheck` and docs jobs run through the package script
-that each job calls. The other jobs call their programs directly, so a repo cannot change them.
+To change what the `format:check`, `typecheck` and docs jobs run, edit the package script that each
+job calls. The other jobs call their programs directly, so a repo can only swap one for a job of its
+own, as the next paragraph says.
 
 lefthook 2.2.2 lets a job of an extended file replace the job of the same name in the repo's
 `lefthook.yml`. So each baseline job has a name that starts with `chex-`, and a repo's own job of
