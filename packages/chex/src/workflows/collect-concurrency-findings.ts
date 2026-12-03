@@ -2,7 +2,7 @@ import { collectExpressionReferences } from './collect-expression-references.ts'
 import { findMember } from './find-member.ts';
 import { getTopLevelLine } from './get-top-level-line.ts';
 import { pullRequestTriggers } from './pull-request-triggers.ts';
-import type { Job, WorkflowContext, WorkflowFinding } from './workflow-context.ts';
+import type { Job, WorkflowContext, WorkflowFinding } from './types.ts';
 
 export function collectConcurrencyFindings(context: WorkflowContext): WorkflowFinding[] {
   const deployJobs = context.jobs.filter((job) => isDeployJob(job));

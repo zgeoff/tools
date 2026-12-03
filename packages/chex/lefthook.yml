@@ -107,6 +107,19 @@ pre-push:
         fi
         bun x --no-install diet -- bun x --no-install chex workflows {files} || status=1
         exit "$status"
+    # In a moved repo the workflow rules also read .github/ci.yml, package.json
+    # and the lefthook files, so a change to one of them runs the lint over
+    # every workflow and hook. actionlint reads workflows only, so these files
+    # get a job of their own.
+    - name: chex-workflow-config
+      files:
+        unset $(git rev-parse --local-env-vars); bun
+        node_modules/@zgeoff/chex/src/branch/read-branch-files.ts
+      glob:
+        - '.github/ci.yml'
+        - 'package.json'
+        - 'lefthook.{yml,yaml}'
+      run: '{clear-git-env} bun x --no-install diet -- bun x --no-install chex workflows {files}'
     # git lists the refs a push sends on the hook's stdin, and lefthook hands
     # stdin only to a job that asks for it. lefthook 2.2.2 skips a pre-push
     # job whose run substitutes no file when the checked-out branch has
