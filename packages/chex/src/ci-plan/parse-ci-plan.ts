@@ -1,4 +1,5 @@
-import { checkNames } from '../cli/check-names.ts';
+import { collectSharedChecks } from './collect-shared-checks.ts';
+import { collectTopLevelKeys } from './collect-top-level-keys.ts';
 import { laneNames } from './plan-check-scripts.ts';
 
 export type SlowTestRule = { readonly runWhenChanged: readonly string[] } | 'always' | 'daily';
@@ -18,8 +19,8 @@ export interface CIPlanSource {
   // The text of .github/ci.yml, or undefined when the repo has no such file.
   readonly settingsText: string | undefined;
 
-  // The names of the scripts package.json defines; empty without a package.json.
-  readonly definedScripts: readonly string[];
+  // The scripts package.json defines, by name, or undefined when the repo has no package.json.
+  readonly packageScripts: Readonly<Record<string, string>> | undefined;
 }
 
 export const standardScripts = ['format:check', 'lint', 'typecheck', 'deadcode', 'test'] as const;
@@ -28,7 +29,8 @@ const knownKeys = ['scripts', 'node-version', 'timeout-minutes', 'slow-tests'];
 const settingsFile = '.github/ci.yml';
 
 export function parseCIPlan(source: CIPlanSource): CIPlanOutcome {
-  const standard = standardScripts.filter((name) => source.definedScripts.includes(name));
+  const definedScripts = Object.keys(source.packageScripts ?? {});
+  const standard = standardScripts.filter((name) => definedScripts.includes(name));
 
   if (source.settingsText === undefined || source.settingsText.trim() === '') {
     return { kind: 'planned', plan: buildPlan(standard, null, defaultTimeoutMinutes, {}) };
@@ -42,6 +44,10 @@ export function parseCIPlan(source: CIPlanSource): CIPlanOutcome {
 
   const document = parsed.value;
 
+  if (document === null) {
+    return { kind: 'planned', plan: buildPlan(standard, null, defaultTimeoutMinutes, {}) };
+  }
+
   if (!isRecord(document)) {
     return invalid([`${settingsFile} must be a map of settings; write keys such as scripts.`]);
   }
@@ -53,13 +59,18 @@ export function parseCIPlan(source: CIPlanSource): CIPlanOutcome {
         `${settingsFile} has the unknown key "${key}"; remove it, or use one of ${knownKeys.join(', ')}.`,
     );
 
-  const scripts = parseScripts(document['scripts'], source.definedScripts, standard);
+  const duplicateKeys = collectDuplicates(collectTopLevelKeys(source.settingsText)).map(
+    (key) => `${settingsFile} has the key "${key}" twice; keep one.`,
+  );
+
+  const scripts = parseScripts(document['scripts'], source.packageScripts, standard);
   const nodeVersion = parseNodeVersion(document['node-version']);
   const timeoutMinutes = parseTimeoutMinutes(document['timeout-minutes']);
   const slowTests = parseSlowTests(document['slow-tests']);
 
   const errors = [
     ...unknownKeys,
+    ...duplicateKeys,
     ...scripts.errors,
     ...nodeVersion.errors,
     ...timeoutMinutes.errors,
@@ -110,6 +121,10 @@ function invalid(errors: readonly string[]): CIPlanOutcome {
   return { kind: 'invalid', errors };
 }
 
+function collectDuplicates(keys: readonly string[]): string[] {
+  return [...new Set(keys.filter((key, index) => keys.indexOf(key) !== index))];
+}
+
 interface Read<Value> {
   readonly value: Value;
   readonly errors: readonly string[];
@@ -117,10 +132,10 @@ interface Read<Value> {
 
 function parseScripts(
   value: unknown,
-  defined: readonly string[],
+  packageScripts: Readonly<Record<string, string>> | undefined,
   standard: readonly string[],
 ): Read<readonly string[]> {
-  if (value === undefined || value === null) {
+  if (value === undefined) {
     return { value: standard, errors: [] };
   }
 
@@ -139,16 +154,16 @@ function parseScripts(
       errors.push(`${settingsFile} names the script "${name}" twice; list it once.`);
     }
 
-    errors.push(...collectScriptErrors(name, defined));
+    errors.push(...collectScriptErrors(name, packageScripts));
   }
 
-  return { value: names, errors };
+  return { value: packageScripts === undefined ? [] : names, errors };
 }
 
-// The shared checks that every run already makes, so a listed script that repeats one runs it twice.
-const sharedCheckScripts: ReadonlySet<string> = new Set([...checkNames, 'check:docs']);
-
-function collectScriptErrors(name: string, defined: readonly string[]): string[] {
+function collectScriptErrors(
+  name: string,
+  packageScripts: Readonly<Record<string, string>> | undefined,
+): string[] {
   if (name === 'audit') {
     return [
       `${settingsFile} lists "audit", which the shared checks already run; remove it from scripts.`,
@@ -161,13 +176,17 @@ function collectScriptErrors(name: string, defined: readonly string[]): string[]
     ];
   }
 
-  if (sharedCheckScripts.has(name)) {
+  // The shared checks run in every plan, so a listed script that repeats one runs it twice.
+  const sharedChecks =
+    name === 'check:docs' ? ['check:docs'] : collectSharedChecks(packageScripts?.[name]);
+
+  if (sharedChecks.length > 0) {
     return [
-      `${settingsFile} lists "${name}", which repeats a shared check that every run already makes; remove it from scripts.`,
+      `${settingsFile} lists "${name}", which runs ${sharedChecks.join(', ')}, a shared check that every run already makes; remove it from scripts.`,
     ];
   }
 
-  if (!defined.includes(name)) {
+  if (packageScripts !== undefined && !(name in packageScripts)) {
     return [
       `${settingsFile} lists "${name}", but package.json defines no script of that name; add the script or remove it from scripts.`,
     ];
@@ -181,7 +200,7 @@ function parseNodeVersion(value: unknown): Read<string | null> {
     return { value: null, errors: [] };
   }
 
-  if (typeof value === 'string' || typeof value === 'number') {
+  if (typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))) {
     return { value: String(value), errors: [] };
   }
 
@@ -218,20 +237,20 @@ function parseSlowTests(value: unknown): Read<Record<string, SlowTestRule>> {
     };
   }
 
-  const rules: Record<string, SlowTestRule> = {};
+  const rules: [string, SlowTestRule][] = [];
   const errors: string[] = [];
 
   for (const [name, entry] of Object.entries(value)) {
     const read = parseSlowTestRule(name, entry);
 
     if (read.kind === 'rule') {
-      rules[name] = read.rule;
+      rules.push([name, read.rule]);
     } else {
       errors.push(read.message);
     }
   }
 
-  return { value: rules, errors };
+  return { value: Object.fromEntries(rules), errors };
 }
 
 type SlowTestParse =

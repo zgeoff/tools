@@ -47,7 +47,7 @@ test('it prints the plan as one line of JSON and exits 0', async () => {
   });
 });
 
-test('it prints the standard plan for a repo with no file and no package.json', async () => {
+test('it prints an empty plan for a repo with no file and no package.json', async () => {
   const ctx = await setupTest();
   const exitCode = await ctx.run();
 
@@ -57,7 +57,7 @@ test('it prints the standard plan for a repo with no file and no package.json', 
   });
 });
 
-test('it prints each error as an error annotation and exits 1', async () => {
+test('it prints each error as an error annotation line and exits 1', async () => {
   const ctx = await setupTest();
 
   await writeFile(join(ctx.directory, 'package.json'), '{"scripts":{"lint":"x"}}');
@@ -65,7 +65,44 @@ test('it prints each error as an error annotation and exits 1', async () => {
 
   const exitCode = await ctx.run();
 
-  expect(exitCode).toBe(1);
-  expect(ctx.output).toHaveLength(2);
-  expect(ctx.output).toSatisfyAll((line: string) => line.startsWith('::error::'));
+  expect({ exitCode, output: ctx.output }).toStrictEqual({
+    exitCode: 1,
+    output: [
+      '::error::.github/ci.yml has the unknown key "retries"; remove it, or use one of scripts, node-version, timeout-minutes, slow-tests.\n',
+      '::error::.github/ci.yml lists "build", but package.json defines no script of that name; add the script or remove it from scripts.\n',
+    ],
+  });
+});
+
+test('it prints an error annotation for a malformed package.json and exits 1', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.directory, 'package.json'), '{"scripts":');
+
+  const exitCode = await ctx.run();
+
+  expect({ exitCode, output: ctx.output }).toStrictEqual({
+    exitCode: 1,
+    output: ['::error::package.json is not valid JSON; fix the syntax.\n'],
+  });
+});
+
+test('it prints the plan on stdout of the chex command and exits 0', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.directory, 'package.json'), '{"scripts":{"lint":"x"}}');
+  await writeFile(join(ctx.directory, '.github', 'ci.yml'), 'timeout-minutes: 9\n');
+
+  const child = Bun.spawn(['bun', join(import.meta.dir, '..', 'cli.ts'), 'ci-plan', '--json'], {
+    cwd: ctx.directory,
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
+
+  const [stdout, exitCode] = await Promise.all([child.stdout.text(), child.exited]);
+
+  expect({ exitCode, stdout }).toStrictEqual({
+    exitCode: 0,
+    stdout: '{"scripts":["lint"],"nodeVersion":null,"timeoutMinutes":9,"slowTests":{}}\n',
+  });
 });
