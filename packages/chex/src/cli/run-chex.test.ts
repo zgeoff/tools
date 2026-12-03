@@ -163,7 +163,7 @@ test('it exits 2 with the usage and runs nothing for an unknown check', async ()
     lines: [
       'err chex: unknown check "spelling"\n' +
         'usage: chex <check>... | chex <check> [args...] | chex init | chex ci-plan [--json]\n' +
-        'checks: prose, length, links, readmes, vision, skill, commits, local-paths, test-timeouts, lint-overrides, test-layout, workflows, dependency-gates, uncommitted, pr-body\n',
+        'checks: prose, length, links, readmes, vision, skill, commits, local-paths, test-timeouts, lint-overrides, test-layout, workflows, dependency-gates, uncommitted, typecheck, pr-body\n',
     ],
   });
 

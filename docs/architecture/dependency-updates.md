@@ -228,6 +228,7 @@ only in a repo with an age gate, so a repo with neither needs no network. The re
 registry.npmjs.org once for each package name in `bun.lock`, skips the first-party scopes, and fails
 when the registry cannot be reached. It reads npmjs.org only. A repo with no age gate, override,
 exclude or ignore passes. The `Check dependency gates` step of
-[`bun-checks.yml`](../../.github/workflows/bun-checks.yml) runs it on every pull request, and the
-[pre-push baseline](./pre-push-baseline.md) runs it before a push. Its scripts live in
+[`bun-checks.yml`](../../.github/workflows/bun-checks.yml) runs it on every pull request. The
+[pre-push baseline](./pre-push-baseline.md) leaves it out, because the registry reads take most of a
+minute. Its scripts live in
 [`packages/chex/src/dependency-gates/`](../../packages/chex/src/dependency-gates/).
