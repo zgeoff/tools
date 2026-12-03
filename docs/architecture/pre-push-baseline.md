@@ -26,20 +26,20 @@ jobs run only when the branch changes a file that matches their glob, and the ot
 every push. CI runs the dependency gates check on every pull request, and the baseline leaves it
 out, because it asks the npm registry about each package and takes most of a minute.
 
-| Job                 | Runs                                     | Reads                        |
-| ------------------- | ---------------------------------------- | ---------------------------- |
-| chex-uncommitted    | `chex uncommitted`                       | the files the branch changes |
-| chex-format:check   | the repo's `format:check` script         | the whole tree               |
-| chex-lint           | `oxlint --no-error-on-unmatched-pattern` | the changed code files       |
-| chex-shell          | `shellcheck` and `shfmt -d`              | the changed shell files      |
-| chex-docs           | the repo's `check:docs` script           | the docs each check picks    |
-| chex-workflows      | `actionlint`, then `chex workflows`      | the changed workflows        |
-| chex-commits        | `chex commits --pushed-refs`             | the pushed commits           |
-| chex-local-paths    | `chex local-paths --pushed-refs`         | the pushed commits           |
-| chex-test-timeouts  | `chex test-timeouts`                     | the files `HEAD` holds       |
-| chex-lint-overrides | `chex lint-overrides`                    | the files `HEAD` holds       |
-| chex-typecheck      | `chex typecheck`                         | the changed packages         |
-| chex-test           | `rig related`                            | the changed code files       |
+| Job                 | Runs                                     | Reads                                     |
+| ------------------- | ---------------------------------------- | ----------------------------------------- |
+| chex-uncommitted    | `chex uncommitted`                       | the files the branch changes              |
+| chex-format:check   | the repo's `format:check` script         | the whole tree                            |
+| chex-lint           | `oxlint --no-error-on-unmatched-pattern` | the changed code files                    |
+| chex-shell          | `shellcheck` and `shfmt -d`              | the changed shell files                   |
+| chex-docs           | the repo's `check:docs` script           | the docs each check picks                 |
+| chex-workflows      | `actionlint`, then `chex workflows`      | the changed workflows                     |
+| chex-commits        | `chex commits --pushed-refs`             | the pushed commits                        |
+| chex-local-paths    | `chex local-paths --pushed-refs`         | the pushed commits                        |
+| chex-test-timeouts  | `chex test-timeouts`                     | the files `HEAD` holds                    |
+| chex-lint-overrides | `chex lint-overrides`                    | the files `HEAD` holds                    |
+| chex-typecheck      | `chex typecheck`                         | the changed packages and their dependents |
+| chex-test           | `rig related`                            | the changed code files                    |
 
 The repo's `check:docs` script names the docs checks it takes, such as `chex prose length links`.
 [`chex init`](../../packages/chex/README.md) writes a default when the repo has none. A repo with no
@@ -116,22 +116,24 @@ each file slower than CI does. `rig unit` keeps the default timeout of `bun test
 `chex typecheck` reads the files the branch changes or deletes since its merge base with origin's
 default branch, the base the other branch checks use, and picks one of three runs:
 
-| The branch changes                                                                     | chex typecheck runs                                           |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| no code, JSON or lockfile, and no file that `globalDependencies` in `turbo.json` lists | nothing, and it passes                                        |
-| code or JSON only inside workspace packages, in a repo it can narrow                   | the `typecheck` script, with turbo narrowed to those packages |
-| anything else that a typecheck reads                                                   | the whole `typecheck` script, as `bun run typecheck`          |
+| The branch changes                                                                         | chex typecheck runs                                           |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| no code, JSON or lockfile, and no file that `globalDependencies` in the turbo config lists | nothing, and it passes                                        |
+| code or JSON only inside workspace packages, in a repo it can narrow                       | the `typecheck` script, with turbo narrowed to those packages |
+| anything else that a typecheck reads                                                       | the whole `typecheck` script, as `bun run typecheck`          |
 
 chex counts each `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` file as code. The
 JSON it counts includes a `tsconfig`, a `package.json` and a file that code imports. It counts the
 lockfile because the lockfile pins the version of each package's types.
 
-A repo can be narrowed when its `typecheck` script holds `turbo run typecheck` once, turbo is
-installed, `turbo ls` lists two or more packages, and `turbo.json` parses when the repo has one.
-chex then adds a `--filter=...<package>` to that `turbo run typecheck` for each package that holds a
-changed file, so turbo checks the package and every package that depends on it. The rest of the
-script runs as it is, such as nixie's root `tsrs` pass and its worker count. In tools and wringer,
-whose scripts run `bun run --filter '*' typecheck`, a change to a type file runs the whole script.
+A repo can be narrowed when its `typecheck` script holds `turbo run typecheck` once, the repo has no
+`pretypecheck` or `posttypecheck` script, turbo is installed, `turbo ls` lists two or more packages,
+and the turbo config parses when the repo has one. chex reads `turbo.json`, or `turbo.jsonc` when
+the repo has no `turbo.json`, as turbo does. In such a repo, chex adds a `--filter=...<package>` to
+that `turbo run typecheck` for each package that holds a changed file, so turbo checks the package
+and every package that depends on it. The rest of the script runs as it is, such as nixie's root
+`tsrs` pass and its worker count. In tools and wringer, whose scripts run
+`bun run --filter '*' typecheck`, a change to a type file runs the whole script.
 
 chex picks the whole run itself when the branch changes one of these, because turbo's own selection
 misses them:

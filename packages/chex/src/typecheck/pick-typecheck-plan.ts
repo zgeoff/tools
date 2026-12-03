@@ -11,13 +11,7 @@ export interface WorkspacePackage {
 // How the repo could narrow its typecheck: through turbo, or not at all.
 export type TypecheckScope =
   | { readonly kind: 'none'; readonly reason: string }
-  | {
-      readonly kind: 'turbo';
-      readonly packages: readonly WorkspacePackage[];
-
-      // turbo.json's globalDependencies globs, relative to the repo root.
-      readonly globalDependencies: readonly string[];
-    };
+  | { readonly kind: 'turbo'; readonly packages: readonly WorkspacePackage[] };
 
 // The files the branch changes or deletes, or why chex cannot read them.
 export type BranchFiles =
@@ -31,6 +25,9 @@ export interface TypecheckPlanInput {
   readonly script: string | null;
 
   readonly scope: TypecheckScope;
+
+  // The globalDependencies globs of the turbo config, relative to the repo root; empty without one.
+  readonly globalDependencies: readonly string[];
 }
 
 export type TypecheckPlan =
@@ -47,17 +44,18 @@ export type TypecheckPlan =
 // Never skips when it cannot tell: an unread branch, a repo it cannot narrow or a change that
 // every package reads all run the whole typecheck.
 export function pickTypecheckPlan(input: Readonly<TypecheckPlanInput>): TypecheckPlan {
-  if (input.branchFiles.kind === 'unread') {
-    return { kind: 'whole', reason: input.branchFiles.reason };
-  }
+  return match(input.branchFiles)
+    .with({ kind: 'unread' }, (unread): TypecheckPlan => ({ kind: 'whole', reason: unread.reason }))
+    .with({ kind: 'read' }, (read) => pickBranchPlan(input, read.files))
+    .exhaustive();
+}
 
-  const globalDependencies = input.scope.kind === 'turbo' ? input.scope.globalDependencies : [];
-
-  const globalFiles = input.branchFiles.files.filter((file) =>
-    isGlobalDependency(file, globalDependencies),
-  );
-
-  const typeFiles = input.branchFiles.files.filter(isTypeFile);
+function pickBranchPlan(
+  input: Readonly<TypecheckPlanInput>,
+  files: readonly string[],
+): TypecheckPlan {
+  const globalFiles = files.filter((file) => isGlobalDependency(file, input.globalDependencies));
+  const typeFiles = files.filter((file) => isTypeFile(file));
 
   if (globalFiles.length === 0 && typeFiles.length === 0) {
     return { kind: 'skip', reason: 'the branch changes no file that a typecheck reads' };
@@ -69,10 +67,19 @@ export function pickTypecheckPlan(input: Readonly<TypecheckPlanInput>): Typechec
     .exhaustive();
 }
 
+// turbo reads a leading ./ as the repo root, and a ! entry takes files back out, as in its docs.
 function isGlobalDependency(file: string, globalDependencies: readonly string[]): boolean {
-  return globalDependencies.some(
-    (pattern) => !pattern.startsWith('!') && new Bun.Glob(pattern).match(file),
+  const included = globalDependencies.filter((pattern) => !pattern.startsWith('!'));
+  const excluded = globalDependencies.filter((pattern) => pattern.startsWith('!'));
+
+  return (
+    included.some((pattern) => toTurboGlob(pattern).match(file)) &&
+    !excluded.some((pattern) => toTurboGlob(pattern.slice(1)).match(file))
   );
+}
+
+function toTurboGlob(pattern: string): InstanceType<typeof Bun.Glob> {
+  return new Bun.Glob(pattern.replace(/^\.\//u, ''));
 }
 
 // A file that a typecheck can read: code, JSON such as a tsconfig or an imported file, or a
@@ -92,7 +99,8 @@ function isTypeFile(file: string): boolean {
   return typeFilePattern.test(file) || lockfileNames.has(basename(file));
 }
 
-const turboTypecheckPattern = /\bturbo run typecheck\b/gu;
+// The task name ends at a space, a shell operator or the end, so typecheck-extra never matches.
+const turboTypecheckPattern = /\bturbo run typecheck(?=$|[\s;&|)])/gu;
 
 function pickTurboPlan(
   script: string | null,

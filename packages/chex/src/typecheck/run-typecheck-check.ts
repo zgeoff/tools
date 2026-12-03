@@ -13,6 +13,11 @@ export interface TypecheckCheckOptions {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly runProgram: RunProgram;
 
+  // Returns undefined for a file that does not exist.
+  readonly readText: (path: string) => Promise<string | undefined>;
+
+  readonly probeFile: (path: string) => boolean;
+
   // Runs a command with this process's output streams, and returns its exit code.
   readonly runScript: (
     argv: readonly string[],
@@ -24,12 +29,17 @@ export interface TypecheckCheckOptions {
 
 // Returns the exit code of the typecheck it runs, and 0 when it skips.
 export async function runTypecheckCheck(options: Readonly<TypecheckCheckOptions>): Promise<number> {
-  const script = await readTypecheckScript(options.cwd);
+  const scripts = await readPackageScripts(options);
+
+  const script = scripts['typecheck'] ?? null;
+
+  const globalDependencies = await readGlobalDependencies(options);
 
   const plan = pickTypecheckPlan({
     branchFiles: readTypecheckBranchFiles(options),
     script,
-    scope: await readTypecheckScope(options, script),
+    scope: readTypecheckScope(options, scripts, globalDependencies),
+    globalDependencies: globalDependencies ?? [],
   });
 
   return match(plan)
@@ -61,18 +71,53 @@ export async function runTypecheckCheck(options: Readonly<TypecheckCheckOptions>
     .exhaustive();
 }
 
-async function readTypecheckScript(cwd: string): Promise<string | null> {
-  const text = await readOptionalText(join(cwd, 'package.json'));
+async function readPackageScripts(
+  options: Readonly<TypecheckCheckOptions>,
+): Promise<Readonly<Record<string, string>>> {
+  const text = await options.readText(join(options.cwd, 'package.json'));
 
   if (text === undefined) {
-    return null;
+    return {};
   }
 
   const manifest: unknown = JSON.parse(text);
   const scripts = isRecord(manifest) ? manifest['scripts'] : undefined;
-  const typecheck = isRecord(scripts) ? scripts['typecheck'] : undefined;
 
-  return typeof typecheck === 'string' ? typecheck : null;
+  return isRecord(scripts)
+    ? Object.fromEntries(
+        Object.entries(scripts).flatMap(([name, body]) =>
+          typeof body === 'string' ? [[name, body]] : [],
+        ),
+      )
+    : {};
+}
+
+// turbo reads turbo.json, or turbo.jsonc when the repo has no turbo.json. Returns null for a
+// config chex cannot read.
+async function readGlobalDependencies(
+  options: Readonly<TypecheckCheckOptions>,
+): Promise<string[] | null> {
+  const json = await options.readText(join(options.cwd, 'turbo.json'));
+
+  const jsonc =
+    json === undefined ? await options.readText(join(options.cwd, 'turbo.jsonc')) : undefined;
+
+  const text = json ?? jsonc;
+
+  if (text === undefined) {
+    return [];
+  }
+
+  try {
+    const config: unknown = Bun.JSONC.parse(text);
+    const entries = isRecord(config) ? (config['globalDependencies'] ?? []) : null;
+
+    return Array.isArray(entries) && entries.every((entry) => typeof entry === 'string')
+      ? entries
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 // A deleted file can break the files that import it, so the list keeps deletions.
@@ -90,24 +135,28 @@ function readTypecheckBranchFiles(options: Readonly<TypecheckCheckOptions>): Bra
   }
 }
 
-async function readTypecheckScope(
+function readTypecheckScope(
   options: Readonly<TypecheckCheckOptions>,
-  script: string | null,
-): Promise<TypecheckScope> {
-  if (script === null || !script.includes('turbo')) {
+  scripts: Readonly<Record<string, string>>,
+  globalDependencies: readonly string[] | null,
+): TypecheckScope {
+  if (!(scripts['typecheck'] ?? '').includes('turbo')) {
     return { kind: 'none', reason: 'the typecheck script does not run turbo' };
+  }
+
+  // bun run typecheck runs these around the script, and a narrowed run calls the script itself.
+  if (scripts['pretypecheck'] !== undefined || scripts['posttypecheck'] !== undefined) {
+    return { kind: 'none', reason: 'the repo has a pretypecheck or posttypecheck script' };
   }
 
   const turboPath = join(options.cwd, 'node_modules/.bin/turbo');
 
-  if (!existsSync(turboPath)) {
+  if (!options.probeFile(turboPath)) {
     return { kind: 'none', reason: 'turbo is not installed' };
   }
 
-  const globalDependencies = await readGlobalDependencies(options.cwd);
-
   if (globalDependencies === null) {
-    return { kind: 'none', reason: "chex cannot read turbo.json's globalDependencies" };
+    return { kind: 'none', reason: "chex cannot read the turbo config's globalDependencies" };
   }
 
   const packages = readTurboPackages(options, turboPath);
@@ -120,26 +169,7 @@ async function readTypecheckScope(
     return { kind: 'none', reason: 'the repo has one package' };
   }
 
-  return { kind: 'turbo', packages, globalDependencies };
-}
-
-async function readGlobalDependencies(cwd: string): Promise<string[] | null> {
-  const text = await readOptionalText(join(cwd, 'turbo.json'));
-
-  if (text === undefined) {
-    return [];
-  }
-
-  try {
-    const config: unknown = Bun.JSONC.parse(text);
-    const entries = isRecord(config) ? (config['globalDependencies'] ?? []) : null;
-
-    return Array.isArray(entries) && entries.every((entry) => typeof entry === 'string')
-      ? entries
-      : null;
-  } catch {
-    return null;
-  }
+  return { kind: 'turbo', packages };
 }
 
 function readTurboPackages(
@@ -183,6 +213,8 @@ export async function runTypecheckCommand(): Promise<number> {
       cwd: process.cwd(),
       env: process.env,
       runProgram,
+      readText: readOptionalText,
+      probeFile: existsSync,
       runScript: (argv, env) =>
         Bun.spawn([...argv], { env: { ...env }, stdio: ['inherit', 'inherit', 'inherit'] }).exited,
       writeOutput: (text) => {

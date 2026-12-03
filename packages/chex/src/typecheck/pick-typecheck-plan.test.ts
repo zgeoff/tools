@@ -71,6 +71,32 @@ test.each<
     { kind: 'skip', reason: 'the branch changes no file that a typecheck reads' },
   ],
   [
+    'runs the whole typecheck for a globalDependencies entry that starts with ./',
+    { files: ['config/brew.yaml'] },
+    {
+      kind: 'whole',
+      reason: 'the branch changes config/brew.yaml, which turbo.json lists in globalDependencies',
+    },
+  ],
+  [
+    'skips a file that a ! entry of globalDependencies takes back out',
+    { files: ['config/local.yaml'] },
+    { kind: 'skip', reason: 'the branch changes no file that a typecheck reads' },
+  ],
+  [
+    'runs the whole typecheck for a globalDependencies file in a repo it cannot narrow',
+    { files: ['config/brew.yaml'], scope: { kind: 'none', reason: 'turbo ls failed' } },
+    { kind: 'whole', reason: 'turbo ls failed' },
+  ],
+  [
+    'leaves a longer task name that starts with typecheck alone',
+    { files: ['libs/spout/src/pour.ts'], script: 'turbo run typecheck-extra' },
+    {
+      kind: 'whole',
+      reason: 'the typecheck script holds no single `turbo run typecheck` to narrow',
+    },
+  ],
+  [
     'runs the whole typecheck in a repo it cannot narrow',
     {
       files: ['libs/spout/src/pour.ts'],
@@ -115,8 +141,13 @@ test.each<
         { name: '@kettle/lid', path: 'apps/lid' },
         { name: '@kettle/lid-hinge', path: 'apps/lid/hinge' },
       ],
-      globalDependencies: ['tsconfig.base.json', 'apps/lid/src/brew.d.ts', '!ignored.json'],
     },
+    globalDependencies: [
+      'tsconfig.base.json',
+      'apps/lid/src/brew.d.ts',
+      './config/*.yaml',
+      '!config/local.yaml',
+    ],
     ...overrides,
   };
 

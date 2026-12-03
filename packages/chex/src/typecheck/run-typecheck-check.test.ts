@@ -1,7 +1,9 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { readOptionalText } from '@zgeoff/std';
 import { createStubBin } from '@zgeoff/testing/bin';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { createGitCommit, readGitEnv, runGit } from '@zgeoff/testing/git';
@@ -65,6 +67,8 @@ async function setupTest(script: string) {
         cwd: repo,
         env,
         runProgram,
+        readText: readOptionalText,
+        probeFile: existsSync,
         runScript,
         writeOutput: (text) => {
           output.push(text);
@@ -188,4 +192,42 @@ test('it runs the whole typecheck when the branch has no base to compare with', 
     ),
     argv: ctx.runScript.mock.calls[0]?.[0],
   }).toStrictEqual({ output: true, argv: ['bun', 'run', 'typecheck'] });
+});
+
+test('it runs the whole typecheck when the repo has a pretypecheck script, which bun run would run first', async () => {
+  const ctx = await setupTest('turbo run typecheck');
+
+  ctx.writeTurbo();
+
+  await ctx.createCommit({
+    'package.json': JSON.stringify({
+      scripts: { pretypecheck: 'bun run build', typecheck: 'turbo run typecheck' },
+    }),
+  });
+
+  await ctx.runCheck();
+
+  expect({ output: ctx.output, argv: ctx.runScript.mock.calls[0]?.[0] }).toStrictEqual({
+    output: [
+      'typecheck: the whole repo, because the repo has a pretypecheck or posttypecheck script\n',
+    ],
+    argv: ['bun', 'run', 'typecheck'],
+  });
+});
+
+test('it reads globalDependencies from turbo.jsonc, even when the repo has no turbo to narrow with', async () => {
+  const ctx = await setupTest('tsc -b');
+
+  await runGit(ctx.repo, ctx.env, ['rm', '--quiet', 'turbo.json']);
+
+  await ctx.createCommit({ 'turbo.jsonc': '{ "globalDependencies": ["schema.yaml"] }\n' });
+
+  await runGit(ctx.repo, ctx.env, ['push', '--quiet', 'origin', 'HEAD:main']);
+
+  await ctx.createCommit({ 'schema.yaml': 'kettle: true\n' });
+  await ctx.runCheck();
+
+  expect(ctx.output).toStrictEqual([
+    'typecheck: the whole repo, because the typecheck script does not run turbo\n',
+  ]);
 });
