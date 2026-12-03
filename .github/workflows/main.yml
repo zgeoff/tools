@@ -263,32 +263,15 @@ jobs:
           bash scripts/src/merge-release-prs.sh "$GITHUB_REPOSITORY" release-please--branches--main
 
   # Sends each package version that npm lacks, from the tarballs that this run packed. A failed
-  # publish fails the run, and the next passed push run tries again. queue: max keeps every waiting
-  # run; the default replaces a waiting run.
+  # publish fails the run, and the next passed push run tries again. A dispatch on main with
+  # republish_paths runs no release job and publishes only those packages. queue: max keeps every
+  # waiting run; the default replaces a waiting run.
   publish:
     needs: [release, pack]
-    if: ${{ !cancelled() && needs.release.result == 'success' && needs.pack.result == 'success' }}
-    concurrency:
-      group: publish
-      cancel-in-progress: false
-      queue: max
-    permissions:
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/npm-publish.yml
-    with:
-      artifact: npm-tarballs
-      packed: ${{ needs.pack.outputs.packed }}
-    # The job in npm-publish.yml that holds the token sets the release environment, and reads it
-    # there.
-    secrets: inherit
-
-  # The recovery dispatch: no release job runs, and only main publishes.
-  republish:
-    needs: pack
     if: >-
-      ${{ !cancelled() && needs.pack.result == 'success' && github.event_name == 'workflow_dispatch'
-      && inputs.republish_paths != '' && github.ref == 'refs/heads/main' }}
+      ${{ !cancelled() && needs.pack.result == 'success' && (needs.release.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && inputs.republish_paths != '' && github.ref ==
+      'refs/heads/main')) }}
     concurrency:
       group: publish
       cancel-in-progress: false
@@ -301,4 +284,6 @@ jobs:
       artifact: npm-tarballs
       packed: ${{ needs.pack.outputs.packed }}
       paths: ${{ inputs.republish_paths }}
+    # The job in npm-publish.yml that holds the token sets the release environment, and reads it
+    # there.
     secrets: inherit
