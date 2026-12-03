@@ -4,15 +4,25 @@ import { runProgram } from '../program/run-program.ts';
 import { parseShellWords } from '../shell/parse-shell-words.ts';
 import { collectCommandNames } from './collect-command-names.ts';
 import { collectConcurrencyFindings } from './collect-concurrency-findings.ts';
+import { collectHookFindings } from './collect-hook-findings.ts';
+import { collectMovedRepoFindings } from './collect-moved-repo-findings.ts';
+import { collectSteps } from './collect-steps.ts';
+import { expressionOpening } from './constants.ts';
+import { findHeavyRunner } from './find-heavy-runner.ts';
 import { findInstallCachePath } from './find-install-cache-path.ts';
 import { findMember } from './find-member.ts';
 import { getTopLevelLine } from './get-top-level-line.ts';
+import { isList } from './is-list.ts';
+import { pickCheckedPaths } from './pick-checked-paths.ts';
+import { pickRepoMove } from './pick-repo-move.ts';
 import { pullRequestTriggers } from './pull-request-triggers.ts';
 import type { ChecksProfile } from './read-checks-profile.ts';
 import { readChecksProfile } from './read-checks-profile.ts';
-import type { Job, WorkflowContext, WorkflowFinding } from './workflow-context.ts';
+import { readRepoSlug } from './read-repo-slug.ts';
+import { readRepoState } from './read-repo-state.ts';
+import type { Job, RepoState, WorkflowContext, WorkflowFinding } from './types.ts';
 
-export type { WorkflowFinding } from './workflow-context.ts';
+export type { WorkflowFinding } from './types.ts';
 
 export interface WorkflowsCheckOptions {
   readonly cwd: string;
@@ -32,17 +42,28 @@ const workflowPathPattern = /^(?:\.github\/workflows|sync\/src\/workflow-callers
 
 // The check reads the files as HEAD holds them, so a push checks what it sends.
 export function runWorkflowsCheck(options: Readonly<WorkflowsCheckOptions>): WorkflowFinding[] {
-  const tracked = runGit(options, ['ls-tree', '-r', '-z', '--name-only', 'HEAD'])
-    .split('\0')
-    .filter((path) => workflowPathPattern.test(path));
+  const trackedPaths = runGit(options, ['ls-tree', '-r', '-z', '--name-only', 'HEAD']).split('\0');
+  const readText = (path: string): string => runGit(options, ['show', `HEAD:${path}`]);
+  const workflowPaths = trackedPaths.filter((path) => workflowPathPattern.test(path));
 
-  const asked = new Set(options.paths);
-
-  const paths = options.paths.length === 0 ? tracked : tracked.filter((path) => asked.has(path));
-
-  return paths.flatMap((path) =>
-    collectWorkflowFindings(path, runGit(options, ['show', `HEAD:${path}`]), options.profile),
+  const move = pickRepoMove(
+    workflowPaths
+      .filter((path) => path.startsWith('.github/workflows/'))
+      .map((path) => parseWorkflow(readText(path))),
+    readRepoSlug(options.runProgram, options),
   );
+
+  const state = readRepoState(move, { tracked: new Set(trackedPaths), readText });
+  const checked = pickCheckedPaths(options.paths, workflowPaths, state);
+
+  return [
+    ...checked.workflows.flatMap((path) =>
+      collectWorkflowFindings(path, readText(path), options.profile, state),
+    ),
+    ...checked.hooks.flatMap((hook) =>
+      state.repo === undefined ? [] : collectHookFindings(hook, state.repo),
+    ),
+  ];
 }
 
 function runGit(options: Readonly<WorkflowsCheckOptions>, args: readonly string[]): string {
@@ -55,10 +76,19 @@ function runGit(options: Readonly<WorkflowsCheckOptions>, args: readonly string[
   return result.stdout;
 }
 
+function parseWorkflow(text: string): unknown {
+  try {
+    return Bun.YAML.parse(text);
+  } catch (error) {
+    return error instanceof Error ? error : new Error(String(error));
+  }
+}
+
 function collectWorkflowFindings(
   path: string,
   text: string,
   profile: ChecksProfile | undefined,
+  state: RepoState,
 ): WorkflowFinding[] {
   const workflow = parseWorkflow(text);
 
@@ -71,25 +101,25 @@ function collectWorkflowFindings(
   const context: WorkflowContext = {
     path,
     profile,
+    repoMove: state.move,
     workflow,
     lines,
     jobs: collectJobs(findMember(workflow, 'jobs'), lines),
     triggers: collectTriggers(findMember(workflow, 'on')),
   };
 
+  // The main run of a moved repo queues its pushes in one group that never cancels, which
+  // main-run-concurrency checks in place of the job-level groups that the rule below asks for.
+  const isMovedMainRun = state.move !== 'none' && path === '.github/workflows/main.yml';
+
   return [
     ...context.jobs.flatMap((job) => jobRules.flatMap((rule) => rule(context, job))),
-    ...collectConcurrencyFindings(context),
+    ...(isMovedMainRun ? [] : collectConcurrencyFindings(context)),
     ...collectWorkflowRunFindings(context),
+    ...(state.repo !== undefined && path.startsWith('.github/workflows/')
+      ? collectMovedRepoFindings(context, state.repo)
+      : []),
   ];
-}
-
-function parseWorkflow(text: string): unknown {
-  try {
-    return Bun.YAML.parse(text);
-  } catch (error) {
-    return error instanceof Error ? error : new Error(String(error));
-  }
 }
 
 function collectJobs(jobs: unknown, lines: readonly string[]): Job[] {
@@ -97,7 +127,7 @@ function collectJobs(jobs: unknown, lines: readonly string[]): Job[] {
     return [];
   }
 
-  const jobsLine = lines.findIndex((line) => line.startsWith('jobs:'));
+  const jobsLine = lines.findIndex((line) => /^['"]?jobs['"]?\s*:/u.test(line));
 
   return Object.entries(jobs).map(([id, definition]: readonly [string, unknown]) => ({
     id,
@@ -107,7 +137,10 @@ function collectJobs(jobs: unknown, lines: readonly string[]): Job[] {
 }
 
 function getJobLine(lines: readonly string[], jobsLine: number, id: string): number {
-  const keyPattern = new RegExp(`^\\s+${RegExp.escape(id)}:(?:\\s|$)`, 'u');
+  const keyPattern = new RegExp(
+    `^\\s+(?:${RegExp.escape(id)}|'${RegExp.escape(id)}'|"${RegExp.escape(id)}")\\s*:(?:\\s|$)`,
+    'u',
+  );
 
   const offset = lines.slice(jobsLine + 1).findIndex((line) => keyPattern.test(line));
 
@@ -124,11 +157,6 @@ function collectTriggers(on: unknown): Set<string> {
   }
 
   return typeof on === 'object' && on !== null ? new Set(Object.keys(on)) : new Set();
-}
-
-// Array.isArray narrows to any[], which turns the type check off for each value.
-function isList(value: unknown): value is readonly unknown[] {
-  return Array.isArray(value);
 }
 
 const jobRules: readonly ((context: WorkflowContext, job: Job) => WorkflowFinding[])[] = [
@@ -155,14 +183,6 @@ function collectRunFindings(context: WorkflowContext, job: Job): WorkflowFinding
         ];
   });
 }
-
-function collectSteps(job: Job): readonly unknown[] {
-  const steps = findMember(job.definition, 'steps');
-
-  return isList(steps) ? steps : [];
-}
-
-const expressionOpening = `\${{`;
 
 const shellKeywords = new Set(['if', 'for', 'while', 'case']);
 
@@ -213,7 +233,11 @@ function collectHeavyFindings(context: WorkflowContext, job: Job): WorkflowFindi
   const trigger = pullRequestTriggers.find((name) => context.triggers.has(name));
   const reason = findHeavyReason(job);
 
-  return context.profile === 'public' || trigger === undefined || reason === undefined
+  // A moved repo gets main-only-job-in-pr in place of this rule, whatever its profile.
+  return context.repoMove !== 'none' ||
+    context.profile === 'public' ||
+    trigger === undefined ||
+    reason === undefined
     ? []
     : [
         {
@@ -242,25 +266,6 @@ function findHeavyReason(job: Job): string | undefined {
     .find((name) => kvmSetupCommands.has(name));
 
   return command === undefined ? undefined : `enables KVM through ${command}`;
-}
-
-// Any runner but a GitHub-hosted Ubuntu one counts as heavy: macOS, Windows, self-hosted, or a
-// runner group. A runner chosen by an expression is left alone, because GitHub resolves it only
-// when the job runs.
-function findHeavyRunner(runsOn: unknown): string | undefined {
-  if (findMember(runsOn, 'group') !== undefined) {
-    return 'a runner group';
-  }
-
-  const labels = [runsOn, findMember(runsOn, 'labels')]
-    .flat()
-    .filter((label): label is string => typeof label === 'string');
-
-  if (labels.some((label) => label.includes(expressionOpening))) {
-    return undefined;
-  }
-
-  return labels.find((label) => !label.startsWith('ubuntu-'));
 }
 
 const setupBunPattern = /^oven-sh\/setup-bun(?:@|$)/u;

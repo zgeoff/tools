@@ -1,0 +1,67 @@
+import { findMember } from '../find-member.ts';
+import type { MovedRepo, WorkflowContext } from '../types.ts';
+import { buildRuleFinding } from './build-rule-finding.ts';
+import { collectNeeds } from './collect-needs.ts';
+import { collectReleaseJobs } from './collect-release-jobs.ts';
+import { findJobEnvironment } from './find-job-environment.ts';
+import { isReleaseCondition } from './is-release-condition.ts';
+import { isSharedReleaseWorkflow } from './is-shared-release-workflow.ts';
+import type { RuleFinding } from './types.ts';
+
+export function collectReleaseShapeFindings(
+  workflow: WorkflowContext,
+  repo: MovedRepo,
+): RuleFinding[] {
+  const releaseEnvironmentJobs = workflow.jobs.filter(
+    (job) => findJobEnvironment(job) === 'release',
+  );
+
+  if (!workflow.path.endsWith('/main.yml')) {
+    return isSharedReleaseWorkflow(workflow, repo.move)
+      ? []
+      : releaseEnvironmentJobs.map((job) =>
+          buildRuleFinding(
+            'release-shape',
+            job.line,
+            `job ${job.id} uses the release environment outside main.yml; move the job into main.yml, since only the release job of the main run may use it`,
+            [job.line],
+          ),
+        );
+  }
+
+  const findings = workflow.jobs
+    .filter((job) => findJobEnvironment(job) === 'release' || job.id === 'release')
+    .filter((job) => !isReleaseCondition(findMember(job.definition, 'if')))
+    .map((job) =>
+      buildRuleFinding(
+        'release-shape',
+        job.line,
+        `job ${job.id} releases without the condition of a release; set \`if: \${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}\`, so a schedule or a dispatch never ships and a failed test job stops it`,
+        [job.line],
+      ),
+    );
+
+  const release = workflow.jobs.find((job) => job.id === 'release');
+
+  if (release !== undefined) {
+    const releaseJobs = collectReleaseJobs(workflow.jobs, true);
+    const needs = collectNeeds(release);
+
+    const missing = workflow.jobs.filter(
+      (job) => !releaseJobs.has(job.id) && !needs.includes(job.id),
+    );
+
+    if (missing.length > 0) {
+      findings.push(
+        buildRuleFinding(
+          'release-shape',
+          release.line,
+          `job release does not need ${missing.map((job) => job.id).join(', ')}; list every test job in its needs, so it ships only a commit they all passed`,
+          [release.line],
+        ),
+      );
+    }
+  }
+
+  return findings;
+}

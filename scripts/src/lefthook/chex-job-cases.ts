@@ -91,6 +91,25 @@ export const chexJobCases: readonly BaselineJobCase[] = [
   },
   {
     title:
+      'the workflow config job runs the workflow lint over the changed config file and fails when the lint fails',
+    check: async (sandbox) => {
+      writeStubPrograms(join(sandbox.repo, 'node_modules/.bin'), {
+        chex: 'echo "$1: $2 runs no job"\nexit 1',
+      });
+
+      const run = await sandbox.runJob(
+        { hook: 'pre-push', name: 'chex-workflow-config', files: ['.github/ci.yml'] },
+        sandbox.env,
+      );
+
+      return findRunFault(run, {
+        exitCode: 1,
+        output: 'workflows: .github/ci.yml runs no job\n',
+      });
+    },
+  },
+  {
+    title:
       'the docs job fails in a repo with no check:docs script, since the repo names its docs checks',
     check: async (sandbox) => {
       await writeFile(join(sandbox.repo, 'package.json'), JSON.stringify({ scripts: {} }));

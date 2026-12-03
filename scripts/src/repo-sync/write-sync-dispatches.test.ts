@@ -2,7 +2,13 @@ import { expect, test } from 'bun:test';
 import { buildCommandStub } from '../test-utils/build-command-stub.ts';
 import { writeSyncDispatches } from './write-sync-dispatches.ts';
 
-function setupTest() {
+function setupTest(registryText?: string) {
+  const registry = JSON.stringify({
+    'example/api': { central: false, include: [], skip: [] },
+    'example/web': { central: false, include: [], skip: [] },
+    'example/docs': { central: true, include: [], skip: [] },
+  });
+
   const commands = buildCommandStub();
   const output: string[] = [];
 
@@ -13,6 +19,7 @@ function setupTest() {
       commit,
       repo: 'example/tools',
       runCommand: commands.runCommand,
+      readRegistry: () => Promise.resolve(registryText ?? registry),
       writeOutput: (text) => {
         output.push(text);
       },
@@ -21,7 +28,7 @@ function setupTest() {
   return { commands, output, dispatch };
 }
 
-test('it sends the commit to every repo of the sync App but this one', async () => {
+test('it sends the commit only to a repo the registry lists as not central', async () => {
   const ctx = setupTest();
 
   ctx.commands.answer(
@@ -33,7 +40,11 @@ test('it sends the commit to every repo of the sync App but this one', async () 
       '--jq',
       '.repositories[] | select(.archived | not) | .full_name',
     ],
-    { exitCode: 0, stdout: 'example/web\nexample/tools\nexample/api\n', stderr: '' },
+    {
+      exitCode: 0,
+      stdout: 'example/web\nexample/tools\nexample/api\nexample/docs\nexample/unlisted\n',
+      stderr: '',
+    },
   );
 
   for (const repo of ['example/api', 'example/web']) {
@@ -153,4 +164,26 @@ test('it refuses a commit that is not a full commit ID and sends nothing', async
   expect(exitCode).toBe(1);
   expect(ctx.commands.calls).toStrictEqual([]);
   expect(ctx.output).toStrictEqual(["::error::'main' is not a full commit ID\n"]);
+});
+
+test('it fails and sends nothing when the registry breaks its contract', async () => {
+  const ctx = setupTest('{"example/api": {"central": "no"}}');
+
+  ctx.commands.answer(
+    [
+      'gh',
+      'api',
+      '--paginate',
+      'installation/repositories',
+      '--jq',
+      '.repositories[] | select(.archived | not) | .full_name',
+    ],
+    { exitCode: 0, stdout: 'example/api\n', stderr: '' },
+  );
+
+  const exitCode = await ctx.dispatch('3f9c2e1a7b0d4c6e8f1a2b3c4d5e6f7a8b9c0d1e');
+
+  expect(exitCode).toBe(1);
+  expect(ctx.commands.calls).toHaveLength(1);
+  expect(ctx.output).toStrictEqual(['::error::sync/repos.json breaks its contract\n']);
 });

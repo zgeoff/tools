@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.8](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.7...@zgeoff/chex@0.8.8) (2026-12-03)
+
+
+### Features
+
+* **chex:** lint the two-workflow ci rules in a moved repo ([#838](https://github.com/zgeoff/tools/issues/838)) ([15c02fa](https://github.com/zgeoff/tools/commit/15c02fad55b78d985037c2432951335261f9b153))
+
 ## [0.8.7](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.6...@zgeoff/chex@0.8.7) (2026-12-03)
 
 
