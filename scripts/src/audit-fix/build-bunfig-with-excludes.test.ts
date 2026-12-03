@@ -15,11 +15,35 @@ test('it adds the list under the gate when bunfig.toml has none', () => {
       },
     ]),
   ).toBe(
-    '[install]\nminimumReleaseAge = 604800\n\n# hono 4.13.0 (published 2026-10-15, patches GHSA-8j4g-w8fx-2239) ages past the gate ~2026-10-22 — remove then (audit-fix)\nminimumReleaseAgeExcludes = [\n  "hono",\n]\n\n[test]\npreload = []\n',
+    '[install]\nminimumReleaseAge = 604800\n\n# hono 4.13.0 (published 2026-10-15, patches GHSA-8j4g-w8fx-2239) ages past the gate ~2026-10-22 — remove then (audit-fix)\nminimumReleaseAgeExcludes = ["hono"]\n\n[test]\npreload = []\n',
   );
 });
 
-test('it appends to a list on several lines and keeps its comments', () => {
+test('it writes a new list on several lines when one line would pass the print width', () => {
+  const bunfig = 'minimumReleaseAge = 604800\n';
+
+  const names = [
+    '@example-scope/first-long-package-name',
+    '@example-scope/second-long-package-name',
+  ];
+
+  const result = buildBunfigWithExcludes(
+    bunfig,
+    names.map((name) => ({
+      name,
+      version: '1.0.0',
+      publishedOn: '2026-10-15',
+      agesPastGateOn: '2026-10-22',
+      advisories: ['GHSA-8j4g-w8fx-2239'],
+    })),
+  );
+
+  expect(result).toEndWith(
+    'minimumReleaseAgeExcludes = [\n  "@example-scope/first-long-package-name",\n  "@example-scope/second-long-package-name",\n]\n',
+  );
+});
+
+test('it joins a list on several lines that holds no comment when it fits on one line', () => {
   const bunfig =
     'minimumReleaseAge = 604800\n# qs patches an advisory\nminimumReleaseAgeExcludes = [\n  "qs",\n]\n';
 
@@ -34,7 +58,45 @@ test('it appends to a list on several lines and keeps its comments', () => {
       },
     ]),
   ).toBe(
-    'minimumReleaseAge = 604800\n# qs patches an advisory\n# hono 4.13.0 (published 2026-10-15, patches GHSA-8j4g-w8fx-2239) ages past the gate ~2026-10-22 — remove then (audit-fix)\nminimumReleaseAgeExcludes = [\n  "qs",\n  "hono",\n]\n',
+    'minimumReleaseAge = 604800\n# qs patches an advisory\n# hono 4.13.0 (published 2026-10-15, patches GHSA-8j4g-w8fx-2239) ages past the gate ~2026-10-22 — remove then (audit-fix)\nminimumReleaseAgeExcludes = ["qs", "hono"]\n',
+  );
+});
+
+test('it appends to a list that holds a comment inside the brackets and keeps the layout', () => {
+  const bunfig =
+    'minimumReleaseAge = 604800\nminimumReleaseAgeExcludes = [\n  # qs patches an advisory\n  "qs",\n]\n';
+
+  expect(
+    buildBunfigWithExcludes(bunfig, [
+      {
+        name: 'hono',
+        version: '4.13.0',
+        publishedOn: '2026-10-15',
+        agesPastGateOn: '2026-10-22',
+        advisories: ['GHSA-8j4g-w8fx-2239'],
+      },
+    ]),
+  ).toBe(
+    'minimumReleaseAge = 604800\n# hono 4.13.0 (published 2026-10-15, patches GHSA-8j4g-w8fx-2239) ages past the gate ~2026-10-22 — remove then (audit-fix)\nminimumReleaseAgeExcludes = [\n  # qs patches an advisory\n  "qs",\n  "hono",\n]\n',
+  );
+});
+
+test('it moves a list on one line to several lines when the new entry passes the print width', () => {
+  const longName = '@example-scope/a-package-with-a-rather-long-name';
+  const bunfig = `minimumReleaseAge = 604800\nminimumReleaseAgeExcludes = ["qs", "${longName}"]\n`;
+
+  const result = buildBunfigWithExcludes(bunfig, [
+    {
+      name: '@example-scope/another-package-with-a-long-name',
+      version: '4.13.0',
+      publishedOn: '2026-10-15',
+      agesPastGateOn: '2026-10-22',
+      advisories: ['GHSA-8j4g-w8fx-2239'],
+    },
+  ]);
+
+  expect(result).toEndWith(
+    `minimumReleaseAgeExcludes = [\n  "qs",\n  "${longName}",\n  "@example-scope/another-package-with-a-long-name",\n]\n`,
   );
 });
 
@@ -126,4 +188,23 @@ test('it fills an empty list on one line', () => {
   ).toBe(
     'minimumReleaseAge = 604800\n# hono 4.13.0 (published 2026-10-15, patches GHSA-8j4g-w8fx-2239) ages past the gate ~2026-10-22 — remove then (audit-fix)\nminimumReleaseAgeExcludes = ["hono"]\n',
   );
+});
+
+test('it keeps a single-quoted name in the list when it adds an exclude', () => {
+  const bunfig = "minimumReleaseAge = 604800\nminimumReleaseAgeExcludes = ['beta']\n";
+
+  const result = buildBunfigWithExcludes(bunfig, [
+    {
+      name: 'alpha',
+      version: '1.0.0',
+      publishedOn: '2026-10-15',
+      agesPastGateOn: '2026-10-22',
+      advisories: ['GHSA-8j4g-w8fx-2239'],
+    },
+  ]);
+
+  expect(Bun.TOML.parse(result)).toStrictEqual({
+    minimumReleaseAge: 604_800,
+    minimumReleaseAgeExcludes: ['beta', 'alpha'],
+  });
 });

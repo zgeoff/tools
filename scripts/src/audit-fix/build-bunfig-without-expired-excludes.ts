@@ -1,3 +1,6 @@
+import { parseExcludeNames } from './parse-exclude-names.ts';
+import { hasListComment, renderExcludeList } from './render-exclude-list.ts';
+
 interface BunfigWithoutExpiredExcludes {
   readonly bunfig: string;
 
@@ -46,25 +49,33 @@ function buildBunfigWithoutNames(bunfig: string, names: readonly string[]): stri
   }
 
   const end = bunfig.indexOf(']', start.index);
-  let list = bunfig.slice(start.index, end);
+  const list = bunfig.slice(start.index, end);
+
+  if (!hasListComment(list)) {
+    const kept = parseExcludeNames(list).filter((name) => !names.includes(name));
+
+    return `${bunfig.slice(0, start.index)}${renderExcludeList(kept)}${bunfig.slice(end + 1)}`;
+  }
+
+  return `${bunfig.slice(0, start.index)}${buildListWithoutNames(list, names)}${bunfig.slice(end)}`;
+}
+
+function buildListWithoutNames(source: string, names: readonly string[]): string {
+  let list = source;
 
   for (const name of names) {
-    const quoted = `"${name}"`;
+    const escaped = RegExp.escape(name);
 
-    list = list.includes('\n')
-      ? list
-          .split('\n')
-          .map((line) => line.replace(new RegExp(`${RegExp.escape(quoted)}\\s*,?[ \\t]*`, 'u'), ''))
-          .filter(
-            (line, index, lines) => index === 0 || index === lines.length - 1 || line.trim() !== '',
-          )
-          .join('\n')
-      : list.replace(new RegExp(`\\s*${RegExp.escape(quoted)}\\s*,?`, 'u'), '');
+    const entry = new RegExp(`(?:"${escaped}"|'${escaped}')\\s*,?[ \\t]*`, 'u');
+
+    list = list
+      .split('\n')
+      .map((line) => line.replace(entry, ''))
+      .filter(
+        (line, index, lines) => index === 0 || index === lines.length - 1 || line.trim() !== '',
+      )
+      .join('\n');
   }
 
-  if (!list.includes('\n')) {
-    list = list.replace(/,\s*$/u, '');
-  }
-
-  return `${bunfig.slice(0, start.index)}${list}${bunfig.slice(end)}`;
+  return list;
 }

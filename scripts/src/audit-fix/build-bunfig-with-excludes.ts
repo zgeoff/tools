@@ -1,3 +1,6 @@
+import { parseExcludeNames } from './parse-exclude-names.ts';
+import { hasListComment, renderExcludeList } from './render-exclude-list.ts';
+
 export interface ReleaseAgeExclude {
   readonly name: string;
   readonly version: string;
@@ -16,7 +19,7 @@ export function buildBunfigWithExcludes(
   excludes: readonly ReleaseAgeExclude[],
 ): string {
   const existing = excludesLine.exec(bunfig);
-  const current = existing === null ? [] : parseExcludeNames(bunfig, existing.index);
+  const current = existing === null ? [] : collectExcludeNames(bunfig, existing.index);
   const added = excludes.filter((exclude) => !current.includes(exclude.name));
 
   if (added.length === 0) {
@@ -28,9 +31,14 @@ export function buildBunfigWithExcludes(
 
   if (existing !== null) {
     const end = bunfig.indexOf(']', existing.index);
-    const list = buildListWithNames(bunfig.slice(existing.index, end), names);
+    const currentList = bunfig.slice(existing.index, end);
 
-    return `${bunfig.slice(0, existing.index)}${comments}${list}${bunfig.slice(end)}`;
+    // oxfmt keeps a list with comments as written, so only a list with none is laid out afresh.
+    const list = hasListComment(currentList)
+      ? `${buildListWithNames(currentList, names)}]`
+      : renderExcludeList([...current, ...names]);
+
+    return `${bunfig.slice(0, existing.index)}${comments}${list}${bunfig.slice(end + 1)}`;
   }
 
   const gate = gateLine.exec(bunfig);
@@ -40,12 +48,12 @@ export function buildBunfigWithExcludes(
   }
 
   const end = gate.index + gate[0].length;
-  const list = `minimumReleaseAgeExcludes = [\n${names.map((name) => `  "${name}",\n`).join('')}]`;
+  const list = renderExcludeList(names);
 
   return `${bunfig.slice(0, end)}\n\n${comments}${list}${bunfig.slice(end)}`;
 }
 
-function parseExcludeNames(bunfig: string, start: number): string[] {
+function collectExcludeNames(bunfig: string, start: number): string[] {
   const end = bunfig.indexOf(']', start);
 
   if (end === -1) {
@@ -54,7 +62,7 @@ function parseExcludeNames(bunfig: string, start: number): string[] {
 
   const body = bunfig.slice(bunfig.indexOf('[', start) + 1, end);
 
-  return [...body.matchAll(/"(?<name>[^"]+)"/gu)].map((match) => match.groups?.['name'] ?? '');
+  return parseExcludeNames(body);
 }
 
 function renderExcludeComment(exclude: ReleaseAgeExclude): string {
@@ -63,7 +71,7 @@ function renderExcludeComment(exclude: ReleaseAgeExclude): string {
 
 function buildListWithNames(listUpToBracket: string, names: readonly string[]): string {
   // A comma after a `#` on the last entry's line would sit inside the TOML comment.
-  const lastQuote = listUpToBracket.lastIndexOf('"');
+  const lastQuote = Math.max(listUpToBracket.lastIndexOf('"'), listUpToBracket.lastIndexOf("'"));
   const isEmpty = lastQuote === -1;
   const rest = listUpToBracket.slice(lastQuote + 1);
 
@@ -74,11 +82,5 @@ function buildListWithNames(listUpToBracket: string, names: readonly string[]): 
 
   const body = separated.trimEnd();
 
-  if (listUpToBracket.includes('\n')) {
-    return `${body}\n${names.map((name) => `  "${name}",\n`).join('')}`;
-  }
-
-  const quoted = names.map((name) => `"${name}"`).join(', ');
-
-  return isEmpty ? `${body}${quoted}` : `${body} ${quoted}`;
+  return `${body}\n${names.map((name) => `  "${name}",\n`).join('')}`;
 }

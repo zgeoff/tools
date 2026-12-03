@@ -58,6 +58,7 @@
   },
   "type": "module",
   "scripts": {
+    "audit": "bun audit --ignore GHSA-ghv9-86vm-4v8m",
     "prepare": "lefthook install --force || true; bun run build",
     "typecheck": "bun run --filter '*' typecheck && tsrs --fast -p .",
     "test": "bun scripts/src/test-cleanup/run-test-folder-sweep.ts && rig unit",
