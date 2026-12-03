@@ -119,6 +119,42 @@ test('it keeps a retired copy that reaches the file of a current target through 
   expect(existsSync(join(ctx.caller, '.agents/skills/demo/SKILL.md'))).toBeTrue();
 });
 
+test('it keeps a retired copy that a folder link reaches outside the working directory', async () => {
+  const ctx = await setupTest();
+
+  await createGitCommit(ctx.tools, ctx.env, {
+    'sync/demo/note.md': '# Note\n',
+    'sync/manifest.json': JSON.stringify([
+      {
+        name: 'note-demo',
+        files: [{ source: 'sync/demo/note.md', target: 'linked/note.md' }],
+      },
+    ]),
+  });
+
+  await createGitCommit(ctx.tools, ctx.env, {
+    'sync/manifest.json': JSON.stringify([{ name: 'other', files: [] }]),
+  });
+
+  const outside = join(ctx.directory, 'outside');
+
+  await writeTreeFiles(outside, { 'note.md': '# Note\n' });
+  await symlink('../outside', join(ctx.caller, 'linked'));
+
+  const result = await $`bash ${ctx.scriptPath} ${ctx.tools} other`
+    .cwd(ctx.caller)
+    .nothrow()
+    .quiet();
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
+
+  expect(existsSync(join(outside, 'note.md'))).toBeTrue();
+});
+
 test('it deletes a retired file that matches an older version of its source', async () => {
   const ctx = await setupTest();
 
@@ -663,7 +699,78 @@ test('it deletes a retired workflow whose quoted call the sync pinned to a commi
   expect(existsSync(join(ctx.caller, '.github/workflows/lint.yml'))).toBeFalse();
 });
 
-test('it keeps a retired copy of a source that an earlier manifest took from zgeoff/skills', async () => {
+test('it deletes a retired copy of a source that an earlier manifest took from zgeoff/skills', async () => {
+  const ctx = await setupTest();
+
+  const skills = join(ctx.directory, 'skills');
+
+  await mkdir(skills);
+  await runGit(skills, ctx.env, ['init', '-q']);
+
+  await createGitCommit(skills, ctx.env, {
+    'skills/kettle/SKILL.md': '# Kettle\n',
+    'skills/kettle/references/descaling.md': '# Descaling\n',
+  });
+
+  await createGitCommit(ctx.tools, ctx.env, {
+    'sync/manifest.json': JSON.stringify([
+      {
+        name: 'skill-kettle',
+        files: [
+          {
+            repo: 'zgeoff/skills',
+            source: 'skills/kettle/SKILL.md',
+            target: '.claude/skills/kettle/SKILL.md',
+          },
+          {
+            repo: 'zgeoff/skills',
+            source: 'skills/kettle/references/descaling.md',
+            target: '.claude/skills/kettle/references/descaling.md',
+          },
+        ],
+      },
+    ]),
+  });
+
+  await createGitCommit(ctx.tools, ctx.env, {
+    'sync/manifest.json': JSON.stringify([
+      {
+        name: 'skill-kettle',
+        files: [
+          {
+            repo: 'zgeoff/skills',
+            source: 'skills/kettle/SKILL.md',
+            target: '.claude/skills/kettle/SKILL.md',
+          },
+        ],
+      },
+    ]),
+  });
+
+  await writeTreeFiles(ctx.caller, {
+    '.claude/skills/kettle/SKILL.md': '# Kettle\n',
+    '.claude/skills/kettle/references/descaling.md': '# Descaling\n',
+  });
+
+  const result = await $`bash ${ctx.scriptPath} ${ctx.tools} skill-kettle ${''} ${''} ${skills}`
+    .cwd(ctx.caller)
+    .nothrow()
+    .quiet();
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout: '.claude/skills/kettle/references/descaling.md\n',
+    stderr: '',
+  });
+
+  expect(existsSync(join(ctx.caller, '.claude/skills/kettle/references/descaling.md'))).toBeFalse();
+});
+
+test('it keeps a retired copy of a zgeoff/skills source when the run has no zgeoff/skills checkout', async () => {
   const ctx = await setupTest();
 
   await createGitCommit(ctx.tools, ctx.env, {
@@ -719,55 +826,14 @@ test('it keeps a retired copy of a source that an earlier manifest took from zge
   expect(existsSync(join(ctx.caller, '.claude/skills/kettle/references/descaling.md'))).toBeTrue();
 });
 
-test('it ignores a zgeoff/skills checkout that older step scripts pass as a fifth argument', async () => {
+test('it deletes the copy of a tools source that an entry dropped when it moved to zgeoff/skills', async () => {
   const ctx = await setupTest();
 
   const skills = join(ctx.directory, 'skills');
 
   await mkdir(skills);
   await runGit(skills, ctx.env, ['init', '-q']);
-
-  await createGitCommit(skills, ctx.env, {
-    'skills/kettle/references/descaling.md': '# Descaling\n',
-  });
-
-  await createGitCommit(ctx.tools, ctx.env, {
-    'sync/manifest.json': JSON.stringify([
-      {
-        name: 'skill-kettle',
-        files: [
-          {
-            repo: 'zgeoff/skills',
-            source: 'skills/kettle/references/descaling.md',
-            target: '.claude/skills/kettle/references/descaling.md',
-          },
-        ],
-      },
-    ]),
-  });
-
-  await createGitCommit(ctx.tools, ctx.env, { 'sync/manifest.json': '[]' });
-
-  await writeTreeFiles(ctx.caller, {
-    '.claude/skills/kettle/references/descaling.md': '# Descaling\n',
-  });
-
-  const result = await $`bash ${ctx.scriptPath} ${ctx.tools} ${''} ${''} ${''} ${skills}`
-    .cwd(ctx.caller)
-    .nothrow()
-    .quiet();
-
-  expect({
-    exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
-  }).toStrictEqual({ exitCode: 0, stdout: '', stderr: '' });
-
-  expect(existsSync(join(ctx.caller, '.claude/skills/kettle/references/descaling.md'))).toBeTrue();
-});
-
-test('it deletes the copy of a tools source that an entry dropped when it moved to zgeoff/skills', async () => {
-  const ctx = await setupTest();
+  await createGitCommit(skills, ctx.env, { 'skills/kettle/SKILL.md': '# Kettle, rewritten\n' });
 
   await createGitCommit(ctx.tools, ctx.env, {
     'sync/skills/kettle/SKILL.md': '# Kettle\n',
@@ -809,7 +875,7 @@ test('it deletes the copy of a tools source that an entry dropped when it moved 
   });
 
   const result =
-    await $`bash ${ctx.scriptPath} ${ctx.tools} skill-kettle ${''} ${'.claude/skills/kettle/SKILL.md'}`
+    await $`bash ${ctx.scriptPath} ${ctx.tools} skill-kettle ${''} ${'.claude/skills/kettle/SKILL.md'} ${skills}`
       .cwd(ctx.caller)
       .nothrow()
       .quiet();
@@ -825,4 +891,33 @@ test('it deletes the copy of a tools source that an entry dropped when it moved 
   });
 
   expect(existsSync(join(ctx.caller, '.claude/skills/kettle/SKILL.md'))).toBeTrue();
+});
+
+test('it fails on a shallow checkout of zgeoff/skills', async () => {
+  const ctx = await setupTest();
+
+  const origin = join(ctx.directory, 'skills-origin');
+  const skills = join(ctx.directory, 'skills');
+
+  await mkdir(origin);
+  await runGit(origin, ctx.env, ['init', '-q']);
+  await createGitCommit(origin, ctx.env, { 'skills/kettle/SKILL.md': '# Kettle\n' });
+  await createGitCommit(origin, ctx.env, { 'skills/kettle/SKILL.md': '# Kettle, again\n' });
+  await runGit(ctx.directory, ctx.env, ['clone', '-q', '--depth', '1', `file://${origin}`, skills]);
+  await createGitCommit(ctx.tools, ctx.env, { 'sync/manifest.json': '[]' });
+
+  const result = await $`bash ${ctx.scriptPath} ${ctx.tools} ${''} ${''} ${''} ${skills}`
+    .cwd(ctx.caller)
+    .nothrow()
+    .quiet();
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr: `remove-retired-sync-files: ${skills} is a shallow clone, so it lacks the history the cleanup reads\n`,
+  });
 });

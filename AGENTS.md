@@ -76,24 +76,26 @@ changes every repo that takes it. Change skill text in zgeoff/skills, as
   to run a folder, a lane or the whole suite (`bun run test` with no file), because a wide run on a
   small host is slow and can time out tests your change didn't break. CI runs them on every push.
   Expect a related run to take seconds to a minute or two. When one runs longer, stop it and report
-  it as friction. `bun run test` runs `rig unit`, which hands `bun test` this host's worker count
-  and leaves out every lane in `rig.config.ts` and its built-in table. The other lanes have their
-  own scripts: `bun run test:host`, `bun run test:e2e` and `bun run test:browser`, which need no
-  ignore list. Run tests from the repo root: the jest-extended preload is in the root `bunfig.toml`,
-  so a run from a package folder lacks the extra matchers. The workflow-lint tests run `actionlint`,
-  so put it on the `PATH` first: the pinned build lands in `<dir>/actionlint-bin` after
+  it as friction. `bun run test` runs `rig unit`, which refuses a run with no file outside CI. With
+  a file, it hands `bun test` this host's worker count and leaves out every lane in `rig.config.ts`
+  and its built-in table. The other lanes have their own scripts: `bun run test:host`,
+  `bun run test:e2e` and `bun run test:browser`, which need no ignore list. Run tests from the repo
+  root: the jest-extended preload is in the root `bunfig.toml`, so a run from a package folder lacks
+  the extra matchers. The workflow-lint tests run `actionlint`, so put it on the `PATH` first: the
+  pinned build lands in `<dir>/actionlint-bin` after
   `PART=all RUNNER_TEMP=<dir> GITHUB_PATH=<dir>/path bun run ci:install-tool actionlint`.
 - `bun run format` fixes formatting. lefthook runs the light checks before a commit and a push, and
   CI runs the rest.
 - `bun run lint` is plain oxlint. `bun run lint:full` adds the type-aware pass and its type check.
-  oxlint runs both through `tsrs-lint`, which the `tsrs` package ships and oxlint finds on its own,
-  in tsgolint's place, because stock tsgolint runs out of memory under 2 GiB on impz. The script
-  sets `TSRS_FAST=1`, tsrs's fast mode. `lint:full` is CI-only: never run it locally.
+  oxlint runs those two through `tsrs-lint`, which the `tsrs` package ships and oxlint finds on its
+  own, in tsgolint's place, because stock tsgolint runs out of memory under 2 GiB on impz. The
+  script sets `TSRS_FAST=1`, tsrs's fast mode. `lint:full` is CI-only: never run it locally.
 - `bun run typecheck` runs `tsrs --fast` per workspace and over the root `rig.config.ts` and
   `.claude/hooks/`. CI runs it beside `lint:full`, and when the two type checks disagree, `tsrs` is
   right.
-- `bun run check:sync` checks `sync/manifest.json` against the rules repo-sync assumes. Run it after
-  you change the manifest or a file an entry lists. CI runs it, and the pre-push hook does not.
+- `bun run check:sync` checks `sync/manifest.json` against the rules repo-sync assumes, and
+  `sync/repos.json` against the manifest's entry names. Run it after you change the manifest, the
+  registry or a file an entry lists. CI runs it, and the pre-push hook does not.
 - `bun run check:release-workflow` checks the tag step of the shared release job in
   `.github/workflows/release-please.yml`, and fails on a dependency cycle between the workspace
   packages, in any dependency field, which stops release-please. CI and the pre-push hook run it.

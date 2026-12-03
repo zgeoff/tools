@@ -49,9 +49,8 @@ The merge of the repo-sync stub in step 5 starts the repo's first sync, so do th
 
    Expect: `true`.
 
-4. Keep the repo's skills in `.agents/skills/`, and link `.claude/skills` to it, as
-   [Skills](../architecture/repo-sync.md#skills) describes. Run this at the repo root, and merge the
-   link:
+4. Keep the repo's skills in `.agents/skills/`, and link `.claude/skills` to it, so Codex and Claude
+   Code read the same files. Run this at the repo root, and merge the link:
 
    ```sh
    mkdir -p .agents/skills .claude && ln -s ../.agents/skills .claude/skills && git add .claude/skills
@@ -69,10 +68,12 @@ The merge of the repo-sync stub in step 5 starts the repo's first sync, so do th
    ```
 
    Replace `@main` on the `uses:` line with `@<commit> # main`, where `<commit>` is the printed
-   commit. Merge the stub. Expect one sync pull request that carries every entry the repo is behind
-   on. If none opens, start the sync with `gh workflow run repo-sync.yml -R zgeoff/<repo>`. From
-   then on, each merge to `main` of tools that changes a synced file opens a sync pull request, or
-   updates the one that is open.
+   commit. Add the repo to [`sync/repos.json`](../../sync/repos.json) in tools, with
+   `central: false` and the stub's `include` and `skip`, and merge that first: the sync dispatch
+   reaches only the repos it lists. Merge the stub. Expect one sync pull request that carries every
+   entry the repo is behind on. If none opens, start the sync with
+   `gh workflow run repo-sync.yml -R zgeoff/<repo>`. From then on, each merge to `main` of tools
+   that changes a synced file opens a sync pull request, or updates the one that is open.
 
 ## Opting in to the agent hooks
 
@@ -115,7 +116,7 @@ an absolute path. A repo opts in with one pull request that makes three changes:
 
 The merge changes the stub, so repo-sync runs on the newest green commit of tools. The copy matches
 that commit's file in content and mode, so the run commits nothing for the entry, as
-[Delivery](../architecture/repo-sync.md#delivery) describes.
+[Delivery](../architecture/repo-sync.md#delivery-to-repos-that-are-not-central) describes.
 
 ## Taking the baseline from chex
 

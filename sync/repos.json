@@ -1,0 +1,87 @@
+{
+  "zgeoff/atc": {
+    "central": false,
+    "include": ["hook-start", "workflow-audit-fix"],
+    "skip": []
+  },
+  "zgeoff/auto-mode": {
+    "central": false,
+    "include": ["hook-start", "workflow-audit-fix", "knip-runner"],
+    "skip": []
+  },
+  "zgeoff/boxxy": {
+    "central": false,
+    "include": ["workflow-bun-pr", "workflow-audit-fix", "knip-runner", "hook-start"],
+    "skip": []
+  },
+  "zgeoff/cloud": {
+    "central": false,
+    "include": ["hook-start", "workflow-audit-fix", "knip-runner"],
+    "skip": ["editorconfig"]
+  },
+  "zgeoff/dotfiles": {
+    "central": false,
+    "include": ["workflow-bun-pr", "workflow-audit-fix"],
+    "skip": ["socket"]
+  },
+  "zgeoff/impz": {
+    "central": false,
+    "include": ["hook-start", "workflow-audit-fix", "knip-runner"],
+    "skip": ["editorconfig"]
+  },
+  "zgeoff/llm": {
+    "central": false,
+    "include": ["workflow-bun-pr", "workflow-audit-fix"],
+    "skip": []
+  },
+  "zgeoff/nixie": {
+    "central": false,
+    "include": ["hook-start", "workflow-bun-pr", "workflow-audit-fix", "knip-runner"],
+    "skip": []
+  },
+  "zgeoff/nixie-definitions": {
+    "central": false,
+    "include": ["hook-start"],
+    "skip": ["editorconfig", "socket"]
+  },
+  "zgeoff/noslop": {
+    "central": false,
+    "include": ["hook-start", "workflow-bun-pr", "workflow-audit-fix", "knip-runner"],
+    "skip": []
+  },
+  "zgeoff/osrs": {
+    "central": false,
+    "include": ["workflow-bun-pr", "workflow-audit-fix", "hook-start", "knip-runner"],
+    "skip": []
+  },
+  "zgeoff/pepys": {
+    "central": false,
+    "include": ["hook-start", "workflow-audit-fix", "knip-runner"],
+    "skip": []
+  },
+  "zgeoff/stu": {
+    "central": false,
+    "include": ["workflow-bun-pr", "workflow-audit-fix", "knip-runner", "hook-start"],
+    "skip": []
+  },
+  "zgeoff/tools": {
+    "central": false,
+    "include": [],
+    "skip": []
+  },
+  "zgeoff/vers": {
+    "central": false,
+    "include": ["hook-start", "workflow-audit-fix", "knip-runner"],
+    "skip": ["editorconfig"]
+  },
+  "zgeoff/wherewerewe": {
+    "central": false,
+    "include": ["workflow-bun-pr", "workflow-audit-fix", "knip-runner", "hook-start"],
+    "skip": []
+  },
+  "zgeoff/wringer": {
+    "central": false,
+    "include": ["workflow-bun-pr", "workflow-audit-fix", "hook-start", "knip-runner"],
+    "skip": []
+  }
+}

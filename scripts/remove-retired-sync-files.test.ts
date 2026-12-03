@@ -26,6 +26,7 @@ test('it hands its arguments to the cleanup in src/, which refuses a run with on
   }).toStrictEqual({
     exitCode: 2,
     stdout: '',
-    stderr: 'usage: remove-retired-sync-files.sh <tools-checkout> <synced> [skip [copied]]\n',
+    stderr:
+      'usage: remove-retired-sync-files.sh <tools-checkout> <synced> [skip [copied [skills-checkout]]]\n',
   });
 });
