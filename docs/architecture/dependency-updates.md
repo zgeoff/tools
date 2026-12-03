@@ -127,7 +127,9 @@ the release that its `CHEX` variable pins. A custom manager in this repo's
 [`renovate.json`](../../renovate.json) finds the pin, so a new chex release reaches it as an
 `@zgeoff/*` bump: with no release-age wait, merged on green checks. The merge moves `main`, and each
 repo's next sync pull request moves its workflow pins to that commit, as [repo-sync](./repo-sync.md)
-describes. `bun run check:chex-pin` fails when no custom manager captures the pin, and CI runs it.
+describes. [`checks.yml`](../../.github/workflows/checks.yml) and the PR-body check pin the same
+release the same way; `pr-gate.yml` runs no chex subcommand and pins none. `bun run check:chex-pin`
+fails when no custom manager captures the pin, and CI runs it.
 
 ## Running Renovate
 
@@ -224,8 +226,8 @@ working tree, and fails on each entry the repo can remove:
 The check runs `bun audit` only when the `audit` script ignores an advisory, and reads the registry
 only in a repo with an age gate, so a repo with neither needs no network. The registry read asks
 registry.npmjs.org once for each package name in `bun.lock`, skips the first-party scopes, and fails
-when the registry cannot be reached. It reads npmjs.org only. A repo with no override, exclude or
-ignore passes. The `Check dependency gates` step of
+when the registry cannot be reached. It reads npmjs.org only. A repo with no age gate, override,
+exclude or ignore passes. The `Check dependency gates` step of
 [`bun-checks.yml`](../../.github/workflows/bun-checks.yml) runs it on every pull request, and the
 [pre-push baseline](./pre-push-baseline.md) runs it before a push. Its scripts live in
 [`packages/chex/src/dependency-gates/`](../../packages/chex/src/dependency-gates/).

@@ -1,0 +1,118 @@
+# Reusable workflow: the one check every repo requires on a pull request,
+# `pr / checks`, from a caller job named `pr`.
+#
+# The caller passes toJSON(needs), which holds every other job in its pr.yml
+# and the `results` output of its checks job. The job fails when a job failed
+# or was cancelled, or when needs is empty or invalid; a skipped job passes.
+#
+# The results come from the pull request's code, so the job treats them as
+# untrusted data: a script validates their shape, they reach scripts only as
+# files and environment variables, and the job never checks out or runs the
+# pull request's code. It writes nothing when the pull request's head has
+# moved past the run's commit.
+#
+# With a write token, it comments each gitleaks finding, redacted, once; on a
+# fork pull request it writes them to the job summary instead. It ticks the PR
+# body's docs box when every docs check passed and unticks it when one failed.
+# It warns when the pull request's jobs ran past 5 minutes; the warning never
+# fails the check.
+name: PR gate (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      needs:
+        description: toJSON(needs) from the caller's pr job
+        type: string
+        required: true
+
+# One run at a time for each pull request, so two runs never read an empty list
+# of comments and post the same finding twice. A newer run replaces a waiting
+# one, and never cancels the one that is writing.
+concurrency:
+  group: pr-gate-${{ github.repository }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: read
+    steps:
+      # actionlint does not know job.workflow_repository or job.workflow_sha,
+      # so the step reads them through toJSON.
+      - name: Download the step script downloader
+        env: &tools-url
+          TOOLS_URL:
+            https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
+            fromJSON(toJSON(job)).workflow_sha }}
+        run:
+          curl -fsSL --retry 3 --retry-all-errors --create-dirs -o "$RUNNER_TEMP/tools/.bun-version"
+          "$TOOLS_URL/.bun-version" -o "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
+          "$TOOLS_URL/scripts/src/ci/download-step-scripts.ts"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: ${{ runner.temp }}/tools/.bun-version
+
+      - name: Download the gate scripts
+        env: *tools-url
+        run: bun "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts" pr-gate
+
+      # The step takes only each job's result and the checks job's results
+      # output, never the whole of needs: a sibling job's outputs come from the
+      # pull request's code, and a payload past the size of one environment
+      # variable fails the launch of every later command. Validates the
+      # results, and writes them to a file the later steps read. It never fails: it writes the verdict, and
+      # the last step fails on it after the other steps have had their turn.
+      - name: Read the jobs
+        id: read
+        env:
+          JOB_RESULTS: ${{ toJSON(fromJSON(inputs.needs).*.result) }}
+          CHECK_RESULTS: ${{ fromJSON(inputs.needs).checks.outputs.results }}
+        run: bun "$RUNNER_TEMP/tools/scripts/src/pr-gate/read-needs.ts"
+
+      - name: Post the findings
+        if: ${{ !cancelled() && steps.read.outputs.results-file != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_SHA: ${{ github.event.pull_request.head.sha }}
+          FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+          RESULTS_FILE: ${{ steps.read.outputs.results-file }}
+        run: bun "$RUNNER_TEMP/tools/scripts/src/pr-gate/post-findings.ts"
+
+      - name: Tick the docs box
+        if:
+          ${{ !cancelled() && steps.read.outputs.results-file != '' &&
+          github.event.pull_request.user.type != 'Bot' &&
+          github.event.pull_request.head.repo.full_name == github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_SHA: ${{ github.event.pull_request.head.sha }}
+          RESULTS_FILE: ${{ steps.read.outputs.results-file }}
+        run: bun "$RUNNER_TEMP/tools/scripts/src/pr-gate/tick-docs-box.ts"
+
+      - name: Warn on a slow run
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: bun "$RUNNER_TEMP/tools/scripts/src/pr-gate/warn-slow-run.ts"
+
+      - name: Decide
+        if: ${{ always() }}
+        env:
+          VERDICT: ${{ steps.read.outputs.verdict }}
+        run: bun "$RUNNER_TEMP/tools/scripts/src/pr-gate/decide.ts"

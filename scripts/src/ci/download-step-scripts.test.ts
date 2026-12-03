@@ -13,8 +13,9 @@ import {
   parseDownloadArgs,
   readURL,
   runDownloadStep,
+  stepScriptSets,
 } from './download-step-scripts.ts';
-import type { URLOutcome } from './download-step-scripts.ts';
+import type { StepScriptSet, URLOutcome } from './download-step-scripts.ts';
 import { nodeFileSystem } from './node-file-system.ts';
 
 async function setupTest() {
@@ -27,8 +28,21 @@ async function setupTest() {
   const source = join(directory, 'source');
   const destination = join(directory, 'destination');
   const readSourceFile = (path: string) => readFile(join(source, path), 'utf8');
+  const workflowsDirectory = join(import.meta.dir, '../../../.github/workflows');
 
-  return { source, destination, readSourceFile };
+  // The scripts that a workflow's steps run, as the paths in their `"$RUNNER_TEMP/tools/..."`
+  // commands, less the downloader itself.
+  const readWorkflowScripts = async (workflow: string) => {
+    const text = await readFile(join(workflowsDirectory, workflow), 'utf8');
+
+    const paths = [
+      ...text.matchAll(/"\$RUNNER_TEMP\/tools\/(?<path>scripts\/src\/[^"\s]+\.ts)"/gu),
+    ].map((match) => match.groups?.['path'] ?? '');
+
+    return [...new Set(paths)].filter((path) => path !== 'scripts/src/ci/download-step-scripts.ts');
+  };
+
+  return { source, destination, readSourceFile, readWorkflowScripts };
 }
 
 test('it writes each entry and every file it imports at its repo path under the destination', async () => {
@@ -409,3 +423,52 @@ test('it downloads the set from the tools commit into the runner folder', async 
   expect(contents).toStrictEqual(repoContents);
   expect(output).toStrictEqual([`downloaded ${downloaded.length} files from ${toolsURL}\n`]);
 });
+
+// The workflow files name the scripts their steps run, so a script that a step runs and a set
+// lacks fails here, and so does a set entry that no step runs.
+test.each<[StepScriptSet, string]>([
+  ['checks', 'checks.yml'],
+  ['pr-gate', 'pr-gate.yml'],
+])('it lists in the %s set exactly the scripts that %s runs', async (set, workflow) => {
+  const ctx = await setupTest();
+  const run = await ctx.readWorkflowScripts(workflow);
+
+  expect(run).not.toBeEmpty();
+  expect([...stepScriptSets[set]].map(String).toSorted()).toStrictEqual(run.toSorted());
+});
+
+test.each<[StepScriptSet, string]>([
+  ['checks', 'checks.yml'],
+  ['pr-gate', 'pr-gate.yml'],
+])(
+  'it downloads the %s set with every script that %s runs, as its workflow runs the downloader',
+  async (set, workflow) => {
+    const ctx = await setupTest();
+
+    const toolsURL = `https://raw.githubusercontent.com/acme/tools/${'a1'.repeat(20)}`;
+    const root = join(import.meta.dir, '../../..');
+    const errors: string[] = [];
+
+    const exitCode = await runDownloadStep({
+      args: [set],
+      env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
+      readURL: makeStubToolsURLReader(toolsURL, root),
+      wait: () => Promise.resolve(),
+      writeFile: nodeFileSystem.writeText,
+      writeOutput: () => {},
+      writeError: (text) => {
+        errors.push(text);
+      },
+    });
+
+    const downloaded = await Array.fromAsync(
+      new Bun.Glob('**/*').scan({ cwd: join(ctx.destination, 'tools') }),
+    );
+
+    expect({ exitCode, errors }).toStrictEqual({ exitCode: 0, errors: [] });
+
+    const run = await ctx.readWorkflowScripts(workflow);
+
+    expect(downloaded).toIncludeAllMembers(run);
+  },
+);

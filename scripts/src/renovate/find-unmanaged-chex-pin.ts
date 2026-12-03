@@ -3,6 +3,7 @@ import { isRecord } from '../../../packages/std/src/guards/is-record.ts';
 // The workflows that pin the chex release, each with one pin.
 export const chexPinPaths = [
   '.github/workflows/bun-checks.yml',
+  '.github/workflows/checks.yml',
   '.github/workflows/pr-body-check.yml',
 ] as const;
 

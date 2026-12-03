@@ -1,0 +1,197 @@
+# Reusable workflow: the checks every zgeoff repo runs on each pull request,
+# each main run and each daily run, in one job with a read-only token.
+#
+# The job runs the shared checks, then the package scripts that the repo's
+# .github/ci.yml lists, which `chex ci-plan --json` reads. It tests the
+# event's commit, github.sha. Every check step runs to the end, so one failing
+# check never hides another, and the job fails when any of them failed.
+#
+# On a pull request it also runs the commit lint, the local-paths check and the
+# gitleaks scan over the pull request's commits. It writes no comment and edits
+# nothing: the caller's pr job passes the `results` output to pr-gate.yml,
+# which posts what needs a write token.
+#
+# Each step runs one script, which the job downloads from the commit of
+# zgeoff/tools that defines it, or one subcommand of the chex release pinned
+# below.
+name: Checks (reusable)
+
+on:
+  workflow_call:
+    outputs:
+      results:
+        description: JSON with each check's name and outcome, and each gitleaks finding, redacted
+        value: ${{ jobs.checks.outputs.results }}
+
+# The chex release that every chex step runs from npm. Renovate bumps it.
+env:
+  CHEX: '@zgeoff/chex@0.8.7'
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    # Fixed, since a job's limit is set before its checkout; the scripts step
+    # takes the limit in .github/ci.yml.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      # CI never commits; skip hook install and execution.
+      LEFTHOOK: 0
+      PART: all
+    outputs:
+      results: ${{ steps.results.outputs.results }}
+    steps:
+      # The scan, the commits check and the local-paths check read the base
+      # branch and every commit since it; a shallow clone has neither. The
+      # clone keeps every blob: the scan reads a file that the pull request
+      # added and removed, and the job holds no credential to fetch it later.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: ''
+          persist-credentials: false
+
+      # actionlint does not know job.workflow_repository or job.workflow_sha,
+      # so the step reads them through toJSON.
+      - name: Download the step script downloader
+        env: &tools-url
+          TOOLS_URL:
+            https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
+            fromJSON(toJSON(job)).workflow_sha }}
+        run:
+          curl -fsSL --retry 3 --retry-all-errors --create-dirs -o "$RUNNER_TEMP/tools/.bun-version"
+          "$TOOLS_URL/.bun-version" -o "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
+          "$TOOLS_URL/scripts/src/ci/download-step-scripts.ts"
+
+      # The repo's Bun when it pins one, and tools' Bun otherwise.
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file:
+            ${{ hashFiles('.bun-version') != '' && '.bun-version' ||
+            format('{0}/tools/.bun-version', runner.temp) }}
+
+      - name: Download the check scripts
+        env: *tools-url
+        run: bun "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts" checks
+
+      # Reads .github/ci.yml. It fails on an unknown key, a script named twice,
+      # a script package.json lacks, audit, a test lane, or a script that
+      # repeats a shared check.
+      - name: Plan
+        id: plan
+        run: bun "$RUNNER_TEMP/tools/scripts/src/checks/write-ci-plan.ts"
+
+      - name: Setup Node
+        if: steps.plan.outputs.node-version != ''
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.plan.outputs.node-version }}
+
+      # Bun installs from the registry, with no cache of ~/.bun/install/cache.
+      # A restore of that cache takes longer than the install it replaces.
+      - name: Install
+        if: hashFiles('package.json') != ''
+        run: bun install --frozen-lockfile
+
+      # shfmt, actionlint and gitleaks, which the runner image lacks, each into
+      # a folder on the PATH of the later steps. Runs after a failed plan,
+      # install or Node setup too, so the secret scan and the other checks
+      # still run.
+      - name: Setup tools
+        id: tools
+        if: ${{ !cancelled() }}
+        run: bun "$RUNNER_TEMP/tools/scripts/src/checks/run-check-tool-setup.ts"
+
+      # Each step after the setup runs even when an earlier check failed.
+      - name: Check shell
+        id: shell
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: bun "$RUNNER_TEMP/tools/scripts/src/bun-checks/run-shell-check.ts"
+
+      - name: Check workflows
+        id: actionlint
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: bun "$RUNNER_TEMP/tools/scripts/src/bun-checks/run-actionlint-check.ts"
+
+      - name: Lint workflows
+        id: workflow-lint
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: bun x "$CHEX" workflows
+
+      - name: Check lint overrides
+        id: lint-overrides
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: bun x "$CHEX" lint-overrides
+
+      - name: Check test timeouts
+        id: test-timeouts
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: bun x "$CHEX" test-timeouts
+
+      # Off a pull request, a docs check that reads the diff passes with nothing
+      # to check.
+      - name: Check docs
+        id: docs
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: bun "$RUNNER_TEMP/tools/scripts/src/checks/run-docs-checks.ts"
+
+      # Runs on every event, so the daily run catches a new advisory on an
+      # unchanged tree. audit-fix reads this step by its name.
+      - name: Audit
+        id: audit
+        if:
+          ${{ !cancelled() && steps.tools.outcome == 'success' && hashFiles('package.json') != '' }}
+        run: bun "$RUNNER_TEMP/tools/scripts/src/checks/run-audit.ts"
+
+      - name: Check dependency gates
+        id: dependency-gates
+        if:
+          ${{ !cancelled() && steps.tools.outcome == 'success' && hashFiles('package.json') != '' }}
+        run: bun x "$CHEX" dependency-gates
+
+      - name: Check commits
+        id: commits
+        if:
+          ${{ !cancelled() && steps.tools.outcome == 'success' && github.event_name ==
+          'pull_request' }}
+        run: bun x "$CHEX" commits
+
+      - name: Check local paths
+        id: local-paths
+        if:
+          ${{ !cancelled() && steps.tools.outcome == 'success' && github.event_name ==
+          'pull_request' }}
+        run: bun x "$CHEX" local-paths
+
+      # Scans the pull request's commits, and writes each finding, redacted, to
+      # a report that the results step reads.
+      - name: Scan for secrets
+        id: gitleaks
+        if:
+          ${{ !cancelled() && steps.tools.outcome == 'success' && github.event_name ==
+          'pull_request' }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bun "$RUNNER_TEMP/tools/scripts/src/checks/run-gitleaks-scan.ts"
+
+      - name: Run the check scripts
+        id: scripts
+        if:
+          ${{ !cancelled() && steps.tools.outcome == 'success' && hashFiles('package.json') != '' }}
+        timeout-minutes: ${{ fromJSON(steps.plan.outputs.timeout-minutes) }}
+        env:
+          SCRIPTS: ${{ steps.plan.outputs.scripts }}
+        run: bun "$RUNNER_TEMP/tools/scripts/src/ci/run-package-scripts.ts"
+
+      # Runs after a failure or a cancel, so pr-gate always gets a results
+      # output it can read.
+      - name: Write the results
+        id: results
+        if: ${{ always() }}
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: bun "$RUNNER_TEMP/tools/scripts/src/checks/write-check-results.ts"
