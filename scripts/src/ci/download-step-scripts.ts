@@ -34,6 +34,7 @@ export const stepScriptSets = {
     'scripts/src/pr-gate/decide.ts',
   ],
   'paths-changed': ['scripts/src/paths-changed/run-changed-files-step.ts'],
+  'pick-tests': ['scripts/src/pick-tests/pick-slow-tests.ts'],
   'repo-sync': [
     'scripts/src/repo-sync/write-sync-ref.ts',
     'scripts/src/repo-sync/write-sync-entries.ts',

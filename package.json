@@ -82,8 +82,10 @@
     "check:renovate-config": "bun scripts/src/renovate/run-renovate-config-check.ts",
     "check:test-layout": "chex test-layout",
     "check:tracked-links": "bun scripts/src/tracked-links/run-tracked-links-check.ts",
+    "ci:download-step-scripts": "bun scripts/src/ci/download-step-scripts.ts",
     "ci:install-tool": "bun scripts/src/ci/run-pinned-tool-step.ts",
     "ci:pick-central-sync-commit": "bun scripts/src/repo-sync/pick-central-sync-commit.ts",
+    "ci:pick-slow-tests": "bun scripts/src/pick-tests/pick-slow-tests.ts",
     "ci:plan-sync-dispatch": "bun scripts/src/repo-sync/write-sync-dispatch-plan.ts",
     "ci:run-central-sync": "bun scripts/src/repo-sync/run-central-sync.ts",
     "ci:send-sync-dispatches": "bun scripts/src/repo-sync/write-sync-dispatches.ts"

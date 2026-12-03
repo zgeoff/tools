@@ -472,3 +472,37 @@ test.each<[StepScriptSet, string]>([
     expect(downloaded).toIncludeAllMembers(run);
   },
 );
+
+test('it downloads the pick-tests script with the path matcher it imports', async () => {
+  const ctx = await setupTest();
+
+  const toolsURL = `https://raw.githubusercontent.com/acme/tools/${'b2'.repeat(20)}`;
+  const root = join(import.meta.dir, '../../..');
+  const output: string[] = [];
+
+  const exitCode = await runDownloadStep({
+    args: ['pick-tests'],
+    env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
+    readURL: makeStubToolsURLReader(toolsURL, root),
+    wait: () => Promise.resolve(),
+    writeFile: nodeFileSystem.writeText,
+    writeOutput: (text) => {
+      output.push(text);
+    },
+    writeError: (text) => {
+      output.push(text);
+    },
+  });
+
+  const downloaded = await Array.fromAsync(
+    new Bun.Glob('**/*').scan({ cwd: join(ctx.destination, 'tools') }),
+  );
+
+  expect(exitCode).toBe(0);
+
+  expect(downloaded).toIncludeAllMembers([
+    'scripts/src/pick-tests/pick-slow-tests.ts',
+    'scripts/src/pick-tests/read-push-facts.ts',
+    'scripts/src/paths-changed/run-path-match.ts',
+  ]);
+});
