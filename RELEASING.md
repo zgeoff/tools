@@ -146,8 +146,10 @@ From then on, CI publishes every version with no tokens.
 
 ## Troubleshooting
 
-- Release PR open but nothing published: the App isn't configured, or its token step failed. The PR
-  won't auto-merge. Merging it by hand works, and the `Main` run of the merge tags and publishes it.
+- Release job fails at `Mint GitHub App token`: the `release` environment lacks `RELEASE_APP_ID` or
+  `RELEASE_APP_PRIVATE_KEY`, or the key is wrong. Fix it, as
+  [The release environment and the GitHub App](#the-release-environment-and-the-github-app) says,
+  then rerun the failed `Main` run, which tags and publishes.
 - A release job fails with `its merge commit <sha> is no longer main's head`, or release-please
   fails with `Resource not accessible by integration`: follow
   [Recover an untagged release PR](#recover-an-untagged-release-pr).
