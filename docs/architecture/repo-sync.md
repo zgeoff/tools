@@ -1,6 +1,6 @@
 # Repo sync
 
-Repo sync keeps the files every downstream repo carries a copy of current in each repo.
+Repo sync copies shared files from tools into each downstream repo and keeps the copies current.
 [`manifest.json`](../../sync/manifest.json) lists them as entries. A repo takes them as one pull
 request on the branch `repo-sync/zgeoff-tools`, with one commit for each entry that changed, and the
 pull request merges on green checks with no review, as [Auto-merge](#auto-merge) describes.
