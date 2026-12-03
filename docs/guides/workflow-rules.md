@@ -12,6 +12,10 @@ Each finding starts with the rule's name and a colon, followed by what is wrong 
 The rules read across files, so when you name a workflow, `.github/ci.yml`, `package.json` or a
 lefthook file, the check reads every workflow and hook file of a moved repo.
 
+To see a `pr.yml` and a `main.yml` that pass these rules, read the ci-design skill's
+[workflow files](https://github.com/zgeoff/skills/blob/main/skills/ci-design/references/workflow-files.md).
+The [CI settings guide](./ci-settings.md) says what `.github/ci.yml` holds.
+
 | Rule                       | Catches, and the fix                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `main-only-job-in-pr`      | A job in a pull request workflow that runs on a runner other than ubuntu x64, including one a matrix picks, uses KVM, a VM, ZFS or systemd, builds an image, or is a test-lane matrix. Move it to `main.yml`.                                                                                                                                                                                                                          |

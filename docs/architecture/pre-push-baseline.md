@@ -78,7 +78,8 @@ actionlint fails, and it prints each fault and fails the push. In a repo that ha
 two-workflow CI it also checks the [workflow rules](../guides/workflow-rules.md), and reads every
 workflow and the pre-push hook when the branch changes a workflow, `.github/ci.yml`, `package.json`
 or a lefthook file, because the rules read across those files. The chex-workflow-config job runs
-`chex workflows` for the last three, which actionlint does not read.
+`chex workflows` for `.github/ci.yml`, `package.json` and a lefthook file, which actionlint does not
+read.
 
 Each job runs its command under [`diet`](./memory-caps.md), so in a
 [mode](./memory-caps.md#the-modes) that caps, a job that outgrows the host fails alone, and every
@@ -125,8 +126,9 @@ the checked-out branch's files, not the pushed branch's, and CI catches what the
 A job that a repo adds in its `lefthook.yml` runs before the uncommitted check, so it can read an
 uncommitted copy of a file the branch changes.
 
-A repo changes what the `format:check`, `typecheck` and docs jobs run through the package script
-that each job calls. The other jobs call their programs directly, so a repo cannot change them.
+To change what the `format:check`, `typecheck` and docs jobs run, edit the package script that each
+job calls. The other jobs call their programs directly, so a repo can only swap one for a job of its
+own, as the next paragraph says.
 
 lefthook 2.2.2 lets a job of an extended file replace the job of the same name in the repo's
 `lefthook.yml`. So each baseline job has a name that starts with `chex-`, and a repo's own job of
