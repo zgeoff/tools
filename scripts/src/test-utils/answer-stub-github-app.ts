@@ -84,7 +84,7 @@ export function answerStubGitHubApp(
       paginateStubList(
         call.url,
         state.pageLimit,
-        ids.toSorted().map((id) => ({ id })),
+        ids.toSorted((left, right) => left - right).map((id) => ({ id })),
       ),
     );
   }

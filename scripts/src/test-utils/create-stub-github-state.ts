@@ -91,7 +91,7 @@ export function createStubGitHubState(botLogin: string, pageLimit: number) {
   };
 
   const writeTree = (tree: StubTree): string => {
-    const text = JSON.stringify([...tree].toSorted());
+    const text = JSON.stringify([...tree].toSorted(([left], [right]) => left.localeCompare(right)));
     const sha = createHash('sha1').update(`tree ${text}`).digest('hex');
 
     trees.set(sha, tree);

@@ -7,8 +7,8 @@ import { createStubGitHub } from './create-stub-github.ts';
 
 function setupTest() {
   const pair = generateKeyPairSync('rsa', { modulusLength: 2048 });
-  const publicKey = pair.publicKey.export({ type: 'spki', format: 'pem' }).toString();
-  const privateKey = pair.privateKey.export({ type: 'pkcs1', format: 'pem' }).toString();
+  const publicKey = pair.publicKey.export({ type: 'spki', format: 'pem' });
+  const privateKey = pair.privateKey.export({ type: 'pkcs1', format: 'pem' });
   const github = createStubGitHub({ clientID: 'Iv1.tea', slug: 'tea-bot', publicKey });
 
   const minter = {
@@ -41,10 +41,10 @@ test('it answers a repo read only to a token minted for that repo', async () => 
   expect([own.status, other.status]).toStrictEqual([200, 404]);
 });
 
-test('it refuses a JWT signed with another key', async () => {
+test('it refuses a JWT signed with another key', () => {
   const ctx = setupTest();
   const stranger = generateKeyPairSync('rsa', { modulusLength: 2048 });
-  const privateKey = stranger.privateKey.export({ type: 'pkcs1', format: 'pem' }).toString();
+  const privateKey = stranger.privateKey.export({ type: 'pkcs1', format: 'pem' });
 
   ctx.github.addRepo('example/a', { files: {} });
 
@@ -53,7 +53,7 @@ test('it refuses a JWT signed with another key', async () => {
     { repo: 'example/a', permissions: { contents: 'write' } },
   );
 
-  await expect(minting).rejects.toThrow('answered 401');
+  expect(minting).rejects.toThrow('answered 401');
 });
 
 test('it refuses a ref update that names a head the branch no longer has', async () => {
@@ -77,7 +77,7 @@ test('it refuses a ref update that names a head the branch no longer has', async
     },
   );
 
-  await expect(updating).rejects.toThrow('is not at stale');
+  expect(updating).rejects.toThrow('is not at stale');
 });
 
 test('it compares a branch with main by the commits that only the branch holds', async () => {
@@ -205,7 +205,7 @@ test('it refuses a GraphQL ref update on a repo the token was not minted for', a
     },
   );
 
-  await expect(updating).rejects.toThrow('bad updateRefs input');
+  expect(updating).rejects.toThrow('bad updateRefs input');
 });
 
 test('it refuses a GraphQL ref update from a token without the contents permission', async () => {
@@ -232,7 +232,7 @@ test('it refuses a GraphQL ref update from a token without the contents permissi
     },
   );
 
-  await expect(updating).rejects.toThrow('contents write');
+  expect(updating).rejects.toThrow('contents write');
 });
 
 test('it rewrites the title and body of a pull request by hand', () => {

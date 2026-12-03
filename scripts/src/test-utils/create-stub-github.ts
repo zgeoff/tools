@@ -6,7 +6,7 @@ import {
 } from './answer-stub-github-app.ts';
 import type { StubApp } from './answer-stub-github-app.ts';
 import { json } from './answer-stub-github-repo.ts';
-import type { StubRepoOptions, StubRequest } from './create-stub-github-state.ts';
+import type { StubRepoOptions, StubRequest, StubTreeEntry } from './create-stub-github-state.ts';
 import { createStubGitHubState, stubMainRef } from './create-stub-github-state.ts';
 import { network } from './mocks/network.ts';
 
@@ -46,7 +46,7 @@ export function createStubGitHub(
   const readTree = (name: string, ref: string) => {
     const head = state.readRepo(name).refs.get(ref) ?? '';
 
-    return state.trees.get(state.commits.get(head)?.tree ?? '') ?? new Map();
+    return state.trees.get(state.commits.get(head)?.tree ?? '') ?? new Map<string, StubTreeEntry>();
   };
 
   const addRepo = (name: string, repoOptions: Readonly<StubRepoOptions>): void => {

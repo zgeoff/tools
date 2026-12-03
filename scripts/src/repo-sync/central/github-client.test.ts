@@ -39,7 +39,7 @@ test('it returns null for a resource that answers 404', async () => {
   expect(found).toBeNull();
 });
 
-test('it throws for a resource that must exist and answers 500', async () => {
+test('it throws for a resource that must exist and answers 500', () => {
   const ctx = setupTest();
 
   network.use(
@@ -50,10 +50,10 @@ test('it throws for a resource that must exist and answers 500', async () => {
 
   const reading = readJSON(ctx.client, '/repos/example/a', z.object({}));
 
-  await expect(reading).rejects.toThrow('answered 500');
+  expect(reading).rejects.toThrow('answered 500');
 });
 
-test('it throws when GraphQL answers 200 with an errors list', async () => {
+test('it throws when GraphQL answers 200 with an errors list', () => {
   const ctx = setupTest();
 
   network.use(
@@ -64,5 +64,5 @@ test('it throws when GraphQL answers 200 with an errors list', async () => {
 
   const running = runGraphQL(ctx.client, 'mutation { x }', {});
 
-  await expect(running).rejects.toThrow('stale head');
+  expect(running).rejects.toThrow('stale head');
 });

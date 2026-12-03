@@ -3,7 +3,7 @@ import { z } from 'zod';
 const oldStubPath = '.github/workflows/repo-sync.yml';
 
 export const oldSyncStubPath = oldStubPath;
-const callPattern = /^zgeoff\/tools\/\.github\/workflows\/repo-sync\.yml@/u;
+const callPrefix = 'zgeoff/tools/.github/workflows/repo-sync.yml@';
 
 const workflowSchema = z.object({
   jobs: z.record(z.string(), z.unknown()),
@@ -32,6 +32,6 @@ export function isOldSyncStub(text: string): boolean {
   return Object.values(workflow.data.jobs).some((job) => {
     const call = jobSchema.safeParse(job);
 
-    return call.success && callPattern.test(call.data.uses);
+    return call.success && call.data.uses.startsWith(callPrefix);
   });
 }

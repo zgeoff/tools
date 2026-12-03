@@ -11,8 +11,8 @@ import { runCentralSync } from './run-central-sync.ts';
 
 async function setupTest(registry: Record<string, unknown>, options: StubGitHubOptions = {}) {
   const pair = generateKeyPairSync('rsa', { modulusLength: 2048 });
-  const publicKey = pair.publicKey.export({ type: 'spki', format: 'pem' }).toString();
-  const privateKey = pair.privateKey.export({ type: 'pkcs1', format: 'pem' }).toString();
+  const publicKey = pair.publicKey.export({ type: 'spki', format: 'pem' });
+  const privateKey = pair.privateKey.export({ type: 'pkcs1', format: 'pem' });
   const github = createStubGitHub({ clientID: 'Iv1.tea', slug: 'tea-sync', publicKey }, options);
 
   const checkout = await createStubToolsCheckout(registry);

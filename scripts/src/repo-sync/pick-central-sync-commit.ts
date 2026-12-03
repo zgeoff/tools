@@ -146,7 +146,9 @@ async function readRunsPage(
 
   const body: unknown = await response.json();
 
-  return isRecord(body) && Array.isArray(body['workflow_runs']) ? body['workflow_runs'] : [];
+  const runs: unknown = isRecord(body) ? body['workflow_runs'] : undefined;
+
+  return Array.isArray(runs) ? runs.map((run: unknown) => run) : [];
 }
 
 async function readNewestCommitWithScript(

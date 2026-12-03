@@ -4,7 +4,7 @@ import { buildAppJWT } from './build-app-jwt.ts';
 
 test('it signs a token that the App key verifies, issued by the client ID', () => {
   const pair = generateKeyPairSync('rsa', { modulusLength: 2048 });
-  const privateKey = pair.privateKey.export({ type: 'pkcs1', format: 'pem' }).toString();
+  const privateKey = pair.privateKey.export({ type: 'pkcs1', format: 'pem' });
   const jwt = buildAppJWT({ clientID: 'Iv1.tea', privateKey, nowSeconds: 1_000_000 });
   const [header = '', payload = '', signature = ''] = jwt.split('.');
 

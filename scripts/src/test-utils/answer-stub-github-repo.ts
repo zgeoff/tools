@@ -136,9 +136,9 @@ interface TreeListing {
 }
 
 function listTree(state: StubGitHubState, listing: Readonly<TreeListing>) {
-  const entries = [
-    ...(state.trees.get(listing.tree) ?? new Map<string, StubTreeEntry>()),
-  ].toSorted();
+  const entries = [...(state.trees.get(listing.tree) ?? new Map<string, StubTreeEntry>())].toSorted(
+    ([left], [right]) => left.localeCompare(right),
+  );
 
   if (listing.isRecursive) {
     const listed = listing.isTruncated ? entries.slice(0, 1) : entries;
