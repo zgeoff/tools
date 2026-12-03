@@ -161,6 +161,7 @@ jobs:
   # merge, as pick-release-tag-mode.sh decides, so a tag never names a commit newer than the one
   # tested. The job installs nothing from the tested commit while it holds the App token, apart
   # from the sync of the release PR.
+  # chex-allow release-shape: publish needs release, so release cannot need publish
   release:
     needs: [pick-tests, checks, renovate-config, test-browser, test-e2e, test-host, pack]
     if: >-
@@ -266,7 +267,8 @@ jobs:
   # publish fails the run, and the next passed push run tries again. A dispatch on main with
   # republish_paths runs no release job and publishes only those packages. queue: max keeps every
   # waiting run; the default replaces a waiting run.
-  publish:
+  # chex-allow main-run-shape: a publish job, not a test, and it runs on the republish dispatch too
+  publish: # chex-allow publish-outside-release: the republish dispatch runs no release job
     needs: [release, pack]
     if: >-
       ${{ !cancelled() && needs.pack.result == 'success' && (needs.release.result == 'success' ||
