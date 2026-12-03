@@ -130,12 +130,12 @@ test('it runs the release job in the release environment', async () => {
 test('it makes each publish job of the main run wait for the tarballs, and the recovery run on main only', async () => {
   const ctx = await setupTest();
 
-  const republishCondition = String(ctx.main['republish']?.if);
+  const condition = String(ctx.main['publish']?.if);
 
   expect(ctx.main['publish']?.needs).toIncludeAllMembers(['release', 'pack']);
-  expect(ctx.main['republish']?.needs).toContain('pack');
-  expect(republishCondition).toInclude("github.ref == 'refs/heads/main'");
-  expect(republishCondition).toInclude("github.event_name == 'workflow_dispatch'");
+  expect(condition).toInclude("needs.release.result == 'success'");
+  expect(condition).toInclude("github.ref == 'refs/heads/main'");
+  expect(condition).toInclude("github.event_name == 'workflow_dispatch'");
 });
 
 test('it installs nothing and runs no package code in the job that publishes', async () => {
