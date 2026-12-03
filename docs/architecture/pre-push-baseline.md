@@ -127,11 +127,11 @@ covers a `tsconfig`, a `package.json` and a file that code imports. A lockfile d
 of every package's types.
 
 A repo can be narrowed when its `typecheck` script holds `turbo run typecheck` once, turbo is
-installed, `turbo ls` lists two or more packages, and `turbo.json` parses. chex then adds a
-`--filter=...<package>` to that `turbo run typecheck` for each package that holds a changed file, so
-turbo checks the package and every package that depends on it. The rest of the script runs as it is,
-such as nixie's root `tsrs` pass and its worker count. In tools and wringer, whose scripts run
-`bun run --filter '*' typecheck`, a change to a type file runs the whole script.
+installed, `turbo ls` lists two or more packages, and `turbo.json` parses when the repo has one.
+chex then adds a `--filter=...<package>` to that `turbo run typecheck` for each package that holds a
+changed file, so turbo checks the package and every package that depends on it. The rest of the
+script runs as it is, such as nixie's root `tsrs` pass and its worker count. In tools and wringer,
+whose scripts run `bun run --filter '*' typecheck`, a change to a type file runs the whole script.
 
 chex picks the whole run itself when the branch changes one of these, because turbo's own selection
 misses them:
