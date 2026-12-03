@@ -127,7 +127,9 @@ the release that its `CHEX` variable pins. A custom manager in this repo's
 [`renovate.json`](../../renovate.json) finds the pin, so a new chex release reaches it as an
 `@zgeoff/*` bump: with no release-age wait, merged on green checks. The merge moves `main`, and each
 repo's next sync pull request moves its workflow pins to that commit, as [repo-sync](./repo-sync.md)
-describes. `bun run check:chex-pin` fails when no custom manager captures the pin, and CI runs it.
+describes. [`checks.yml`](../../.github/workflows/checks.yml) and the PR-body check pin the same
+release the same way; `pr-gate.yml` runs no chex subcommand and pins none. `bun run check:chex-pin`
+fails when no custom manager captures the pin, and CI runs it.
 
 ## Running Renovate
 

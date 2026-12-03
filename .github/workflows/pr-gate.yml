@@ -26,6 +26,13 @@ on:
         type: string
         required: true
 
+# One run at a time for each pull request, so two runs never read an empty list
+# of comments and post the same finding twice. A newer run replaces a waiting
+# one, and never cancels the one that is writing.
+concurrency:
+  group: pr-gate-${{ github.repository }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -56,13 +63,17 @@ jobs:
         env: *tools-url
         run: bun "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts" pr-gate
 
-      # Validates needs and the checks job's results, and writes the results to
-      # a file the later steps read. It never fails: it writes the verdict, and
+      # The step takes only each job's result and the checks job's results
+      # output, never the whole of needs: a sibling job's outputs come from the
+      # pull request's code, and a payload past the size of one environment
+      # variable fails the launch of every later command. Validates the
+      # results, and writes them to a file the later steps read. It never fails: it writes the verdict, and
       # the last step fails on it after the other steps have had their turn.
       - name: Read the jobs
         id: read
         env:
-          NEEDS: ${{ inputs.needs }}
+          JOB_RESULTS: ${{ toJSON(fromJSON(inputs.needs).*.result) }}
+          CHECK_RESULTS: ${{ fromJSON(inputs.needs).checks.outputs.results }}
         run: bun "$RUNNER_TEMP/tools/scripts/src/pr-gate/read-needs.ts"
 
       - name: Post the findings
