@@ -293,7 +293,7 @@ function parseSlowTestRule(name: string, entry: unknown): SlowTestParse {
     return notValid;
   }
 
-  const runWhenChanged: string[] = globs;
+  const runWhenChanged = globs.filter((glob): glob is string => typeof glob === 'string');
 
   return { kind: 'rule', rule: { runWhenChanged } };
 }
