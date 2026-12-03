@@ -17,6 +17,12 @@ on:
         description: 'JSON array of the package folders to publish, e.g. ["packages/std"]'
         type: string
         required: true
+    secrets:
+      # Pass a token that may send a repository_dispatch to zgeoff/tools, such
+      # as the release App's installation token for that repo. Without it, the
+      # job publishes and sends nothing.
+      dispatch-token:
+        required: false
 
 jobs:
   publish:
@@ -59,3 +65,20 @@ jobs:
         env:
           PATHS: ${{ inputs.paths }}
         run: bash "$RUNNER_TEMP/tools/scripts/src/release/publish-npm-tarballs.sh"
+
+  # Renovate runs once a day. This job dispatches a run now, so each repo gets
+  # the new first-party release within minutes. It has a job of its own, with
+  # no checkout and no install, so no dependency code shares a runner with the
+  # token. It also runs after a partial publish.
+  tell-renovate:
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    env:
+      GH_TOKEN: ${{ secrets.dispatch-token }}
+    steps:
+      - name: Tell Renovate a package published
+        if: env.GH_TOKEN != ''
+        run: gh api repos/zgeoff/tools/dispatches -f event_type=first-party-published
