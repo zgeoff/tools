@@ -39,8 +39,6 @@ jobs:
   # The required check, `pr / checks`. It needs every other job in this file. It holds the only
   # write token, so it calls a pinned commit of the gate: a local path would run the pull request's
   # own gate and scripts, and a same-repo pull request could then run its code with that token.
-  # The pin is a commit of the pick-tests PR, because main holds no pr-gate.yml before that PR
-  # merges. Move it to main's commit when this PR rebases onto main.
   pr:
     needs: [checks, renovate-config]
     if: always()
@@ -48,6 +46,6 @@ jobs:
       contents: read
       pull-requests: write
       actions: read
-    uses: zgeoff/tools/.github/workflows/pr-gate.yml@02d43997beba642b508f01efb665ec30ecf3a4ec # main
+    uses: zgeoff/tools/.github/workflows/pr-gate.yml@a769b37a570a5ba76391db451b575702132af620 # main
     with:
       needs: ${{ toJSON(needs) }}
