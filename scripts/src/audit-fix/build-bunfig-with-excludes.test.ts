@@ -15,7 +15,31 @@ test('it adds the list under the gate when bunfig.toml has none', () => {
       },
     ]),
   ).toBe(
-    '[install]\nminimumReleaseAge = 604800\n\n# hono 4.13.0 (published 2026-10-15, patches GHSA-8j4g-w8fx-2239) ages past the gate ~2026-10-22 — remove then (audit-fix)\nminimumReleaseAgeExcludes = [\n  "hono",\n]\n\n[test]\npreload = []\n',
+    '[install]\nminimumReleaseAge = 604800\n\n# hono 4.13.0 (published 2026-10-15, patches GHSA-8j4g-w8fx-2239) ages past the gate ~2026-10-22 — remove then (audit-fix)\nminimumReleaseAgeExcludes = ["hono"]\n\n[test]\npreload = []\n',
+  );
+});
+
+test('it writes a new list on several lines when one line would pass the print width', () => {
+  const bunfig = 'minimumReleaseAge = 604800\n';
+
+  const names = [
+    '@example-scope/first-long-package-name',
+    '@example-scope/second-long-package-name',
+  ];
+
+  const result = buildBunfigWithExcludes(
+    bunfig,
+    names.map((name) => ({
+      name,
+      version: '1.0.0',
+      publishedOn: '2026-10-15',
+      agesPastGateOn: '2026-10-22',
+      advisories: ['GHSA-8j4g-w8fx-2239'],
+    })),
+  );
+
+  expect(result).toEndWith(
+    'minimumReleaseAgeExcludes = [\n  "@example-scope/first-long-package-name",\n  "@example-scope/second-long-package-name",\n]\n',
   );
 });
 

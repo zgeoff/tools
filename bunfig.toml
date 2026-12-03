@@ -9,9 +9,7 @@ exact = true
 minimumReleaseAge = 604800
 
 # cross-spawn 7.1.0 (published 2026-11-28, patches GHSA-ghv9-86vm-4v8m) ages past the gate ~2026-12-05 — remove then (audit-fix)
-minimumReleaseAgeExcludes = [
-  "cross-spawn",
-]
+minimumReleaseAgeExcludes = ["cross-spawn"]
 
 [test]
 # register jest-extended matchers, and start the one msw network, in every test file

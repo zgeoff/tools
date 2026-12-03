@@ -40,7 +40,7 @@ export function buildBunfigWithExcludes(
   }
 
   const end = gate.index + gate[0].length;
-  const list = `minimumReleaseAgeExcludes = [\n${names.map((name) => `  "${name}",\n`).join('')}]`;
+  const list = renderNewList(names);
 
   return `${bunfig.slice(0, end)}\n\n${comments}${list}${bunfig.slice(end)}`;
 }
@@ -81,4 +81,18 @@ function buildListWithNames(listUpToBracket: string, names: readonly string[]): 
   const quoted = names.map((name) => `"${name}"`).join(', ');
 
   return isEmpty ? `${body}${quoted}` : `${body} ${quoted}`;
+}
+
+// oxfmt prints a list on one line when it fits in its print width, so the new list takes the shape
+// that `format:check` expects.
+const printWidth = 100;
+
+function renderNewList(names: readonly string[]): string {
+  const oneLine = `minimumReleaseAgeExcludes = [${names.map((name) => `"${name}"`).join(', ')}]`;
+
+  if (oneLine.length <= printWidth) {
+    return oneLine;
+  }
+
+  return `minimumReleaseAgeExcludes = [\n${names.map((name) => `  "${name}",\n`).join('')}]`;
 }
