@@ -3,8 +3,9 @@
 #   extends:
 #     - node_modules/@zgeoff/chex/lefthook.yml
 #
-# It checks what the branch changes, plus the whole-tree gates that fit a
-# small host: format:check and typecheck. CI runs every whole-tree check. It
+# It checks what the branch changes, plus format:check over the whole tree,
+# which fits a small host. CI runs every whole-tree check, the typecheck and
+# the dependency gates among them. It
 # adds no job before a commit, so a commit costs only the repo's own jobs, such
 # as its staged-file fixers. A repo adds its own jobs under pre-commit.jobs and pre-push.jobs in
 # lefthook.yml; the pre-push ones run before these.
@@ -132,10 +133,13 @@ pre-push:
       run: '{clear-git-env} bun x --no-install diet -- bun x --no-install chex test-timeouts'
     - name: chex-lint-overrides
       run: '{clear-git-env} bun x --no-install diet -- bun x --no-install chex lint-overrides'
-    - name: chex-dependency-gates
-      run: '{clear-git-env} bun x --no-install diet -- bun x --no-install chex dependency-gates'
+    # chex typecheck reads the files the branch changes or deletes. It skips
+    # when none is a file a typecheck reads, and in a repo whose typecheck
+    # script runs turbo it narrows turbo to the changed packages and their
+    # dependents. A change that every package reads, and a repo it cannot
+    # narrow, run the whole typecheck script.
     - name: chex-typecheck
-      run: '{clear-git-env} bun x --no-install diet -- bun run typecheck'
+      run: '{clear-git-env} bun x --no-install diet -- bun x --no-install chex typecheck'
     # A bunfig.toml reaches the job too, because rig related runs a spread
     # of the tests under a changed bunfig.
     - name: chex-test

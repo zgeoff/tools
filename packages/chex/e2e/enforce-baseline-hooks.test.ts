@@ -90,7 +90,7 @@ test('it passes a push that clears every job, runs each repo check through chex 
       'local-paths',
       'test-timeouts',
       'lint-overrides',
-      'dependency-gates',
+      'typecheck',
     ],
     scripts: { 'format:check': 'true', typecheck: 'true', 'check:docs': 'true' },
     files: { 'fixture.ts': 'export {};\n' },
@@ -116,7 +116,7 @@ test('it passes a push that clears every job, runs each repo check through chex 
     'cleared: local-paths',
     'cleared: test-timeouts',
     'cleared: lint-overrides',
-    'cleared: dependency-gates',
+    'cleared: typecheck',
   ]);
 
   expect(rigCalls).toStrictEqual([{ argv: ['related', 'fixture.ts'], isUnderDiet: true }]);
@@ -202,7 +202,7 @@ test("it runs the repo's own pre-push typecheck job, and the baseline's chex-typ
   const ctx = await setupTest();
 
   await createChexBaselineRepo(ctx.worktree, ctx.install, {
-    realChecks: [],
+    realChecks: ['typecheck'],
     scripts: {
       'format:check': 'true',
       typecheck: 'echo "baseline typecheck ran"',

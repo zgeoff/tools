@@ -11,6 +11,7 @@ export const checkNames = [
   'workflows',
   'dependency-gates',
   'uncommitted',
+  'typecheck',
   'pr-body',
 ] as const;
 
