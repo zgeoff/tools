@@ -61,7 +61,7 @@ package version that npm lacks.
    token in the `RENOVATE_DISPATCH_TOKEN` secret of the `release` environment. Without the secret,
    it sends nothing.
 
-npm publishes, not bun: `bun publish` cannot generate provenance statements yet
+Publish with npm: `bun publish` cannot generate provenance statements yet
 ([oven-sh/bun#15601](https://github.com/oven-sh/bun/issues/15601), open; its
 [docs](https://bun.com/docs/pm/cli/publish) say so, and Bun 1.4.4 refuses the flags). bun packs,
 because it turns `catalog:` and `workspace:` ranges into exact versions. Never pack with npm.
