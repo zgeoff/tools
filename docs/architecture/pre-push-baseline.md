@@ -74,12 +74,18 @@ The workflow lint checks the rules that the ci-design skill's
 [Step scripts](https://github.com/zgeoff/skills/blob/main/skills/ci-design/SKILL.md#step-scripts)
 section lists, over the changed files under `.github/workflows/` and `sync/src/workflow-callers/`,
 where tools keeps the callers it delivers. It runs even when the machine lacks actionlint or
-actionlint fails, and it prints each fault and fails the push. In a repo that has moved to the
-two-workflow CI it also checks the [workflow rules](../guides/workflow-rules.md), and reads every
+actionlint fails, and it prints each fault and fails the push. In a repo that calls the shared
+`checks.yml` it also checks the ci-design skill's rules for `pr.yml` and `main.yml`, and reads every
 workflow and the pre-push hook when the branch changes a workflow, `.github/ci.yml`, `package.json`
 or a lefthook file, because the rules read across those files. The chex-workflow-config job runs
 `chex workflows` for `.github/ci.yml`, `package.json` and a lefthook file, which actionlint does not
 read.
+
+To turn off one `chex workflows` rule, write `# chex-allow <rule>: <reason>` on a job's key line or
+on the line above it. Each finding starts with its rule's name. For a rule on the whole workflow,
+write the comment above `on:` or `concurrency:`, and for a pre-push command, on its line in the
+lefthook file or above it. Only a YAML comment counts. A comment without a reason, or with a rule
+name that doesn't exist, is a finding itself.
 
 Each job runs its command under [`diet`](./memory-caps.md), so in a
 [mode](./memory-caps.md#the-modes) that caps, a job that outgrows the host fails alone, and every
