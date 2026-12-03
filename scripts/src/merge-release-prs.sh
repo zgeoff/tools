@@ -6,7 +6,9 @@
 # poll: the release job pushes a sync commit just before this runs, and the PR
 # can still name the old head, whose checks already passed. A head with no
 # checks yet counts as pending, because GitHub starts them a few seconds after
-# the push. The merge names the checked commit, so a later push can't slip in.
+# the push. A check that a ruleset on the base branch requires counts as
+# pending until it passes: GitHub creates a reusable workflow's checks only
+# when the called workflow starts, after the caller's own jobs have passed. The merge names the checked commit, so a later push can't slip in.
 # After a merge, it writes merged=true to $GITHUB_OUTPUT, so the release job
 # can tag the merge in the same run. A held release PR, a draft or one
 # labelled "autorelease: hold", stays open: the script reads the hold before
@@ -34,7 +36,8 @@ hold_filter='if .isDraft == true then "a draft"
   elif any(.labels[]?; .name == "autorelease: hold") then "labelled autorelease: hold"
   else empty end'
 
-listed=$(gh pr list --repo "$repo" --head "$branch" --json number,isDraft,labels | jq -c '.[0] // empty')
+listed=$(gh pr list --repo "$repo" --head "$branch" --json number,isDraft,labels,baseRefName |
+  jq -c '.[0] // empty')
 if [ -z "$listed" ]; then
   echo "no open release PR"
   exit 0
@@ -44,6 +47,15 @@ hold=$(jq -r "$hold_filter" <<< "$listed")
 if [ -n "$hold" ]; then
   echo "release PR #$pr is held ($hold); leaving it open"
   exit 0
+fi
+
+# The checks that a ruleset on the base branch requires, one per line.
+base=$(jq -r '.baseRefName // empty' <<< "$listed")
+required_upfront=''
+if [ -n "$base" ]; then
+  required_upfront=$(gh api "repos/$repo/rules/branches/$base" |
+    jq -r '.[] | select(.type == "required_status_checks")
+      | .parameters.required_status_checks[]?.context')
 fi
 
 # One query returns the branch head and the checks on it, so the two always
@@ -71,19 +83,19 @@ query='query($owner: String!, $name: String!, $ref: String!) {
     }
   }
 }'
-# Prints the head commit, then one line per check: pass, pending:<name>, or
-# fail:<name>, plus an "actions" line per GitHub Actions check. A head with no
-# checks yet has a null rollup and prints no lines.
+# Prints the head commit, then one line per check: pass:<name>, pending:<name>
+# or fail:<name>, plus an "actions" line per GitHub Actions check. A head with
+# no checks yet has a null rollup and prints no lines.
 filter='.data.repository.ref.target
   | (.oid // error("no release branch")),
     (.statusCheckRollup.contexts.nodes // [] | .[]
       | if .__typename == "CheckRun" then
           (if .checkSuite.app.slug == "github-actions" then "actions" else empty end),
           if .status != "COMPLETED" then "pending:" + .name
-          elif (.conclusion | IN("SUCCESS", "NEUTRAL", "SKIPPED")) then "pass"
+          elif (.conclusion | IN("SUCCESS", "NEUTRAL", "SKIPPED")) then "pass:" + .name
           else "fail:" + .name end
         elif (.state | IN("PENDING", "EXPECTED")) then "pending:" + .context
-        elif .state == "SUCCESS" then "pass"
+        elif .state == "SUCCESS" then "pass:" + .context
         else "fail:" + .context end)'
 
 # The clock is a command, not $SECONDS, so a test can set the time.
@@ -110,7 +122,9 @@ while :; do
   fi
   # Other apps' checks, such as a review bot's status, can pass before
   # GitHub Actions creates this repo's own checks, so wait for those too.
-  if grep -qx actions <<< "$states" && ! grep -q '^pending:' <<< "$states"; then
+  missing=$(awk -v states="$states" 'BEGIN { n = split(states, lines, "\n"); for (i = 1; i <= n; i++) if (lines[i] ~ /^pass:/) passed[substr(lines[i], 6)] = 1 }
+    $0 != "" && !($0 in passed)' <<< "$required_upfront")
+  if grep -qx actions <<< "$states" && ! grep -q '^pending:' <<< "$states" && [ -z "$missing" ]; then
     break
   fi
   # Checks that outlast the wait leave the PR open, and the run stays green.

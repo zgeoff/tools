@@ -27,9 +27,11 @@ package version that npm lacks.
 4. When the call opened or updated the PR, the job syncs `bun.lock` on the PR branch with
    [`run-sync-release-pr.ts`](./scripts/src/release/run-sync-release-pr.ts), because the lockfile
    records versions too. Then [`merge-release-prs.sh`](./scripts/src/merge-release-prs.sh) waits up
-   to 15 minutes for every check on the PR's head and merges the PR, and fails the run when a check
-   fails. When the checks run longer, it leaves the PR open, with auto-merge on when a ruleset on
-   `main` requires every check still running. A person can merge the PR by hand instead.
+   to 15 minutes for every check on the PR's head, and for each check a ruleset on `main` requires,
+   then merges the PR. It fails the run when a check fails. GitHub creates a reusable workflow's
+   checks only when the called workflow starts, so the script waits for a required check that has
+   not appeared yet. When the checks run longer, it leaves the PR open, with auto-merge on when a
+   ruleset on `main` requires every check still running. A person can merge the PR by hand instead.
 5. Merging the release PR tags nothing by itself. The `Main` run of that merge, or of a later commit
    that contains it, tags it.
    [`pick-release-tag-mode.sh`](./scripts/src/release/pick-release-tag-mode.sh) tells release-please

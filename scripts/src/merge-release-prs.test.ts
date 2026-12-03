@@ -550,7 +550,7 @@ test('it exits cleanly when no release PR is open', async () => {
   });
 
   expect(calls).toStrictEqual([
-    'pr list --repo zgeoff/tools --head release-please--branches--main --json number,isDraft,labels',
+    'pr list --repo zgeoff/tools --head release-please--branches--main --json number,isDraft,labels,baseRefName',
   ]);
 
   const output = await ctx.readOutput();
@@ -582,7 +582,7 @@ test('it merges the release PR of the branch it is given', async () => {
   });
 
   expect(calls.filter((call) => !call.startsWith('pr view'))).toStrictEqual([
-    'pr list --repo zgeoff/tools --head release-please--branches--main--components--@acme/kettle --json number,isDraft,labels',
+    'pr list --repo zgeoff/tools --head release-please--branches--main--components--@acme/kettle --json number,isDraft,labels,baseRefName',
     'api graphql -f owner=zgeoff -f name=tools -f ref=refs/heads/release-please--branches--main--components--@acme/kettle',
     'pr merge 212 --repo zgeoff/tools --squash --match-head-commit cafe12',
   ]);
@@ -626,7 +626,7 @@ test.each([
     });
 
     expect(calls).toStrictEqual([
-      'pr list --repo zgeoff/tools --head release-please--branches--main --json number,isDraft,labels',
+      'pr list --repo zgeoff/tools --head release-please--branches--main --json number,isDraft,labels,baseRefName',
     ]);
 
     expect(output).toBe('');
@@ -685,4 +685,47 @@ test("it waits exactly the caller's minutes, in seconds, before it leaves the re
   expect(calls.filter((call) => call.startsWith('api graphql'))).toHaveLength(2);
   expect(calls.filter((call) => call.startsWith('pr merge'))).toBeEmpty();
   expect(output).toBe('');
+});
+
+test('it waits for a required check that GitHub has not created yet, then merges', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145, baseRefName: 'main' }]]);
+
+  await ctx.writeResponses('rules', [
+    [
+      {
+        type: 'required_status_checks',
+        parameters: { required_status_checks: [{ context: 'pr / checks' }] },
+      },
+    ],
+  ]);
+
+  // A reusable workflow's checks appear only once the called workflow starts, so the head first
+  // shows passed checks with the required one absent.
+  await ctx.writeResponses('heads', [
+    buildMockHeadResponse('abc123', [
+      { name: 'renovate-config', status: 'COMPLETED', conclusion: 'SUCCESS' },
+    ]),
+    buildMockHeadResponse('abc123', [
+      { name: 'renovate-config', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+    ]),
+  ]);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+  const calls = await ctx.readCalls();
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
+    exitCode: 0,
+    stdout: 'merged release PR #145 at abc123\n',
+  });
+
+  expect(
+    calls.filter(
+      (call) =>
+        call ===
+        'api graphql -f owner=zgeoff -f name=tools -f ref=refs/heads/release-please--branches--main',
+    ),
+  ).toHaveLength(2);
 });
