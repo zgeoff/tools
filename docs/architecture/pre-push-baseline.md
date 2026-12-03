@@ -122,9 +122,9 @@ default branch, the base the other branch checks use, and picks one of three run
 | code or JSON only inside workspace packages, in a repo it can narrow                   | the `typecheck` script, with turbo narrowed to those packages |
 | anything else that a typecheck reads                                                   | the whole `typecheck` script, as `bun run typecheck`          |
 
-It counts as code each `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` file. JSON
-covers a `tsconfig`, a `package.json` and a file that code imports. A lockfile decides the version
-of every package's types.
+chex counts each `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` file as code. The
+JSON it counts includes a `tsconfig`, a `package.json` and a file that code imports. It counts the
+lockfile because the lockfile pins the version of each package's types.
 
 A repo can be narrowed when its `typecheck` script holds `turbo run typecheck` once, turbo is
 installed, `turbo ls` lists two or more packages, and `turbo.json` parses when the repo has one.
@@ -155,7 +155,8 @@ A job that a repo adds in its `lefthook.yml` runs before the uncommitted check, 
 uncommitted copy of a file the branch changes.
 
 A repo changes what the `format:check`, `typecheck` and docs jobs run through the package script
-that each job calls. The other jobs call their programs directly, so a repo cannot change them.
+that each job calls. The other jobs call their programs directly, so a repo changes one of them only
+by running its own job in its place.
 
 lefthook 2.2.2 lets a job of an extended file replace the job of the same name in the repo's
 `lefthook.yml`. So each baseline job has a name that starts with `chex-`, and a repo's own job of

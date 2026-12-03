@@ -96,5 +96,5 @@ extends:
   - node_modules/@zgeoff/chex/lefthook.yml
 ```
 
-The baseline's jobs, which [its doc](../../docs/architecture/pre-push-baseline.md) describes, call
-`chex <check>`, `bun run check:docs`, `rig related` and the repo's `format:check` script.
+The baseline's jobs, which [its doc](../../docs/architecture/pre-push-baseline.md) lists, call chex,
+rig, the linters and the repo's `format:check`, `typecheck` and `check:docs` scripts.
