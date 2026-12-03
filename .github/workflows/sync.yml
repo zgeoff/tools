@@ -1,0 +1,111 @@
+# Central repo sync: one run in tools writes every downstream repo that is
+# behind, through the API, and leaves a current repo alone.
+#
+# It syncs the newest tools commit whose push run of Main on main passed, so a
+# red Main run still wakes it. The daily run catches up after a dropped or
+# failed run, and a dispatch can name a subset of repos. One run writes at a
+# time and never stops mid-write; a newer run replaces only a waiting one,
+# which loses nothing because each run computes the whole desired state.
+#
+# This file runs from the tip of main, and the sync scripts from the picked
+# commit, so the entry point's name and inputs stay stable. The sync App's key
+# lives only in the repo-sync environment, which admits main alone.
+name: Sync
+
+on:
+  workflow_run:
+    workflows: [Main]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '30 6 * * *'
+  workflow_dispatch:
+    inputs:
+      repos:
+        description:
+          Comma-separated repos to sync, such as zgeoff/llm; empty syncs every central repo
+        type: string
+        required: false
+        default: ''
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    # The run holds the sync App's key, so a run that Main's workflow_run starts must come from a
+    # push to main of this repository, never from a fork's run or a republish. The schedule and a
+    # manual dispatch need no such test.
+    if: >-
+      github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    environment: repo-sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      # The full history with every blob, so checking out the picked commit
+      # fetches nothing later without credentials.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: ''
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+          no-cache: true
+
+      # Writes the sha output, or none when no Main push run on main passed.
+      - name: Pick the commit
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: bun run --silent ci:pick-central-sync-commit
+
+      - name: Check out the picked commit
+        if: steps.pick.outputs.sha != ''
+        env:
+          SYNC_SHA: ${{ steps.pick.outputs.sha }}
+        run: git checkout --detach "$SYNC_SHA"
+
+      # The retired-file cleanup matches each copy of a skill file that an earlier
+      # manifest delivered against every past version of its source in
+      # zgeoff/skills, up to the last commit that tools pinned, so a copy of text
+      # tools never delivered stays. No entry copies from this checkout.
+      - name: Check out zgeoff/skills
+        if: steps.pick.outputs.sha != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: zgeoff/skills
+          ref: 227d5d1a073fafbaa4409e1f73b7756099b2354a
+          path: .repo-sync-skills
+          persist-credentials: false
+          fetch-depth: 0
+          filter: ''
+
+      - name: Install
+        if: steps.pick.outputs.sha != ''
+        run: bun install --frozen-lockfile
+
+      - name: Sync
+        if: steps.pick.outputs.sha != ''
+        env:
+          SYNC_SHA: ${{ steps.pick.outputs.sha }}
+          REPOS: ${{ inputs.repos }}
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          REPO_SYNC_APP_CLIENT_ID: ${{ secrets.REPO_SYNC_APP_CLIENT_ID }}
+          REPO_SYNC_APP_PRIVATE_KEY: ${{ secrets.REPO_SYNC_APP_PRIVATE_KEY }}
+        run: bun run --silent ci:run-central-sync

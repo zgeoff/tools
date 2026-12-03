@@ -115,7 +115,7 @@ an absolute path. A repo opts in with one pull request that makes three changes:
 
 The merge changes the stub, so repo-sync runs on the newest green commit of tools. The copy matches
 that commit's file in content and mode, so the run commits nothing for the entry, as
-[Delivery](../architecture/repo-sync.md#delivery) describes.
+[Delivery](../architecture/repo-sync.md#delivery-to-repos-that-are-not-central) describes.
 
 ## Taking the baseline from chex
 

@@ -73,7 +73,7 @@
     "format": "oxfmt . && bun packages/format-codemod/src/cli.ts --quiet .",
     "format:check": "oxfmt --check . && bun packages/format-codemod/src/cli.ts --check --quiet .",
     "check:docs": "chex prose length links readmes skill",
-    "check:sync": "bash scripts/src/check-sync-manifest.sh",
+    "check:sync": "bash scripts/src/check-sync-manifest.sh && bun scripts/src/repo-sync/run-sync-registry-check.ts",
     "check:release-workflow": "bun scripts/src/release/run-release-workflow-check.ts && bun scripts/src/release/run-workspace-cycle-check.ts",
     "check:repo-sync-workflows": "bun scripts/src/repo-sync/run-repo-sync-workflows-check.ts",
     "check:lefthook-guard": "bun scripts/src/lefthook/run-lefthook-guard-check.ts",
@@ -83,7 +83,9 @@
     "check:test-layout": "chex test-layout",
     "check:tracked-links": "bun scripts/src/tracked-links/run-tracked-links-check.ts",
     "ci:install-tool": "bun scripts/src/ci/run-pinned-tool-step.ts",
+    "ci:pick-central-sync-commit": "bun scripts/src/repo-sync/pick-central-sync-commit.ts",
     "ci:plan-sync-dispatch": "bun scripts/src/repo-sync/write-sync-dispatch-plan.ts",
+    "ci:run-central-sync": "bun scripts/src/repo-sync/run-central-sync.ts",
     "ci:send-sync-dispatches": "bun scripts/src/repo-sync/write-sync-dispatches.ts"
   },
   "devDependencies": {

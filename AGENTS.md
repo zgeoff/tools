@@ -92,8 +92,9 @@ changes every repo that takes it. Change skill text in zgeoff/skills, as
 - `bun run typecheck` runs `tsrs --fast` per workspace and over the root `rig.config.ts` and
   `.claude/hooks/`. CI runs it beside `lint:full`, and when the two type checks disagree, `tsrs` is
   right.
-- `bun run check:sync` checks `sync/manifest.json` against the rules repo-sync assumes. Run it after
-  you change the manifest or a file an entry lists. CI runs it, and the pre-push hook does not.
+- `bun run check:sync` checks `sync/manifest.json` against the rules repo-sync assumes, and
+  `sync/repos.json` against the manifest's entry names. Run it after you change the manifest, the
+  registry or a file an entry lists. CI runs it, and the pre-push hook does not.
 - `bun run check:release-workflow` checks the tag step of the shared release job in
   `.github/workflows/release-please.yml`, and fails on a dependency cycle between the workspace
   packages, in any dependency field, which stops release-please. CI and the pre-push hook run it.

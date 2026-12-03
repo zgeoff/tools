@@ -1,5 +1,7 @@
 import type { CommandResult, RunCommand } from '../ci/run-command.ts';
 import { runCommand } from '../ci/run-command.ts';
+import { parseSyncRegistry } from './central/parse-sync-registry.ts';
+import { readMainRegistry } from './central/read-main-registry.ts';
 
 export interface WriteSyncDispatchesOptions {
   readonly cwd: string;
@@ -14,6 +16,10 @@ export interface WriteSyncDispatchesOptions {
   readonly repo: string;
 
   readonly runCommand: RunCommand;
+
+  // The text of sync/repos.json at the tip of main, whose central flag leaves a repo to the central
+  // run.
+  readonly readRegistry: () => Promise<string>;
 
   // Receives the step's log.
   readonly writeOutput: (text: string) => void;
@@ -46,9 +52,21 @@ export async function writeSyncDispatches(
     return 1;
   }
 
+  const registryText = await options.readRegistry();
+
+  const registryValue: unknown = JSON.parse(registryText);
+  const registry = parseSyncRegistry(registryValue);
+
+  if (registry === null) {
+    options.writeOutput('::error::sync/repos.json breaks its contract\n');
+
+    return 1;
+  }
+
+  // The central run syncs a central repo, and the registry lists every repo the dispatch may reach.
   const repos = listed.stdout
     .split('\n')
-    .filter((repo) => repo !== '' && repo !== options.repo)
+    .filter((repo) => repo !== options.repo && registry.get(repo)?.central === false)
     .toSorted();
 
   const failed: string[] = [];
@@ -90,6 +108,11 @@ if (import.meta.main) {
     commit: process.env['COMMIT'] ?? '',
     repo: process.env['REPO'] ?? '',
     runCommand,
+    readRegistry: () =>
+      readMainRegistry(runCommand, process.cwd(), {
+        PATH: process.env['PATH'],
+        HOME: process.env['HOME'],
+      }),
     writeOutput: (text) => {
       process.stdout.write(text);
     },

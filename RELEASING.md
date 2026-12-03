@@ -7,7 +7,7 @@ publish through the reusable [`npm-publish.yml`](./.github/workflows/npm-publish
 [#8](https://github.com/zgeoff/tools/issues/8).
 
 The shared files under `sync/` reach each repo on every green `main` instead, as
-[repo sync](./docs/architecture/repo-sync.md#delivery) describes.
+[repo sync](./docs/architecture/repo-sync.md) describes.
 
 ## Flow
 
