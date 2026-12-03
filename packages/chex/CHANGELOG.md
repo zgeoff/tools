@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.9](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.8...@zgeoff/chex@0.8.9) (2026-12-03)
+
+
+### Performance Improvements
+
+* **chex:** typecheck only the changed packages before a push ([#843](https://github.com/zgeoff/tools/issues/843)) ([c78a724](https://github.com/zgeoff/tools/commit/c78a724487c96dd754a88427fea24c554276522e))
+
 ## [0.8.8](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.7...@zgeoff/chex@0.8.8) (2026-12-03)
 
 
