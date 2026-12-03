@@ -15,11 +15,9 @@ The preset sorts each update by its kind:
 | Update                | Release-age wait | Pull request                                 | Merge           |
 | --------------------- | ---------------- | -------------------------------------------- | --------------- |
 | Security fix          | none             | one per package, labelled `security`         | on green checks |
-| Patch                 | the gate         | the weekly `patch updates` group             | on green checks |
-| Dev-tool minor        | the gate         | the weekly `dev tools` group                 | on green checks |
+| Patch, minor, digest  | the gate         | the `weekly updates` group, on Mondays       | on green checks |
 | TanStack router       | the gate         | the `tanstack-router monorepo` group         | on green checks |
 | `@wringer/*` package  | none             | the `wringer packages` group                 | on green checks |
-| Other minor           | the gate         | one per package                              | on green checks |
 | Major                 | the gate         | one per package, opened weekly               | after review    |
 | `@zgeoff/*` package   | none             | one per package, at any level                | on green checks |
 | `@impz/*` package     | none             | one per package, at any level                | on green checks |
@@ -29,9 +27,9 @@ The preset sorts each update by its kind:
 | `@boxxy/*` package    | none             | one per package, at any level                | on green checks |
 | Lock-file maintenance | none             | weekly, for the dependencies of dependencies | on green checks |
 
-A TanStack router release, React Start among its packages, reaches a repo as one pull request for
-its patch and minor bumps, so the router and React Start never ship at different versions. That
-group opens at any time, as other minor bumps do.
+Renovate puts the patch and minor bumps of a TanStack router release, React Start among its
+packages, into one pull request, so the router and React Start never ship at different versions.
+That group opens at any time.
 
 Each `@wringer/*` driver peer-depends on `@wringer/core`, and a repo that builds on them pins each
 one's exact version, so their patch and minor bumps reach a repo as one pull request, the
@@ -133,13 +131,13 @@ describes. `bun run check:chex-pin` fails when no custom manager captures the pi
 
 ## Running Renovate
 
-This repo's [`renovate.yml`](../../.github/workflows/renovate.yml) runs self-hosted Renovate every
-two hours, and by hand with an optional dry run. Each run covers every repo where the Renovate
-GitHub App is installed. A repo opts in with its own `renovate.json`, and Renovate skips a repo
-without one and opens no onboarding pull request. The two-hour cadence puts a run inside the
-preset's Monday window, so the weekly groups open on schedule. Renovate proposes a new `@zgeoff/*`
-release on its first run after the release, or, when the bump's `init` fails, on its first run once
-the release is two hours old.
+This repo's [`renovate.yml`](../../.github/workflows/renovate.yml) runs self-hosted Renovate once a
+day at 02:17 UTC, when a package publish sends it `first-party-published`, and by hand with an
+optional dry run. Each run covers every repo where the Renovate GitHub App is installed. A repo opts
+in with its own `renovate.json`, and Renovate skips a repo without one and opens no onboarding pull
+request. The daily run lands inside the preset's Monday window, so the weekly group opens on
+schedule. Renovate proposes a new `@zgeoff/*` release on the run that its publish sends, or, when
+the bump's `init` fails, on its first run once the release is two hours old.
 
 The job mints an installation token from the App, and Renovate commits as the App's bot user. The
 App needs the repository permissions in Renovate's

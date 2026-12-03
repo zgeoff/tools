@@ -4,9 +4,12 @@
 # `init`, and only the admin's allowedCommands lets Renovate run them.
 #
 # A repository opts in with a renovate.json that extends the preset; one with
-# no config is skipped, and gets no onboarding pull request. The run every two
-# hours lands inside the preset's Monday 00:00-05:59 UTC window, so the weekly
-# groups and lock-file maintenance open on schedule.
+# no config is skipped, and gets no onboarding pull request. The daily run at
+# 02:17 UTC lands early in the preset's Monday 00:00-05:59 UTC window, off the
+# hour that GitHub delays most, so a late start still opens the weekly group,
+# the majors and lock-file maintenance on schedule. npm-publish.yml
+# sends first-party-published after it publishes a package, so a first-party
+# bump opens within minutes.
 #
 # The job mints an installation token from the RENOVATE_APP_ID secret, which
 # holds the App's client ID, and the RENOVATE_APP_PRIVATE_KEY secret. Renovate
@@ -16,7 +19,9 @@ name: Renovate
 
 on:
   schedule:
-    - cron: '17 */2 * * *'
+    - cron: '17 2 * * *'
+  repository_dispatch:
+    types: [first-party-published]
   workflow_dispatch:
     inputs:
       dry-run:

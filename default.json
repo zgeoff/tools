@@ -63,50 +63,30 @@
       }
     },
     {
-      "description": "Every update below major merges on green CI. Other minor bumps keep one PR per package.",
+      "description": "Third-party bumps below major open in one weekly PR, and merge on green CI. The groups and first-party rules below take their own packages out of it.",
       "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest", "digest"],
+      "groupName": "weekly updates",
+      "schedule": ["* 0-5 * * 1"],
       "automerge": true
     },
     {
-      "description": "Patch bumps go in one weekly PR.",
-      "matchUpdateTypes": ["patch"],
-      "groupName": "patch updates",
-      "schedule": ["* 0-5 * * 1"]
-    },
-    {
-      "description": "TanStack router packages, React Start among them, ship together, so their patch and minor bumps stay in Renovate's monorepo group. The rule sits after the patch rule, which would otherwise take their patch bumps. The group opens at any time, as a minor bump does.",
+      "description": "TanStack router packages, React Start among them, ship together, so their patch and minor bumps stay in Renovate's monorepo group. The rule sits after the weekly rule, which would otherwise take their bumps. The group opens at any time, as a minor bump does.",
       "extends": ["monorepo:tanstack-router"],
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "tanstack-router monorepo",
       "schedule": ["at any time"]
     },
     {
-      "description": "Each @wringer/* driver peer-depends on @wringer/core and a repo pins their exact versions, so their patch and minor bumps arrive in one pull request and the packages never mix versions. The rule sits after the patch rule, which would otherwise take their patch bumps. The group opens at any time, as a minor bump does.",
+      "description": "Each @wringer/* driver peer-depends on @wringer/core and a repo pins their exact versions, so their bumps below major arrive in one pull request and the packages never mix versions. The rule sits after the weekly rule, which would otherwise take their bumps. The group opens at any time, as a minor bump does.",
       "matchPackageNames": ["@wringer/**"],
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest", "digest"],
       "groupName": "wringer packages",
       "schedule": ["at any time"]
     },
     {
-      "description": "Dev-tool minor bumps go in one weekly PR. Their patch bumps go in the patch group.",
-      "matchPackageNames": [
-        "@commitlint/**",
-        "@tsconfig/**",
-        "@types/**",
-        "knip",
-        "lefthook",
-        "oxfmt",
-        "oxlint",
-        "oxlint-tsgolint",
-        "typescript"
-      ],
-      "matchUpdateTypes": ["minor"],
-      "groupName": "dev tools",
-      "schedule": ["* 0-5 * * 1"]
-    },
-    {
-      "description": "Each major bump gets its own PR and waits for review. Majors open weekly, so they get reviewed in one sitting. The first-party rules below override the schedule.",
+      "description": "Each major bump gets its own PR and waits for review, outside any group an earlier rule or preset gave it. Majors open weekly, so they get reviewed in one sitting. The first-party rules below override the schedule.",
       "matchUpdateTypes": ["major"],
+      "groupName": null,
       "automerge": false,
       "schedule": ["* 0-5 * * 1"]
     },
