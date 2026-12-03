@@ -46,14 +46,16 @@ package version that npm lacks.
    [`check-release-head.sh`](./scripts/src/check-release-head.sh), which fails with both commits
    named, and the release needs the steps in
    [Recover an untagged release PR](#recover-an-untagged-release-pr).
-7. The `publish` job calls `npm-publish.yml` after `release` succeeded. The job there sets
-   `environment: release`, downloads the tarballs, installs nothing and runs no package code. For
-   each package, [`publish-npm-tarballs.sh`](./scripts/src/release/publish-npm-tarballs.sh) skips a
-   version npm holds already, checks the tarball's SHA-256 against the list from the `pack` job, and
-   runs `npm publish <tarball> --ignore-scripts --provenance --access public` under OIDC, from
-   Node 26. The provenance names `main.yml` and the tested commit. A package that fails to publish
-   does not keep the others from npm, and the job fails at the end. The next passed push run
-   publishes whatever npm still lacks.
+7. On a push, the `publish` job calls `npm-publish.yml` after `release` succeeded. The recovery
+   dispatch skips `release` and calls it from a separate `republish` job, as
+   [Troubleshooting](#troubleshooting) says. The job there sets `environment: release`, downloads
+   the tarballs, installs nothing and runs no package code. For each package,
+   [`publish-npm-tarballs.sh`](./scripts/src/release/publish-npm-tarballs.sh) skips a version npm
+   holds already, checks the tarball's SHA-256 against the list from the `pack` job, and runs
+   `npm publish <tarball> --ignore-scripts --provenance --access public` under OIDC, from Node 26.
+   The provenance names `main.yml` and the tested commit. A package that fails to publish does not
+   keep the others from npm, and the job fails at the end. The next passed push run publishes
+   whatever npm still lacks.
 8. When a package publishes, a second job in `npm-publish.yml` tells Renovate through a
    `repository_dispatch` of type `first-party-published`, which `renovate.yml` runs on, with the
    token in the `RENOVATE_DISPATCH_TOKEN` secret of the `release` environment. Without the secret,

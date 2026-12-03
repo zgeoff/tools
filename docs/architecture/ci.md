@@ -1,7 +1,8 @@
 # CI of this repo
 
-This repo runs its own CI from the same shared workflows that the other zgeoff repos call, by local
-path: `./.github/workflows/<name>.yml`. Two files hold it: `pr.yml` for each pull request, and
+This repo runs its own CI from the same shared workflows that the other zgeoff repos call. It calls
+each by local path, `./.github/workflows/<name>.yml`, except the PR gate, as
+[Pull requests](#pull-requests) says. Two files hold it: `pr.yml` for each pull request, and
 `main.yml` for each merge. [`.github/ci.yml`](../../.github/ci.yml) lists the package scripts that
 both run, and when each slow test runs.
 
@@ -43,8 +44,9 @@ it.
 
 ## Credentials
 
-Every production credential lives in the `release` environment, and only jobs that set
-`environment: release` read one. `main-workflow.test.ts` fails when a job outside that environment
-uses the release App's secrets or the Renovate dispatch token. The `publish` job calls
-`npm-publish.yml` with `secrets: inherit`, because a job that calls a workflow can't set an
-environment. The jobs inside `npm-publish.yml` set it.
+Every production credential lives in the `release` environment, and only a job that sets
+`environment: release` can read one, since GitHub hands an environment's secrets only to a job in
+that environment. `main-workflow.test.ts` fails when a job outside that environment uses the release
+App's secrets or the Renovate dispatch token. The `publish` job can't set an environment, because it
+calls a workflow. It passes the secrets on with `secrets: inherit`, and the jobs inside
+`npm-publish.yml` set `environment: release`, so they read them.
