@@ -20,7 +20,9 @@ pre-commit:
         # {files}
     - name: oxlint --fix
       glob: '*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'
-      run: bunx oxlint --fix --no-error-on-unmatched-pattern {staged_files}
+      run:
+        bun run --silent build:rig && bunx oxlint --fix --no-error-on-unmatched-pattern
+        {staged_files}
       stage_fixed: true
     - name: oxfmt
       glob: '*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,jsonc,md,css,yml,yaml,html}'
@@ -44,6 +46,14 @@ pre-push:
           exit 1
         fi
         # {files}
+    # The baseline's type-aware lint loads each package's built dist/, and a fresh clone has none.
+    - name: build-packages
+      run: bun run --silent build
+    - name: build-scripts
+      glob:
+        - 'package.json'
+        - 'lefthook.yml'
+      run: bun run --silent check:build-scripts
     - name: release-workflow
       glob: '.github/workflows/release-please.yml'
       run: bun run --silent check:release-workflow

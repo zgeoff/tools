@@ -2,7 +2,10 @@
 # pass, how they run, and when each slow test in workflows/main.yml runs. @zgeoff/chex reads it.
 # checks.yml runs the shared checks and each test lane's script in main.yml, so neither is listed.
 scripts:
+  # The pre-push hook builds every package, so CI checks that the build passes too.
+  - build
   - check:sync
+  - check:build-scripts
   - check:release-workflow
   - check:repo-sync-workflows
   - check:chex-pin

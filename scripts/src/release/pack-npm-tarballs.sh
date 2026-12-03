@@ -14,6 +14,10 @@ set -euo pipefail
 out=${TARBALLS:?TARBALLS is not set}
 packed='[]'
 
+# A package can import another's dist/ types, as skill-gate does agent-hooks, and bun install builds
+# none, so build every package once, in dependency order, before the first pack.
+bun run build
+
 for manifest in packages/*/package.json; do
   dir=$(dirname "$manifest")
   name=$(jq -r .name "$manifest")
@@ -26,7 +30,7 @@ for manifest in packages/*/package.json; do
 
   folder=$(basename "$dir")
   mkdir -p "$out/$folder"
-  (cd "$dir" && bun run --if-present build && bun pm pack --destination "$out/$folder")
+  (cd "$dir" && bun pm pack --destination "$out/$folder")
 
   file=$(cd "$out" && ls "$folder"/*.tgz)
   sha256=$(sha256sum "$out/$file" | cut -d' ' -f1)
