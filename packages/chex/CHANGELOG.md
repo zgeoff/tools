@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.7](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.6...@zgeoff/chex@0.8.7) (2026-12-03)
+
+
+### Features
+
+* **chex:** read .github/ci.yml in ci-plan --json ([#833](https://github.com/zgeoff/tools/issues/833)) ([d5a3557](https://github.com/zgeoff/tools/commit/d5a3557f0f05c92e624e177aaa98305cab3ac7ea))
+
 ## [0.8.6](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.5...@zgeoff/chex@0.8.6) (2026-12-02)
 
 
