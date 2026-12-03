@@ -113,10 +113,12 @@ changes every repo that takes it. Change skill text in zgeoff/skills, as
 - `bun run check:sync` checks `sync/manifest.json` against the rules repo-sync assumes, and
   `sync/repos.json` against the manifest's entry names. Run it after you change the manifest, the
   registry or a file an entry lists. CI runs it, and the pre-push hook does not.
-- `bun run check:release-workflow` checks the shared release job in
-  `.github/workflows/release-please.yml` for its `release` environment, its tag gate and its single
-  release-please step, and fails on a dependency cycle between the workspace packages, in any
-  dependency field, which stops release-please. CI and the pre-push hook run it.
+- Run `bun run check:release-workflow` after you change the shared release job in
+  `.github/workflows/release-please.yml` or a dependency between workspace packages. It fails when
+  that job lacks its `release` environment, its tag gate or its single release-please step. It also
+  fails on a dependency cycle between the workspace packages, in any dependency field, because a
+  cycle stops release-please. It reads no other workflow. CI and the pre-push hook run it. To fix a
+  failure, edit the job or the package dependencies.
 - `bun run check:chex-pin` fails when no custom manager in `renovate.json` captures the chex release
   that `.github/workflows/bun-checks.yml`, `.github/workflows/checks.yml` or
   `.github/workflows/pr-body-check.yml` pins, which Renovate then never bumps. CI runs it.

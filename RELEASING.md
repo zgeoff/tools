@@ -7,12 +7,12 @@ Releases run off `main` through [release-please](https://github.com/googleapis/r
 run passed. No npm tokens live in CI. Decision record:
 [#8](https://github.com/zgeoff/tools/issues/8).
 
-The shared files under `sync/` reach each repo on every green `main` instead, as
-[repo sync](./docs/architecture/repo-sync.md) describes.
+The shared files under `sync/` reach each repo on every green `main` instead. See
+[repo sync](./docs/architecture/repo-sync.md).
 
 ## Flow
 
-[CI](./docs/architecture/ci.md) describes the rest of `main.yml`. A release has two parts: the
+Read [CI](./docs/architecture/ci.md) for the rest of `main.yml`. A release has two parts: the
 `release` job keeps the release PR current and tags a merged one, and the `publish` job sends each
 package version that npm lacks.
 
@@ -49,9 +49,9 @@ package version that npm lacks.
    the tag and its release, marks the release PR pending again and fails the job. That stops this
    run's publish, and the push run of that commit tests it, tags it and publishes the version that
    npm lacks.
-6. The App token holds no Workflows permission, and GitHub still lets it tag a commit after a later
-   workflow change, so the job needs no check of `main`'s head. When release-please fails to tag
-   with `Resource not accessible by integration`, follow
+6. The App token has no Workflows permission. The job does not check that the merge commit is
+   `main`'s head, because GitHub still lets the App tag a commit after a later workflow change. When
+   release-please fails to tag with `Resource not accessible by integration`, follow
    [Recover an untagged release PR](#recover-an-untagged-release-pr).
 7. The `publish` job calls `npm-publish.yml` after `release` succeeded on a push, or on a recovery
    dispatch on `main`, which runs no `release`, as [Troubleshooting](#troubleshooting) says. The job
@@ -68,7 +68,7 @@ package version that npm lacks.
    token in the `RENOVATE_DISPATCH_TOKEN` secret of the `release` environment. Without the secret,
    it sends nothing.
 
-Publish with npm: `bun publish` cannot generate provenance statements yet
+Publish with npm, because `bun publish` cannot generate provenance statements yet
 ([oven-sh/bun#15601](https://github.com/oven-sh/bun/issues/15601), open; its
 [docs](https://bun.com/docs/pm/cli/publish) say so, and Bun 1.4.4 refuses the flags). bun packs,
 because it turns `catalog:` and `workspace:` ranges into exact versions. Never pack with npm.
