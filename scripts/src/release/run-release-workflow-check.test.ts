@@ -13,8 +13,6 @@ test('it prints each fault of the shared release workflow and returns 1', async 
     '        uses: acme/release-action@abc123',
     '      - name: Auto-merge release PRs',
     '        run: bash merge-release-prs.sh',
-    '      - name: Tag the merged release',
-    '        uses: acme/release-action@abc123',
     '',
   ].join('\n');
 
@@ -31,8 +29,8 @@ test('it prints each fault of the shared release workflow and returns 1', async 
   expect(exitCode).toBe(1);
 
   expect(output).toStrictEqual([
-    ".github/workflows/release-please.yml: the release job has no step named Check untagged releases against main's head\n",
-    ".github/workflows/release-please.yml: the release job has no step named Check the merge against main's head\n",
+    '.github/workflows/release-please.yml: the release job has no step named Decide whether this run may tag\n',
+    '.github/workflows/release-please.yml: the release job has no step named Report a tag that names an untested commit\n',
     '.github/workflows/release-please.yml: the release job has no step named Pick the release outputs\n',
   ]);
 
@@ -69,26 +67,23 @@ test('it prints nothing and returns 0 for a workflow with no fault', async () =>
   const text = [
     'jobs:',
     '  release:',
+    '    environment: release',
     '    steps:',
-    "      - name: Check untagged releases against main's head",
-    '        run: bash check-release-head.sh',
+    '      - name: Decide whether this run may tag',
+    '        id: mode',
+    '        run: bash pick-release-tag-mode.sh',
     '      - name: Run release-please',
     '        uses: acme/release-action@abc123',
+    '        with:',
+    `          skip-github-release: \${{ steps.mode.outputs.skip-github-release }}`,
+    '      - name: Report a tag that names an untested commit',
+    '        run: bash verify-release-tags.sh',
     '      - name: Auto-merge release PRs',
     "        if: steps.app-token.outputs.token != '' && inputs.merge == true",
     '        run: bash merge-release-prs.sh',
-    "      - name: Check the merge against main's head",
-    "        if: steps.merge.outputs.merged == 'true'",
-    '        run: bash check-release-head.sh',
-    '      - name: Tag the merged release',
-    "        if: steps.merge.outputs.merged == 'true' && steps.release.outputs.releases_created != 'true'",
-    '        uses: acme/release-action@abc123',
-    '        with:',
-    `          token: \${{ steps.app-token.outputs.token }}`,
-    '          skip-github-pull-request: true',
     '      - name: Pick the release outputs',
     '        env:',
-    `          RELEASE_OUTPUTS: \${{ steps.tag.outputs.releases_created == 'true' && toJSON(steps.tag.outputs) || toJSON(steps.release.outputs) }}`,
+    `          RELEASE_OUTPUTS: \${{ toJSON(steps.release.outputs) }}`,
     '        run: echo picked',
     '',
   ].join('\n');

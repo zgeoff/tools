@@ -12,8 +12,8 @@
 # The merge names the checked commit, so a later push can't slip in. A check
 # that fails, or a PR that never becomes mergeable, leaves the PR open with a
 # warning, and the run stays green: the next push run tries again.
-# After a merge, it writes merged=true to $GITHUB_OUTPUT, so the release job
-# can tag the merge in the same run. A held release PR, a draft or one
+# After a merge, it writes merged=true to $GITHUB_OUTPUT. Nothing tags the
+# merge in the same run: the push run of the merge tags it. A held release PR, a draft or one
 # labelled "autorelease: hold", stays open: the script reads the hold before
 # the wait and again before each merge attempt, and changes neither.
 # Usage: merge-release-prs.sh <owner/repo> [<release branch>]

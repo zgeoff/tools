@@ -1,304 +1,226 @@
 import { expect, test } from 'bun:test';
 import { collectReleaseWorkflowFaults } from './collect-release-workflow-faults.ts';
 
+function setupTest() {
+  interface WorkflowOptions {
+    readonly environment?: string | null;
+    readonly decideId?: string | null;
+    readonly skipInput?: string | null;
+    readonly decideAfterRelease?: boolean;
+    readonly reportBeforeRelease?: boolean;
+    readonly extraTagStep?: boolean;
+    readonly mergeCondition?: string;
+    readonly pickOutputs?: string;
+    readonly omit?: string;
+  }
+
+  const buildWorkflow = (options: WorkflowOptions = {}): string => {
+    const environment = options.environment === undefined ? 'release' : options.environment;
+    const decideId = options.decideId === undefined ? 'mode' : options.decideId;
+
+    const skipInput =
+      options.skipInput === undefined
+        ? `\${{ steps.mode.outputs.skip-github-release }}`
+        : options.skipInput;
+
+    const decideAfterRelease = options.decideAfterRelease ?? false;
+    const reportBeforeRelease = options.reportBeforeRelease ?? false;
+    const extraTagStep = options.extraTagStep ?? false;
+
+    const mergeCondition =
+      options.mergeCondition ?? "steps.app-token.outputs.token != '' && inputs.merge == true";
+
+    const pickOutputs = options.pickOutputs ?? `\${{ toJSON(steps.release.outputs) }}`;
+    const omit = options.omit ?? '';
+
+    const decide = [
+      '      - name: Decide whether this run may tag',
+      ...(decideId === null ? [] : [`        id: ${decideId}`]),
+      '        run: bash pick-release-tag-mode.sh',
+    ];
+
+    const release = [
+      '      - name: Run release-please',
+      '        id: release',
+      '        uses: acme/release-action@abc123',
+      ...(skipInput === null
+        ? []
+        : ['        with:', `          skip-github-release: ${skipInput}`]),
+    ];
+
+    const report = [
+      '      - name: Report a tag that names an untested commit',
+      '        run: bash verify-release-tags.sh',
+    ];
+
+    const merge = [
+      '      - name: Auto-merge release PRs',
+      `        if: ${mergeCondition}`,
+      '        run: bash merge-release-prs.sh',
+    ];
+
+    const extra = [
+      '      - name: Tag the merged release',
+      '        uses: acme/release-action@def456',
+    ];
+
+    const pick = [
+      '      - name: Pick the release outputs',
+      '        env:',
+      `          RELEASE_OUTPUTS: ${pickOutputs}`,
+      '        run: echo picked',
+    ];
+
+    const blocks = [
+      ...(decideAfterRelease ? [] : [decide]),
+      ...(reportBeforeRelease ? [report] : []),
+      release,
+      ...(decideAfterRelease ? [decide] : []),
+      ...(reportBeforeRelease ? [] : [report]),
+      merge,
+      ...(extraTagStep ? [extra] : []),
+      pick,
+    ].filter((block) => omit === '' || !block[0]?.includes(omit));
+
+    return [
+      'jobs:',
+      '  release:',
+      ...(environment === null ? [] : [`    environment: ${environment}`]),
+      '    steps:',
+      ...blocks.flat(),
+      '',
+    ].join('\n');
+  };
+
+  return { buildWorkflow };
+}
+
 test('it reports nothing for a release job in the expected order and shape', () => {
-  const text = [
-    'jobs:',
-    '  release:',
-    '    steps:',
-    "      - name: Check untagged releases against main's head",
-    '        run: bash check-release-head.sh',
-    '      - name: Run release-please',
-    '        uses: acme/release-action@abc123',
-    '      - name: Auto-merge release PRs',
-    "        if: steps.app-token.outputs.token != '' && inputs.merge == true",
-    '        run: bash merge-release-prs.sh',
-    "      - name: Check the merge against main's head",
-    "        if: steps.merge.outputs.merged == 'true'",
-    '        run: bash check-release-head.sh',
-    '      - name: Tag the merged release',
-    "        if: steps.merge.outputs.merged == 'true' && steps.release.outputs.releases_created != 'true'",
-    '        uses: acme/release-action@abc123',
-    '        with:',
-    `          token: \${{ steps.app-token.outputs.token }}`,
-    '          skip-github-pull-request: true',
-    '      - name: Pick the release outputs',
-    '        env:',
-    `          RELEASE_OUTPUTS: \${{ steps.tag.outputs.releases_created == 'true' && toJSON(steps.tag.outputs) || toJSON(steps.release.outputs) }}`,
-    '        run: echo picked',
-    '',
-  ].join('\n');
+  const ctx = setupTest();
 
-  const faults = collectReleaseWorkflowFaults(text);
-
-  expect(faults).toBeEmpty();
+  expect(collectReleaseWorkflowFaults(ctx.buildWorkflow())).toBeEmpty();
 });
 
-test('it reports a tag step on another pin, with another token, that opens release PRs', () => {
-  const text = [
-    'jobs:',
-    '  release:',
-    '    steps:',
-    "      - name: Check untagged releases against main's head",
-    '        run: bash check-release-head.sh',
-    '      - name: Run release-please',
-    '        uses: acme/release-action@abc123',
-    '      - name: Auto-merge release PRs',
-    "        if: steps.app-token.outputs.token != '' && inputs.merge == true",
-    '        run: bash merge-release-prs.sh',
-    "      - name: Check the merge against main's head",
-    "        if: steps.merge.outputs.merged == 'true'",
-    '        run: bash check-release-head.sh',
-    '      - name: Tag the merged release',
-    "        if: steps.merge.outputs.merged == 'true' && steps.release.outputs.releases_created != 'true'",
-    '        uses: acme/release-action@def456',
-    '        with:',
-    `          token: \${{ github.token }}`,
-    '      - name: Pick the release outputs',
-    '        env:',
-    `          RELEASE_OUTPUTS: \${{ steps.tag.outputs.releases_created == 'true' && toJSON(steps.tag.outputs) || toJSON(steps.release.outputs) }}`,
-    '        run: echo picked',
-    '',
-  ].join('\n');
+test('it reports a release job outside the release environment', () => {
+  const ctx = setupTest();
 
-  const faults = collectReleaseWorkflowFaults(text);
-
-  expect(faults).toStrictEqual([
-    'Tag the merged release uses acme/release-action@def456, but Run release-please uses acme/release-action@abc123',
-    'Tag the merged release must pass the App token as its token input',
-    'Tag the merged release must set skip-github-pull-request: true',
+  expect(collectReleaseWorkflowFaults(ctx.buildWorkflow({ environment: null }))).toStrictEqual([
+    'the release job must run in environment: release',
   ]);
-});
 
-test('it reports a tag step that runs a script instead of release-please', () => {
-  const text = [
-    'jobs:',
-    '  release:',
-    '    steps:',
-    "      - name: Check untagged releases against main's head",
-    '        run: bash check-release-head.sh',
-    '      - name: Run release-please',
-    '        uses: acme/release-action@abc123',
-    '      - name: Auto-merge release PRs',
-    "        if: steps.app-token.outputs.token != '' && inputs.merge == true",
-    '        run: bash merge-release-prs.sh',
-    "      - name: Check the merge against main's head",
-    "        if: steps.merge.outputs.merged == 'true'",
-    '        run: bash check-release-head.sh',
-    '      - name: Tag the merged release',
-    "        if: steps.merge.outputs.merged == 'true' && steps.release.outputs.releases_created != 'true'",
-    '        with:',
-    `          token: \${{ steps.app-token.outputs.token }}`,
-    '          skip-github-pull-request: true',
-    '        run: git tag v1',
-    '      - name: Pick the release outputs',
-    '        env:',
-    `          RELEASE_OUTPUTS: \${{ steps.tag.outputs.releases_created == 'true' && toJSON(steps.tag.outputs) || toJSON(steps.release.outputs) }}`,
-    '        run: echo picked',
-    '',
-  ].join('\n');
-
-  const faults = collectReleaseWorkflowFaults(text);
-
-  expect(faults).toStrictEqual([
-    'Tag the merged release uses no action, but Run release-please uses acme/release-action@abc123',
-  ]);
-});
-
-test('it reports a pick step that reads only the first release-please outputs', () => {
-  const text = [
-    'jobs:',
-    '  release:',
-    '    steps:',
-    "      - name: Check untagged releases against main's head",
-    '        run: bash check-release-head.sh',
-    '      - name: Run release-please',
-    '        uses: acme/release-action@abc123',
-    '      - name: Auto-merge release PRs',
-    "        if: steps.app-token.outputs.token != '' && inputs.merge == true",
-    '        run: bash merge-release-prs.sh',
-    "      - name: Check the merge against main's head",
-    "        if: steps.merge.outputs.merged == 'true'",
-    '        run: bash check-release-head.sh',
-    '      - name: Tag the merged release',
-    "        if: steps.merge.outputs.merged == 'true' && steps.release.outputs.releases_created != 'true'",
-    '        uses: acme/release-action@abc123',
-    '        with:',
-    `          token: \${{ steps.app-token.outputs.token }}`,
-    '          skip-github-pull-request: true',
-    '      - name: Pick the release outputs',
-    '        env:',
-    `          RELEASE_OUTPUTS: \${{ toJSON(steps.release.outputs) }}`,
-    '        run: echo picked',
-    '',
-  ].join('\n');
-
-  const faults = collectReleaseWorkflowFaults(text);
-
-  expect(faults).toStrictEqual([
-    'Pick the release outputs must read RELEASE_OUTPUTS from the tag step when it released, and from Run release-please otherwise',
-  ]);
-});
-
-test('it reports head checks that run after the steps they guard', () => {
-  const text = [
-    'jobs:',
-    '  release:',
-    '    steps:',
-    '      - name: Run release-please',
-    '        uses: acme/release-action@abc123',
-    "      - name: Check untagged releases against main's head",
-    '        run: bash check-release-head.sh',
-    '      - name: Auto-merge release PRs',
-    "        if: steps.app-token.outputs.token != '' && inputs.merge == true",
-    '        run: bash merge-release-prs.sh',
-    '      - name: Tag the merged release',
-    "        if: steps.merge.outputs.merged == 'true' && steps.release.outputs.releases_created != 'true'",
-    '        uses: acme/release-action@abc123',
-    '        with:',
-    `          token: \${{ steps.app-token.outputs.token }}`,
-    '          skip-github-pull-request: true',
-    "      - name: Check the merge against main's head",
-    "        if: steps.merge.outputs.merged == 'true'",
-    '        run: bash check-release-head.sh',
-    '      - name: Pick the release outputs',
-    '        env:',
-    `          RELEASE_OUTPUTS: \${{ steps.tag.outputs.releases_created == 'true' && toJSON(steps.tag.outputs) || toJSON(steps.release.outputs) }}`,
-    '        run: echo picked',
-    '',
-  ].join('\n');
-
-  const faults = collectReleaseWorkflowFaults(text);
-
-  expect(faults).toStrictEqual([
-    "Check untagged releases against main's head must run before Run release-please",
-    "Check the merge against main's head must run after Auto-merge release PRs and before Tag the merged release",
-  ]);
+  expect(collectReleaseWorkflowFaults(ctx.buildWorkflow({ environment: 'staging' }))).toStrictEqual(
+    ['the release job must run in environment: release'],
+  );
 });
 
 test('it reports each step the release job lacks', () => {
-  const text = [
-    'jobs:',
-    '  release:',
-    '    steps:',
-    '      - name: Run release-please',
-    '        uses: acme/release-action@abc123',
-    '      - name: Auto-merge release PRs',
-    "        if: steps.app-token.outputs.token != '' && inputs.merge == true",
-    '        run: bash merge-release-prs.sh',
-    '',
-  ].join('\n');
+  const ctx = setupTest();
 
-  const faults = collectReleaseWorkflowFaults(text);
+  const steps = [
+    'Decide whether this run may tag',
+    'Run release-please',
+    'Auto-merge release PRs',
+    'Report a tag that names an untested commit',
+    'Pick the release outputs',
+  ];
 
-  expect(faults).toStrictEqual([
-    "the release job has no step named Check untagged releases against main's head",
-    "the release job has no step named Check the merge against main's head",
-    'the release job has no step named Tag the merged release',
-    'the release job has no step named Pick the release outputs',
+  for (const step of steps) {
+    expect(collectReleaseWorkflowFaults(ctx.buildWorkflow({ omit: step }))).toStrictEqual([
+      `the release job has no step named ${step}`,
+    ]);
+  }
+});
+
+test('it reports a decide step that runs after release-please', () => {
+  const ctx = setupTest();
+
+  expect(
+    collectReleaseWorkflowFaults(ctx.buildWorkflow({ decideAfterRelease: true })),
+  ).toStrictEqual(['Decide whether this run may tag must run before Run release-please']);
+});
+
+test('it reports a report step that runs before release-please', () => {
+  const ctx = setupTest();
+
+  expect(
+    collectReleaseWorkflowFaults(ctx.buildWorkflow({ reportBeforeRelease: true })),
+  ).toStrictEqual(['Report a tag that names an untested commit must run after Run release-please']);
+});
+
+test('it reports a decide step with another id', () => {
+  const ctx = setupTest();
+
+  expect(collectReleaseWorkflowFaults(ctx.buildWorkflow({ decideId: 'gate' }))).toStrictEqual([
+    'Decide whether this run may tag must have id: mode',
+  ]);
+
+  expect(collectReleaseWorkflowFaults(ctx.buildWorkflow({ decideId: null }))).toStrictEqual([
+    'Decide whether this run may tag must have id: mode',
   ]);
 });
 
-test('it reports a tag step that also runs after a run whose first call released', () => {
-  const text = [
-    'jobs:',
-    '  release:',
-    '    steps:',
-    "      - name: Check untagged releases against main's head",
-    '        run: bash check-release-head.sh',
-    '      - name: Run release-please',
-    '        uses: acme/release-action@abc123',
-    '      - name: Auto-merge release PRs',
-    "        if: steps.app-token.outputs.token != '' && inputs.merge == true",
-    '        run: bash merge-release-prs.sh',
-    "      - name: Check the merge against main's head",
-    "        if: steps.merge.outputs.merged == 'true'",
-    '        run: bash check-release-head.sh',
-    '      - name: Tag the merged release',
-    "        if: steps.merge.outputs.merged == 'true'",
-    '        uses: acme/release-action@abc123',
-    '        with:',
-    `          token: \${{ steps.app-token.outputs.token }}`,
-    '          skip-github-pull-request: true',
-    '      - name: Pick the release outputs',
-    '        env:',
-    `          RELEASE_OUTPUTS: \${{ steps.tag.outputs.releases_created == 'true' && toJSON(steps.tag.outputs) || toJSON(steps.release.outputs) }}`,
-    '        run: echo picked',
-    '',
-  ].join('\n');
+test('it reports a release-please step that ignores the gate', () => {
+  const ctx = setupTest();
+  const fault = `Run release-please must pass skip-github-release: \${{ steps.mode.outputs.skip-github-release }}`;
 
-  const faults = collectReleaseWorkflowFaults(text);
+  expect(collectReleaseWorkflowFaults(ctx.buildWorkflow({ skipInput: null }))).toStrictEqual([
+    fault,
+  ]);
 
-  expect(faults).toStrictEqual([
-    "Tag the merged release must run only after this run's merge, when the first release-please call released nothing",
+  expect(collectReleaseWorkflowFaults(ctx.buildWorkflow({ skipInput: 'false' }))).toStrictEqual([
+    fault,
   ]);
 });
 
-test('it reports a merge step that runs with merge off', () => {
-  const text = [
-    'jobs:',
-    '  release:',
-    '    steps:',
-    "      - name: Check untagged releases against main's head",
-    '        run: bash check-release-head.sh',
-    '      - name: Run release-please',
-    '        uses: acme/release-action@abc123',
-    '      - name: Auto-merge release PRs',
-    "        if: steps.app-token.outputs.token != ''",
-    '        run: bash merge-release-prs.sh',
-    "      - name: Check the merge against main's head",
-    "        if: steps.merge.outputs.merged == 'true'",
-    '        run: bash check-release-head.sh',
-    '      - name: Tag the merged release',
-    "        if: steps.merge.outputs.merged == 'true' && steps.release.outputs.releases_created != 'true'",
-    '        uses: acme/release-action@abc123',
-    '        with:',
-    `          token: \${{ steps.app-token.outputs.token }}`,
-    '          skip-github-pull-request: true',
-    '      - name: Pick the release outputs',
-    '        env:',
-    `          RELEASE_OUTPUTS: \${{ steps.tag.outputs.releases_created == 'true' && toJSON(steps.tag.outputs) || toJSON(steps.release.outputs) }}`,
-    '        run: echo picked',
-    '',
-  ].join('\n');
+test('it reports a second step on the release-please action', () => {
+  const ctx = setupTest();
 
-  const faults = collectReleaseWorkflowFaults(text);
+  expect(collectReleaseWorkflowFaults(ctx.buildWorkflow({ extraTagStep: true }))).toStrictEqual([
+    '2 steps use acme/release-action, but only Run release-please may, so no step tags a commit newer than the tested one',
+  ]);
+});
 
-  expect(faults).toStrictEqual([
+test('it reports a release-please step that runs a script', () => {
+  const ctx = setupTest();
+  const text = ctx.buildWorkflow().replace('        uses: acme/release-action@abc123\n', '');
+
+  expect(collectReleaseWorkflowFaults(text)).toStrictEqual([
+    'Run release-please must use the release-please action',
+  ]);
+});
+
+test('it reports an auto-merge step that runs without an App token or with merge off', () => {
+  const ctx = setupTest();
+  const fault = 'Auto-merge release PRs must run only with an App token and merge on';
+
+  expect(
+    collectReleaseWorkflowFaults(ctx.buildWorkflow({ mergeCondition: 'inputs.merge == true' })),
+  ).toStrictEqual([fault]);
+
+  expect(
+    collectReleaseWorkflowFaults(
+      ctx.buildWorkflow({ mergeCondition: "steps.app-token.outputs.token != ''" }),
+    ),
+  ).toStrictEqual([fault]);
+});
+
+test('it reports an auto-merge step with no condition', () => {
+  const ctx = setupTest();
+  const text = ctx.buildWorkflow().replace(/ {8}if: steps\.app-token.*\n/u, '');
+
+  expect(collectReleaseWorkflowFaults(text)).toStrictEqual([
     'Auto-merge release PRs must run only with an App token and merge on',
   ]);
 });
 
-test('it reports a post-merge head check with no condition', () => {
-  const text = [
-    'jobs:',
-    '  release:',
-    '    steps:',
-    "      - name: Check untagged releases against main's head",
-    '        run: bash check-release-head.sh',
-    '      - name: Run release-please',
-    '        uses: acme/release-action@abc123',
-    '      - name: Auto-merge release PRs',
-    "        if: steps.app-token.outputs.token != '' && inputs.merge == true",
-    '        run: bash merge-release-prs.sh',
-    "      - name: Check the merge against main's head",
-    '        run: bash check-release-head.sh',
-    '      - name: Tag the merged release',
-    "        if: steps.merge.outputs.merged == 'true' && steps.release.outputs.releases_created != 'true'",
-    '        uses: acme/release-action@abc123',
-    '        with:',
-    `          token: \${{ steps.app-token.outputs.token }}`,
-    '          skip-github-pull-request: true',
-    '      - name: Pick the release outputs',
-    '        env:',
-    `          RELEASE_OUTPUTS: \${{ steps.tag.outputs.releases_created == 'true' && toJSON(steps.tag.outputs) || toJSON(steps.release.outputs) }}`,
-    '        run: echo picked',
-    '',
-  ].join('\n');
+test('it reports a pick step that reads other outputs than release-please', () => {
+  const ctx = setupTest();
 
-  const faults = collectReleaseWorkflowFaults(text);
-
-  expect(faults).toStrictEqual([
-    "Check the merge against main's head must run only after this run's merge",
+  expect(
+    collectReleaseWorkflowFaults(
+      ctx.buildWorkflow({ pickOutputs: `\${{ toJSON(steps.tag.outputs) }}` }),
+    ),
+  ).toStrictEqual([
+    `Pick the release outputs must read RELEASE_OUTPUTS as \${{ toJSON(steps.release.outputs) }}`,
   ]);
 });
