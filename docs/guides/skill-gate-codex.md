@@ -16,8 +16,7 @@ Open `/hooks` in the Codex CLI and trust the four entries. A changed definition 
 
 Codex finds a repo's skills in `.agents/skills`, while the rules and the gate's own skill checks use
 `.claude/skills`. Each repo keeps its skills in `.agents/skills` and links `.claude/skills` to it,
-as [Skills](../architecture/repo-sync.md#retired-files) describes, so both paths reach the same
-files.
+so both paths reach the same files.
 
 ## How Codex loads count
 

@@ -49,9 +49,8 @@ The merge of the repo-sync stub in step 5 starts the repo's first sync, so do th
 
    Expect: `true`.
 
-4. Keep the repo's skills in `.agents/skills/`, and link `.claude/skills` to it, as
-   [Skills](../architecture/repo-sync.md#retired-files) describes. Run this at the repo root, and
-   merge the link:
+4. Keep the repo's skills in `.agents/skills/`, and link `.claude/skills` to it, so Codex and Claude
+   Code read the same files. Run this at the repo root, and merge the link:
 
    ```sh
    mkdir -p .agents/skills .claude && ln -s ../.agents/skills .claude/skills && git add .claude/skills
