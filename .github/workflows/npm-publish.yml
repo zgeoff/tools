@@ -1,27 +1,48 @@
 name: npm publish
 
-# Publishes the packages a release shipped, through npm trusted publishing (OIDC): no npm token.
-# The trusted publisher of each package names the CALLER's workflow file, so the caller keeps its
-# name, and both the caller's job and this one hold id-token: write. The provenance names the
-# caller run's commit, so the caller runs at the release tag.
+# Publishes the packages that a test-stage job of the caller's main run packed, through npm trusted
+# publishing (OIDC): no npm token. The trusted publisher of each package names the CALLER's
+# workflow file, main.yml, and the `release` environment, so the caller keeps its name, and the
+# jobs here set `environment: release`, since a job that calls a workflow can't.
+#
+# The job installs nothing and runs no package code while it holds id-token: write. It downloads
+# the tarballs and checks each one's SHA-256 against the list that the packing job output, then
+# runs `npm publish <tarball> --ignore-scripts`. Its one script comes from the commit that defines
+# this workflow, as a single file: a caller at a pinned ref runs that ref's script.
 #
 # npm publishes, not bun: bun publish cannot generate provenance statements (oven-sh/bun#15601,
-# open; bun 1.4.4 refuses the flags). bun packs, because it turns catalog: and workspace: ranges
-# into exact versions, which npm publish ships unchanged. Trusted publishing needs npm 11.5.1 or
-# newer, and Node 26 bundles at least 11.12. Never upgrade the bundled npm in place: a
-# cross-major overlay prunes transitive deps that libnpmpublish needs at publish time (sigstore).
+# open; bun 1.4.4 refuses the flags). bun packed the tarballs, because it turns catalog: and
+# workspace: ranges into exact versions, which npm publish ships unchanged. Trusted publishing
+# needs npm 11.5.1 or newer, and Node 26 bundles at least 11.12. Never upgrade the bundled npm in
+# place: a cross-major overlay prunes transitive deps that libnpmpublish needs at publish time
+# (sigstore).
 on:
   workflow_call:
     inputs:
-      paths:
-        description: 'JSON array of the package folders to publish, e.g. ["packages/std"]'
+      artifact:
+        description: The name of the artifact that holds the tarballs
         type: string
         required: true
+      packed:
+        description: The JSON array that scripts/src/release/pack-npm-tarballs.sh output
+        type: string
+        required: true
+      paths:
+        description:
+          'JSON array of the package folders to publish, e.g. ["packages/std"]; empty publishes
+          every packed package'
+        type: string
+        required: false
+        default: ''
     secrets:
-      # Pass a token that may send a repository_dispatch to zgeoff/tools, such
-      # as the release App's installation token for that repo. Without it, the
-      # job publishes and sends nothing.
+      # A token that may send a repository_dispatch to zgeoff/tools, such as the
+      # release App's installation token for that repo. A caller that passes
+      # `secrets: inherit` gives the job RENOVATE_DISPATCH_TOKEN instead, which
+      # the job reads from the release environment. Without either, the job
+      # publishes and sends nothing.
       dispatch-token:
+        required: false
+      RENOVATE_DISPATCH_TOKEN:
         required: false
 
 jobs:
@@ -29,55 +50,50 @@ jobs:
     name: Publish the packages to npm
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment: release
     permissions:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
-      - run: bun install --frozen-lockfile
-      # The script lives in tools, not in the caller's checkout, so the job downloads it from the
-      # commit that defines this workflow: a caller at a pinned ref runs that ref's script.
-      # actionlint does not know job.workflow_repository or job.workflow_sha, so the steps read
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/tarballs
+      # actionlint does not know job.workflow_repository or job.workflow_sha, so the step reads
       # them through toJSON.
-      - name: Download the step script downloader
-        env: &tools-url
+      - name: Download the publish script
+        env:
           TOOLS_URL:
             https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
             fromJSON(toJSON(job)).workflow_sha }}
         run:
           curl -fsSL --retry 3 --retry-all-errors --create-dirs -o
-          "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
-          "$TOOLS_URL/scripts/src/ci/download-step-scripts.ts"
-      - name: Download the publish script
-        env: *tools-url
-        run: bun "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts" npm-publish
+          "$RUNNER_TEMP/tools/publish-npm-tarballs.sh"
+          "$TOOLS_URL/scripts/src/release/publish-npm-tarballs.sh"
       # A rerun skips the versions npm holds already. One failed package must not keep the rest
       # from npm, so the script keeps going and fails at the end.
-      - name: Pack and publish each package
+      - name: Publish each tarball npm lacks
         env:
+          PACKED: ${{ inputs.packed }}
           PATHS: ${{ inputs.paths }}
-        run: bash "$RUNNER_TEMP/tools/scripts/src/release/publish-npm-tarballs.sh"
+          TARBALLS: ${{ runner.temp }}/tarballs
+        run: bash "$RUNNER_TEMP/tools/publish-npm-tarballs.sh"
 
-  # Renovate runs once a day. This job dispatches a run now, so each repo gets
-  # the new first-party release within minutes. It has a job of its own, with
-  # no checkout and no install, so no dependency code shares a runner with the
-  # token. It also runs after a partial publish.
+  # Renovate runs once a day. This job dispatches a run now, so each repo gets the new first-party
+  # release within minutes. It has a job of its own, with no checkout and no install, so no
+  # dependency code shares a runner with the token. It also runs after a partial publish.
   tell-renovate:
     needs: publish
     if: ${{ !cancelled() && needs.publish.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    environment: release
     permissions: {}
     env:
-      GH_TOKEN: ${{ secrets.dispatch-token }}
+      GH_TOKEN: ${{ secrets.dispatch-token || secrets.RENOVATE_DISPATCH_TOKEN }}
     steps:
       - name: Tell Renovate a package published
         if: env.GH_TOKEN != ''

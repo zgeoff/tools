@@ -53,7 +53,6 @@ export const stepScriptSets = {
     'scripts/src/pr-checks/tick-chex-box.sh',
   ],
   'pr-title-check': ['scripts/src/pr-checks/lint-pr-title.sh'],
-  'npm-publish': ['scripts/src/release/publish-npm-tarballs.sh'],
   release: [
     'scripts/src/check-release-head.sh',
     'scripts/src/merge-release-prs.sh',

@@ -18,6 +18,10 @@
 name: Renovate
 
 on:
+  # The npm publish job sends this event when a first-party package published, so each repo gets
+  # the new release within minutes instead of at the next scheduled run.
+  repository_dispatch:
+    types: [first-party-published]
   schedule:
     - cron: '17 2 * * *'
   repository_dispatch:
