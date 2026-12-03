@@ -14,6 +14,7 @@ export const stepScriptSets = {
     'scripts/src/ci/run-package-scripts.ts',
     'scripts/src/ci/collect-failed-jobs.ts',
   ],
+  'breaking-change': ['scripts/src/breaking-change/compare-api.ts'],
   'paths-changed': ['scripts/src/paths-changed/run-changed-files-step.ts'],
   'repo-sync': [
     'scripts/src/repo-sync/write-sync-ref.ts',
