@@ -37,18 +37,10 @@ package version that npm lacks.
    `main` requires every check still running. A person can merge the PR by hand instead.
 5. Merging the release PR tags nothing by itself. The `Main` run of that merge, or of a later commit
    that contains it, tags it.
-   [`run-pick-release-tag-mode.ts`](./scripts/src/release/run-pick-release-tag-mode.ts) tells
-   release-please to skip the tag unless the newest untagged merge commit is the run's commit or an
-   ancestor of it, so a tag never names a commit newer than the one tested. It looks for merged PRs
-   with the pending `label` of `release-please-config.json`, or `autorelease: pending` when the
-   config sets none. The tag names the merge commit, and the package holds the tested commit, which
-   can be newer. The job's summary names both. The pinned release-please action reads the live
-   branch again, so a release PR that merged after that decision can still get a tag at a newer
-   commit. [`run-verify-release-tags.ts`](./scripts/src/release/run-verify-release-tags.ts) checks
-   each tag after the call. For one that names a commit the tested one does not contain, it deletes
-   the tag and its release, marks the release PR pending again and fails the job. That stops this
-   run's publish, and the push run of that commit tests it, tags it and publishes the version that
-   npm lacks.
+   [`run-pick-release-tag-mode.ts`](./scripts/src/release/run-pick-release-tag-mode.ts) lets
+   release-please tag only a merged release PR whose merge commit the tested commit contains, so a
+   tag never names a commit newer than the one tested. The tag names the merge commit, and the
+   package holds the tested commit, which can be newer. The job's summary names both.
 6. The App token has no Workflows permission. The job does not check that the merge commit is
    `main`'s head, because GitHub still lets the App tag a commit after a later workflow change. When
    release-please fails to tag with `Resource not accessible by integration`, follow
