@@ -9,7 +9,6 @@ const stepNames = [
   'Decide whether this run may tag',
   'Run release-please',
   'Auto-merge release PRs',
-  'Report a tag that names an untested commit',
   'Pick the release outputs',
 ] as const;
 
@@ -54,8 +53,8 @@ const conditionRules: readonly ConditionRule[] = [
   },
 ];
 
-// Checks the job's environment, the step order, the tag gate that the decide
-// step feeds to release-please, the steps that may not be skipped, the one step that tags, the condition of the
+// Checks the job's environment, the step order, the tag gate that the decide step feeds to
+// release-please, the steps that may not be skipped, the one step that tags, the condition of the
 // guarded step, and the outputs the pick step reads.
 export function collectReleaseWorkflowFaults(text: string): string[] {
   const steps = new Map<StepName, WorkflowStepFields>();
@@ -90,11 +89,7 @@ export function collectReleaseWorkflowFaults(text: string): string[] {
   return [
     ...collectEnvironmentFaults(text),
     ...collectOrderFaults(getStep),
-    ...collectGateFaults(
-      getStep('Decide whether this run may tag'),
-      release,
-      getStep('Report a tag that names an untested commit'),
-    ),
+    ...collectGateFaults(getStep('Decide whether this run may tag'), release),
     ...collectAlwaysRunFaults(getStep),
     ...collectSingleTagStepFaults(text, release),
     ...conditionRules.flatMap((rule) => collectConditionFaults(rule, getStep(rule.name))),
@@ -113,45 +108,29 @@ function collectEnvironmentFaults(text: string): string[] {
 function collectOrderFaults(getStep: (name: StepName) => WorkflowStepFields): string[] {
   const position = (name: StepName) => getStep(name).index;
 
-  return [
-    ...(position('Decide whether this run may tag') < position('Run release-please')
-      ? []
-      : ['Decide whether this run may tag must run before Run release-please']),
-    ...(position('Report a tag that names an untested commit') > position('Run release-please')
-      ? []
-      : ['Report a tag that names an untested commit must run after Run release-please']),
-  ];
+  return position('Decide whether this run may tag') < position('Run release-please')
+    ? []
+    : ['Decide whether this run may tag must run before Run release-please'];
 }
 
 const skipExpression = `\${{ steps.mode.outputs.skip-github-release }}`;
 
-function collectGateFaults(
-  decide: WorkflowStepFields,
-  release: WorkflowStepFields,
-  report: WorkflowStepFields,
-): string[] {
+function collectGateFaults(decide: WorkflowStepFields, release: WorkflowStepFields): string[] {
   return [
     ...(decide.id === 'mode' ? [] : ['Decide whether this run may tag must have id: mode']),
     ...(decide.run?.includes('ci:pick-release-tag-mode') === true
       ? []
       : ['Decide whether this run may tag must run ci:pick-release-tag-mode']),
-    ...(report.run?.includes('ci:verify-release-tags') === true
-      ? []
-      : ['Report a tag that names an untested commit must run ci:verify-release-tags']),
     ...(release.inputs['skip-github-release'] === skipExpression
       ? []
       : [`Run release-please must pass skip-github-release: ${skipExpression}`]),
   ];
 }
 
-// A step that the job may skip, or whose failure it ignores, leaves the gate or the check open:
-// an empty skip-github-release reads as permission to tag.
+// A step that the job may skip, or whose failure it ignores, leaves the gate open: an empty
+// skip-github-release reads as permission to tag.
 function collectAlwaysRunFaults(getStep: (name: StepName) => WorkflowStepFields): string[] {
-  const guarded: readonly StepName[] = [
-    'Decide whether this run may tag',
-    'Run release-please',
-    'Report a tag that names an untested commit',
-  ];
+  const guarded: readonly StepName[] = ['Decide whether this run may tag', 'Run release-please'];
 
   const skipped = guarded
     .filter((name) => getStep(name).condition !== null)

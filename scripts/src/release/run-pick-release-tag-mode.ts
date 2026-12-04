@@ -1,4 +1,3 @@
-import { join } from 'node:path';
 import { writeStepOutputs } from '../../../packages/chex/src/output/write-step-outputs.ts';
 import type { FileSystem } from '../ci/file-system.ts';
 import { nodeFileSystem } from '../ci/node-file-system.ts';
@@ -6,7 +5,6 @@ import { runCheckedCommand } from '../ci/run-checked-command.ts';
 import type { RunCommand } from '../ci/run-command.ts';
 import { runCommand } from '../ci/run-command.ts';
 import { parseMergedReleasePRs } from './parse-merged-release-prs.ts';
-import { parsePendingLabels } from './parse-pending-labels.ts';
 import { pickNewestReleasePR } from './pick-newest-release-pr.ts';
 import { pickReleaseTagMode } from './pick-release-tag-mode.ts';
 
@@ -21,14 +19,14 @@ export interface ReleaseTagModeStep {
 
   readonly runCommand: RunCommand;
 
-  readonly fileSystem: Pick<FileSystem, 'appendText' | 'probePath' | 'readText'>;
+  readonly fileSystem: Pick<FileSystem, 'appendText'>;
 
   readonly writeOutput: (text: string) => void;
 }
 
 // Decides whether the release-please call of this run may tag, and writes skip-github-release to
-// the step's outputs. It looks for merged PRs with each label that the clone's release-please
-// config sets, the default one when it sets none. Returns the step's exit code.
+// the step's outputs. It looks for merged PRs with release-please's default pending label,
+// autorelease: pending. Returns the step's exit code.
 export async function runPickReleaseTagMode(step: Readonly<ReleaseTagModeStep>): Promise<number> {
   const repo = step.env['GITHUB_REPOSITORY'] ?? '';
   const sha = step.env['GITHUB_SHA'] ?? '';
@@ -44,40 +42,25 @@ export async function runPickReleaseTagMode(step: Readonly<ReleaseTagModeStep>):
 
   const options = { cwd: step.cwd, env: step.env };
 
-  const configPath = join(
-    step.cwd,
-    step.env['RELEASE_PLEASE_CONFIG'] ?? 'release-please-config.json',
+  const result = await runCheckedCommand(
+    step.runCommand,
+    [
+      'gh',
+      'pr',
+      'list',
+      '--repo',
+      repo,
+      '--state',
+      'merged',
+      '--label',
+      'autorelease: pending',
+      '--json',
+      'number,mergeCommit,mergedAt',
+    ],
+    options,
   );
 
-  const hasConfig = await step.fileSystem.probePath(configPath);
-
-  const configText = hasConfig ? await step.fileSystem.readText(configPath) : null;
-
-  const lists = await Promise.all(
-    parsePendingLabels(configText).map(async (label) => {
-      const result = await runCheckedCommand(
-        step.runCommand,
-        [
-          'gh',
-          'pr',
-          'list',
-          '--repo',
-          repo,
-          '--state',
-          'merged',
-          '--label',
-          label,
-          '--json',
-          'number,mergeCommit,mergedAt',
-        ],
-        options,
-      );
-
-      return parseMergedReleasePRs(result.stdout);
-    }),
-  );
-
-  const newest = pickNewestReleasePR(lists.flat());
+  const newest = pickNewestReleasePR(parseMergedReleasePRs(result.stdout));
 
   const ancestry =
     newest === null

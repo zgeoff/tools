@@ -96,8 +96,7 @@
     "ci:plan-sync-dispatch": "bun scripts/src/repo-sync/write-sync-dispatch-plan.ts",
     "ci:run-central-sync": "bun scripts/src/repo-sync/run-central-sync.ts",
     "ci:send-sync-dispatches": "bun scripts/src/repo-sync/write-sync-dispatches.ts",
-    "ci:sync-release-pr": "bun scripts/src/release/run-sync-release-pr.ts",
-    "ci:verify-release-tags": "bun scripts/src/release/run-verify-release-tags.ts"
+    "ci:sync-release-pr": "bun scripts/src/release/run-sync-release-pr.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "catalog:",

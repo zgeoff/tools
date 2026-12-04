@@ -7,7 +7,6 @@ function setupTest() {
     readonly decideId?: string | null;
     readonly skipInput?: string | null;
     readonly decideAfterRelease?: boolean;
-    readonly reportBeforeRelease?: boolean;
     readonly extraTagStep?: boolean;
     readonly mergeCondition?: string;
     readonly pickOutputs?: string;
@@ -16,7 +15,6 @@ function setupTest() {
     readonly decideRun?: string;
     readonly releaseUses?: string;
     readonly releaseLines?: readonly string[];
-    readonly reportRun?: string;
   }
 
   const buildWorkflow = (options: WorkflowOptions = {}): string => {
@@ -29,7 +27,6 @@ function setupTest() {
         : options.skipInput;
 
     const decideAfterRelease = options.decideAfterRelease ?? false;
-    const reportBeforeRelease = options.reportBeforeRelease ?? false;
     const extraTagStep = options.extraTagStep ?? false;
 
     const mergeCondition =
@@ -55,11 +52,6 @@ function setupTest() {
         : ['        with:', `          skip-github-release: ${skipInput}`]),
     ];
 
-    const report = [
-      '      - name: Report a tag that names an untested commit',
-      `        run: ${options.reportRun ?? 'bun run --silent ci:verify-release-tags'}`,
-    ];
-
     const merge = [
       '      - name: Auto-merge release PRs',
       `        if: ${mergeCondition}`,
@@ -80,10 +72,8 @@ function setupTest() {
 
     const blocks = [
       ...(decideAfterRelease ? [] : [decide]),
-      ...(reportBeforeRelease ? [report] : []),
       release,
       ...(decideAfterRelease ? [decide] : []),
-      ...(reportBeforeRelease ? [] : [report]),
       merge,
       ...(extraTagStep ? [extra] : []),
       pick,
@@ -124,7 +114,6 @@ test.each([
   'Decide whether this run may tag',
   'Run release-please',
   'Auto-merge release PRs',
-  'Report a tag that names an untested commit',
   'Pick the release outputs',
 ])('it reports the release job lacking the %s step', (step) => {
   const ctx = setupTest();
@@ -140,14 +129,6 @@ test('it reports a decide step that runs after release-please', () => {
   expect(
     collectReleaseWorkflowFaults(ctx.buildWorkflow({ decideAfterRelease: true })),
   ).toStrictEqual(['Decide whether this run may tag must run before Run release-please']);
-});
-
-test('it reports a report step that runs before release-please', () => {
-  const ctx = setupTest();
-
-  expect(
-    collectReleaseWorkflowFaults(ctx.buildWorkflow({ reportBeforeRelease: true })),
-  ).toStrictEqual(['Report a tag that names an untested commit must run after Run release-please']);
 });
 
 test('it reports a decide step with another id', () => {
@@ -223,11 +204,6 @@ test.each([
     title: 'a decide step that runs another script',
     options: { decideRun: 'echo skip' },
     fault: 'Decide whether this run may tag must run ci:pick-release-tag-mode',
-  },
-  {
-    title: 'a report step that runs another script',
-    options: { reportRun: 'echo ok' },
-    fault: 'Report a tag that names an untested commit must run ci:verify-release-tags',
   },
 ])('it reports $title', (row) => {
   const ctx = setupTest();

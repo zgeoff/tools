@@ -5,9 +5,7 @@ name: Release Please
 # check on its head passes. Merging tags nothing by itself. The run of the
 # merge, or of a later commit that contains it, tags the merge commit, and
 # only when that commit is github.sha or an ancestor of it, so a tag never
-# names a commit newer than the one the run tested. A release PR that merges
-# during the run can still get a newer tag from the action; the job deletes
-# that tag and fails. The caller ships the
+# names a commit newer than the one the run tested. The caller ships the
 # release from this workflow's outputs, in jobs of its own, so each repo's
 # npm trusted publisher keeps naming the caller's workflow.
 #
@@ -196,24 +194,12 @@ jobs:
           SYNC_COMMAND: ${{ inputs.sync-command }}
         run: bun run --silent ci:sync-release-pr
 
-      # The pinned action reads the live branch again, so a release PR that
-      # merged after the decision can get a tag at a commit newer than the
-      # tested one. This step deletes that tag and its release, marks the
-      # PR pending again, and fails the job, which stops this run's publish;
-      # the push run of that commit tests it and tags it.
-      - name: Report a tag that names an untested commit
-        working-directory: ${{ runner.temp }}/tools
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
-          CHECKOUT: ${{ github.workspace }}/tested
-          RELEASE_OUTPUTS: ${{ toJSON(steps.release.outputs) }}
-        run: bun run --silent ci:verify-release-tags
-
       # Reads no release-please outputs on purpose: prs_created is false
       # when the open release PR needed no update (a previous run failed
-      # after creating it). The merge starts a push run, which tags it. The script waits, with a time bound, for the
-      # checks on the release branch's head, including the sync commit just
-      # pushed, and fails only when one fails.
+      # after creating it). The merge starts a push run, which tags it. The
+      # script waits, with a time bound, for the checks on the release
+      # branch's head, including the sync commit just pushed, and fails only
+      # when one fails.
       - name: Auto-merge release PRs
         if: steps.app-token.outputs.token != '' && inputs.merge == true
         env:

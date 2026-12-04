@@ -30,7 +30,6 @@ test('it prints each fault of the shared release workflow and returns 1', async 
 
   expect(output).toStrictEqual([
     '.github/workflows/release-please.yml: the release job has no step named Decide whether this run may tag\n',
-    '.github/workflows/release-please.yml: the release job has no step named Report a tag that names an untested commit\n',
     '.github/workflows/release-please.yml: the release job has no step named Pick the release outputs\n',
   ]);
 
@@ -76,8 +75,6 @@ test('it prints nothing and returns 0 for a workflow with no fault', async () =>
     '        uses: googleapis/release-please-action@abc123',
     '        with:',
     `          skip-github-release: \${{ steps.mode.outputs.skip-github-release }}`,
-    '      - name: Report a tag that names an untested commit',
-    '        run: bun run --silent ci:verify-release-tags',
     '      - name: Auto-merge release PRs',
     "        if: steps.app-token.outputs.token != '' && inputs.merge == true",
     '        run: bash merge-release-prs.sh',

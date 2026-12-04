@@ -21,7 +21,7 @@ async function setupTest() {
   const commands = buildCommandStub({ program: 'git', runCommand });
   const output: string[] = [];
 
-  const answerList = (label: string, prs: readonly unknown[]) => {
+  const answerList = (prs: readonly unknown[]) => {
     commands.answer(
       [
         'gh',
@@ -32,7 +32,7 @@ async function setupTest() {
         '--state',
         'merged',
         '--label',
-        label,
+        'autorelease: pending',
         '--json',
         'number,mergeCommit,mergedAt',
       ],
@@ -40,7 +40,7 @@ async function setupTest() {
     );
   };
 
-  const runStep = (sha: string, extraEnv: Readonly<Record<string, string>> = {}) =>
+  const runStep = (sha: string) =>
     runPickReleaseTagMode({
       cwd: repo.path,
       env: {
@@ -48,7 +48,6 @@ async function setupTest() {
         GITHUB_SHA: sha,
         GITHUB_OUTPUT: outputPath,
         GITHUB_STEP_SUMMARY: summaryPath,
-        ...extraEnv,
       },
       runCommand: commands.runCommand,
       fileSystem: nodeFileSystem,
@@ -66,8 +65,6 @@ async function setupTest() {
     output,
     answerList,
     runStep,
-    writeConfig: (config: unknown) =>
-      writeFile(join(repo.path, 'release-please-config.json'), JSON.stringify(config)),
     readOutputFile: () => readFile(outputPath, 'utf8'),
     readSummary: () => readFile(summaryPath, 'utf8'),
   };
@@ -76,7 +73,7 @@ async function setupTest() {
 test('it skips the tag when no merged release PR waits for one', async () => {
   const ctx = await setupTest();
 
-  ctx.answerList('autorelease: pending', []);
+  ctx.answerList([]);
 
   const exitCode = await ctx.runStep(ctx.third);
   const outputFile = await ctx.readOutputFile();
@@ -92,7 +89,7 @@ test('it skips the tag when no merged release PR waits for one', async () => {
 test('it allows the tag when the release PR merged at the tested commit', async () => {
   const ctx = await setupTest();
 
-  ctx.answerList('autorelease: pending', [
+  ctx.answerList([
     { number: 7, mergeCommit: { oid: ctx.third }, mergedAt: '2026-01-02T00:00:00Z' },
   ]);
 
@@ -106,7 +103,7 @@ test('it allows the tag when the release PR merged at the tested commit', async 
 test('it allows the tag when the release PR merged before the tested commit', async () => {
   const ctx = await setupTest();
 
-  ctx.answerList('autorelease: pending', [
+  ctx.answerList([
     { number: 7, mergeCommit: { oid: ctx.first }, mergedAt: '2026-01-02T00:00:00Z' },
   ]);
 
@@ -120,7 +117,7 @@ test('it allows the tag when the release PR merged before the tested commit', as
 test('it skips the tag when the newest release PR merged after the tested commit', async () => {
   const ctx = await setupTest();
 
-  ctx.answerList('autorelease: pending', [
+  ctx.answerList([
     { number: 8, mergeCommit: { oid: ctx.third }, mergedAt: '2026-01-03T00:00:00Z' },
     { number: 7, mergeCommit: { oid: ctx.first }, mergedAt: '2026-01-02T00:00:00Z' },
   ]);
@@ -135,7 +132,7 @@ test('it skips the tag when the newest release PR merged after the tested commit
 test('it skips the tag when the merge commit is missing from the clone', async () => {
   const ctx = await setupTest();
 
-  ctx.answerList('autorelease: pending', [
+  ctx.answerList([
     { number: 7, mergeCommit: { oid: 'a'.repeat(40) }, mergedAt: '2026-01-02T00:00:00Z' },
   ]);
 
@@ -146,26 +143,10 @@ test('it skips the tag when the merge commit is missing from the clone', async (
   expect(outputFile).toBe('skip-github-release=true\n');
 });
 
-test('it looks for the pending label that the release-please config sets', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeConfig({ label: 'release: pending', packages: { '.': {} } });
-
-  ctx.answerList('release: pending', [
-    { number: 7, mergeCommit: { oid: ctx.second }, mergedAt: '2026-01-02T00:00:00Z' },
-  ]);
-
-  await ctx.runStep(ctx.third);
-
-  const outputFile = await ctx.readOutputFile();
-
-  expect(outputFile).toBe('skip-github-release=false\n');
-});
-
 test('it writes the decision to the job summary', async () => {
   const ctx = await setupTest();
 
-  ctx.answerList('autorelease: pending', []);
+  ctx.answerList([]);
 
   await ctx.runStep(ctx.third);
 

@@ -56,7 +56,6 @@ export const stepScriptSets = {
   release: [
     'scripts/src/merge-release-prs.sh',
     'scripts/src/release/run-pick-release-tag-mode.ts',
-    'scripts/src/release/run-verify-release-tags.ts',
     'scripts/src/release/run-sync-release-pr.ts',
     'scripts/src/release/run-release-outputs-step.ts',
   ],
