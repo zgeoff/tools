@@ -22,14 +22,7 @@ export function buildMockHeadResponse(
       name: check.name,
       status: check.status,
       conclusion: check.conclusion,
-
-      // 15368 is GitHub Actions' App ID; any other App gets 1.
-      checkSuite: {
-        app: {
-          slug: check.app ?? 'github-actions',
-          databaseId: (check.app ?? 'github-actions') === 'github-actions' ? 15_368 : 1,
-        },
-      },
+      checkSuite: { app: { slug: check.app ?? 'github-actions' } },
     })),
     ...statuses.map((status) => ({ __typename: 'StatusContext', ...status })),
   ];

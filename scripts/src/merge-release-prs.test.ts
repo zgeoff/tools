@@ -241,7 +241,7 @@ test('it retries a poll whose API call fails', async () => {
 });
 
 test.each(['FAILURE', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'])(
-  'it fails without a merge when a check ends with %s',
+  'it leaves the release PR open with a warning when a check ends with %s',
   async (conclusion) => {
     const ctx = await setupTest();
 
@@ -262,16 +262,17 @@ test.each(['FAILURE', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAIL
       stdout: result.stdout,
       stderr: result.stderr,
     }).toStrictEqual({
-      exitCode: 1,
-      stdout: '',
-      stderr: 'release PR #145 has failing checks on abc123: pr / checks\n',
+      exitCode: 0,
+      stdout:
+        '::warning::release PR #145: failing checks on abc123: pr / checks; leaving it open for the next push run\n',
+      stderr: '',
     });
 
     expect(calls.filter((call) => call.startsWith('pr merge'))).toBeEmpty();
   },
 );
 
-test('it fails without a merge when a commit status fails', async () => {
+test('it leaves the release PR open with a warning when a commit status fails', async () => {
   const ctx = await setupTest();
 
   await ctx.writeResponses('prs', [[{ number: 145 }]]);
@@ -292,9 +293,10 @@ test('it fails without a merge when a commit status fails', async () => {
     stdout: result.stdout,
     stderr: result.stderr,
   }).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr: 'release PR #145 has failing checks on abc123: ci/legacy\n',
+    exitCode: 0,
+    stdout:
+      '::warning::release PR #145: failing checks on abc123: ci/legacy; leaving it open for the next push run\n',
+    stderr: '',
   });
 
   expect(calls.filter((call) => call.startsWith('pr merge'))).toBeEmpty();
@@ -466,7 +468,7 @@ test('it leaves a held release PR without auto-merge when the checks outlast the
   expect(calls.filter((call) => call.startsWith('pr merge'))).toBeEmpty();
 });
 
-test('it fails when the release PR has conflicts', async () => {
+test('it leaves the release PR open with a warning when it has conflicts', async () => {
   const ctx = await setupTest();
 
   await ctx.writeResponses('prs', [[{ number: 145 }]]);
@@ -486,10 +488,14 @@ test('it fails when the release PR has conflicts', async () => {
     stdout: result.stdout,
     stderr: result.stderr,
   }).toStrictEqual({
-    exitCode: 1,
-    stdout: '',
-    stderr: 'release PR #145 has conflicts\n',
+    exitCode: 0,
+    stdout: '::warning::release PR #145: it has conflicts; leaving it open for the next push run\n',
+    stderr: '',
   });
+
+  const calls = await ctx.readCalls();
+
+  expect(calls.filter((call) => call.startsWith('pr merge'))).toBeEmpty();
 
   const output = await ctx.readOutput();
 
@@ -550,7 +556,7 @@ test('it exits cleanly when no release PR is open', async () => {
   });
 
   expect(calls).toStrictEqual([
-    'pr list --repo zgeoff/tools --head release-please--branches--main --json number,isDraft,labels,baseRefName,autoMergeRequest',
+    'pr list --repo zgeoff/tools --head release-please--branches--main --json number,isDraft,labels,baseRefName',
   ]);
 
   const output = await ctx.readOutput();
@@ -582,7 +588,7 @@ test('it merges the release PR of the branch it is given', async () => {
   });
 
   expect(calls.filter((call) => !call.startsWith('pr view'))).toStrictEqual([
-    'pr list --repo zgeoff/tools --head release-please--branches--main--components--@acme/kettle --json number,isDraft,labels,baseRefName,autoMergeRequest',
+    'pr list --repo zgeoff/tools --head release-please--branches--main--components--@acme/kettle --json number,isDraft,labels,baseRefName',
     'api graphql -f owner=zgeoff -f name=tools -f ref=refs/heads/release-please--branches--main--components--@acme/kettle',
     'api --paginate repos/zgeoff/tools/rules/branches/main',
     'pr merge 212 --repo zgeoff/tools --squash --match-head-commit cafe12',
@@ -627,7 +633,7 @@ test.each([
     });
 
     expect(calls).toStrictEqual([
-      'pr list --repo zgeoff/tools --head release-please--branches--main --json number,isDraft,labels,baseRefName,autoMergeRequest',
+      'pr list --repo zgeoff/tools --head release-please--branches--main --json number,isDraft,labels,baseRefName',
     ]);
 
     expect(output).toBe('');
@@ -758,124 +764,4 @@ test('it reads the rules again when the first read fails, then merges', async ()
     exitCode: 0,
     stdout: 'merged release PR #145 at abc123\n',
   });
-});
-
-test('it waits for a required check from the App the rule names, not one of the same name', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeResponses('prs', [[{ number: 145, baseRefName: 'main' }]]);
-
-  await ctx.writeResponses('rules', [
-    [
-      {
-        type: 'required_status_checks',
-        parameters: {
-          required_status_checks: [{ context: 'pr / checks', integration_id: 15_368 }],
-        },
-      },
-    ],
-  ]);
-
-  await ctx.writeResponses('heads', [
-    buildMockHeadResponse('abc123', [
-      { name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS', app: 'other-app' },
-      { name: 'renovate-config', status: 'COMPLETED', conclusion: 'SUCCESS' },
-    ]),
-  ]);
-
-  const result = await ctx.runScript(['zgeoff/tools'], { CHECKS_TIMEOUT_MINUTES: '0' });
-  const calls = await ctx.readCalls();
-
-  expect(result.exitCode).toBe(0);
-
-  expect(calls.filter((call) => call.startsWith('pr merge'))).not.toContain(
-    'pr merge 145 --repo zgeoff/tools --squash --match-head-commit abc123',
-  );
-});
-
-test('it matches a required check whose name holds a backslash', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeResponses('prs', [[{ number: 145, baseRefName: 'main' }]]);
-
-  await ctx.writeResponses('rules', [
-    [
-      {
-        type: 'required_status_checks',
-        parameters: { required_status_checks: [{ context: String.raw`ci\test` }] },
-      },
-    ],
-  ]);
-
-  await ctx.writeResponses('heads', [
-    buildMockHeadResponse('abc123', [
-      { name: String.raw`ci\test`, status: 'COMPLETED', conclusion: 'SUCCESS' },
-    ]),
-  ]);
-
-  const result = await ctx.runScript(['zgeoff/tools']);
-
-  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
-    exitCode: 0,
-    stdout: 'merged release PR #145 at abc123\n',
-  });
-});
-
-test('it turns off the auto-merge of a release PR that is held', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeResponses('prs', [
-    [
-      {
-        number: 145,
-        baseRefName: 'main',
-        labels: [{ name: 'autorelease: hold' }],
-        autoMergeRequest: { enabledAt: '2026-12-01T00:00:00Z' },
-      },
-    ],
-  ]);
-
-  const result = await ctx.runScript(['zgeoff/tools']);
-  const calls = await ctx.readCalls();
-
-  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
-    exitCode: 0,
-    stdout: 'release PR #145 is held (labelled autorelease: hold); leaving it open\n',
-  });
-
-  expect(calls.filter((call) => call.startsWith('pr merge'))).toStrictEqual([
-    'pr merge 145 --repo zgeoff/tools --disable-auto',
-  ]);
-});
-
-test('it turns off the auto-merge of a release PR held during the wait when a check fails', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeResponses('prs', [[{ number: 145, baseRefName: 'main' }]]);
-
-  await ctx.writeResponses('mergeable', [
-    {
-      isDraft: false,
-      labels: [{ name: 'autorelease: hold' }],
-      autoMergeRequest: { enabledAt: '2026-12-01T00:00:00Z' },
-    },
-  ]);
-
-  await ctx.writeResponses('heads', [
-    buildMockHeadResponse('abc123', [
-      { name: 'pr / checks', status: 'COMPLETED', conclusion: 'FAILURE' },
-    ]),
-  ]);
-
-  const result = await ctx.runScript(['zgeoff/tools']);
-  const calls = await ctx.readCalls();
-
-  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
-    exitCode: 0,
-    stdout: 'release PR #145 is held (labelled autorelease: hold); leaving it open\n',
-  });
-
-  expect(calls.filter((call) => call.startsWith('pr merge'))).toStrictEqual([
-    'pr merge 145 --repo zgeoff/tools --disable-auto',
-  ]);
 });

@@ -7,15 +7,15 @@
 # can still name the old head, whose checks already passed. A head with no
 # checks yet counts as pending, because GitHub starts them a few seconds after
 # the push. A check that a ruleset on the base branch requires counts as
-# pending until it passes, from the App the rule names, if any: GitHub creates
-# a reusable workflow's checks only when the called workflow starts, after the
-# caller's own jobs have passed. The script reads the rules again each time
-# the other checks have passed, so a rule added during the wait counts. The merge names the checked commit, so a later push can't slip in.
+# pending until it passes: GitHub creates a reusable workflow's checks only
+# when the called workflow starts, after the caller's own jobs have passed.
+# The merge names the checked commit, so a later push can't slip in. A check
+# that fails, or a PR that never becomes mergeable, leaves the PR open with a
+# warning, and the run stays green: the next push run tries again.
 # After a merge, it writes merged=true to $GITHUB_OUTPUT, so the release job
 # can tag the merge in the same run. A held release PR, a draft or one
 # labelled "autorelease: hold", stays open: the script reads the hold before
-# the wait and again before each merge attempt, and turns off an auto-merge
-# that an earlier run turned on.
+# the wait and again before each merge attempt, and changes neither.
 # Usage: merge-release-prs.sh <owner/repo> [<release branch>]
 #        (default branch: release-please--branches--main)
 # Env: CHECKS_TIMEOUT_MINUTES, the whole minutes to wait for the checks
@@ -39,31 +39,23 @@ hold_filter='if .isDraft == true then "a draft"
   elif any(.labels[]?; .name == "autorelease: hold") then "labelled autorelease: hold"
   else empty end'
 
-# Leaves a held release PR open, and exits. An auto-merge that an earlier run
-# turned on would still merge it, so it goes off.
-# Usage: leave_held <reason> <PR JSON>
-leave_held() {
-  if [ "$(jq -r '.autoMergeRequest != null' <<< "$2")" = true ] &&
-    ! gh pr merge "$pr" --repo "$repo" --disable-auto; then
-    echo "release PR #$pr is held ($1), and its auto-merge did not turn off" >&2
-    exit 1
-  fi
-  echo "release PR #$pr is held ($1); leaving it open"
+# Leaves the release PR open with a warning, and exits green, so the run
+# fails only over its own work; the next push run tries the merge again.
+leave_open() {
+  echo "::warning::release PR #$pr: $1; leaving it open for the next push run"
   exit 0
 }
 
-# Prints each check that a ruleset on the base branch requires, one per line,
-# as <name><tab><App ID>, with an empty ID when the rule takes any App. Every
-# page, because the rules API pages its results.
+# Prints each check that a ruleset on the base branch requires, one per line.
+# Every page, because the rules API pages its results.
 read_required() {
   gh api --paginate "repos/$repo/rules/branches/$base" |
     jq -r '.[] | select(.type == "required_status_checks")
-      | .parameters.required_status_checks[]?
-      | "\(.context)\t\(.integration_id // "")"'
+      | .parameters.required_status_checks[]?.context'
 }
 
 listed=$(gh pr list --repo "$repo" --head "$branch" \
-  --json number,isDraft,labels,baseRefName,autoMergeRequest | jq -c '.[0] // empty')
+  --json number,isDraft,labels,baseRefName | jq -c '.[0] // empty')
 if [ -z "$listed" ]; then
   echo "no open release PR"
   exit 0
@@ -72,7 +64,8 @@ pr=$(jq -r .number <<< "$listed")
 base=$(jq -r '.baseRefName // "main"' <<< "$listed")
 hold=$(jq -r "$hold_filter" <<< "$listed")
 if [ -n "$hold" ]; then
-  leave_held "$hold" "$listed"
+  echo "release PR #$pr is held ($hold); leaving it open"
+  exit 0
 fi
 
 # One query returns the branch head and the checks on it, so the two always
@@ -90,7 +83,7 @@ query='query($owner: String!, $name: String!, $ref: String!) {
             contexts(first: 100) {
               nodes {
                 __typename
-                ... on CheckRun { name status conclusion checkSuite { app { slug databaseId } } }
+                ... on CheckRun { name status conclusion checkSuite { app { slug } } }
                 ... on StatusContext { context state }
               }
             }
@@ -100,21 +93,19 @@ query='query($owner: String!, $name: String!, $ref: String!) {
     }
   }
 }'
-# Prints the head commit, then one line per check: pass:<name><tab><App ID>,
+# Prints the head commit, then one line per check: pass:<name>,
 # pending:<name> or fail:<name>, plus an "actions" line per GitHub Actions
-# check. A commit status has no App ID. A head with no checks yet has a null
-# rollup and prints no lines.
+# check. A head with no checks yet has a null rollup and prints no lines.
 filter='.data.repository.ref.target
   | (.oid // error("no release branch")),
     (.statusCheckRollup.contexts.nodes // [] | .[]
       | if .__typename == "CheckRun" then
           (if .checkSuite.app.slug == "github-actions" then "actions" else empty end),
           if .status != "COMPLETED" then "pending:" + .name
-          elif (.conclusion | IN("SUCCESS", "NEUTRAL", "SKIPPED")) then
-            "pass:" + .name + "\t" + (.checkSuite.app.databaseId // "" | tostring)
+          elif (.conclusion | IN("SUCCESS", "NEUTRAL", "SKIPPED")) then "pass:" + .name
           else "fail:" + .name end
         elif (.state | IN("PENDING", "EXPECTED")) then "pending:" + .context
-        elif .state == "SUCCESS" then "pass:" + .context + "\t"
+        elif .state == "SUCCESS" then "pass:" + .context
         else "fail:" + .context end)'
 
 # The clock is a command, not $SECONDS, so a test can set the time.
@@ -136,31 +127,14 @@ while :; do
   fi
   failed=$(sed -n 's/^fail://p' <<< "$states" | awk 'NR > 1 { printf ", " } { printf "%s", $0 }')
   if [ -n "$failed" ]; then
-    # A hold set during the wait still turns off an earlier auto-merge.
-    view=$(gh pr view "$pr" --repo "$repo" --json isDraft,labels,autoMergeRequest)
-    hold=$(jq -r "$hold_filter" <<< "$view")
-    if [ -n "$hold" ]; then
-      leave_held "$hold" "$view"
-    fi
-    echo "release PR #$pr has failing checks on $sha: $failed" >&2
-    exit 1
+    leave_open "failing checks on $sha: $failed"
   fi
   # Other apps' checks, such as a review bot's status, can pass before
   # GitHub Actions creates this repo's own checks, so wait for those too. A
   # failed read of the rules counts as a pending poll too.
   if grep -qx actions <<< "$states" && ! grep -q '^pending:' <<< "$states" &&
     required=$(read_required); then
-    # ENVIRON, not awk -v, which would read a backslash in a name as an escape.
-    missing=$(STATES=$states awk -F '\t' '
-      BEGIN {
-        n = split(ENVIRON["STATES"], lines, "\n")
-        for (i = 1; i <= n; i++) if (lines[i] ~ /^pass:/) {
-          split(substr(lines[i], 6), check, "\t")
-          passed[check[1]] = 1
-          passed[check[1] "\t" check[2]] = 1
-        }
-      }
-      $1 != "" && !(($2 == "" ? $1 : $1 "\t" $2) in passed) { print $1 }' <<< "$required")
+    missing=$(grep -vxF -f <(sed -n 's/^pass://p' <<< "$states") <<< "$required" || true)
     if [ -z "$missing" ]; then
       break
     fi
@@ -171,13 +145,14 @@ while :; do
   # rules require every pending one; otherwise GitHub could merge before a
   # check passes, and the next push to main runs this wait again.
   if [ "$(now)" -ge "$deadline" ]; then
-    view=$(gh pr view "$pr" --repo "$repo" --json isDraft,labels,baseRefName,autoMergeRequest)
+    view=$(gh pr view "$pr" --repo "$repo" --json isDraft,labels,baseRefName)
     hold=$(jq -r "$hold_filter" <<< "$view")
     if [ -n "$hold" ]; then
-      leave_held "$hold" "$view"
+      echo "release PR #$pr is held ($hold); leaving it open"
+      exit 0
     fi
     base=$(jq -r .baseRefName <<< "$view")
-    required=$(read_required | cut -f1)
+    required=$(read_required)
     unrequired=$(sed -n 's/^pending://p' <<< "$states" |
       REQUIRED=$required awk 'BEGIN { split(ENVIRON["REQUIRED"], names, "\n"); for (i in names) known[names[i]] = 1 }
         !($0 in known) { print $0 == "" ? "(unknown)" : $0 }')
@@ -201,19 +176,19 @@ done
 # merge the PR during the wait; a merged PR reads UNKNOWN for good, and the
 # run of its merge commit tags it.
 for _ in $(seq 1 12); do
-  view=$(gh pr view "$pr" --repo "$repo" --json mergeable,state,isDraft,labels,autoMergeRequest)
+  view=$(gh pr view "$pr" --repo "$repo" --json mergeable,state,isDraft,labels)
   if [ "$(jq -r .state <<< "$view")" = MERGED ]; then
     echo "release PR #$pr is already merged; the run of its merge commit tags it"
     exit 0
   fi
   hold=$(jq -r "$hold_filter" <<< "$view")
   if [ -n "$hold" ]; then
-    leave_held "$hold" "$view"
+    echo "release PR #$pr is held ($hold); leaving it open"
+    exit 0
   fi
   state=$(jq -r .mergeable <<< "$view")
   if [ "$state" = "CONFLICTING" ]; then
-    echo "release PR #$pr has conflicts" >&2
-    exit 1
+    leave_open "it has conflicts"
   fi
   if [ "$state" = "MERGEABLE" ] &&
     gh pr merge "$pr" --repo "$repo" --squash --match-head-commit "$sha"; then
@@ -224,5 +199,4 @@ for _ in $(seq 1 12); do
   sleep "$((interval < 5 ? interval : 5))"
 done
 
-echo "release PR #$pr never became mergeable" >&2
-exit 1
+leave_open "it never became mergeable"
