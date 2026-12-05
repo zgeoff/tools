@@ -295,7 +295,7 @@ test.each([
   expect(ctx.output.err).toHaveBeenCalledExactlyOnceWith(
     [
       `You may be running in a small sandbox. A run over a folder, a lane or the whole suite is slow there and can time out tests your change didn't break, so rig refused \`rig ${argv.join(' ')}\`.`,
-      "Instead, run `bun run test:related` for the tests your change reaches, or name the test files you're working on, after you `git add` a new one.",
+      "Instead, run `bun run test:related` for the tests your change reaches, or name the test files you're working on, after you `git add` a new one. Run the tests of a file that match a name with `-t <name>` beside the file.",
       'CI runs the full suite on every push.',
       'If you mean to run it here, set RIG_ALLOW_WIDE_RUN=1.',
       '',
@@ -326,6 +326,50 @@ test.each([
 
   expect(exitCode).toBe(0);
   expect(ctx.runCommand).toHaveBeenCalled();
+});
+
+test.each([
+  [['unit', '-t', 'boils', 'src/a.test.ts'], '-t=boils'],
+  [['unit', 'src/a.test.ts', '--test-name-pattern', 'boils'], '--test-name-pattern=boils'],
+])(
+  'it runs the tests of the file that match the name for rig %p outside CI',
+  async (argv, patternArg) => {
+    const ctx = setupTest();
+
+    const exitCode = await runCLI(
+      argv,
+      { ...ctx.run, environment: {} },
+      {
+        ...ctx.deps,
+        sources: { cwd: '/repo', probeFile: (path) => path === '/repo/src/a.test.ts' },
+        readConfig: () => Promise.resolve(defineRig({})),
+        probeWorkspaceRepo: () => Promise.resolve(false),
+        readTrackedFiles: () => Promise.resolve(['src/a.test.ts']),
+      },
+    );
+
+    expect(exitCode).toBe(0);
+    expect(ctx.runCommand.mock.calls[0]?.[0]).toIncludeAllMembers([patternArg, './src/a.test.ts']);
+  },
+);
+
+test('it runs the named file with a --retry count outside CI', async () => {
+  const ctx = setupTest();
+
+  const exitCode = await runCLI(
+    ['unit', 'src/a.test.ts', '--retry', '1'],
+    { ...ctx.run, environment: {} },
+    {
+      ...ctx.deps,
+      sources: { cwd: '/repo', probeFile: (path) => path === '/repo/src/a.test.ts' },
+      readConfig: () => Promise.resolve(defineRig({})),
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () => Promise.resolve(['src/a.test.ts']),
+    },
+  );
+
+  expect(exitCode).toBe(0);
+  expect(ctx.runCommand.mock.calls[0]?.[0]).toIncludeAllMembers(['--retry=1', './src/a.test.ts']);
 });
 
 test('it runs the related tests outside CI', async () => {

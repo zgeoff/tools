@@ -7,6 +7,7 @@ import type { RigConfig, RigOutput, RigRun } from '../types.ts';
 import { buildDietCommand } from './build-diet-command.ts';
 import { buildUnitCommand } from './build-unit-command.ts';
 import type { TestRun } from './collect-test-runs.ts';
+import { isBailRun, pickBailArgs } from './pick-bail-args.ts';
 import type { UnitRunPlanRequest } from './pick-unit-run-plan.ts';
 import { pickUnitRunPlan } from './pick-unit-run-plan.ts';
 
@@ -63,7 +64,8 @@ interface TestRunsContext {
 }
 
 // The unit lane's command is built from the lane table, so a lane that the table lists never
-// reaches the unit run. Every run goes ahead after one fails, so the output shows every failure.
+// reaches the unit run. A run on an agent host bails at its first failure, so the runs after a
+// failed one stay unstarted; elsewhere every run goes ahead, so the output shows every failure.
 async function runTestRuns(
   testRuns: readonly TestRun[],
   e2eDirs: readonly string[],
@@ -79,17 +81,19 @@ async function runTestRuns(
   let exitCode = 0;
 
   for (const testRun of testRuns) {
+    const unitCommand = buildUnitCommand(ctx.config, {
+      e2eDirs,
+      workerCount: ctx.request.workerCount,
+      testRun,
+      flags: [
+        ...testMemory.args,
+        ...ctx.request.flags,
+        ...pickBailArgs(ctx.request.flags, ctx.run.environment),
+      ],
+    });
+
     const runExitCode = await ctx.deps.runCommand(
-      buildDietCommand(
-        ctx.deps.dietScript,
-        unitLane.memory,
-        buildUnitCommand(ctx.config, {
-          e2eDirs,
-          workerCount: ctx.request.workerCount,
-          testRun,
-          flags: [...testMemory.args, ...ctx.request.flags],
-        }),
-      ),
+      buildDietCommand(ctx.deps.dietScript, unitLane.memory, unitCommand),
       {
         cwd: join(ctx.run.repoRoot, testRun.folder),
         environment: { ...ctx.run.environment, ...testMemory.environment },
@@ -99,7 +103,9 @@ async function runTestRuns(
 
     exitCode = exitCode === 0 ? runExitCode : exitCode;
 
-    if (ctx.run.signal.aborted) {
+    const hasBailed = runExitCode !== 0 && isBailRun(ctx.request.flags, ctx.run.environment);
+
+    if (ctx.run.signal.aborted || hasBailed) {
       break;
     }
   }

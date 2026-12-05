@@ -1,12 +1,13 @@
 import { cli } from 'gunshi/bone';
 import { define } from 'gunshi/definition';
 import { formatParseError } from '../config/format-parse-error.ts';
+import { joinValueOptions } from './join-value-options.ts';
 
 export interface CLIArgs {
   readonly command: string;
 
   // Every argument after the command, flags and paths alike, which the command passes on to
-  // `bun test`.
+  // `bun test`. An option's value joins it with `=`, so every argument without a dash is a path.
   readonly extraArgs: readonly string[];
 
   readonly hasIsolateOption: boolean;
@@ -31,7 +32,7 @@ export async function readCLIArgs(argv: readonly string[]): Promise<CLIArgs | st
 
       parsed = {
         command: ctx.values.command,
-        extraArgs: dropFirstSeparator(argv.slice(1)),
+        extraArgs: joinValueOptions(dropFirstSeparator(argv.slice(1))),
         hasIsolateOption: false,
         hasConcurrentOption: false,
       };

@@ -149,6 +149,25 @@ files as the runs to use, and exits 2. It runs this check before every other ste
 even when git tracks no test file. rig never refuses `rig related` for its width. To run wide
 outside CI, set `RIG_ALLOW_WIDE_RUN=1`.
 
+To run the tests of a named file whose name matches a pattern, pass `-t <name>` or
+`--test-name-pattern <name>` beside the file: `rig unit src/a.test.ts -t boils`. rig joins the value
+options of `bun test` that it knows to their value with `=`, such as `-t=boils` or `--retry=1`, so
+the value is never read as a path.
+[`join-value-options.ts`](../../packages/rig/src/cli/join-value-options.ts) lists them, and any
+other option, such as `--changed`, needs its `=` form. An option other than a test name pattern
+joins only when the next argument has no leading dash. `rig unit -t src/a.test.ts` names no file, so
+rig still refuses it, because bun would take the file as the pattern and run every test.
+
+Outside CI, rig also adds `--bail` to the `bun test` it starts, unless the arguments hold a `--bail`
+or `--bail=<n>` of their own. Bun's `--timeout` is per test, so a `beforeEach` that never resolves
+would fail every test in its file one full timeout at a time. With `--bail`, the run stops after the
+first failure and exits non-zero, and rig starts no further `bun test` run after one fails,
+including a run that carries your own `--bail` or `--bail=<n>`. CI and `RIG_ALLOW_WIDE_RUN` leave
+`--bail` off, so a run shows every failure.
+
+Once a run returns, rig exits the process with its exit code, so a hook that leaves an interval or a
+socket open can't keep it alive.
+
 `rig related` with no paths reads the branch's changes itself: each path that differs from the merge
 base of `HEAD` and `origin/main`, whether committed, staged or unstaged, a deleted path and both
 paths of a rename, and each untracked file that `.gitignore` keeps. When `origin/main` is missing or

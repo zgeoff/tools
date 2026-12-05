@@ -230,8 +230,65 @@ test('it runs only the lane files that a path selects, in place of the suffix fi
     '--preload',
     testMemoryPreloadPath,
     '--timeout=15000',
+    '--bail',
     './pkg/src/fire.kiln.test.ts',
     '--seed=1',
+  ]);
+});
+
+test.each([
+  [{ CI: 'true' }, ['--timeout=15000', './pkg/src/fire.kiln.test.ts']],
+  [{}, ['--timeout=15000', '--bail', './pkg/src/fire.kiln.test.ts']],
+  [{ RIG_ALLOW_WIDE_RUN: '1' }, ['--timeout=15000', './pkg/src/fire.kiln.test.ts']],
+])('it adds --bail only on an agent host, given the environment %p', async (environment, args) => {
+  const ctx = setupTest();
+  const config = defineRig({ lanes: { kiln: { limit: '15s' } } });
+  const lane = config.lanes.find((candidate) => candidate.name === 'kiln');
+
+  invariant(lane, 'the config holds no kiln lane');
+
+  await runLane(
+    { config, lane, extraArgs: ['./pkg/src/fire.kiln.test.ts'] },
+    { repoRoot: '/repo', environment, signal: ctx.signal, runID: '4417' },
+    {
+      dietScript: '/diet.sh',
+      output: ctx.output,
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () => Promise.resolve(['pkg/src/fire.kiln.test.ts']),
+      importModule: ctx.importModule,
+      runCommand: ctx.runCommand,
+      wireBrowserLaneHooks: ctx.wireBrowserLaneHooks,
+    },
+  );
+
+  expect(ctx.runCommand.mock.calls[0]?.[0].slice(-args.length)).toStrictEqual(args);
+});
+
+test('it keeps the --bail=3 that the caller passes', async () => {
+  const ctx = setupTest();
+  const config = defineRig({ lanes: { kiln: { limit: '15s' } } });
+  const lane = config.lanes.find((candidate) => candidate.name === 'kiln');
+
+  invariant(lane, 'the config holds no kiln lane');
+
+  await runLane(
+    { config, lane, extraArgs: ['./pkg/src/fire.kiln.test.ts', '--bail=3'] },
+    { repoRoot: '/repo', environment: {}, signal: ctx.signal, runID: '4417' },
+    {
+      dietScript: '/diet.sh',
+      output: ctx.output,
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () => Promise.resolve(['pkg/src/fire.kiln.test.ts']),
+      importModule: ctx.importModule,
+      runCommand: ctx.runCommand,
+      wireBrowserLaneHooks: ctx.wireBrowserLaneHooks,
+    },
+  );
+
+  expect(ctx.runCommand.mock.calls[0]?.[0].slice(-3)).toStrictEqual([
+    '--timeout=15000',
+    './pkg/src/fire.kiln.test.ts',
+    '--bail=3',
   ]);
 });
 
@@ -347,6 +404,7 @@ test('it runs the browser lane through its built-in hooks, with the lane memory 
       '--preload',
       testMemoryPreloadPath,
       '--timeout=10000',
+      '--bail',
       '.browser.test.ts',
       '.browser.test.tsx',
     ],
