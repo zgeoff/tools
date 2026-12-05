@@ -84,6 +84,7 @@ test.each([
     'another member destructured from a node:module import',
     "import nodeModule from 'node:module';\n\nconst { builtinModules } = nodeModule;\n\nexport const names = builtinModules;\n",
   ],
+  ['the type of the require global', 'export type Load = typeof require;\n'],
 ])('it accepts %s', async (_, source) => {
   const result = await runLintTree({ 'brew.ts': source }, 'brew.ts', {
     'zgeoff/no-require': 'error',

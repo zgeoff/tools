@@ -1,10 +1,11 @@
+import findPropertyKey from './find-property-key.js';
 import findStaticKey from './find-static-key.js';
 
-const globalObjects = ['globalThis', 'self', 'window'];
+const globalObjects = ['globalThis', 'global', 'self', 'window'];
 
-// Returns each expression that reads one of the named globals as a value: the bare identifier, or
-// a static member of `globalThis`, `self` or `window`, such as `globalThis.fetch`. A read inside a
-// type, such as `typeof fetch`, is no read, so a port may name the type of the global it takes.
+// Returns each value read of a named global: the bare identifier, or a static member of a global
+// object, read or destructured. An assignment is no read, and neither is a read inside a type, such
+// as `typeof fetch`, so a port may name the type of the global it takes.
 export default function collectGlobalReads(context, program, names) {
   const scope = context.sourceCode.getScope(program);
   const reads = [];
@@ -17,17 +18,7 @@ export default function collectGlobalReads(context, program, names) {
 
   for (const objectName of globalObjects) {
     for (const reference of collectGlobalReferences(scope, objectName)) {
-      const member = reference.identifier.parent;
-
-      if (member.type !== 'MemberExpression' || member.object !== reference.identifier) {
-        continue;
-      }
-
-      const key = findStaticKey(member);
-
-      if (key !== null && names.includes(key)) {
-        reads.push({ name: key, node: member });
-      }
+      reads.push(...collectMemberReads(reference.identifier, names));
     }
   }
 
@@ -42,7 +33,10 @@ function collectGlobalReferences(scope, name) {
   const unresolved = scope.through.filter((reference) => reference.identifier.name === name);
 
   return [...new Set([...declaredReferences, ...unresolved])].filter(
-    (reference) => !reference.isTypeReference && !isInTypeQuery(reference.identifier),
+    (reference) =>
+      !reference.isTypeReference &&
+      !reference.isWriteOnly() &&
+      !isInTypeQuery(reference.identifier),
   );
 }
 
@@ -54,4 +48,28 @@ function isInTypeQuery(identifier) {
   }
 
   return node.type === 'TSTypeQuery';
+}
+
+function collectMemberReads(object, names) {
+  const parent = object.parent;
+
+  if (parent.type === 'MemberExpression' && parent.object === object) {
+    const key = findStaticKey(parent);
+    const isAssigned =
+      parent.parent.type === 'AssignmentExpression' && parent.parent.left === parent;
+
+    return key !== null && names.includes(key) && !isAssigned ? [{ name: key, node: parent }] : [];
+  }
+
+  if (
+    parent.type !== 'VariableDeclarator' ||
+    parent.init !== object ||
+    parent.id.type !== 'ObjectPattern'
+  ) {
+    return [];
+  }
+
+  return parent.id.properties
+    .filter((property) => property.type === 'Property' && names.includes(findPropertyKey(property)))
+    .map((property) => ({ name: findPropertyKey(property), node: property }));
 }

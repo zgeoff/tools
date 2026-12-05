@@ -1,5 +1,6 @@
 import { basename, sep } from 'node:path';
 import collectGlobalReads from './collect-global-reads.js';
+import findPropertyKey from './find-property-key.js';
 import findStaticKey from './find-static-key.js';
 import getImportedName from './get-imported-name.js';
 import isInTestUtils from './is-in-test-utils.js';
@@ -18,6 +19,8 @@ const noUnportedCall = {
       now: 'Take the time from the clock passed in as a dependency, such as `deps.clock.now()`. Only an adapter or the composition root reads the system clock.',
       newDate:
         'Build the date from the clock passed in as a dependency, such as `new Date(deps.clock.now())`. Only an adapter or the composition root reads the system clock.',
+      dateCall:
+        'Format the time from the clock passed in as a dependency, such as `new Date(deps.clock.now()).toString()`. Only an adapter or the composition root reads the system clock.',
       fetch:
         'Call the outside system through its port, such as `deps.forge.readIssue(number)`, and make the request in an adapter under `adapters/` whose factory takes `fetch`. Only the composition root (`src/main.ts` or `src/start-*.ts` of an app or a service) reads the global `fetch`, to pass it in.',
       spawn:
@@ -35,18 +38,31 @@ const noUnportedCall = {
 
     return {
       ImportDeclaration(node) {
-        if (node.source.value !== 'bun' || node.importKind === 'type') {
+        if (node.source.value === 'bun' && node.importKind !== 'type') {
+          emitBunImportReports(context, node);
+        }
+      },
+      ExportNamedDeclaration(node) {
+        if (node.source?.value !== 'bun' || node.exportKind === 'type') {
           return;
         }
 
         for (const specifier of node.specifiers) {
-          if (
-            specifier.type === 'ImportSpecifier' &&
-            specifier.importKind !== 'type' &&
-            spawnNames.has(getImportedName(specifier))
-          ) {
+          if (specifier.exportKind !== 'type' && spawnNames.has(findExportedLocalName(specifier))) {
             context.report({ node: specifier, messageId: 'spawn' });
           }
+        }
+      },
+      ImportExpression(node) {
+        if (node.source.type !== 'Literal' || node.source.value !== 'bun') {
+          return;
+        }
+
+        const result = node.parent.type === 'AwaitExpression' ? node.parent : node;
+        const read = findKeyRead(result.parent, result, spawnNames);
+
+        if (read !== null) {
+          context.report({ node: read, messageId: 'spawn' });
         }
       },
       'Program:exit'(program) {
@@ -62,7 +78,8 @@ export default noUnportedCall;
 
 const entryFileName = /^(?:main|start-[^.]+)\.tsx?$/u;
 
-const testFileName = /\.test\.tsx?$/u;
+// the test-file names that rig runs
+const testFileName = /[._](?:test|spec)\.[jt]sx?$/u;
 
 function isExempt(context, segments) {
   const name = basename(context.filename);
@@ -80,38 +97,46 @@ function isExempt(context, segments) {
   return resolveSuiteDirectory(root, context.filename) !== null;
 }
 
-function emitReadReport(context, read) {
-  if (read.name === 'fetch') {
-    context.report({ node: read.node, messageId: 'fetch' });
+function emitBunImportReports(context, node) {
+  for (const specifier of node.specifiers) {
+    if (specifier.type === 'ImportSpecifier') {
+      if (specifier.importKind !== 'type' && spawnNames.has(getImportedName(specifier))) {
+        context.report({ node: specifier, messageId: 'spawn' });
+      }
 
-    return;
-  }
+      continue;
+    }
 
-  const parent = read.node.parent;
+    // a default import of `bun` is the same object as its namespace
+    for (const variable of context.sourceCode.getDeclaredVariables(specifier)) {
+      for (const reference of variable.references) {
+        const object = skipTypeWrappers(reference.identifier);
+        const read = findKeyRead(object.parent, object, spawnNames);
 
-  if (read.name === 'Date' && isConstructedEmpty(parent, read.node)) {
-    context.report({ node: parent, messageId: 'newDate' });
-
-    return;
-  }
-
-  const keyNames = read.name === 'Date' ? new Set(['now']) : spawnNames;
-  const node = findKeyRead(parent, read.node, keyNames);
-
-  if (node !== null) {
-    context.report({ node, messageId: read.name === 'Date' ? 'now' : 'spawn' });
+        if (read !== null) {
+          context.report({ node: read, messageId: 'spawn' });
+        }
+      }
+    }
   }
 }
 
-// `Date()` returns the current time whatever its arguments, and `new Date` with none reads it too
-function isConstructedEmpty(parent, object) {
-  if (parent.type === 'CallExpression' && parent.callee === object) {
-    return true;
+const typeWrappers = new Set([
+  'TSAsExpression',
+  'TSNonNullExpression',
+  'TSSatisfiesExpression',
+  'ParenthesizedExpression',
+]);
+
+// `Date!.now()` and `(Bun as typeof Bun).spawn` read the same member
+function skipTypeWrappers(node) {
+  let current = node;
+
+  while (typeWrappers.has(current.parent.type)) {
+    current = current.parent;
   }
 
-  return (
-    parent.type === 'NewExpression' && parent.callee === object && parent.arguments.length === 0
-  );
+  return current;
 }
 
 function findKeyRead(parent, object, keyNames) {
@@ -144,10 +169,41 @@ function findDestructuringPattern(parent, object) {
   return null;
 }
 
-function findPropertyKey(property) {
-  if (property.key.type === 'Literal') {
-    return String(property.key.value);
+function findExportedLocalName(specifier) {
+  return specifier.local.type === 'Identifier' ? specifier.local.name : specifier.local.value;
+}
+
+function emitReadReport(context, read) {
+  if (read.name === 'fetch') {
+    context.report({ node: read.node, messageId: 'fetch' });
+
+    return;
   }
 
-  return property.computed ? null : property.key.name;
+  const object = skipTypeWrappers(read.node);
+  const parent = object.parent;
+
+  if (read.name === 'Date' && parent.type === 'CallExpression' && parent.callee === object) {
+    context.report({ node: parent, messageId: 'dateCall' });
+
+    return;
+  }
+
+  if (
+    read.name === 'Date' &&
+    parent.type === 'NewExpression' &&
+    parent.callee === object &&
+    parent.arguments.length === 0
+  ) {
+    context.report({ node: parent, messageId: 'newDate' });
+
+    return;
+  }
+
+  const keyNames = read.name === 'Date' ? new Set(['now']) : spawnNames;
+  const node = findKeyRead(parent, object, keyNames);
+
+  if (node !== null) {
+    context.report({ node, messageId: read.name === 'Date' ? 'now' : 'spawn' });
+  }
 }

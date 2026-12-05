@@ -51,12 +51,48 @@ test.each([
   ],
   ['globalThis.fetch', 'export const send = globalThis.fetch;\n', 'whose factory takes `fetch`'],
   ['a Bun call', "export const kettle = Bun.file('kettle.txt');\n", 'instead of `Bun`'],
-  ['a read of process.env', 'export const kettle = process.env.KETTLE;\n', 'only the entry point'],
+  [
+    'a read of process.env',
+    'export const kettle = process.env.KETTLE;\n',
+    'Only the entry point of an app or a service reads `process`',
+  ],
   ['Date.now()', 'export const brewedAtMs = Date.now();\n', 'such as `deps.clock.now()`'],
   [
     'new Date with an argument',
     "export const brewedAt = new Date('2026-01-01');\n",
     'such as `deps.clock.now()`',
+  ],
+  [
+    'a node:v8 import',
+    "import { writeHeapSnapshot } from 'node:v8';\n\nexport const write = writeHeapSnapshot;\n",
+    'Reach `node:v8` through a port',
+  ],
+  [
+    'a node:sqlite import',
+    "import { DatabaseSync } from 'node:sqlite';\n\nexport const open = DatabaseSync;\n",
+    'Reach `node:sqlite` through a port',
+  ],
+  [
+    'a dynamic import of node:fs in a template literal',
+    'export async function load() {\n  return import(`node:fs`);\n}\n',
+    'Reach `node:fs` through a port',
+  ],
+  [
+    'an import-equals require of node:fs',
+    "import fs = require('node:fs');\n\nexport const read = fs.readFile;\n",
+    'Reach `node:fs` through a port',
+  ],
+  [
+    'fetch destructured from globalThis',
+    'export const { fetch: send } = globalThis;\n',
+    'whose factory takes `fetch`',
+  ],
+  ['global.fetch', 'export const send = global.fetch;\n', 'whose factory takes `fetch`'],
+  ['process.exit', 'export function stop() {\n  process.exit(1);\n}\n', 'turns into an exit code'],
+  [
+    'new Date with a time the module holds',
+    'export const year = new Date(0).getUTCFullYear();\n',
+    'Format or split a time you already hold',
   ],
 ])('it reports %s in a module', async (_, source, text) => {
   const result = await runLintTree(
@@ -124,6 +160,11 @@ test.each([
     'export function brew(fetch: () => number): number {\n  return fetch();\n}\n',
   ],
   ['a property named Date', 'export const kettle = { Date: 1 };\n'],
+  ['a type-only re-export specifier', "export { type Stats } from 'node:fs';\n"],
+  [
+    'an import of the sqlite npm package',
+    "import sqlite from 'sqlite';\n\nexport const open = sqlite;\n",
+  ],
 ])('it accepts %s in a module', async (_, source) => {
   const result = await runLintTree(
     { 'modules/tea/src/brew.ts': source },
@@ -174,5 +215,21 @@ test('it keeps the ban when the repo sets its own restricted globals and imports
   expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
     exitCode: 1,
     stdout: expect.stringContaining('zgeoff(no-domain-io)'),
+  });
+});
+
+test('it accepts a module augmentation in a declaration file', async () => {
+  const result = await runLintTree(
+    {
+      'modules/tea/src/fs.d.ts':
+        "import 'node:fs';\n\ndeclare module 'node:fs' {\n  export interface Kettle {\n    readonly ready: boolean;\n  }\n}\n",
+    },
+    'modules/tea/src/fs.d.ts',
+    { 'zgeoff/no-domain-io': 'error' },
+  );
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
+    exitCode: 0,
+    stdout: expect.not.stringContaining('no-domain-io'),
   });
 });

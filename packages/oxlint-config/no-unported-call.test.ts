@@ -24,7 +24,11 @@ test.each([
     'export const brewedAt = new Date;\n',
     'such as `new Date(deps.clock.now())`',
   ],
-  ['a Date() call', 'export const brewedAt = Date();\n', 'such as `new Date(deps.clock.now())`'],
+  [
+    'a Date() call',
+    'export const brewedAt = Date();\n',
+    'such as `new Date(deps.clock.now()).toString()`',
+  ],
   [
     'a call of the global fetch',
     "export const reply = await fetch('https://kettle.example');\n",
@@ -62,6 +66,34 @@ test.each([
     "import { $ as shell } from 'bun';\n\nexport const run = shell;\n",
     'that calls `Bun.spawn`',
   ],
+  ['Date!.now()', 'export const brewedAtMs = Date!.now();\n', 'such as `deps.clock.now()`'],
+  [
+    'now destructured from Date by a template key',
+    'const { [`now`]: now } = Date;\n\nexport const brewedAtMs = now();\n',
+    'such as `deps.clock.now()`',
+  ],
+  [
+    'spawn read off a namespace import of bun',
+    "import * as runtime from 'bun';\n\nexport const run = runtime.spawn;\n",
+    'that calls `Bun.spawn`',
+  ],
+  [
+    'spawn read off a default import of bun',
+    "import runtime from 'bun';\n\nexport const run = runtime.spawn;\n",
+    'that calls `Bun.spawn`',
+  ],
+  [
+    'spawn destructured from a dynamic import of bun',
+    "const { spawn } = await import('bun');\n\nexport const run = spawn;\n",
+    'that calls `Bun.spawn`',
+  ],
+  ['spawn re-exported from bun', "export { spawn as run } from 'bun';\n", 'that calls `Bun.spawn`'],
+  [
+    'fetch destructured from globalThis',
+    'export const { fetch: send } = globalThis;\n',
+    'whose factory takes `fetch`',
+  ],
+  ['global.fetch', 'export const send = global.fetch;\n', 'whose factory takes `fetch`'],
 ])('it reports %s in an app', async (_, source, text) => {
   const result = await runLintTree({ 'apps/cli/src/brew.ts': source }, 'apps/cli/src/brew.ts', {
     'zgeoff/no-unported-call': 'error',
@@ -113,6 +145,7 @@ test.each([
     'a local binding named fetch',
     'export function brew(fetch: () => number): number {\n  return fetch();\n}\n',
   ],
+  ['an assignment to globalThis.fetch', "globalThis.fetch = async () => new Response('tea');\n"],
 ])('it accepts %s in an app', async (_, source) => {
   const result = await runLintTree({ 'apps/cli/src/brew.ts': source }, 'apps/cli/src/brew.ts', {
     'zgeoff/no-unported-call': 'error',
@@ -131,6 +164,8 @@ test.each([
   ['the start file of a service', 'services/api/src/start-server.ts'],
   ['a test file', 'apps/cli/src/brew.test.ts'],
   ['a lane suite', 'apps/cli/src/brew.browser.test.ts'],
+  ['a JavaScript test file', 'apps/cli/src/brew.test.js'],
+  ['a spec file', 'apps/cli/src/brew.spec.ts'],
   ['a test-utils folder', 'apps/cli/src/test-utils/build-stub-clock.ts'],
   ['an e2e folder of an app', 'apps/cli/e2e/brew.ts'],
   ['a module, which zgeoff/no-domain-io judges', 'modules/tea/src/brew.ts'],

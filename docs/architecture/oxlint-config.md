@@ -158,37 +158,42 @@ Put every outside system, the clock included, behind a port, and build each real
 composition root of an app or a service, as the architecture skill says. Two rules enforce that
 layout, and both judge a file by its path below the repo root, the nearest folder that holds `.git`.
 
-`zgeoff/no-domain-io` keeps `modules/` and `libs/`, their tests included, free of I/O. It reports:
+`zgeoff/no-domain-io` keeps `modules/` and `libs/`, their tests included, free of I/O. It skips a
+`.d.ts` file, which runs no code. It reports:
 
-- a value import, a re-export or a literal `import()` of a `node:` I/O module, with or without the
-  prefix: `child_process`, `cluster`, `dgram`, `dns`, `fs`, `http`, `http2`, `https`, `inspector`,
-  `net`, `os`, `process`, `readline`, `repl`, `sqlite`, `tls` and `worker_threads`, and their
-  `/promises` subpaths;
+- a value import, a re-export, an `import x = require()` or a static `import()` of a `node:` I/O
+  module, with or without the prefix: `child_process`, `cluster`, `dgram`, `dns`, `fs`, `http`,
+  `http2`, `https`, `inspector`, `net`, `os`, `perf_hooks`, `process`, `readline`, `repl`, `tls`,
+  `trace_events`, `v8`, `wasi` and `worker_threads`, their `/promises` subpaths, and `node:sqlite`;
 - a value import of `bun`, `bun:sqlite` or `bun:ffi`. `bun:test` passes;
-- every value read of `fetch`, `Bun`, `process` and `Date`, bare or through `globalThis`, `self` or
-  `window`, so `new Date(value)` reports too.
+- every value read of `fetch`, `Bun`, `process` and `Date`, bare, or read or destructured off
+  `globalThis`, `global`, `self` or `window`, so `new Date(value)` reports too. An assignment to the
+  global is no read.
 
-A pure builtin, such as `node:path` or `node:crypto`, passes. A type passes too, such as `at: Date`,
-`typeof fetch` or `import type { Stats } from 'node:fs'`, so a port can name the type of the global
-it takes.
+Any other builtin passes, such as `node:path`, and so does `node:crypto`, its random sources
+included. A type passes too, such as `at: Date`, `typeof fetch` or
+`import type { Stats } from 'node:fs'`, so a port can name the type of the global it takes.
 
 `zgeoff/no-unported-call` judges every file under the top-level `apps/` and `services/` folders. It
 reports:
 
-- `Date.now`, read or called, through destructuring too, and `new Date` with no argument, with or
-  without parentheses. A `Date()` call reports whatever its arguments, since it returns the current
-  time as a string. `new Date(value)` and every other `Date` member pass;
-- every value read of the global `fetch`, a call or a value passed on;
-- `Bun.spawn`, `Bun.spawnSync` and `Bun.$`, read off `Bun` or imported by name from `bun`.
+- `Date.now`, read or called, through destructuring and `!` too, and `new Date` with no argument,
+  with or without parentheses. A `Date()` call reports whatever its arguments, since it returns the
+  current time as a string. `new Date(value)` and every other `Date` member pass;
+- every value read of the global `fetch`, a call or a value passed on, through the global objects as
+  above;
+- `Bun.spawn`, `Bun.spawnSync` and `Bun.$`, read off `Bun`, imported or re-exported by name from
+  `bun`, or read off a namespace, default or `await import()` of `bun`.
 
 The rule leaves these files alone:
 
 - the entry point of an app or a service: `main.ts`, `main.tsx` or a `start-<name>.ts` or
-  `start-<name>.tsx` file directly in `apps/<app>/src/` or `services/<service>/src/`. `main.ts`
-  reads the environment and calls `start<Name>(deps)`, and the start file is the composition root
-  that builds the adapters;
-- a `<name>.test.ts` or `<name>.test.tsx` file, lane suites included, a file in a `test-utils/`
-  folder, and a file in the `e2e/` or `evals/` folder of an app or in a `-e2e` package, as
+  `start-<name>.tsx` file, with no dot in `<name>`, directly in `apps/<app>/src/` or
+  `services/<service>/src/`. `main.ts` reads the environment and calls `start<Name>(deps)`, and the
+  start file is the composition root that builds the adapters;
+- a test file by the name that rig runs, `.test.` or `.spec.` before a `.ts`, `.tsx`, `.js` or
+  `.jsx` extension, after a `.` or a `_`, lane suites included, a file in a `test-utils/` folder,
+  and a file in the `e2e/` or `evals/` folder of an app or in a `-e2e` package, as
   [`zgeoff/test-beside-module`](./oxlint-config-tests.md#zgeofftest-beside-module) finds them.
 
 Neither rule reads the top-level `adapters/` folder, which is the home of these calls, or a file
