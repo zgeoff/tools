@@ -119,6 +119,9 @@ changes every repo that takes it. Change skill text in zgeoff/skills, as
   fails on a dependency cycle between the workspace packages, in any dependency field, because a
   cycle stops release-please. It reads no other workflow. CI and the pre-push hook run it. To fix a
   failure, edit the job or the package dependencies.
+- `bun run check:package-deps` fails when a public package's non-test source imports a package that
+  its `package.json` lists only in `devDependencies`, or not at all, because a consumer installs
+  neither. It skips a package whose build bundles its imports. CI and the pre-push hook run it.
 - `bun run check:chex-pin` fails when no custom manager in `renovate.json` captures the chex release
   that `.github/workflows/bun-checks.yml`, `.github/workflows/checks.yml` or
   `.github/workflows/pr-body-check.yml` pins, which Renovate then never bumps. CI runs it.
