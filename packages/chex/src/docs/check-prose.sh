@@ -15,7 +15,8 @@ set -uo pipefail
 in_work_tree=1
 if ! git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
   in_work_tree=0
-  if [ "$#" -eq 0 ]; then
+  # pr-body reads the pathspecs from the first `if [ "$#" -eq 0 ]` block, so this test is written apart.
+  if (($# == 0)); then
     echo "check-prose: run it inside a git work tree, or name the files to check, because with no path it lists the files with git" >&2
     exit 2
   fi
