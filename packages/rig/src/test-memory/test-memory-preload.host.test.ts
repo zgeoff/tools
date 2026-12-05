@@ -86,10 +86,14 @@ test('it runs the onTestFinished cleanups of a test that grows past the limit', 
         RIG_TEST_MEMORY_LIMIT_BYTES: String(16 * 1024 * 1024),
         RIG_TEST_MEMORY_LANE: 'unit',
       },
-      stdout: 'pipe',
+      stdout: 'ignore',
       stderr: 'pipe',
     },
   );
+
+  onTestFinished(() => {
+    child.kill();
+  });
 
   const [exitCode, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
   const marker = await readFile(markerPath, 'utf8').catch(() => null);
