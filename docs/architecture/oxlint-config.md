@@ -3,8 +3,8 @@
 `@zgeoff/oxlint-config` is the shareable oxlint config of the zgeoff repos, with a bundled JS plugin
 of `zgeoff/*` rules for the shapes that no native oxlint rule can express or hold against a repo's
 own settings. This doc covers the config's ban on type assertions, its comment rules, its ban on
-require functions, the React overlay, and `zgeoff/no-restricted-words`. Five more docs cover the
-plugin's other rules: [code style](./oxlint-config-code-style.md),
+require functions, its port rules, the React overlay, and `zgeoff/no-restricted-words`. Five more
+docs cover the plugin's other rules: [code style](./oxlint-config-code-style.md),
 [test files](./oxlint-config-tests.md), [seeding](./oxlint-config-seeding.md),
 [import zones](./oxlint-config-import-zones.md) and
 [feature folders](./oxlint-config-feature-folders.md). The
@@ -151,6 +151,59 @@ name, or read or destructured off a default or namespace import. `import/no-comm
 The ban is a plugin rule rather than options of `no-restricted-imports` and `no-restricted-globals`,
 because oxlint replaces a rule's options when a repo config or an override sets the rule again. A
 repo that restricts its own imports would drop the shared ban without a warning.
+
+## Ports
+
+The architecture skill puts every outside system, the clock included, behind a port, and builds each
+real adapter only in the composition root of an app or a service. Two rules enforce that layout, and
+both judge a file by its path below the repo root, the nearest folder that holds `.git`.
+
+`zgeoff/no-domain-io` keeps `modules/` and `libs/`, their tests included, free of I/O. It reports:
+
+- a value import, a re-export or a literal `import()` of a `node:` I/O module, with or without the
+  prefix: `child_process`, `cluster`, `dgram`, `dns`, `fs`, `http`, `http2`, `https`, `inspector`,
+  `net`, `os`, `process`, `readline`, `repl`, `sqlite`, `tls` and `worker_threads`, and their
+  `/promises` subpaths;
+- a value import of `bun`, `bun:sqlite` or `bun:ffi`. `bun:test` passes;
+- every value read of `fetch`, `Bun`, `process` and `Date`, bare or through `globalThis`, `self` or
+  `window`, so `new Date(value)` reports too.
+
+A pure builtin, such as `node:path` or `node:crypto`, passes. A type passes too, such as `at: Date`,
+`typeof fetch` or `import type { Stats } from 'node:fs'`, so a port can name the type of the global
+it takes.
+
+`zgeoff/no-unported-call` judges every file under the top-level `apps/` and `services/` folders. It
+reports:
+
+- `Date.now`, read or called, through destructuring too, and `new Date` with no argument, with or
+  without parentheses. A `Date()` call reports whatever its arguments, since it returns the current
+  time as a string. `new Date(value)` and every other `Date` member pass;
+- every value read of the global `fetch`, a call or a value passed on;
+- `Bun.spawn`, `Bun.spawnSync` and `Bun.$`, read off `Bun` or imported by name from `bun`.
+
+The rule leaves these files alone:
+
+- the entry point of an app or a service: `main.ts`, `main.tsx` or a `start-<name>.ts` or
+  `start-<name>.tsx` file directly in `apps/<app>/src/` or `services/<service>/src/`. `main.ts`
+  reads the environment and calls `start<Name>(deps)`, and the start file is the composition root
+  that builds the adapters;
+- a `<name>.test.ts` or `<name>.test.tsx` file, lane suites included, a file in a `test-utils/`
+  folder, and a file in the `e2e/` or `evals/` folder of an app or in a `-e2e` package, as
+  [`zgeoff/test-beside-module`](./oxlint-config-tests.md#zgeofftest-beside-module) finds them.
+
+Neither rule reads the top-level `adapters/` folder, which is the home of these calls, or a file
+outside the five layout folders `apps/`, `services/`, `modules/`, `adapters/` and `libs/`, such as
+`packages/` or `scripts/`. A repo with another layout passes until it moves to this one. Each
+message tells the agent which port to call in place of the read.
+
+Neither rule has an option. Move the call behind a port, or into an adapter or the entry point.
+
+**Why:** both rules are plugin rules, though `no-restricted-imports`, `no-restricted-globals` and
+`no-restricted-properties` could list the same names. oxlint replaces a rule's options when a repo
+config or a later override sets the rule again, so a shared override for `modules/**` would drop a
+repo's own root ban on another global, and a repo override that restricts one more import would drop
+the shared ban. `chex lint-overrides` also refuses a repo config that turns off a `zgeoff/*` rule,
+and lets one turn off any `no-restricted-*` rule.
 
 ## The React overlay
 

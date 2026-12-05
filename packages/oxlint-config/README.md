@@ -43,12 +43,10 @@ Or import the config object in `oxlint.config.ts`:
 import config from '@zgeoff/oxlint-config';
 ```
 
-A repo with React extends `./node_modules/@zgeoff/oxlint-config/react.json` after the base config.
-[The React overlay](../../docs/architecture/oxlint-config.md#the-react-overlay) says what it
-changes.
+A repo with React extends `react.json` after the base config, as
+[the React overlay](../../docs/architecture/oxlint-config.md#the-react-overlay) shows.
 
-The plugin is addressable on its own at `@zgeoff/oxlint-config/plugin` for configs that want the
-`zgeoff/*` rules without the rest.
+A config that wants only the `zgeoff/*` rules loads `@zgeoff/oxlint-config/plugin`.
 
 ## Plugins and type-aware rules
 
@@ -82,6 +80,8 @@ The plugin is addressable on its own at `@zgeoff/oxlint-config/plugin` for confi
   [seeding rules](../../docs/architecture/oxlint-config-seeding.md).
 - Require functions: `zgeoff/no-require` and `import/no-commonjs` ban `require` and CommonJS. See
   [require functions](../../docs/architecture/oxlint-config.md#require-functions).
+- Ports: `zgeoff/no-domain-io` and `zgeoff/no-unported-call` keep I/O and the system clock behind a
+  port. See [ports](../../docs/architecture/oxlint-config.md#ports).
 - Import boundaries: `zgeoff/import-zones` fails an import that crosses a declared zone boundary.
   See [import zones](../../docs/architecture/oxlint-config-import-zones.md).
 - Feature folders: `zgeoff/feature-folders` caps the loose modules at the root of a package's

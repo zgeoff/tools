@@ -1,3 +1,4 @@
+import collectGlobalReads from './collect-global-reads.js';
 import getImportedName from './get-imported-name.js';
 
 const moduleSources = new Set(['node:module', 'module']);
@@ -25,8 +26,8 @@ const noRequire = {
         }
       },
       'Program:exit'(program) {
-        for (const reference of collectRequireReferences(context, program)) {
-          context.report({ node: reference.identifier, messageId: 'require' });
+        for (const read of collectGlobalReads(context, program, ['require'])) {
+          context.report({ node: read.node, messageId: 'require' });
         }
       },
     };
@@ -97,15 +98,4 @@ function findDestructuringPattern(parent, object) {
   }
 
   return null;
-}
-
-// `env.node` declares `require` as a global, so a read resolves to that variable; without it,
-// the read stays unresolved and passes through the global scope
-function collectRequireReferences(context, program) {
-  const scope = context.sourceCode.getScope(program);
-  const declared = scope.set.get('require');
-  const declaredReferences = declared?.defs.length === 0 ? declared.references : [];
-  const unresolved = scope.through.filter((reference) => reference.identifier.name === 'require');
-
-  return [...new Set([...declaredReferences, ...unresolved])];
 }
