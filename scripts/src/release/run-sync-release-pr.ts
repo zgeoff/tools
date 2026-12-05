@@ -55,7 +55,7 @@ export async function runSyncReleasePR(options: SyncReleasePROptions): Promise<v
 
 if (import.meta.main) {
   await runSyncReleasePR({
-    cwd: process.cwd(),
+    cwd: process.env['CHECKOUT'] ?? process.cwd(),
     env: process.env,
     syncCommand: process.env['SYNC_COMMAND'] ?? '',
     runCommand,

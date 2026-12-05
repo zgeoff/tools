@@ -1,11 +1,22 @@
+import { findField } from './find-field.ts';
+
 export interface WorkflowStepFields {
   // The step's position in its job, from 0.
   readonly index: number;
+
+  // null for a step with no id
+  readonly id: string | null;
 
   readonly condition: string | null;
 
   // null for a step that runs a script
   readonly uses: string | null;
+
+  // null for a step that runs an action
+  readonly run: string | null;
+
+  // null for a step that leaves continue-on-error unset
+  readonly continueOnError: string | null;
 
   readonly inputs: Readonly<Record<string, string>>;
 
@@ -30,30 +41,39 @@ export function parseWorkflowStep(text: string, job: string, step: string): Work
   const found: unknown = list[index];
 
   if (index === -1) {
-    return { kind: 'missing', message: `the ${job} job has no step named ${step}` };
+    return {
+      kind: 'missing',
+      message: `the ${job} job has no step named ${step}`,
+    };
   }
 
+  const id = findField(found, 'id');
   const condition = findField(found, 'if');
   const uses = findField(found, 'uses');
+  const run = findField(found, 'run');
+  const continueOnError = findField(found, 'continue-on-error');
 
   return {
     kind: 'parsed',
     step: {
       index,
-      condition: typeof condition === 'string' ? condition : null,
+      id: typeof id === 'string' ? id : null,
+      condition: toYamlText(condition),
       uses: typeof uses === 'string' ? uses : null,
+      run: typeof run === 'string' ? run : null,
+      continueOnError: toYamlText(continueOnError),
       inputs: toTextRecord(findField(found, 'with')),
       env: toTextRecord(findField(found, 'env')),
     },
   };
 }
 
-function findField(value: unknown, key: string): unknown {
-  if (typeof value !== 'object' || value === null) {
-    return undefined;
+function toYamlText(value: unknown): string | null {
+  if (value === undefined) {
+    return null;
   }
 
-  return Object.entries(value).find(([name]) => name === key)?.[1];
+  return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
 function toTextRecord(value: unknown): Record<string, string> {

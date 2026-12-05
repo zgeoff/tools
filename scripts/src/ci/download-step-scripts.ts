@@ -54,8 +54,8 @@ export const stepScriptSets = {
   ],
   'pr-title-check': ['scripts/src/pr-checks/lint-pr-title.sh'],
   release: [
-    'scripts/src/check-release-head.sh',
     'scripts/src/merge-release-prs.sh',
+    'scripts/src/release/run-pick-release-tag-mode.ts',
     'scripts/src/release/run-sync-release-pr.ts',
     'scripts/src/release/run-release-outputs-step.ts',
   ],

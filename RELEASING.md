@@ -7,12 +7,12 @@ Releases run off `main` through [release-please](https://github.com/googleapis/r
 run passed. No npm tokens live in CI. Decision record:
 [#8](https://github.com/zgeoff/tools/issues/8).
 
-The shared files under `sync/` reach each repo on every green `main` instead, as
-[repo sync](./docs/architecture/repo-sync.md) describes.
+The shared files under `sync/` reach each repo on every green `main` instead. See
+[repo sync](./docs/architecture/repo-sync.md).
 
 ## Flow
 
-[CI](./docs/architecture/ci.md) describes the rest of `main.yml`. A release has two parts: the
+Read [CI](./docs/architecture/ci.md) for the rest of `main.yml`. A release has two parts: the
 `release` job keeps the release PR current and tags a merged one, and the `publish` job sends each
 package version that npm lacks.
 
@@ -22,8 +22,10 @@ package version that npm lacks.
 2. After every other job of the run passed or was skipped, the `release` job runs. It sits in the
    `release` environment, which admits `main` alone, and a `release` queue keeps every waiting run.
    A schedule or a dispatch never reaches it.
-3. The job mints the release App's token, then runs release-please, which opens or updates the
-   release PR: a version bump per conventional-commit type, `CHANGELOG.md` and the manifest.
+3. The shared job runs in the `release` environment, so a caller that passes no `app-id` gets
+   `vars.RELEASE_APP_ID` and `secrets.RELEASE_APP_PRIVATE_KEY` from it. The job mints the release
+   App's token, then runs release-please, which opens or updates the release PR: a version bump per
+   conventional-commit type, `CHANGELOG.md` and the manifest.
 4. When the call opened or updated the PR, the job syncs `bun.lock` on the PR branch with
    [`run-sync-release-pr.ts`](./scripts/src/release/run-sync-release-pr.ts), because the lockfile
    records versions too. Then [`merge-release-prs.sh`](./scripts/src/merge-release-prs.sh) waits up
@@ -35,19 +37,13 @@ package version that npm lacks.
    `main` requires every check still running. A person can merge the PR by hand instead.
 5. Merging the release PR tags nothing by itself. The `Main` run of that merge, or of a later commit
    that contains it, tags it.
-   [`pick-release-tag-mode.sh`](./scripts/src/release/pick-release-tag-mode.sh) tells release-please
-   to skip the tag unless the newest untagged merge commit is the run's commit or an ancestor of it,
-   so a tag never names a commit newer than the one tested. The tag names the merge commit, and the
-   package holds the tested commit, which can be newer. The job's summary names both. The pinned
-   release-please action reads the live branch, but release-please opens no release PR while a
-   merged one is untagged, so no newer release PR can merge between that decision and the tag.
-   [`verify-release-tags.sh`](./scripts/src/release/verify-release-tags.sh) checks it after the
-   call, and warns in the log and the job summary for a tag that names a commit the tested one does
-   not contain.
-6. The App token has no Workflows permission, and GitHub is expected to refuse it a tag once a
-   workflow change lands on `main` after the merge commit. The job first runs
-   [`check-release-head.sh`](./scripts/src/check-release-head.sh), which fails with both commits
-   named, and the release needs the steps in
+   [`run-pick-release-tag-mode.ts`](./scripts/src/release/run-pick-release-tag-mode.ts) lets
+   release-please tag only a merged release PR whose merge commit the tested commit contains, so a
+   tag never names a commit newer than the one tested. The tag names the merge commit, and the
+   package holds the tested commit, which can be newer. The job's summary names both.
+6. The App token has no Workflows permission. The job does not check that the merge commit is
+   `main`'s head, because GitHub still lets the App tag a commit after a later workflow change. When
+   release-please fails to tag with `Resource not accessible by integration`, follow
    [Recover an untagged release PR](#recover-an-untagged-release-pr).
 7. The `publish` job calls `npm-publish.yml` after `release` succeeded on a push, or on a recovery
    dispatch on `main`, which runs no `release`, as [Troubleshooting](#troubleshooting) says. The job
@@ -64,7 +60,7 @@ package version that npm lacks.
    token in the `RENOVATE_DISPATCH_TOKEN` secret of the `release` environment. Without the secret,
    it sends nothing.
 
-Publish with npm: `bun publish` cannot generate provenance statements yet
+Publish with npm, because `bun publish` cannot generate provenance statements yet
 ([oven-sh/bun#15601](https://github.com/oven-sh/bun/issues/15601), open; its
 [docs](https://bun.com/docs/pm/cli/publish) say so, and Bun 1.4.4 refuses the flags). bun packs,
 because it turns `catalog:` and `workspace:` ranges into exact versions. Never pack with npm.
@@ -93,11 +89,11 @@ To release it:
 
 ## Recover an untagged release PR
 
-The release App cannot tag a merge commit once `main` holds a later workflow change, and every run
-fails on the same commit until a person tags it. A person's token holds the workflow scope, which
-the App lacks.
+Follow these steps when release-please failed to tag a merged release PR, for example with
+`Resource not accessible by integration`, and every later run fails on the same commit until a
+person tags it.
 
-1. Read the release PR's number, merge commit and tags from the failed job's message and the PR:
+1. Read the release PR's merge commit and tags from the PR:
    `gh pr view <number> --json mergeCommit,body`.
 2. Create each release at the merge commit, with its section of the package's `CHANGELOG.md` as the
    notes: `gh release create '<tag>' --target <merge commit> --title '<tag>' --notes-file <notes>`.
@@ -151,8 +147,7 @@ From then on, CI publishes every version with no tokens.
   `RELEASE_APP_PRIVATE_KEY`, or the key is wrong. Fix it, as
   [The release environment and the GitHub App](#the-release-environment-and-the-github-app) says,
   then rerun the failed `Main` run, which tags and publishes.
-- A release job fails with `its merge commit <sha> is no longer main's head`, or release-please
-  fails with `Resource not accessible by integration`: follow
+- release-please fails with `Resource not accessible by integration`: follow
   [Recover an untagged release PR](#recover-an-untagged-release-pr).
 - `npm publish` 404 or 403 on a package's first CI release: the trusted publisher isn't set for that
   package, or the first manual publish never happened. A publisher that names another workflow file
