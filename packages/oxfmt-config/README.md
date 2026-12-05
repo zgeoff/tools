@@ -1,17 +1,29 @@
-# @zgeoff/oxfmt-config
+<div align="center">
+  <h1>@zgeoff/oxfmt-config</h1>
 
-Shared [oxfmt](https://oxc.rs/docs/guide/usage/formatter) config: the house formatting options, the
-import-sort groups (test libraries first, then builtins, packages, and relative imports), and
-ignores for `agents/shared.md` and `AGENTS.md`, the files repo-sync delivers from zgeoff/tools.
+  <p>
+    <a href="https://www.npmjs.com/package/@zgeoff/oxfmt-config"><img src="https://img.shields.io/npm/v/@zgeoff/oxfmt-config" alt="npm version"></a>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+  </p>
 
-## Usage
+  <p>
+    <a href="../../docs/README.md">Documentation</a>
+  </p>
+</div>
+
+**oxfmt-config** is my house style for [oxfmt](https://oxc.rs/docs/guide/usage/formatter), import
+order included.
+
+## Install
 
 ```sh
 bun add -d @zgeoff/oxfmt-config oxfmt
 ```
 
-oxfmt's JSON config has no `extends`, so the config ships as a JS module. Create `oxfmt.config.ts`
-at the repo root, and keep the repo's own ignores there:
+## Usage
+
+oxfmt's JSON config has no `extends`, so the config ships as a module. Spread it into
+`oxfmt.config.ts`, and add your own ignores:
 
 ```ts
 import config from '@zgeoff/oxfmt-config';
@@ -22,3 +34,12 @@ export default defineConfig({
   ignorePatterns: [...config.ignorePatterns, 'src/routeTree.gen.ts'],
 });
 ```
+
+```sh
+bun x oxfmt .
+```
+
+## Features
+
+- **Sorted imports:** test libraries first, then builtins, packages and relative imports.
+- **Hands off synced files:** skips `agents/shared.md` and `AGENTS.md`, which repo-sync owns.

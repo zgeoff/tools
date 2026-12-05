@@ -12,41 +12,54 @@
   </p>
 </div>
 
-Build the animated SVG at the top of a README from one JSX scene, and check it.
+**storyboard** builds the animated SVG at the top of a README from one JSX scene, and checks it.
 
-You write a scene as JSX: terminals, lines, statuses and flights, grouped into stages.
-`storyboard build` places each change on a half-second grid, checks the timing rules, and writes a
-dark and a light SVG from one render. The files use SMIL, so they animate where a README shows them,
-with no script.
+The files animate with SMIL, so they play on GitHub with no script, in dark and light.
 
 ## Install
 
 ```sh
 bun add -d @zgeoff/storyboard @zgeoff/rig
 bunx storyboard new hero
+```
+
+`storyboard new` writes a scene that builds as it stands, plus the two check suites and a
+`storyboard` script. Only the browser suite needs `@zgeoff/rig`.
+
+## Usage
+
+Write the scene as stages:
+
+```tsx
+<Stage caption="You give the agent a task.">
+  <Type id="prompt" on={agent} typing={{ steps: 2 }} sends={{ steps: 3 }}>
+    write a short summary
+  </Type>
+  <Status on={agent} at="prompt.sent" tone="amber">
+    thinking
+  </Status>
+</Stage>
+```
+
+Build it:
+
+```sh
 bun run storyboard
 ```
 
-`storyboard new <scene>` writes the scene under `scripts/storyboard/<scene>/`, and when the repo has
-no scene yet it also writes the two check suites and a `storyboard` script. `@zgeoff/rig` is an
-optional peer dependency that only the browser suite imports.
-
 ## Features
 
-- A JSX runtime (`@zgeoff/storyboard/jsx-runtime`) that builds a tree, so a scene needs no React.
-- A timeline that fails the build, naming the change, when a timing rule breaks.
-  [How storyboard works](../../docs/architecture/storyboard.md) gives the rules.
-- Terminals, lines, typed prompts, statuses, alerts, flights, pulses, cursors and stamps, and
-  `defineHost` and `defineEffect` for parts of your own.
-- Output that is byte-stable: a second build writes the same bytes, and nothing is written when a
-  scene fails.
-- `@zgeoff/storyboard/checks`: a unit suite that checks each committed file against an allow-list,
-  its size, and whether it is stale.
-- `@zgeoff/storyboard/browser`: a browser suite that steps each file through its frames in Chrome
-  and fails on overlapping text, text outside the view box, and a loop whose last frame differs from
-  its first.
+- **[A timeline with rules](../../docs/architecture/storyboard.md):** each change lands on a
+  half-second grid, and a broken timing rule fails the build with the change's name.
+- **Parts:** terminals, lines, typed prompts, statuses, alerts, flights, pulses, cursors and stamps,
+  plus `defineHost` and `defineEffect` for your own.
+- **No React:** `@zgeoff/storyboard/jsx-runtime` builds a plain tree.
+- **Byte-stable:** a second build writes the same bytes, and a failing scene writes nothing.
+- **Unit checks:** `@zgeoff/storyboard/checks` fails a stale file, an oversized one, or one off the
+  allow-list.
+- **Browser checks:** `@zgeoff/storyboard/browser` steps each file through its frames in Chrome, and
+  fails on overlapping text, text outside the view, and a loop that doesn't close.
 
 ## Documentation
 
-[How storyboard works](../../docs/architecture/storyboard.md) gives the timing rules and the checks,
-and the [docs index](../../docs/README.md) lists every doc.
+[How storyboard works](../../docs/architecture/storyboard.md) gives the timing rules and the checks.
