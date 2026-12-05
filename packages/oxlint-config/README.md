@@ -62,6 +62,8 @@ Take only the `zgeoff/*` rules:
   order, file names, no top-level arrows and no `switch`.
 - **[Tests that behave](../../docs/architecture/oxlint-config-tests.md):** tests sit beside their
   module, use inline snapshots, and wait on a condition, never a sleep.
+- **[Ports](../../docs/architecture/oxlint-config.md#ports):** no `node:` or Bun I/O in `modules/`
+  and `libs/`, and no clock, `fetch` or `Bun.spawn` in an app.
 - **[Boundaries](../../docs/architecture/oxlint-config-import-zones.md):** import zones,
   [feature folders](../../docs/architecture/oxlint-config-feature-folders.md) and
   [seeding rules](../../docs/architecture/oxlint-config-seeding.md), with `require` and CommonJS
