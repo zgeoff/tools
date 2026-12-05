@@ -163,7 +163,8 @@ function readMemory(lane: string, memory: string | undefined): string | null {
   return memory;
 }
 
-const defaultTestMemory = '100M';
+const unitTestMemory = '100M';
+const backstopTestMemory = '1G';
 const sizePattern = /^(?<count>[1-9]\d*)(?<unit>[KMG]?)$/u;
 
 const sizeUnitBytes = new Map([
@@ -174,7 +175,8 @@ const sizeUnitBytes = new Map([
 ]);
 
 function readTestMemory(lane: string, testMemory: unknown): number {
-  const size = testMemory === undefined ? defaultTestMemory : testMemory;
+  const defaultSize = lane === 'unit' ? unitTestMemory : backstopTestMemory;
+  const size = testMemory === undefined ? defaultSize : testMemory;
 
   if (typeof size !== 'string') {
     throw new TypeError(

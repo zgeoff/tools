@@ -8,7 +8,8 @@ export interface LaneDeclaration {
   // A diet budget such as `'8G'`.
   readonly memory?: string;
 
-  // A size such as `'100M'`: one test fails when it grows its test process's peak memory by more.
+  // A size such as `'100M'`: one test fails when it grows its test process's peak memory by more;
+  // defaults to `'100M'` for the unit lane and `'1G'` for every other lane.
   readonly testMemory?: string;
 
   // Paths relative to the repo root of modules whose default export is the hook.

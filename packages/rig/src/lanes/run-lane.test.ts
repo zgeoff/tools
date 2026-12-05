@@ -114,7 +114,7 @@ test('it runs a repo lane under diet with its limit, its suffix filter and the s
         PATH: '/usr/bin',
         KILN_URL: 'http://localhost:7001',
         RIG_TEST_RUN: '1',
-        RIG_TEST_MEMORY_LIMIT_BYTES: '104857600',
+        RIG_TEST_MEMORY_LIMIT_BYTES: '1073741824',
         RIG_TEST_MEMORY_LANE: 'kiln',
       },
       signal: ctx.signal,
@@ -408,7 +408,7 @@ test('it runs the browser lane through its built-in hooks, with the lane memory 
       '.browser.test.ts',
       '.browser.test.tsx',
     ],
-    { RIG_TEST_MEMORY_LIMIT_BYTES: '104857600', RIG_TEST_MEMORY_LANE: 'browser' },
+    { RIG_TEST_MEMORY_LIMIT_BYTES: '1073741824', RIG_TEST_MEMORY_LANE: 'browser' },
   );
 
   expect(ctx.browserHooks.stop).toHaveBeenCalledTimes(1);
@@ -552,7 +552,7 @@ test('it builds each program once in its package folder and sets its artifact pa
     environment: {
       PATH: '/usr/bin',
       RIG_PROGRAM_KETTLE_CLI: '/repo/packages/kettle/dist/cli.js',
-      RIG_TEST_MEMORY_LIMIT_BYTES: '104857600',
+      RIG_TEST_MEMORY_LIMIT_BYTES: '1073741824',
       RIG_TEST_MEMORY_LANE: 'e2e',
     },
     signal: ctx.signal,
