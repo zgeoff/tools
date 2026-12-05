@@ -40,14 +40,14 @@ program. `chex <check> <args...>` hands the arguments to that one check.
 
 Run these docs checks on a repo's READMEs, its `docs/` tree and its skills:
 
-| Check     | Fails on                                                                                                                                  | Arguments      |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `prose`   | banned words, notes about how the doc was made and over-long paragraphs (needs `perl` and a `git` with PCRE, else exit 2)                 | the paths      |
-| `length`  | a README over its line limit, and warns on a doc over its cap                                                                             | none           |
-| `links`   | a relative link or anchor that does not resolve                                                                                           | the paths      |
-| `readmes` | a README of none of the [five kinds](https://github.com/zgeoff/skills/blob/main/skills/docs-writing/references/readmes.md#the-five-kinds) | none           |
-| `vision`  | a missing `docs/vision.md`, or one past 60 lines                                                                                          | none           |
-| `skill`   | a skill's frontmatter, its word limit, a link with a line anchor, and a made-up label for a rule, such as "the unit limit"                | the skill dirs |
+| Check     | Fails on                                                                                                                                  | Arguments                                         |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `prose`   | banned words, notes about how the doc was made and over-long paragraphs (needs `perl` and a `git` with PCRE, else exit 2)                 | the paths, which it needs outside a git work tree |
+| `length`  | a README over its line limit, and warns on a doc over its cap                                                                             | none                                              |
+| `links`   | a relative link or anchor that does not resolve                                                                                           | the paths                                         |
+| `readmes` | a README of none of the [five kinds](https://github.com/zgeoff/skills/blob/main/skills/docs-writing/references/readmes.md#the-five-kinds) | none                                              |
+| `vision`  | a missing `docs/vision.md`, or one past 60 lines                                                                                          | none                                              |
+| `skill`   | a skill's frontmatter, its word limit, a link with a line anchor, and a made-up label for a rule, such as "the unit limit"                | the skill dirs                                    |
 
 Run these repo checks on the branch, the pushed commits and the repo's config:
 
