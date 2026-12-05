@@ -14,7 +14,7 @@
   "packages/diet": "0.3.10",
   "packages/agent-hooks": "0.3.14",
   "packages/rig": "0.3.12",
-  "packages/chex": "0.9.1",
+  "packages/chex": "0.9.2",
   "packages/testing": "0.5.5",
   "packages/storyboard": "0.2.8"
 }
