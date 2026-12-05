@@ -15,6 +15,7 @@ test('it reads each docs check and each repo check as a check name', () => {
       'test-timeouts',
       'lint-overrides',
       'test-layout',
+      'name-leaks',
       'workflows',
       'dependency-gates',
       'uncommitted',
