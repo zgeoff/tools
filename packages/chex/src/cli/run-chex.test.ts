@@ -8,6 +8,10 @@ function setupTest() {
   const runCIPlan = mock(() => Promise.resolve(1));
   const runCIPlanJSON = mock(() => Promise.resolve(0));
 
+  const runCIOnly = mock<(check: string, command: readonly string[]) => Promise<number>>(() =>
+    Promise.resolve(7),
+  );
+
   const writeOutput = (text: string) => {
     lines.push(`out ${text}`);
   };
@@ -16,7 +20,7 @@ function setupTest() {
     lines.push(`err ${text}`);
   };
 
-  return { lines, runInit, runCIPlan, runCIPlanJSON, writeOutput, writeError };
+  return { lines, runInit, runCIPlan, runCIPlanJSON, runCIOnly, writeOutput, writeError };
 }
 
 test('it prints cleared with the name of each check that passes', async () => {
@@ -152,6 +156,22 @@ test('it runs the JSON plan, not the step plan, for ci-plan --json', async () =>
   expect(ctx.runCIPlan).not.toHaveBeenCalled();
 });
 
+test('it exits with the exit code of the ci-only command, and prints no check line', async () => {
+  const ctx = setupTest();
+  const stub = buildStubCheckRunner({});
+
+  const exitCode = await runChex(['ci-only', 'lint', '--', 'oxlint', 'a.ts'], {
+    ...ctx,
+    runCheck: stub.runCheck,
+  });
+
+  expect({ exitCode, lines: ctx.lines, calls: ctx.runCIOnly.mock.calls }).toStrictEqual({
+    exitCode: 7,
+    lines: [],
+    calls: [['lint', ['oxlint', 'a.ts']]],
+  });
+});
+
 test('it exits 2 with the usage and runs nothing for an unknown check', async () => {
   const ctx = setupTest();
   const stub = buildStubCheckRunner({});
@@ -163,6 +183,7 @@ test('it exits 2 with the usage and runs nothing for an unknown check', async ()
     lines: [
       'err chex: unknown check "spelling"\n' +
         'usage: chex <check>... | chex <check> [args...] | chex init | chex ci-plan [--json]\n' +
+        '       | chex ci-only <lint|typecheck> [-- command...]\n' +
         'checks: prose, length, links, readmes, vision, skill, commits, local-paths, test-timeouts, lint-overrides, test-layout, workflows, dependency-gates, uncommitted, typecheck, pr-body\n',
     ],
   });

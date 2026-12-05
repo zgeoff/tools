@@ -2,6 +2,7 @@
 import { rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readOptionalText } from '@zgeoff/std';
+import { runCIOnlyCommand } from './ci-only/run-ci-only-check.ts';
 import { runCIPlanCommand } from './ci-plan/write-check-plan.ts';
 import { writeCIPlanJSON } from './ci-plan/write-ci-plan-json.ts';
 import { makeCheckRunner } from './cli/make-check-runner.ts';
@@ -51,6 +52,7 @@ process.exitCode = await runChex(process.argv.slice(2), {
       },
     }),
   runCIPlan: runCIPlanCommand,
+  runCIOnly: runCIOnlyCommand,
   runCIPlanJSON: () =>
     writeCIPlanJSON({
       cwd: process.cwd(),

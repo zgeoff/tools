@@ -1,4 +1,6 @@
 import { parseArgs } from 'node:util';
+import type { CIOnlyCheck } from '../ci-only/pick-ci-only-verdict.ts';
+import { ciOnlyChecks, isCIOnlyCheck } from '../ci-only/pick-ci-only-verdict.ts';
 import type { CheckName } from './check-names.ts';
 import { checkNames, isCheckName } from './check-names.ts';
 
@@ -6,6 +8,11 @@ export type ChexRequest =
   | { readonly kind: 'init' }
   | { readonly kind: 'ci-plan' }
   | { readonly kind: 'ci-plan-json' }
+  | {
+      readonly kind: 'ci-only';
+      readonly check: CIOnlyCheck;
+      readonly command: readonly string[];
+    }
   | {
       readonly kind: 'checks';
       readonly names: readonly CheckName[];
@@ -24,6 +31,7 @@ const checksWithArgs: ReadonlySet<CheckName> = new Set([
 ]);
 
 export const chexUsage = `usage: chex <check>... | chex <check> [args...] | chex init | chex ci-plan [--json]
+       | chex ci-only <${ciOnlyChecks.join('|')}> [-- command...]
 checks: ${checkNames.join(', ')}`;
 
 export function parseChexArgs(argv: readonly string[]): ChexRequest {
@@ -47,6 +55,10 @@ export function parseChexArgs(argv: readonly string[]): ChexRequest {
     return rest.length === 0
       ? { kind: 'ci-plan' }
       : { kind: 'refused', message: 'ci-plan takes no argument but --json' };
+  }
+
+  if (first === 'ci-only') {
+    return parseCIOnlyArgs(rest);
   }
 
   // Each check parses its own options, so the tokens only mark where the check names end.
@@ -86,4 +98,20 @@ export function parseChexArgs(argv: readonly string[]): ChexRequest {
   }
 
   return { kind: 'checks', names, args };
+}
+
+function parseCIOnlyArgs(rest: readonly string[]): ChexRequest {
+  const [check, separator, ...command] = rest;
+
+  if (check === undefined || !isCIOnlyCheck(check)) {
+    return { kind: 'refused', message: `ci-only takes ${ciOnlyChecks.join(' or ')}` };
+  }
+
+  if (separator === undefined) {
+    return { kind: 'ci-only', check, command: [] };
+  }
+
+  return separator === '--' && command.length > 0
+    ? { kind: 'ci-only', check, command }
+    : { kind: 'refused', message: 'ci-only takes a command only after --' };
 }

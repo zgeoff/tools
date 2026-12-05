@@ -101,3 +101,28 @@ test('it reads a check name after -- as an argument, not a check', () => {
     args: ['--', 'links'],
   });
 });
+
+test('it reads ci-only with a check and a command after --', () => {
+  expect(parseChexArgs(['ci-only', 'typecheck', '--', 'tsgo', '--filter', 'a'])).toStrictEqual({
+    kind: 'ci-only',
+    check: 'typecheck',
+    command: ['tsgo', '--filter', 'a'],
+  });
+});
+
+test('it reads ci-only with a check alone as a gate with no command', () => {
+  expect(parseChexArgs(['ci-only', 'lint'])).toStrictEqual({
+    kind: 'ci-only',
+    check: 'lint',
+    command: [],
+  });
+});
+
+test.each([
+  { argv: ['ci-only'], message: 'ci-only takes lint or typecheck' },
+  { argv: ['ci-only', 'test'], message: 'ci-only takes lint or typecheck' },
+  { argv: ['ci-only', 'lint', 'oxlint'], message: 'ci-only takes a command only after --' },
+  { argv: ['ci-only', 'lint', '--'], message: 'ci-only takes a command only after --' },
+])('it refuses ci-only $argv', (row) => {
+  expect(parseChexArgs(row.argv)).toStrictEqual({ kind: 'refused', message: row.message });
+});
