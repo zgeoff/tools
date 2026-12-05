@@ -9,7 +9,7 @@ function setupTest() {
       extraArgs: readonly string[],
       env: Record<string, string | undefined> = {},
       isInPackage = false,
-    ) => pickCIOnlyVerdict({ check, env, extraArgs, isInPackage }).kind,
+    ) => pickCIOnlyVerdict({ check, env, extraArgs, isInPackage, hasCommand: true }).kind,
   };
 }
 
@@ -80,7 +80,13 @@ test('it allows a bare typecheck run inside one package', () => {
 
 test('it words a typecheck refusal with the filter to run instead', () => {
   expect(
-    pickCIOnlyVerdict({ check: 'typecheck', env: {}, extraArgs: [], isInPackage: false }),
+    pickCIOnlyVerdict({
+      check: 'typecheck',
+      env: {},
+      extraArgs: [],
+      isInPackage: false,
+      hasCommand: true,
+    }),
   ).toStrictEqual({
     kind: 'refuse',
     message:
@@ -90,10 +96,32 @@ test('it words a typecheck refusal with the filter to run instead', () => {
 
 test('it words a lint refusal with the file list to run instead', () => {
   expect(
-    pickCIOnlyVerdict({ check: 'lint', env: {}, extraArgs: [], isInPackage: false }),
+    pickCIOnlyVerdict({
+      check: 'lint',
+      env: {},
+      extraArgs: [],
+      isInPackage: false,
+      hasCommand: true,
+    }),
   ).toStrictEqual({
     kind: 'refuse',
     message:
       'lint runs on the whole repo only in CI and the push hook, which checks the files you changed. Push, or lint named files with `bun run lint <file>...`. To run it here anyway, set CHEX_ALLOW_CI_ONLY=1.',
+  });
+});
+
+test('it words a refusal for a gate with no command without a scoped run that needs arguments', () => {
+  expect(
+    pickCIOnlyVerdict({
+      check: 'typecheck',
+      env: {},
+      extraArgs: [],
+      isInPackage: false,
+      hasCommand: false,
+    }),
+  ).toStrictEqual({
+    kind: 'refuse',
+    message:
+      'typecheck runs on the whole repo only in CI and the push hook, which checks the packages you changed. Push, or check one package by running the script from its folder. To run it here anyway, set CHEX_ALLOW_CI_ONLY=1.',
   });
 });

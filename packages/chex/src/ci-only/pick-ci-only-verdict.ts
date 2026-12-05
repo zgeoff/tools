@@ -15,6 +15,10 @@ export interface CIOnlyVerdictInput {
 
   // True when the script runs from a workspace package rather than the repo root.
   readonly isInPackage: boolean;
+
+  // False for a gate with no command, which never sees the caller's arguments, so its message
+  // cannot point at a scoped run with them.
+  readonly hasCommand: boolean;
 }
 
 export type CIOnlyVerdict =
@@ -40,7 +44,7 @@ export function pickCIOnlyVerdict(input: Readonly<CIOnlyVerdictInput>): CIOnlyVe
     return { kind: 'allow' };
   }
 
-  return { kind: 'refuse', message: buildRefusal(input.check) };
+  return { kind: 'refuse', message: buildRefusal(input.check, input.hasCommand) };
 }
 
 function isScoped(check: CIOnlyCheck, extraArgs: readonly string[]): boolean {
@@ -51,13 +55,21 @@ function isScoped(check: CIOnlyCheck, extraArgs: readonly string[]): boolean {
   return extraArgs.some((arg) => !arg.startsWith('-') && arg !== '.' && arg !== './');
 }
 
-function buildRefusal(check: CIOnlyCheck): string {
+function buildRefusal(check: CIOnlyCheck, hasCommand: boolean): string {
   const checked = check === 'lint' ? 'the files you changed' : 'the packages you changed';
-
-  const instead =
-    check === 'lint'
-      ? 'lint named files with `bun run lint <file>...`'
-      : 'check one package with `bun run typecheck --filter <package>`';
+  const instead = pickScopedAdvice(check, hasCommand);
 
   return `${check} runs on the whole repo only in CI and the push hook, which checks ${checked}. Push, or ${instead}. To run it here anyway, set ${overrideVariable}=1.`;
+}
+
+function pickScopedAdvice(check: CIOnlyCheck, hasCommand: boolean): string {
+  if (!hasCommand) {
+    return check === 'lint'
+      ? 'lint from inside one package'
+      : 'check one package by running the script from its folder';
+  }
+
+  return check === 'lint'
+    ? 'lint named files with `bun run lint <file>...`'
+    : 'check one package with `bun run typecheck --filter <package>`';
 }

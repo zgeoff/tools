@@ -155,3 +155,79 @@ test('it exits 1 with an error annotation and writes no outputs when ci-plan lis
     wroteOutputs: false,
   });
 });
+
+test.each([
+  {
+    title: 'refuses a whole-repo typecheck outside CI',
+    script: 'typecheck',
+    args: [],
+    env: {},
+    ran: false,
+    exitCode: 1,
+  },
+  {
+    title: 'runs a whole-repo typecheck in CI',
+    script: 'typecheck',
+    args: [],
+    env: { CI: 'true' },
+    ran: true,
+    exitCode: 0,
+  },
+  {
+    title: 'runs a whole-repo typecheck with the override',
+    script: 'typecheck',
+    args: [],
+    env: { CHEX_ALLOW_CI_ONLY: '1' },
+    ran: true,
+    exitCode: 0,
+  },
+  {
+    title: 'runs a typecheck filtered to one package',
+    script: 'typecheck',
+    args: ['--filter', 'spout'],
+    env: {},
+    ran: true,
+    exitCode: 0,
+  },
+  {
+    title: 'refuses a whole-repo lint outside CI',
+    script: 'lint',
+    args: [],
+    env: {},
+    ran: false,
+    exitCode: 1,
+  },
+  {
+    title: 'runs a lint of named files',
+    script: 'lint',
+    args: ['src/pour.ts'],
+    env: {},
+    ran: true,
+    exitCode: 0,
+  },
+])('it $title for a script that starts with chex ci-only', async (row) => {
+  const ctx = await setupTest();
+  const chex = await resolveProgram('chex');
+
+  const chexCommand = chex.command.join(' ');
+
+  await writeTreeFiles(ctx.repo, {
+    'package.json': JSON.stringify({
+      scripts: {
+        typecheck: `${chexCommand} ci-only typecheck -- echo ran-typecheck`,
+        lint: `${chexCommand} ci-only lint -- echo ran-lint`,
+      },
+    }),
+  });
+
+  const result = await run([process.execPath, 'run', row.script, ...row.args], {
+    cwd: ctx.repo,
+    env: { ...ctx.env, CI: '', CHEX_ALLOW_CI_ONLY: '', ...row.env },
+  });
+
+  expect({
+    exitCode: result.exitCode,
+    ran: result.stdout.includes(`ran-${row.script}`),
+    refused: result.stderr.includes(`${row.script} runs on the whole repo only in CI`),
+  }).toStrictEqual({ exitCode: row.exitCode, ran: row.ran, refused: !row.ran });
+});

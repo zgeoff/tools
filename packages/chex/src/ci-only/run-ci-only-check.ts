@@ -25,6 +25,7 @@ export function runCIOnlyCheck(options: Readonly<CIOnlyCheckOptions>): Promise<n
     env: options.env,
     extraArgs: pickExtraArgs(options.command, options.env['npm_lifecycle_script']),
     isInPackage: probeInPackage(options),
+    hasCommand: options.command.length > 0,
   });
 
   if (verdict.kind === 'refuse') {

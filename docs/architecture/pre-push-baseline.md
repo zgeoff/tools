@@ -197,11 +197,14 @@ argv. chex tells the caller's arguments from the script's own by the script text
 caller's. When the command holds a quote or shell syntax, chex counts every word after the program
 as the caller's, so keep the command bare and put its flags in the tool's own config.
 
-Put the prefix on the last command of a script, since only that command gets the appended arguments.
-For a script that chains commands, such as `bun run build && tsgo --noEmit`, write
-`bun run build && chex ci-only typecheck -- tsgo --noEmit`. `chex ci-only <check>` with no `--`
-command only gates: it exits 0 or 1 and runs nothing, and it cannot see the arguments, so use it
-only where nothing scopes the run.
+A script that chains commands has two choices, and `chex typecheck` narrows either, since its
+`turbo run typecheck` stays in the script text:
+
+- Put `chex ci-only <check> --` before the last command, which gets the appended arguments, such as
+  `bun run build && chex ci-only typecheck -- tsgo --noEmit`. The commands before it run first.
+- Put `chex ci-only <check> &&` at the front. This gate has no command, so it refuses before any
+  step runs, but it never sees the arguments: only `CI`, the override and a run from a package
+  folder let it through.
 
 ## Limits of the baseline
 
