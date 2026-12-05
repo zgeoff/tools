@@ -46,9 +46,9 @@ takes most of a minute.
 The repo's `check:docs` script names the docs checks it takes, such as `chex prose length links`.
 [`chex init`](../../packages/chex/README.md) writes a default when the repo has none. A repo with no
 `check:docs` script fails the docs job, because the job never picks checks by the files a repo has.
-The baseline adds no job to `pre-commit`, so a commit runs only the repo's own jobs: its staged-file
-fixers and the `chex-baseline` guard. The type check runs on push, where it is the one that stops a
-broken type leaving the machine.
+The baseline file adds no job to `pre-commit`, so a commit runs only the repo's own jobs: its
+staged-file fixers and the `chex-baseline` guard that `chex init` writes. The type check runs on
+push, where it stops a broken type leaving the machine.
 
 Of the baseline's jobs, the uncommitted check runs first. It fails the push when a file the branch
 changes or deletes differs from the pushed commit on disk or in the index, such as a staged change
@@ -204,13 +204,13 @@ flag fails and never runs on the whole repo. The one exception is a command that
 it runs in: `tsgo` and `tsc`, which is what `chex init` writes. chex runs it once in the folder of
 each filtered package, with the filter removed.
 
-`bun run <script> <args>` appends the arguments to the end of the script, so `chex` never sees them
-unless the real command comes last. That is why the command follows `--`: the arguments land in its
-argv. chex tells the caller's arguments from the script's own by the script text in
-`npm_lifecycle_script`: it splits the words after the last `chex ci-only <check> --` as a shell
-does, understanding quotes, and the words after those are the caller's. When the command holds shell
-syntax that chex cannot split, such as `$PWD`, a glob, `&&` or a pipe, chex counts no word as the
-caller's, so the run counts as unscoped. Keep the command to plain words and quoted values.
+`bun run <script> <args>` appends the arguments to the end of the script. Put the real command last,
+after `--`, so the arguments land in its argv and `chex` sees them. chex tells the caller's
+arguments from the script's own by the script text in `npm_lifecycle_script`: it splits the words
+after the last `chex ci-only <check> --` as a shell does, understanding quotes, and the words after
+those are the caller's. When the command holds shell syntax that chex cannot split, such as `$PWD`,
+a glob, `&&` or a pipe, chex counts no word as the caller's, so the run counts as unscoped. Keep the
+command to plain words and quoted values.
 
 The guarded command goes last in the script. A step that must run after it goes in the
 `post<script>` script, such as `postlint`, since `bun run lint` runs it. A step that runs first goes

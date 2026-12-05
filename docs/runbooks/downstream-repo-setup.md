@@ -159,11 +159,12 @@ its jobs one at a time, so a push fits a 2 GiB host:
    `chex prose length links vision`. CI runs each check that it names as its own step.
 4. In `lefthook.yml`, delete `parallel` and the baseline's jobs from `pre-push`, because lefthook
    refuses to run a hook that sets both `parallel` and the baseline's `piped`. In `pre-commit`, the
-   baseline adds only its `chex-baseline` job and sets neither, so that hook keeps whatever
-   `parallel` or `piped` the repo sets. A job the repo keeps under `pre-push.jobs` runs before the
-   baseline's, so keep only cheap repo-specific gates there. To keep a job of the repo's own in
-   place of a baseline job, such as a typecheck under a lower memory cap, list the baseline job's
-   name, such as `chex-typecheck`, under the hook's `exclude_tags`, as
+   baseline file adds no job, `chex init` adds only the `chex-baseline` guard, and neither sets
+   `parallel` or `piped`, so that hook keeps whatever `parallel` or `piped` the repo sets. A job the
+   repo keeps under `pre-push.jobs` runs before the baseline's, so keep only cheap repo-specific
+   gates there. To keep a job of the repo's own in place of a baseline job, such as a typecheck
+   under a lower memory cap, list the baseline job's name, such as `chex-typecheck`, under the
+   hook's `exclude_tags`, as
    [Limits of the baseline](../architecture/pre-push-baseline.md#limits-of-the-baseline) shows.
 5. To keep whole-repo `lint` and `typecheck` runs in CI and the push hook, put
    `chex ci-only <check> --` before the real command of each script, such as
