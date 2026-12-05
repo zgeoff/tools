@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.12](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.11...@zgeoff/rig@0.3.12) (2026-12-05)
+
+
+### Features
+
+* **rig:** fail a test that grows past its lane's memory limit ([#871](https://github.com/zgeoff/tools/issues/871)) ([1854885](https://github.com/zgeoff/tools/commit/185488549fd866daff784c4d0ca9e2fe55a1bcf5))
+
 ## [0.3.11](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.10...@zgeoff/rig@0.3.11) (2026-12-05)
 
 

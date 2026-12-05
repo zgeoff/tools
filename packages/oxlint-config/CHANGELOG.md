@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.16.1](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.0...@zgeoff/oxlint-config@0.16.1) (2026-12-05)
+
+
+### Features
+
+* **rig:** fail a test that grows past its lane's memory limit ([#871](https://github.com/zgeoff/tools/issues/871)) ([1854885](https://github.com/zgeoff/tools/commit/185488549fd866daff784c4d0ca9e2fe55a1bcf5))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/rig bumped to 0.3.12
+
 ## [0.16.0](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.15.5...@zgeoff/oxlint-config@0.16.0) (2026-12-05)
 
 
