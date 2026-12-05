@@ -694,8 +694,10 @@ candidate "Paragraphs over $paragraph_warn words in a changed file (warning; rer
 candidate 'Candidates — filler words with term-of-art uses; cull the filler, keep the terms:' \
   "$(grep_docs -nPi '\b(naturally|cleanly|trivially|easy|simple|quick)\b' -- "$@")"
 
-candidate 'Candidates — speech verbs on data artifacts; the artifact holds, includes, returns, or matches:' \
-  "$(grep_docs -nPi '(?<!file |table |column |export |bucket |method |variable |test )\b(names|says|tells|answers|knows|promises)\b(?! (rot|and locations|only))' -- "$@")"
+# A thing that names is often the noun after another noun, as in "file names". "As the guide says"
+# points the reader at another doc, so (*SKIP)(*F) drops it and the scan goes on after it.
+candidate 'Candidates — speech verbs on data artifacts; make the thing the reader wants the subject, as in "The config is in the file":' \
+  "$(grep_docs -nPi '\bas\s+(?:\S+\s+){1,4}?says\b(*SKIP)(*F)|(?:(?<!file |table |column |export |bucket |method |variable |test )\bnames|\b(?:says|tells|answers|knows|promises))\b(?! (rot|and locations|only))' -- "$@")"
 
 candidate 'Candidates — delta-framing words; legal only when the baseline sits in the same doc:' \
   "$(grep_docs -nPi '(^|\. )(Also|Additionally|In addition),? |\b(already|today|before this work|as it does today)\b' -- "$@")"

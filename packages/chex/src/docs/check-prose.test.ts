@@ -1405,6 +1405,36 @@ test('it prints contrast frames, counted lists and stock openers as candidates a
   });
 });
 
+test('it prints a thing that says as a candidate and passes a pointer to a doc and a noun', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeText(
+    'guide.md',
+    'The config file says which port to use.\n\n' +
+      'The ledger tells you the balance.\n\n' +
+      'Run the tests as the guide says.\n\n' +
+      'Tag the release as [the release notes](notes.md) say, then as the runbook says.\n\n' +
+      'Sort the file names and the table names.\n',
+  );
+
+  const result = await ctx.run('guide.md');
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      'Candidates — speech verbs on data artifacts; make the thing the reader wants the subject, as in "The config is in the file":\n' +
+      'guide.md:1:The config file says which port to use.\n' +
+      'guide.md:3:The ledger tells you the balance.\n' +
+      '\n' +
+      'check-prose: clean (candidates above, if any, need judgment only)\n',
+    stderr: '',
+  });
+});
+
 test('it passes "fenced code" as the Markdown sense of the word', async () => {
   const ctx = await setupTest();
 
