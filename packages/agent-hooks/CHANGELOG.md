@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.12](https://github.com/zgeoff/tools/compare/@zgeoff/agent-hooks@0.3.11...@zgeoff/agent-hooks@0.3.12) (2026-12-05)
+
+
+### Bug Fixes
+
+* stop building every package on bun install ([#840](https://github.com/zgeoff/tools/issues/840)) ([7664a86](https://github.com/zgeoff/tools/commit/7664a868fab07d6d559da05822d89b360bfe2acf))
+
 ## [0.3.11](https://github.com/zgeoff/tools/compare/@zgeoff/agent-hooks@0.3.10...@zgeoff/agent-hooks@0.3.11) (2026-12-01)
 
 
