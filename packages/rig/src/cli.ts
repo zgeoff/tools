@@ -113,3 +113,8 @@ try {
 
   process.exitCode = 1;
 }
+
+// A lane's start or stop hook can leave a live handle behind, such as an interval, which keeps the
+// process open until an outer kill, so the process exits with the run's exit code once the run has
+// returned.
+process.exit();

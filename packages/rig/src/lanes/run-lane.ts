@@ -13,6 +13,7 @@ import { formatNoMatchMessage } from '../unit/format-no-match-message.ts';
 import { formatNoTestsMessage } from '../unit/format-no-tests-message.ts';
 import { isTestFile } from '../unit/is-test-file.ts';
 import { parseTestArgs } from '../unit/parse-test-args.ts';
+import { pickBailArgs } from '../unit/pick-bail-args.ts';
 import { buildProgramLaneHooks } from './build-program-lane-hooks.ts';
 import { buildTestMemoryLaneHooks } from './build-test-memory-lane-hooks.ts';
 import { hasLaneSuffix } from './has-lane-suffix.ts';
@@ -76,7 +77,13 @@ export async function runLane(request: LaneRequest, run: RigRun, deps: LaneDeps)
     request.config,
   );
 
-  const testArgs = pickLaneTestArgs(request.config, lane, selection, e2eDirs);
+  const testArgs = pickLaneTestArgs(selection, {
+    config: request.config,
+    lane,
+    e2eDirs,
+    environment: run.environment,
+  });
+
   const programs = lane.name === 'e2e' ? request.config.programs : {};
 
   if (lane.name === 'e2e') {
@@ -123,25 +130,36 @@ function collectRunnableE2EDirs(
   );
 }
 
+interface LaneTestArgsContext {
+  readonly config: RigConfig;
+
+  readonly lane: ResolvedLane;
+
+  readonly e2eDirs: readonly string[];
+
+  readonly environment: RigRun['environment'];
+}
+
 function pickLaneTestArgs(
-  config: RigConfig,
-  lane: ResolvedLane,
   selection: Extract<TestSelection, { kind: 'files' | 'lane' }>,
-  e2eDirs: readonly string[],
+  context: LaneTestArgsContext,
 ): readonly string[] {
-  const timeoutArg = `--timeout=${lane.limitMs}`;
+  const timeoutArg = `--timeout=${context.lane.limitMs}`;
+  const bailArgs = pickBailArgs(selection.flags, context.environment);
 
   // bun test reads a bare argument as a name filter; the ./ makes it a path.
   return match(selection)
     .with({ kind: 'files' }, (files) => [
       timeoutArg,
+      ...bailArgs,
       ...files.files.map((file) => `./${file}`),
       ...files.flags,
     ])
     .with({ kind: 'lane' }, (laneRun) => [
       timeoutArg,
-      ...pickLaneSelection(lane, e2eDirs),
-      ...pickLaneIgnoreArgs(config, lane),
+      ...bailArgs,
+      ...pickLaneSelection(context.lane, context.e2eDirs),
+      ...pickLaneIgnoreArgs(context.config, context.lane),
       ...laneRun.flags,
     ])
     .exhaustive();

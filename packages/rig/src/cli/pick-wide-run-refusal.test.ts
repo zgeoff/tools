@@ -16,6 +16,7 @@ function setupTest() {
 
 test.each([
   [['src/a.test.ts'], {}],
+  [['src/a.test.ts', '-t=boils'], {}],
   [['./src/a.test.ts', '--bail', '--reporter-outfile=out.xml'], {}],
   [['/repo/src/a.test.ts'], {}],
   [[], { CI: 'true' }],
@@ -41,6 +42,7 @@ test.each([
   [['src/fixtures.test.ts'], {}],
   [['./src/a.test.ts', '--reporter-outfile'], {}],
   [['-t', 'src/a.test.ts'], {}],
+  [['-t=src/a.test.ts'], {}],
   [['src/a.test.ts', '--timings'], {}],
 ])('it refuses rig unit %p given %p', (args, environment) => {
   expect(setupTest().pickRefusal(args, environment)).toStartWith(

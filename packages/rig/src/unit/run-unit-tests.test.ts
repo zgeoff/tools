@@ -264,7 +264,35 @@ test('it runs a test that a bunfigs entry matches from the repo root under that 
   ]);
 });
 
-test('it runs every run after one fails and returns the first failing exit code', async () => {
+test('it runs every run after one fails and returns the first failing exit code, outside an agent host', async () => {
+  const ctx = setupTest();
+
+  ctx.runCommand.mockResolvedValueOnce(3).mockResolvedValueOnce(0);
+
+  const exitCode = await runUnitTests(
+    defineRig({}),
+    {
+      workerCount: 1,
+      flags: [],
+      tests: ['packages/oven/src/heat.test.ts', 'src/till.test.ts'],
+      isDiscovery: false,
+    },
+    { repoRoot: '/repo', environment: { CI: 'true' }, signal: ctx.signal, runID: '4417' },
+    {
+      dietScript: '/diet.sh',
+      runCommand: ctx.runCommand,
+      output: ctx.output,
+      probeWorkspaceRepo: () => Promise.resolve(true),
+      readTrackedFiles: () =>
+        Promise.resolve(['packages/oven/package.json', 'packages/oven/bunfig.toml']),
+    },
+  );
+
+  expect(exitCode).toBe(3);
+  expect(ctx.runCommand).toHaveBeenCalledTimes(2);
+});
+
+test('it starts no further run after one run bails on an agent host', async () => {
   const ctx = setupTest();
 
   ctx.runCommand.mockResolvedValueOnce(3).mockResolvedValueOnce(0);
@@ -289,8 +317,39 @@ test('it runs every run after one fails and returns the first failing exit code'
   );
 
   expect(exitCode).toBe(3);
-  expect(ctx.runCommand).toHaveBeenCalledTimes(2);
+  expect(ctx.runCommand).toHaveBeenCalledTimes(1);
 });
+
+test.each([['--bail'], ['--bail=2']])(
+  "it starts no further run after one run fails with the caller's %p",
+  async (bailFlag) => {
+    const ctx = setupTest();
+
+    ctx.runCommand.mockResolvedValueOnce(3).mockResolvedValueOnce(0);
+
+    const exitCode = await runUnitTests(
+      defineRig({}),
+      {
+        workerCount: 1,
+        flags: [bailFlag],
+        tests: ['packages/oven/src/heat.test.ts', 'src/till.test.ts'],
+        isDiscovery: false,
+      },
+      { repoRoot: '/repo', environment: {}, signal: ctx.signal, runID: '4417' },
+      {
+        dietScript: '/diet.sh',
+        runCommand: ctx.runCommand,
+        output: ctx.output,
+        probeWorkspaceRepo: () => Promise.resolve(true),
+        readTrackedFiles: () =>
+          Promise.resolve(['packages/oven/package.json', 'packages/oven/bunfig.toml']),
+      },
+    );
+
+    expect(exitCode).toBe(3);
+    expect(ctx.runCommand).toHaveBeenCalledTimes(1);
+  },
+);
 
 test('it starts no further run once the run is aborted', async () => {
   const ctx = setupTest();
@@ -324,4 +383,48 @@ test('it starts no further run once the run is aborted', async () => {
 
   expect(exitCode).toBe(1);
   expect(ctx.runCommand).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  [{}, true],
+  [{ CI: 'true' }, false],
+  [{ RIG_ALLOW_WIDE_RUN: '1' }, false],
+])('it adds --bail given the environment %p: %p', async (environment, hasBail) => {
+  const ctx = setupTest();
+
+  await runUnitTests(
+    defineRig({}),
+    { workerCount: 1, flags: [], tests: ['src/a.test.ts'], isDiscovery: false },
+    { repoRoot: '/repo', environment, signal: ctx.signal, runID: '4417' },
+    {
+      dietScript: '/diet.sh',
+      runCommand: ctx.runCommand,
+      output: ctx.output,
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () => Promise.resolve([]),
+    },
+  );
+
+  expect(ctx.runCommand.mock.calls[0]?.[0].includes('--bail')).toBe(hasBail);
+});
+
+test('it keeps the --bail=2 that the caller passes', async () => {
+  const ctx = setupTest();
+
+  await runUnitTests(
+    defineRig({}),
+    { workerCount: 1, flags: ['--bail=2'], tests: ['src/a.test.ts'], isDiscovery: false },
+    { repoRoot: '/repo', environment: {}, signal: ctx.signal, runID: '4417' },
+    {
+      dietScript: '/diet.sh',
+      runCommand: ctx.runCommand,
+      output: ctx.output,
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () => Promise.resolve([]),
+    },
+  );
+
+  expect(ctx.runCommand.mock.calls[0]?.[0].filter((arg) => arg.startsWith('--bail'))).toStrictEqual(
+    ['--bail=2'],
+  );
 });

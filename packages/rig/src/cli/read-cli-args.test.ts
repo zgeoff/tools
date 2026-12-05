@@ -127,3 +127,14 @@ test.each([
     hasConcurrentOption: false,
   });
 });
+
+test('it joins -t and its value, so the file after it stays the only path', async () => {
+  const args = await readCLIArgs(['unit', '-t', 'boils the water', './a.test.ts']);
+
+  expect(args).toStrictEqual({
+    command: 'unit',
+    extraArgs: ['-t=boils the water', './a.test.ts'],
+    hasIsolateOption: false,
+    hasConcurrentOption: false,
+  });
+});
