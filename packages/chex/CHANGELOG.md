@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.12](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.11...@zgeoff/chex@0.8.12) (2026-12-05)
+
+
+### Features
+
+* **chex:** add ci-only to refuse whole-repo runs outside ci ([#860](https://github.com/zgeoff/tools/issues/860)) ([6eafaac](https://github.com/zgeoff/tools/commit/6eafaacbe8aa0e504e399eb343bfc0f5767fa5b3))
+
 ## [0.8.11](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.10...@zgeoff/chex@0.8.11) (2026-12-05)
 
 
