@@ -6,6 +6,7 @@ scripts:
   - build
   - check:sync
   - check:build-scripts
+  - check:package-deps
   - check:release-workflow
   - check:repo-sync-workflows
   - check:chex-pin
