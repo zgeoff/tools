@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.13](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.12...@zgeoff/chex@0.8.13) (2026-12-05)
+
+
+### Bug Fixes
+
+* **chex:** suggest only a scoped form that works for the script's shape ([#862](https://github.com/zgeoff/tools/issues/862)) ([435b637](https://github.com/zgeoff/tools/commit/435b637bcd033fa87072d5ece33d45aa67422c83))
+
 ## [0.8.12](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.11...@zgeoff/chex@0.8.12) (2026-12-05)
 
 
