@@ -11,6 +11,9 @@ export function collectStaleNameExceptions(
       .filter(
         (name) => !leaks.some((leak) => leak.name === name && isInside(leak.file, exception.where)),
       )
-      .map((name) => `the exception for ${name} in ${exception.where} matches nothing. Delete it.`),
+      .map(
+        (name) =>
+          `the exception for ${name} in ${exception.where} matches nothing. ${exception.names.length === 1 ? 'Delete it.' : `Remove ${name} from its names.`}`,
+      ),
   );
 }

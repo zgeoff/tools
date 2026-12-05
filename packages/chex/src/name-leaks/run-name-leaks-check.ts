@@ -8,6 +8,7 @@ import { collectNameFaults } from './collect-name-faults.ts';
 import { collectNameLeaks } from './collect-name-leaks.ts';
 import { collectStaleNameExceptions } from './collect-stale-name-exceptions.ts';
 import { collectStaleOwnedPaths } from './collect-stale-owned-paths.ts';
+import { isInside } from './is-inside.ts';
 import { parseNameLeaksConfig } from './parse-name-leaks-config.ts';
 import { pickCheckedFiles } from './pick-checked-files.ts';
 
@@ -49,6 +50,11 @@ export async function runNameLeaksCheck(options: NameLeaksCheckOptions): Promise
     const trackedPaths = await options.readTrackedPaths();
 
     const files = pickCheckedFiles(trackedPaths, config.folders, config.skip);
+    const empty = config.folders.find((folder) => !files.some((file) => isInside(file, folder)));
+
+    if (empty !== undefined) {
+      throw new Error(`the folder ${empty} holds no file the check reads; fix the path`);
+    }
 
     const parser = await options.readParser();
 

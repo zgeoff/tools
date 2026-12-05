@@ -9,6 +9,17 @@ test('it finds a name exception that matches nothing', () => {
   ]);
 });
 
+test('it asks to remove only the stale name of an exception that holds a live one', () => {
+  const stale = collectStaleNameExceptions(
+    [{ file: 'packages/kettle/src/boil.ts', name: 'teapot' }],
+    [{ where: 'packages/kettle', names: ['teapot', 'urn'] }],
+  );
+
+  expect(stale).toStrictEqual([
+    'the exception for urn in packages/kettle matches nothing. Remove urn from its names.',
+  ]);
+});
+
 test('it finds no stale name exception while the name is held', () => {
   const stale = collectStaleNameExceptions(
     [{ file: 'packages/kettle/src/boil.ts', name: 'teapot' }],

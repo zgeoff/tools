@@ -1,4 +1,4 @@
-// Whether a file is the place named, or sits under the folder named.
+// Whether a file is the place named, or sits under the folder named. `.` names the repo root.
 export function isInside(file: string, where: string): boolean {
-  return file === where || file.startsWith(`${where}/`);
+  return where === '.' || file === where || file.startsWith(`${where}/`);
 }

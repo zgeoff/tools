@@ -65,7 +65,6 @@ test.each([
   { title: 'a block comment', source: '/* the tea proxy */ const a = 1;' },
   { title: 'a word of a string', source: "const text = 'the kettle lid';" },
   { title: 'the last word of an identifier', source: 'const readKettle = 1;' },
-  { title: 'a plain word as an identifier', source: 'const brew = error.code;' },
   { title: 'the body of a regex literal', source: 'const pattern = /kettleLid/u;' },
   { title: 'the text of a JSX element', source: 'const view = <p>kettleLid</p>;' },
   {
@@ -88,6 +87,13 @@ test.each([
 ])('it leaves out a name that is only $title', (row) => {
   const ctx = setupTest();
   const found = ctx.readHits(row.source, ['kettle', 'tea']);
+
+  expect(found).toStrictEqual([]);
+});
+
+test('it leaves out a plain word that is a whole identifier', () => {
+  const ctx = setupTest();
+  const found = ctx.readHits('const brew = error.code;', ['brew']);
 
   expect(found).toStrictEqual([]);
 });

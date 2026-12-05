@@ -36,18 +36,26 @@ test.each([
     {},
   );
 
-  expect(faults).toHaveLength(1);
+  expect(faults).toStrictEqual([
+    "packages/kettle/src/boil.ts names teapot, which the name-leaks config bans in the folders it reads. Move the code to where teapot belongs; list the path under teapot in owned when the code is teapot's own; or, when the word means something else here, add an exception with the reason.",
+  ]);
 });
 
-test.each([
-  { title: 'inside its own path', file: 'packages/kettle/src/spout/pour.ts', faults: 0 },
-  { title: 'outside its own path', file: 'packages/kettle/src/boil.ts', faults: 1 },
-])('it finds $faults faults for a name $title', (row) => {
+test.each<{ title: string; file: string; faults: string[] }>([
+  { title: 'inside its own path', file: 'packages/kettle/src/spout/pour.ts', faults: [] },
+  {
+    title: 'outside its own path',
+    file: 'packages/kettle/src/boil.ts',
+    faults: [
+      "packages/kettle/src/boil.ts names spout, which the name-leaks config bans in the folders it reads. Move the code to where spout belongs; list the path under spout in owned when the code is spout's own; or, when the word means something else here, add an exception with the reason.",
+    ],
+  },
+])('it finds the faults $faults for a name $title', (row) => {
   const faults = collectNameFaults([{ file: row.file, name: 'spout' }], [], {
     spout: ['packages/kettle/src/spout'],
   });
 
-  expect(faults).toHaveLength(row.faults);
+  expect(faults).toStrictEqual(row.faults);
 });
 
 test('it does not let an owned path of one name cover another name', () => {
@@ -57,5 +65,7 @@ test('it does not let an owned path of one name cover another name', () => {
     { spout: ['packages/kettle/src/spout'] },
   );
 
-  expect(faults).toHaveLength(1);
+  expect(faults).toStrictEqual([
+    "packages/kettle/src/spout/pour.ts names urn, which the name-leaks config bans in the folders it reads. Move the code to where urn belongs; list the path under urn in owned when the code is urn's own; or, when the word means something else here, add an exception with the reason.",
+  ]);
 });

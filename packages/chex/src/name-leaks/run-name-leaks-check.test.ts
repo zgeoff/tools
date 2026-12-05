@@ -110,3 +110,20 @@ test('it exits 2 and names the file that does not parse', async () => {
     errors: [expect.stringMatching(/^name-leaks: cannot parse packages\/kettle\/src\/boil\.ts: /u)],
   });
 });
+
+test('it exits 2 for a folder that holds no file it reads', async () => {
+  const ctx = setupTest();
+
+  const exitCode = await ctx.run(
+    { 'packages/kettle/src/boil.ts': 'export const boil = 1;\n' },
+    { folders: ['packages/kettle', 'packages/kettel'], names: ['teapot'] },
+  );
+
+  expect({ exitCode, output: ctx.output, errors: ctx.errors }).toStrictEqual({
+    exitCode: 2,
+    output: [],
+    errors: [
+      'name-leaks: the folder packages/kettel holds no file the check reads; fix the path\n',
+    ],
+  });
+});

@@ -85,15 +85,15 @@ export default {
 } satisfies NameLeaksConfig;
 ```
 
-| Field                | Holds                                                                                                                                                       |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `folders`            | the folders to read, relative to the repo root                                                                                                              |
-| `names`              | the names the code in those folders may not hold                                                                                                            |
-| `skip`               | files not to read, such as the file that lists the names                                                                                                    |
-| `plainWords`         | names that are ordinary words: an identifier of that word alone is no hit, but a string or a longer identifier that starts with it still is                 |
-| `ignoredIdentifiers` | identifiers that are never a hit, such as `searchParams`, which would otherwise hit the name `search`                                                       |
-| `exceptions`         | each `where`, a folder or a file, with the `names` its code may hold, and an optional `reason` for the reader; the check ignores `reason` and any other key |
-| `owned`              | for each name, the paths of the code that the name belongs to, where that name alone is no leak                                                             |
+| Field                | Holds                                                                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `folders`            | the folders to read, relative to the repo root                                                                                              |
+| `names`              | the names the code in those folders may not hold                                                                                            |
+| `skip`               | files not to read, such as the file that lists the names                                                                                    |
+| `plainWords`         | names that are ordinary words: an identifier of that word alone is no hit, but a string or a longer identifier that starts with it still is |
+| `ignoredIdentifiers` | identifiers that are never a hit, such as `searchParams`, which would otherwise hit the name `search`                                       |
+| `exceptions`         | each `where`, a folder or a file, with the `names` its code may hold, and an optional `reason` for the reader, which the check ignores      |
+| `owned`              | for each name, the paths of the code that the name belongs to, where that name alone is no leak                                             |
 
 The check reads each tracked `.ts` and `.tsx` file under `folders`, except test files, files under a
 `test-utils` folder and the files in `skip`. It parses each file with oxc-parser and finds a name in
@@ -105,14 +105,15 @@ these places, ignoring case, `_` and `-`:
   `stripe`, even inside a template substitution.
 
 It finds no name in a later word of an identifier, such as `readStripe`, in a comment, a regex
-literal or JSX text, in an identifier in `ignoredIdentifiers`, or in a string that is the operand of
-`in` or the key of an indexed access.
+literal or JSX text, in an identifier in `ignoredIdentifiers`, or in a string that is the left
+operand of `in` or the key of an indexed access.
 
 The check fails on a name that no exception and no owned path of that name covers, on an exception
 name that matches no hit under its `where`, and on an owned path inside `folders` that holds no hit
 of its name, because a stale entry would let the name back in unnoticed. Each fault gives its fix,
 and a run with a leak ends with the matching rule. The check exits 2 when `name-leaks.config.ts` is
-missing or malformed, or when a file does not parse.
+missing or malformed, when a path leaves the repo, when a folder holds no file it reads, or when a
+file does not parse.
 
 For each case of the matching rule, read the tests beside
 [`collect-name-hits.ts`](../../packages/chex/src/name-leaks/collect-name-hits.ts).
