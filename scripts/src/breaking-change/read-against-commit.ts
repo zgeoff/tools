@@ -7,6 +7,8 @@ export interface AgainstCommitRead {
 
   readonly baseSHA: string;
 
+  readonly headSHA: string;
+
   readonly checkout: string;
 
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -21,25 +23,29 @@ export interface AgainstCommit {
   readonly reason: string;
 }
 
-// For `last-release`, the newest release tag reachable from the base commit, or the base commit
-// when none is. Returns null for a value of `against` that names neither.
+// For `base`, the merge base of the pull request, which ignores what landed on the base branch
+// since the branch split. For `last-release`, the newest release tag reachable from the merge base,
+// or the merge base when none is. Returns null for a value of `against` that names neither.
 export async function readAgainstCommit(
   read: Readonly<AgainstCommitRead>,
 ): Promise<AgainstCommit | null> {
-  if (read.against === 'base') {
-    return { sha: read.baseSHA, reason: 'the pull request base commit, as the workflow asked' };
-  }
-
-  if (read.against !== 'last-release') {
+  if (read.against !== 'base' && read.against !== 'last-release') {
     return null;
   }
 
-  const tag = await readNearestReleaseTag(read);
+  const mergeBase = await readMergeBase(read);
+
+  if (read.against === 'base') {
+    return { sha: mergeBase, reason: 'the merge base of the pull request with its base branch' };
+  }
+
+  const tag = await readNearestReleaseTag(read, mergeBase);
 
   if (tag === null) {
     return {
-      sha: read.baseSHA,
-      reason: 'the pull request base commit, since no release tag is reachable from it',
+      sha: mergeBase,
+      reason:
+        'the merge base of the pull request with its base branch, since no release tag is reachable from it',
     };
   }
 
@@ -55,12 +61,28 @@ export async function readAgainstCommit(
   return { sha: resolved.stdout.trim(), reason: `the last release tag, ${tag}` };
 }
 
+async function readMergeBase(read: Readonly<AgainstCommitRead>): Promise<string> {
+  const result = await read.runCommand(['git', 'merge-base', read.baseSHA, read.headSHA], {
+    cwd: read.checkout,
+    env: read.env,
+  });
+
+  if (result.exitCode !== 0) {
+    throw new Error(`git merge-base failed: ${result.stderr.trim()}`);
+  }
+
+  return result.stdout.trim();
+}
+
 // The globs only narrow the search. A check of each tag found decides, since a glob can't end a name.
 const releaseTagPatterns = ['v[0-9]*.[0-9]*.[0-9]*', '*-v[0-9]*.[0-9]*.[0-9]*'];
 
 // The nearest release tag, found by asking git again with each tag that is not one
 // excluded.
-async function readNearestReleaseTag(read: Readonly<AgainstCommitRead>): Promise<string | null> {
+async function readNearestReleaseTag(
+  read: Readonly<AgainstCommitRead>,
+  fromSHA: string,
+): Promise<string | null> {
   const rejected: string[] = [];
 
   for (;;) {
@@ -72,7 +94,7 @@ async function readNearestReleaseTag(read: Readonly<AgainstCommitRead>): Promise
         '--abbrev=0',
         ...releaseTagPatterns.flatMap((pattern) => ['--match', pattern]),
         ...rejected.flatMap((tag) => ['--exclude', tag]),
-        read.baseSHA,
+        fromSHA,
       ],
       { cwd: read.checkout, env: read.env },
     );

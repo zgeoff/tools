@@ -50,8 +50,24 @@ export function pickVerdict(input: Readonly<VerdictInput>): Verdict {
     };
   }
 
+  if (isAdditionsOnly(input.diff)) {
+    return {
+      exitCode: 0,
+      message: `${excerpt}the API only grew, so the title needs no breaking marker\n`,
+    };
+  }
+
   return {
     exitCode: 1,
     message: `${excerpt}::error::the API changed, so mark the pull request title as breaking, such as \`feat(api)!: …\`\n`,
   };
+}
+
+// True when the diff adds lines and removes or changes none. A diff with no added line, such as an
+// empty one, is not trusted to be additions.
+function isAdditionsOnly(diff: string): boolean {
+  const lines = diff.split('\n');
+  const body = lines[0] === '--- against' ? lines.slice(2) : lines;
+
+  return body.some((line) => line.startsWith('+')) && !body.some((line) => line.startsWith('-'));
 }
