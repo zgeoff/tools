@@ -51,7 +51,7 @@ async function setupTest() {
   const runInUtf8Locale = (...args: readonly string[]) =>
     $`bash ${scriptPath} ${args}`
       .cwd(directory)
-      .env({ ...env, LC_ALL: 'en_US.UTF-8' })
+      .env({ ...env, LC_ALL: 'C.UTF-8' })
       .nothrow()
       .quiet();
 
@@ -1405,6 +1405,41 @@ test('it prints contrast frames, counted lists and stock openers as candidates a
   });
 });
 
+test('it prints a thing that says as a candidate and passes a pointer to a doc and a noun', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeText(
+    'guide.md',
+    'The config file says which port to use.\n\n' +
+      'The ledger tells you the balance.\n\n' +
+      'Run the tests as the guide says.\n\n' +
+      'Tag the release as [the release notes](notes.md) say, then as the runbook says.\n\n' +
+      'Sort the file names and the table names.\n\n' +
+      'Mark the sample as spoiled.\n\n' +
+      'The manifest says which bin to use.\n\n' +
+      'Mark the jar as spoiled. The crate says which shelf to use.\n',
+  );
+
+  const result = await ctx.run('guide.md');
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      'Candidates — speech verbs on data artifacts; make the thing the reader wants the subject, as in "The config is in the file":\n' +
+      'guide.md:1:The config file says which port to use.\n' +
+      'guide.md:3:The ledger tells you the balance.\n' +
+      'guide.md:13:The manifest says which bin to use.\n' +
+      'guide.md:15:Mark the jar as spoiled. The crate says which shelf to use.\n' +
+      '\n' +
+      'check-prose: clean (candidates above, if any, need judgment only)\n',
+    stderr: '',
+  });
+});
+
 test('it passes "fenced code" as the Markdown sense of the word', async () => {
   const ctx = await setupTest();
 
@@ -1564,7 +1599,7 @@ test('it exits 2 and checks nothing when git cannot list the files', async () =>
   });
 });
 
-test('it exits 2 and asks for a git work tree when run outside one', async () => {
+test('it exits 2 and asks for a git work tree or a path when run outside one with no path', async () => {
   const ctx = await setupTest();
 
   const scriptPath = fileURLToPath(new URL('check-prose.sh', import.meta.url));
@@ -1577,7 +1612,71 @@ test('it exits 2 and asks for a git work tree when run outside one', async () =>
 
   expect({ exitCode: result.exitCode, stderr: result.stderr.toString() }).toStrictEqual({
     exitCode: 2,
-    stderr: 'check-prose: run it inside a git work tree, because it lists the files with git\n',
+    stderr:
+      'check-prose: run it inside a git work tree, or name the files to check, because with no path it lists the files with git\n',
+  });
+});
+
+test('it checks the files it is given outside a git work tree', async () => {
+  const ctx = await setupTest();
+
+  const scriptPath = fileURLToPath(new URL('check-prose.sh', import.meta.url));
+
+  await mkdir(join(ctx.outsideDirectory, 'notes'));
+  await writeFile(join(ctx.outsideDirectory, 'notes', 'pr.md'), '# Change\n\nThe seams show.\n');
+
+  await writeFile(
+    join(ctx.outsideDirectory, 'notes', 'plan.md'),
+    `# Plan\n\n${'word '.repeat(260)}\n`,
+  );
+
+  const result = await $`bash ${scriptPath} notes/pr.md notes/plan.md`
+    .cwd(ctx.outsideDirectory)
+    .env({ PATH: process.env['PATH'], HOME: ctx.outsideDirectory })
+    .nothrow()
+    .quiet();
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 1,
+    stdout:
+      'Banned words:\n' +
+      'notes/pr.md:3:The seams show.\n' +
+      '\n' +
+      'Paragraphs over 250 words in a changed file (split each one; lists, tables and code blocks are exempt):\n' +
+      'notes/plan.md:3:260 words\n' +
+      '\n',
+    stderr: '',
+  });
+});
+
+test('it exits 2 outside a git work tree when a path leaves the current directory', async () => {
+  const ctx = await setupTest();
+
+  const scriptPath = fileURLToPath(new URL('check-prose.sh', import.meta.url));
+
+  await mkdir(join(ctx.outsideDirectory, 'here'));
+  await writeFile(join(ctx.outsideDirectory, 'pr.md'), '# Change\n');
+
+  const result = await $`bash ${scriptPath} ${join(ctx.outsideDirectory, 'pr.md')}`
+    .cwd(join(ctx.outsideDirectory, 'here'))
+    .env({ PATH: process.env['PATH'], HOME: ctx.outsideDirectory })
+    .nothrow()
+    .quiet();
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr: expect.stringContaining(
+      'check-prose: git could not read the paths; outside a git work tree, name files under the current directory, so no doc was checked\n',
+    ),
   });
 });
 

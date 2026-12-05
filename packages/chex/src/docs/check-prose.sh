@@ -2,6 +2,8 @@
 # Greps committed docs for prose violations; exits non-zero when any are found.
 # Violation greps fail the run; candidate greps print for judgment and never fail it.
 # Usage (from the repo root): check-prose.sh [<path>...]
+# Outside a git work tree, it checks only the paths it is given, each under the current directory,
+# and reads each one as changed.
 # With no path, it reads every README.md outside .claude/ and .agents/, every Markdown file under
 # docs/, every spike's results.md, and every skill's Markdown under .agents/skills/ and
 # .claude/skills/, where a consumer repo installs skills, under skills/, where zgeoff/skills keeps
@@ -10,10 +12,26 @@
 # shellcheck disable=SC2016
 set -uo pipefail
 
+in_work_tree=1
 if ! git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
-  echo "check-prose: run it inside a git work tree, because it lists the files with git" >&2
-  exit 2
+  in_work_tree=0
+  # pr-body reads the pathspecs from the first `if [ "$#" -eq 0 ]` block, so this test is written apart.
+  if (($# == 0)); then
+    echo "check-prose: run it inside a git work tree, or name the files to check, because with no path it lists the files with git" >&2
+    exit 2
+  fi
 fi
+
+# Prints the files the pathspecs name, each ending in a NUL. In a work tree it lists the tracked
+# and untracked files git does not ignore; outside one, git grep --no-index lists each file with a
+# line, so an empty file, which holds nothing to check, drops out.
+list_files() {
+  if [ "$in_work_tree" -eq 1 ]; then
+    git ls-files -z --cached --others --exclude-standard -- "$@"
+  else
+    git grep --no-index -z -l -e '' -- "$@"
+  fi
+}
 
 # A skill folder's README is a skill file, so only the READMEs outside the skill folders are listed
 # one by one.
@@ -54,17 +72,27 @@ failure_marker=$(mktemp) || exit 2
 rm -f "$failure_marker"
 trap 'rm -f "$failure_marker"' EXIT
 
+# Outside a work tree, git grep reads the named files with --no-index in place of --untracked.
+grep_scope=--untracked
+[ "$in_work_tree" -eq 1 ] || grep_scope=--no-index
+
 probe_status=0
-git grep -P -e x -- ':(exclude)*' > /dev/null 2>&1 || probe_status=$?
+git grep "$grep_scope" -P -e x -- ':(exclude)*' > /dev/null 2>&1 || probe_status=$?
 if [ "$probe_status" -gt 1 ]; then
   echo "check-prose: git was built without PCRE support, so no doc was checked" >&2
   exit 2
 fi
 
 # The greps below read git's file list in pipelines, which drop git's exit status, so a git that
-# cannot list the files fails here once.
-if ! git ls-files --cached --others --exclude-standard -- "$@" > /dev/null; then
+# cannot list the files fails here once. git grep exits 1 when it finds no file.
+list_status=0
+list_files "$@" > /dev/null || list_status=$?
+if [ "$in_work_tree" -eq 1 ] && [ "$list_status" -ne 0 ]; then
   echo "check-prose: git ls-files failed, so no doc was checked" >&2
+  exit 2
+fi
+if [ "$in_work_tree" -eq 0 ] && [ "$list_status" -gt 1 ]; then
+  echo "check-prose: git could not read the paths; outside a git work tree, name files under the current directory, so no doc was checked" >&2
   exit 2
 fi
 
@@ -75,7 +103,7 @@ fi
 # printing "clean".
 grep_docs() {
   local status=0
-  git grep --untracked -I "$@" || status=$?
+  git grep "$grep_scope" -I "$@" || status=$?
   if [ "$status" -gt 1 ]; then
     echo "check-prose: git grep failed with status $status, so a check did not run" >&2
     : > "$failure_marker"
@@ -126,7 +154,7 @@ list_markdown() {
     if [[ $file == *.md && $file == "${markdown_dir:-}"* && -f $file ]]; then
       printf './%s\0' "$file"
     fi
-  done < <(git ls-files -z --cached --others --exclude-standard -- "$@")
+  done < <(list_files "$@")
 }
 
 # Tracks fenced code blocks (backtick or tilde, any indent, closed by the same marker at least as
@@ -670,7 +698,7 @@ END { flush() }
 changed=$'\n'
 while IFS= read -r -d '' file; do
   changed+=$file$'\n'
-done < <(list_changed)
+done < <(if [ "$in_work_tree" -eq 1 ]; then list_changed; else list_files "$@"; fi)
 
 # The Markdown files the paths name that the branch changes, each as ./<path> from list_markdown.
 paragraph_files=()
@@ -694,8 +722,11 @@ candidate "Paragraphs over $paragraph_warn words in a changed file (warning; rer
 candidate 'Candidates — filler words with term-of-art uses; cull the filler, keep the terms:' \
   "$(grep_docs -nPi '\b(naturally|cleanly|trivially|easy|simple|quick)\b' -- "$@")"
 
-candidate 'Candidates — speech verbs on data artifacts; the artifact holds, includes, returns, or matches:' \
-  "$(grep_docs -nPi '(?<!file |table |column |export |bucket |method |variable |test )\b(names|says|tells|answers|knows|promises)\b(?! (rot|and locations|only))' -- "$@")"
+# A thing that names is often the noun after another noun, as in "file names". "As the guide says"
+# points the reader at another doc, so (*SKIP)(*F) drops it and the scan goes on after it. The
+# pointer may wrap onto the next line, but never crosses a blank line or the end of a sentence.
+candidate 'Candidates — speech verbs on data artifacts; make the thing the reader wants the subject, as in "The config is in the file":' \
+  "$(grep_docs -nPi '\bas(?:[ \t]|\n(?![ \t]*\n))+(?:(?:[^\s.]|\.(?=\S))+(?:[ \t]|\n(?![ \t]*\n))+){1,4}?says\b(*SKIP)(*F)|(?:(?<!file |table |column |export |bucket |method |variable |test )\bnames|\b(?:says|tells|answers|knows|promises))\b(?! (rot|and locations|only))' -- "$@")"
 
 candidate 'Candidates — delta-framing words; legal only when the baseline sits in the same doc:' \
   "$(grep_docs -nPi '(^|\. )(Also|Additionally|In addition),? |\b(already|today|before this work|as it does today)\b' -- "$@")"
