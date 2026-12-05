@@ -1,8 +1,8 @@
 import type { Clock } from '../clock/system-clock.ts';
 
 export interface FakeClock extends Pick<Clock, 'now' | 'sleep'> {
-  // Moves time forward, wakes each sleep that falls due, and lets the woken code run.
-  readonly advance: (delayMs: number) => Promise<void>;
+  // Moves time forward and wakes each sleep that falls due.
+  readonly advance: (delayMs: number) => void;
 
   // Counts the sleeps that neither elapsed nor were cancelled.
   readonly countPendingSleeps: () => number;
@@ -42,7 +42,7 @@ export function buildFakeClock(startMs: number): FakeClock {
         signal?.addEventListener('abort', sleep.wake, { once: true });
       }),
 
-    advance: async (delayMs) => {
+    advance: (delayMs) => {
       nowMs += delayMs;
 
       const due = [...pending].filter((sleep) => sleep.dueAtMs <= nowMs);
@@ -50,10 +50,6 @@ export function buildFakeClock(startMs: number): FakeClock {
       for (const sleep of due.toSorted((first, second) => first.dueAtMs - second.dueAtMs)) {
         sleep.wake();
       }
-
-      await new Promise<void>((resolve) => {
-        setImmediate(resolve);
-      });
     },
 
     countPendingSleeps: () => pending.size,
