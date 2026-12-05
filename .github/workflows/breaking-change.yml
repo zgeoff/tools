@@ -1,13 +1,17 @@
-# Reusable workflow: fails a pull request that changes a repo's published API
-# without marking its title as a breaking change, the `!` before the colon
-# that also makes release-please cut a major version.
+# Reusable workflow: fails a pull request that removes or changes part of a
+# repo's published API without marking its title as a breaking change, the `!`
+# before the colon that also makes release-please cut a major version.
 #
 # It runs the caller's `compare` command at the pull request's head and at the
-# `against` commit, and fails when the two outputs differ and the title has no
-# `!`. `last-release` is the newest tag release-please made on the base
-# branch; without one, the job compares with the base. A caller runs it on
-# every edit of the pull request, because a skipped run would replace a failed
-# one and GitHub counts skipped as passed.
+# `against` commit, and compares the two outputs line by line. The check passes
+# when the outputs match, when the head only adds lines, or when the title has
+# `!`; it fails when a line is removed or changed and the title has no `!`.
+# `base` is the merge base of the pull request with its base branch, so a
+# change that landed on the base branch after the branch split is not counted
+# against the pull request. `last-release` is the newest tag release-please
+# made, searched from that merge base; without one, the job compares with the
+# merge base. A caller runs it on every edit of the pull request, because a
+# skipped run would replace a failed one and GitHub counts skipped as passed.
 name: Breaking change (reusable)
 
 on:

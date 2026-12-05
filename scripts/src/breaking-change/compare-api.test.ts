@@ -40,6 +40,14 @@ async function setupTest() {
   // Commits the API contract the fake compare command prints, and returns the commit's SHA.
   const commitAPI = (api: string) => commitFiles({ 'api.txt': api });
 
+  const branch = async (name: string, from: string) => {
+    await $`git checkout -q -b ${name} ${from}`.cwd(repo).env({ ...env });
+  };
+
+  const checkout = async (sha: string) => {
+    await $`git checkout -q ${sha}`.cwd(repo).env({ ...env });
+  };
+
   const tag = async (name: string) => {
     await $`git tag ${name}`.cwd(repo).env({ ...env });
   };
@@ -109,6 +117,8 @@ async function setupTest() {
     runCLI,
     commitFiles,
     commitAPI,
+    branch,
+    checkout,
     tag,
     compare,
     readWorktrees,
@@ -228,7 +238,7 @@ test('it compares with the base commit when no release tag exists', async () => 
   expect(result).toStrictEqual({
     exitCode: 0,
     output: expect.stringContaining(
-      `comparing with ${base}: the pull request base commit, since no`,
+      `comparing with ${base}: the merge base of the pull request with its base branch, since no`,
     ),
   });
 });
@@ -276,7 +286,7 @@ test('it ignores a release tag on a commit the base does not contain', async () 
   expect(result).toStrictEqual({
     exitCode: 1,
     output: expect.stringContaining(
-      `comparing with ${base}: the pull request base commit, since no`,
+      `comparing with ${base}: the merge base of the pull request with its base branch, since no`,
     ),
   });
 });
@@ -469,4 +479,120 @@ test('it fails when AGAINST names neither last-release nor base', async () => {
     exitCode: 1,
     output: expect.stringContaining('AGAINST must be last-release or base'),
   });
+});
+
+test('it passes a contract that only grew, without a breaking mark', async () => {
+  const ctx = await setupTest();
+  const base = await ctx.commitAPI('add(a, b)\n');
+  const head = await ctx.commitAPI('add(a, b)\nsub(a, b)\n');
+
+  const result = await ctx.compare({
+    AGAINST: 'base',
+    BASE_SHA: base,
+    HEAD_SHA: head,
+    TITLE: 'feat: add sub',
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    output: expect.stringContaining('+sub(a, b)\nthe API only grew'),
+  });
+});
+
+test.each([
+  ['a removed line', 'add(a, b)\nsub(a, b)\n', 'add(a, b)\n'],
+  ['a changed line', 'add(a, b)\nsub(a, b)\n', 'add(a, b)\nsub(a, b, c)\n'],
+  ['a line replaced by another', 'add(a, b)\n', 'sub(a, b)\n'],
+])('it fails %s without a breaking mark', async (_name, baseAPI, headAPI) => {
+  const ctx = await setupTest();
+  const base = await ctx.commitAPI(baseAPI);
+  const head = await ctx.commitAPI(headAPI);
+
+  const result = await ctx.compare({
+    AGAINST: 'base',
+    BASE_SHA: base,
+    HEAD_SHA: head,
+    TITLE: 'feat: change',
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    output: expect.stringContaining('mark the pull request title as breaking'),
+  });
+});
+
+test('it compares with the merge base when the base branch has moved past the branch point', async () => {
+  const ctx = await setupTest();
+  const split = await ctx.commitAPI('add(a, b)\n');
+
+  await ctx.branch('feature', split);
+
+  const head = await ctx.commitFiles({ 'unrelated.txt': 'x\n' });
+
+  await ctx.branch('moved', split);
+
+  const base = await ctx.commitAPI('sub(a, b)\n');
+
+  await ctx.checkout(head);
+
+  const result = await ctx.compare({
+    AGAINST: 'base',
+    BASE_SHA: base,
+    HEAD_SHA: head,
+    TITLE: 'fix: nothing',
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    output: expect.stringContaining(
+      `comparing with ${split}: the merge base of the pull request with its base branch`,
+    ),
+  });
+});
+
+test('it searches for the release tag from the merge base', async () => {
+  const ctx = await setupTest();
+  const released = await ctx.commitAPI('add(a, b)\n');
+
+  await ctx.tag('v1.0.0');
+
+  const split = await ctx.commitAPI('sub(a, b)\n');
+
+  await ctx.branch('feature', split);
+
+  const head = await ctx.commitFiles({ 'unrelated.txt': 'x\n' });
+
+  await ctx.branch('moved', split);
+  await ctx.commitAPI('mul(a, b)\n');
+
+  const base = await ctx.commitAPI('div(a, b)\n');
+
+  await ctx.tag('v2.0.0');
+  await ctx.checkout(head);
+
+  const result = await ctx.compare({
+    AGAINST: 'last-release',
+    BASE_SHA: base,
+    HEAD_SHA: head,
+    TITLE: 'fix: nothing',
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    output: expect.stringContaining(`comparing with ${released}: the last release tag, v1.0.0`),
+  });
+});
+
+test('it throws with the stderr of a failed merge-base lookup', async () => {
+  const ctx = await setupTest();
+  const base = await ctx.commitAPI('add(a, b)\n');
+
+  await expect(
+    ctx.compare({
+      AGAINST: 'base',
+      BASE_SHA: base,
+      HEAD_SHA: '0000000000000000000000000000000000000000',
+      TITLE: 'fix: nothing',
+    }),
+  ).rejects.toThrow(/git merge-base failed: .+/u);
 });

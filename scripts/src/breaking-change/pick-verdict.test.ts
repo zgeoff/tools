@@ -40,6 +40,48 @@ test.each([
     },
   ],
   [
+    'the head only adds lines and the title has no mark',
+    {
+      before: { exitCode: 0, stdout: 'add(a, b)\n', stderr: '' },
+      head: { exitCode: 0, stdout: 'add(a, b)\nsub(a, b)\n', stderr: '' },
+      title: 'feat: add sub',
+      diff: '--- against\n+++ head\n@@ -1 +1,2 @@\n add(a, b)\n+sub(a, b)\n',
+    },
+    {
+      exitCode: 0,
+      message:
+        '--- against\n+++ head\n@@ -1 +1,2 @@\n add(a, b)\n+sub(a, b)\nthe API only grew, so the title needs no breaking marker\n',
+    },
+  ],
+  [
+    'the head removes a line next to an added one',
+    {
+      before: { exitCode: 0, stdout: 'add(a, b)\n', stderr: '' },
+      head: { exitCode: 0, stdout: 'sub(a, b)\n', stderr: '' },
+      title: 'feat: swap',
+      diff: '--- against\n+++ head\n@@ -1 +1 @@\n-add(a, b)\n+sub(a, b)\n',
+    },
+    {
+      exitCode: 1,
+      message:
+        '--- against\n+++ head\n@@ -1 +1 @@\n-add(a, b)\n+sub(a, b)\n::error::the API changed, so mark the pull request title as breaking, such as `feat(api)!: …`\n',
+    },
+  ],
+  [
+    'the head removes a line that starts with two dashes',
+    {
+      before: { exitCode: 0, stdout: '-- note\nadd\n', stderr: '' },
+      head: { exitCode: 0, stdout: 'add\n', stderr: '' },
+      title: 'feat: drop',
+      diff: '--- against\n+++ head\n@@ -1,2 +1 @@\n--- note\n add\n',
+    },
+    {
+      exitCode: 1,
+      message:
+        '--- against\n+++ head\n@@ -1,2 +1 @@\n--- note\n add\n::error::the API changed, so mark the pull request title as breaking, such as `feat(api)!: …`\n',
+    },
+  ],
+  [
     'the command fails only at the against commit',
     {
       before: { exitCode: 3, stdout: '', stderr: 'no contract\n' },

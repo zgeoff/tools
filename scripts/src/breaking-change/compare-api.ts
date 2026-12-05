@@ -37,6 +37,7 @@ export async function compareAPI(comparison: Readonly<ApiComparison>): Promise<n
   const against = await readAgainstCommit({
     against: env.against,
     baseSHA: env.baseSHA,
+    headSHA: env.headSHA,
     checkout,
     env: comparison.env,
     runCommand: comparison.runCommand,
