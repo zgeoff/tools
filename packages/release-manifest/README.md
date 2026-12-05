@@ -1,17 +1,32 @@
-# @zgeoff/release-manifest
+<div align="center">
+  <h1>@zgeoff/release-manifest</h1>
 
-A release manifest is a small JSON file, `release.json`, that a repo attaches to each of its GitHub
-releases to list what the release ships: its container images pinned by digest, the database
-migrations it adds, and the config schema it expects. A repo that wants cloud to deploy it, such as
-nixie, impz or atc, must publish one with each release. Cloud, the deployment repo, reads it,
-because cloud deploys only released artifacts and takes those facts from the manifest in place of
-each repo's source tree. This package holds the JSON Schema for the manifest, so each publishing
-repo validates its manifest before upload and cloud validates it again after download, against the
-same shape.
+  <p>
+    <a href="https://www.npmjs.com/package/@zgeoff/release-manifest"><img src="https://img.shields.io/npm/v/@zgeoff/release-manifest" alt="npm version"></a>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+  </p>
 
-## Example
+  <p>
+    <a href="../../docs/README.md">Documentation</a>
+  </p>
+</div>
 
-A release that runs two images and adds one migration publishes this `release.json`:
+**release-manifest** is the JSON Schema for `release.json`, the list of what a release ships for
+[cloud](https://github.com/zgeoff/cloud) to deploy.
+
+Cloud deploys only released artifacts. A repo it deploys, such as nixie, impz or atc, attaches a
+`release.json` to each GitHub release. The repo checks the file before upload, and cloud checks it
+again after download, against this one schema.
+
+## Install
+
+```sh
+bun add -d @zgeoff/release-manifest ajv
+```
+
+## Usage
+
+Describe a release that runs two images and adds one migration:
 
 ```json
 {
@@ -31,16 +46,7 @@ A release that runs two images and adds one migration publishes this `release.js
 }
 ```
 
-## Install
-
-```sh
-bun add -d @zgeoff/release-manifest ajv
-```
-
-## Usage
-
-The schema is draft 2020-12 and uses no `format` keyword, so any validator for that draft gives the
-same result. With Ajv:
+Check it before you upload:
 
 ```ts
 import schema from '@zgeoff/release-manifest' with { type: 'json' };
@@ -53,16 +59,15 @@ if (!validate(manifest)) {
 }
 ```
 
-## Shape
+## Features
 
-Every manifest carries `format`, `version`, `tag` and `commit`. `format` is 1, and it rises only on
-a change that a reader of the format before would misread. The other sections are optional, and a
-release includes only the ones that apply to it:
-
-- `images` and `sandboxImages` map a name to an image pinned by digest.
-- `migrations` lists the database migrations that the release adds since the release before.
-- `configSchema` holds the file name of the config schema among the release's assets and lists its
+- **Pinned images:** `images` and `sandboxImages` name each image by digest.
+- **Migrations:** `migrations` lists what the release adds since the one before, and whether the
+  release before can still read the database.
+- **Config schema:** `configSchema` gives the schema's file name among the release's assets, and its
   breaking changes.
+- **Strict:** the schema rejects a field it doesn't name, so a new section starts here.
+- **Any validator:** draft 2020-12 with no `format` keyword, so every validator for that draft
+  agrees.
 
-The schema rejects a field that it does not name, so a new section starts as a change to this
-package.
+`format` is 1. It rises only for a change that a reader of the old format would misread.

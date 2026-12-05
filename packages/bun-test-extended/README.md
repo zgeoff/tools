@@ -1,47 +1,57 @@
-# @zgeoff/bun-test-extended
+<div align="center">
+  <h1>@zgeoff/bun-test-extended</h1>
 
-[jest-extended](https://jest-extended.jestcommunity.dev/) matchers for `bun test`, with working
-failure messages and bun-aware types.
+  <p>
+    <a href="https://www.npmjs.com/package/@zgeoff/bun-test-extended"><img src="https://img.shields.io/npm/v/@zgeoff/bun-test-extended" alt="npm version"></a>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+  </p>
 
-Plain `expect.extend(matchers)` breaks on bun: jest-extended destructures `this.utils`, bun's native
-utils are brand-checked, so every _failing_ assertion crashes with
-`Expected this to be instanceof ExpectMatcherUtils` instead of printing a diff. This package wraps
-each matcher in an adapter that supplies the real `jest-matcher-utils` and keeps `this.equals`
-bound, then registers the lot.
+  <p>
+    <a href="../../docs/README.md">Documentation</a>
+  </p>
+</div>
 
-## Usage
+**bun-test-extended** gives `bun test` the [jest-extended](https://jest-extended.jestcommunity.dev/)
+matchers, with failure messages that work.
+
+Register jest-extended on Bun by hand, and every failing assertion crashes with
+`Expected this to be instanceof ExpectMatcherUtils` in place of a diff. This package wraps each
+matcher so it prints the diff.
+
+## Install
+
+```sh
+bun add -d @zgeoff/bun-test-extended
+```
 
 ```toml
-# bunfig.toml — registers the matchers in every test file
+# bunfig.toml
 [test]
 preload = ["@zgeoff/bun-test-extended"]
 ```
 
 ```jsonc
-// tsconfig.json — loads the matcher types
+// tsconfig.json
 { "compilerOptions": { "types": ["bun", "@zgeoff/bun-test-extended"] } }
 ```
 
+## Usage
+
 ```ts
-test('it works', () => {
-  expect(['a', 'b']).toIncludeAllMembers(['b']);
-  expect({ n: 4 }).toEqual({ n: expect.toBeEven() });
+test('a parked job keeps its last error', () => {
+  expect(['timeout', 'refused']).toIncludeAllMembers(['refused']);
+  expect({ attempts: 4 }).toEqual({ attempts: expect.toBeEven() });
+  expect(parked).toSatisfyAll((job) => job.lastError !== undefined);
 });
 ```
 
-## Types
+## Features
 
-- Augments `bun:test` with only the matchers bun doesn't already declare — no conflicts with
-  builtins, and unknown matcher names fail typecheck (upstream's own types would let typos through).
-- `toResolve`/`toReject` return `Promise<void>` — un-awaited use is visible.
-- Asymmetric matchers (`expect.toBeOneOf(…)` inside `toEqual`) fit any value position.
-- bun's core asymmetric matchers `any`, `anything`, `arrayContaining`, `objectContaining`,
-  `stringContaining` and `stringMatching` return `never` instead of bun's `any`, so
-  `{ id: expect.any(String) }` passed to `toStrictEqual` trips no `no-unsafe-*` rule and needs no
-  cast. A matcher typed `never` fits any value position, so the type check no longer compares its
-  shape with the expected type. `expect.closeTo` and the negated `expect.not.*` matchers keep bun's
-  `any`.
+- **Real diffs:** a failing matcher prints what it expected and what it got.
+- **No typos:** the types add only the matchers Bun lacks, so a misspelt matcher fails the type
+  check.
+- **Awaitable:** `toResolve` and `toReject` return `Promise<void>`, so a missing `await` shows.
+- **Lint-friendly:** `expect.any(String)` and Bun's other asymmetric matchers return `never`, so
+  `{ id: expect.any(String) }` trips no `no-unsafe-*` rule.
 
-## Gaps
-
-`expect.pass`/`expect.fail` are unimplemented upstream and excluded here.
+`expect.pass` and `expect.fail` aren't implemented upstream, so they're left out.

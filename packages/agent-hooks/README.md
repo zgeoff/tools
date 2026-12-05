@@ -12,50 +12,54 @@
   </p>
 </div>
 
-The Claude Code and Codex CLI hooks of a zgeoff repo, run from one entry point.
-
-Each hook entry runs a start-up stub in the repo, and the stub hands the hook payload to this
-package. The package runs its handlers in order, and the first handler that blocks decides: the hook
-exits 2 with that handler's message. When the package is missing, the stub runs `bun install`
-itself, so a fresh worktree needs no install before an agent can work. When the package still cannot
-load, the stub refuses each tool call but a read-only command.
+**agent-hooks** runs the Claude Code and Codex hooks of my repos from one entry point, and keeps an
+agent off a file until it has read the rules for it.
 
 ## Install
 
-Take the `hook-start` entry of repo-sync first, which delivers the start-up stub to
-`.claude/hooks/start.ts`. Then run these commands at the repo root:
+Take the `hook-start` entry of repo-sync first, so the start-up stub lands in
+`.claude/hooks/start.ts`. Then, at the repo root:
 
 ```sh
 bun add -d @zgeoff/agent-hooks
 bunx agent-hooks init
 ```
 
-Install the package at the repo root, so that Bun resolves it from `.claude/hooks/`. The package
-runs on Bun. `agent-hooks init` refuses to run until the stub exists. It writes one stub entry for
-each event into `.claude/settings.json` and `.codex/hooks.json`, with a `PreToolUse` matcher that
-names each tool a tool gate names. Run it again after you change the tool gates. It keeps every
-other hook, and it replaces an entry for the stub or for the skill gate's older entry point.
+Install it at the repo root, so Bun finds it from `.claude/hooks/`. `agent-hooks init` adds one stub
+entry per event to `.claude/settings.json` and `.codex/hooks.json`, and keeps every other hook. Run
+it again after you change a tool gate. In Codex, open `/hooks` and trust the entries.
 
-Codex runs a repo's hooks only after you trust each hook definition: open `/hooks` in the Codex CLI
-and trust the entries.
+## Usage
+
+Gate the files that need a skill, in `.claude/skill-gate.json`:
+
+```json
+{
+  "ignore": ["node_modules/", "dist/"],
+  "gates": [
+    { "match": "**/*.test.ts", "skills": ["testing", "project-testing"] },
+    { "match": "**/*.md", "skills": ["docs-writing"] }
+  ]
+}
+```
+
+An agent that edits `src/queue.test.ts` before it loads `testing` gets denied, with the skills it
+still needs.
 
 ## Features
 
-- The [skill gate](../../docs/architecture/skill-gate.md) denies an edit, or a call to a gated tool,
-  until the session loads the skills and reads the references that the repo's rules name. It blocks
-  after a Bash command that changed a gated file without them.
-- [The start-up stub](../../docs/architecture/agent-hooks.md) installs the package when it is
-  missing, runs one install for parallel hook calls, and fails closed.
-- [Codex](../../docs/guides/skill-gate-codex.md): the same stub runs as a Codex hook with
+- **[A skill gate](../../docs/architecture/skill-gate.md):** denies an edit, or a call to a gated
+  tool, until the session loads the skills and reads the references the rules name. It catches a
+  Bash command that changed a gated file too.
+- **[A stub that installs itself](../../docs/architecture/agent-hooks.md):** a fresh worktree needs
+  no `bun install` first, and parallel hook calls share one install.
+- **[Fails closed](../../docs/architecture/agent-hooks.md#failing-closed):** when the package can't
+  load, the stub refuses every tool call but a read-only command.
+- **[Codex too](../../docs/guides/skill-gate-codex.md):** the same stub runs under Codex with
   `--harness codex`.
-
-## Configuration
-
-`.claude/skill-gate.json` holds the skill gate's rules, and a repo without the file has no gate. A
-path there that the gate cannot read as a file, such as a folder, makes it deny every gated call. A
-rules file that does not parse makes it warn and deny nothing.
-[Writing skill-gate rules](../../docs/guides/skill-gate-rules.md) covers each key.
+- **Forgiving rules:** a rules file that doesn't parse warns and denies nothing. A repo with no file
+  has no gate.
 
 ## Documentation
 
-[The docs index](../../docs/README.md) lists the architecture docs and guides.
+Read [writing skill-gate rules](../../docs/guides/skill-gate-rules.md) for every key.

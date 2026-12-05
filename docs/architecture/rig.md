@@ -39,6 +39,26 @@ A refused field or a bad value throws an error that holds the lane and the field
 file is outside input and a lane with a wrong limit would otherwise run unnoticed. The table is
 data, so Node can import the config when oxlint loads its plugin.
 
+## Arguments
+
+`rig unit` and the lane commands pass every argument after the command on to `bun test`, so
+`bun run test --seed=1` replays a run's order, and rig drops one `--` among them. The exceptions are
+`--timeout` and `--isolate`. The lane's limit in `rig.config.ts` is its one per-test timeout, and
+every lane runs its files in random order with `--no-isolate`, so rig exits 2 on a `--timeout`,
+`--timeout=<ms>` or `--isolate` argument and runs nothing. `rig related` takes changed file paths
+only, and exits 2 on an option.
+
+An `e2e/` folder is the e2e lane's in a folder that holds a `package.json`, and at the repo root
+only when the root `package.json` has no `workspaces` field.
+
+Among those arguments, a path keeps only the lane's own files that it selects: a file, the files
+under a folder, or, for a bare word, the files whose path holds it. rig resolves a path, with its
+`.` and `..` segments, against the repo root, and a path outside the repo selects nothing. When the
+paths select no file of the lane, as `rig unit ./src/oven.host.test.ts` does, rig names them and
+exits 1. An option takes its value after `=`, as in `--rerun-each=2`, because rig reads every
+argument that does not start with `-` as a path. So `--rerun-each 2` makes `2` a path, which selects
+no file and fails the run.
+
 ## A lane's run
 
 `rig <lane>` first reads the files that git tracks. When the lane has no tracked test file and the

@@ -12,12 +12,7 @@
   </p>
 </div>
 
-Drive a real program from a Bun test: type into it in a terminal, or run it as a process and wait
-for it to be ready.
-
-A test passes the program's command, a `readonly string[]`, and gets back a handle that cleans up
-after the test. The package knows nothing about how the command was found. In a repo that uses
-[`@zgeoff/rig`](../rig/README.md), `resolveProgram` from `@zgeoff/rig/e2e` supplies it.
+**testing** drives a real program from a Bun test, and cleans up after it.
 
 ## Install
 
@@ -25,12 +20,15 @@ after the test. The package knows nothing about how the command was found. In a 
 bun add -d @zgeoff/testing
 ```
 
-The package runs under Bun and needs `bun:test`.
+```toml
+# bunfig.toml
+[test]
+preload = ["@zgeoff/testing/preload"]
+```
 
-## Use
+## Usage
 
-An interactive program runs in a pseudo-terminal. `screen` reads what a person would see, and `user`
-types:
+Type into a CLI in a real pseudo-terminal:
 
 ```ts
 import { spawnCLI } from '@zgeoff/testing/cli';
@@ -39,53 +37,118 @@ const cli = await spawnCLI(['bun', 'src/cli.ts', 'init']);
 
 await cli.screen.waitForText('Project name?');
 await cli.user.type('ledger');
-await cli.user.pressEnter();
-
-expect(await cli.result).toBe(0);
 ```
 
-A server or a program with no terminal runs as a process in its own process group:
+Run and start programs:
 
 ```ts
-import { run, start } from '@zgeoff/testing/process';
+import { claimFreePorts, readStreamUntil, run, start } from '@zgeoff/testing/process';
 
-const { exitCode, stdout } = await run(command, { args: ['--version'] });
+await run(command, { args: ['--version'] }); // { exitCode, stdout, stderr }
 
-await using ledger = await start(command, { ready: { url: '/health' } });
+await using ledger = await start(command, { ready: { url: '/health' } }); // stops with the test
 
-await fetch(`${ledger.url}/entries`);
+await readStreamUntil(ledger.stdout, 'listening'); // the text read so far
+
+claimFreePorts(2).take(); // a port nothing else holds
 ```
 
-Small helpers for any Bun test live in the root export, `@zgeoff/testing`. `waitFor` retries a check
-until it stops throwing, and `updateEnv` overrides an environment variable that a hook restores:
+Wait, and change the environment for one test:
 
 ```ts
-import { updateEnv, waitFor } from '@zgeoff/testing';
-
-updateEnv('LEDGER_REGION', 'north');
+import { registerTestCleanup, removeEnvOverrides, updateEnv, waitFor } from '@zgeoff/testing';
 
 await waitFor(() => expect(readEntries()).toHaveLength(2), { label: 'two entries' });
+
+updateEnv('LEDGER_REGION', 'north'); // the preload puts it back
+removeEnvOverrides(); // put every override back now
+registerTestCleanup(() => server.stop()); // runs after the test
 ```
 
-List the kit's preload in `bunfig.toml`, so no override outlives its test:
+Put stand-ins on `PATH`:
 
-```toml
-[test]
-preload = ["@zgeoff/testing/preload"]
+```ts
+import { createStubBin, createStubSudo, linkCommands, readStubCalls } from '@zgeoff/testing/bin';
+
+createStubBin(bin, 'gh', { answers: [{ args: ['auth', 'status'], exitCode: 0 }] });
+
+await createStubSudo(bin, record); // answers `sudo -n true`, and records the rest
+
+linkCommands(bin, ['git', 'bun']); // the real commands, for a PATH of one folder
+readStubCalls(bin); // [{ name, argv, cwd, env, stdin }]
 ```
 
-## Features
+Fake the clock, the network and a server:
 
-- `spawnCLI` runs a program in a pseudo-terminal, with `screen` queries, `user` keystrokes, `resize`
-  and OSC 8 links.
-- `run` runs a program to its exit, with `input` on stdin and a time limit.
-- `start` picks a free port, waits until the program is ready, and stops the whole process group.
-- Each handle kills its program when the test ends.
-- A subpath per area holds the helpers that tests in several repos share: `./bin`, `./clock`,
-  `./fetch`, `./fs`, `./git`, `./mocks`, `./process` and `./server`.
-- An exit code is 128 plus the signal number when a signal killed the program.
+```ts
+import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
+import { createTestNetwork } from '@zgeoff/testing/fetch';
+import { startStubServer } from '@zgeoff/testing/server';
+
+const clock = createFakeClock(); // a Clock that moves only when told
+
+clock.advance(30_000);
+
+await runClockUntil(clock, () => job.isParked, { maxMs: 60_000 });
+
+createTestNetwork({ handlers }); // msw, and fails a test on an unmatched request
+startStubServer(() => Response.json({ ok: true })); // { url, requests, stop }
+```
+
+Build files and git repos:
+
+```ts
+import {
+  createTempDir,
+  readRunFolderPrefix,
+  readTemplate,
+  writeTreeFiles,
+} from '@zgeoff/testing/fs';
+import {
+  createGitCommit,
+  createGitOrigin,
+  createGitRepo,
+  readGitEnv,
+  readGitHead,
+  runGit,
+} from '@zgeoff/testing/git';
+
+const directory = createTempDir('ledger'); // { path, remove }, removed after the test
+
+await writeTreeFiles(directory.path, { 'src/a.ts': 'export {};', 'old.ts': null });
+await readTemplate({ name: 'bundle', root, inputs: ['src/**'], write: build }); // built once
+
+readRunFolderPrefix('ledger'); // the prefix a sweep reads to find dead runs
+
+const env = readGitEnv(home); // no global config, hooks or GIT_DIR
+
+const repo = await createGitRepo(env, [{ message: 'init', files: { 'a.ts': '' } }]); // fixed IDs
+
+await createGitCommit(repo.path, env, { 'b.ts': '' });
+await createGitOrigin(env); // a bare repo to push to
+await readGitHead(repo.path, env);
+await runGit(repo.path, env, ['log', '--oneline']);
+```
+
+Stub a function:
+
+```ts
+import {
+  createBlockingStubKit,
+  makeAnswerQueue,
+  makeRejectingStub,
+  makeRepeatingAnswerQueue,
+  makeResolvingStub,
+} from '@zgeoff/testing/mocks';
+
+makeResolvingStub(order); // a mock that resolves
+makeRejectingStub(new Error('timeout')); // a mock that rejects
+createBlockingStubKit(order); // { stub, firstCall, release }: waits until you release it
+makeAnswerQueue(['a', 'b']); // answers in order, then throws
+makeRepeatingAnswerQueue(['a', 'b']); // answers in order, then repeats the last
+```
 
 ## Documentation
 
-See [Testing programs](../../docs/guides/testing-package.md), and the
-[docs index](../../docs/README.md).
+Read [testing programs](../../docs/guides/testing-package.md) and
+[the testing kit](../../docs/architecture/testing-kit.md).

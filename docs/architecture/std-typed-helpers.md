@@ -1,10 +1,9 @@
 # std typed helpers
 
 Each typed helper in `@zgeoff/std` holds at most the one type assertion its job needs, and `pick`
-holds none, as in the [Typed helpers](../../packages/std/README.md#typed-helpers) section of the
-package README. The assertion is a plain `as`, and the tools repo's oxlint config turns the
-assertion rule off for these files only. Nothing in a helper's type goes beyond what the helper does
-at run time, except in these cases:
+holds none, as the [std README](../../packages/std/README.md#usage) says. The assertion is a plain
+`as`, and the tools repo's oxlint config turns the assertion rule off for these files only. Nothing
+in a helper's type goes beyond what the helper does at run time, except in these cases:
 
 - A brand and xstate's `types` value exist only in types, so no value can contradict them.
 - With `toRows` and `buildPathProxy`, the caller names the type and vouches that the values match

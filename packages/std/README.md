@@ -1,8 +1,18 @@
-# @zgeoff/std
+<div align="center">
+  <h1>@zgeoff/std</h1>
 
-Small, dependency-free TypeScript helpers that more than one zgeoff repo needs. Each helper is one
-file with its test beside it, exported from the package root unless it needs Bun, and named by the
-shared function-naming rules.
+  <p>
+    <a href="https://www.npmjs.com/package/@zgeoff/std"><img src="https://img.shields.io/npm/v/@zgeoff/std" alt="npm version"></a>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+  </p>
+
+  <p>
+    <a href="../../docs/README.md">Documentation</a> •
+    <a href="../../docs/architecture/std-typed-helpers.md">Typed helpers</a>
+  </p>
+</div>
+
+**std** is the small TypeScript helpers my repos kept writing twice, with no dependencies.
 
 ## Install
 
@@ -10,91 +20,76 @@ shared function-naming rules.
 bun add @zgeoff/std
 ```
 
-## Helpers
+## Usage
 
-### `toExactOptional`
-
-Returns a copy of an object without the keys whose value is `undefined`, typed so the copy fits a
-type with optional properties under `exactOptionalPropertyTypes`. It replaces the conditional
-spread, `...(x === undefined ? {} : { x })`, that such code otherwise writes per key.
+Narrow what comes from outside:
 
 ```ts
-import { toExactOptional } from '@zgeoff/std';
+import { isOneOf, isRecord } from '@zgeoff/std';
 
-const label: string | undefined = readLabel();
-
-// { label: string | undefined; retries: number } does not fit the type, but
-// toExactOptional's { label?: string; retries: number } does.
-const options: { label?: string; retries: number } = toExactOptional({ label, retries: 3 });
+isRecord(JSON.parse(text)); // true for a plain object, false for an array or null
+isOneOf(input, ['small', 'large'] as const); // narrows input to 'small' | 'large'
 ```
 
-Own keys are copied, symbols and non-enumerable keys included. `null` and falsy values stay, and the
-input is left untouched. Pass only a plain object: a class instance throws, since no copy can hold
-its `#private` fields. A union input maps member by member.
-
-### `isRecord`
-
-Tells whether a value is a plain keyed object, and narrows it to `Record<string, unknown>`, so code
-that reads parsed JSON can index it. An array or `null` is not a record.
+Shape objects:
 
 ```ts
-import { isRecord } from '@zgeoff/std';
+import { mergeDeep, pick, toExactOptional } from '@zgeoff/std';
 
-const parsed: unknown = JSON.parse(text);
-const name = isRecord(parsed) ? parsed['name'] : undefined;
+pick(order, ['id', 'total']); // { id, total }
+mergeDeep(defaultSettings, { theme: { size: 14 } }); // the defaults, with one size changed
+toExactOptional({ label: undefined, retries: 3 }); // { retries: 3 }, fits { label?: string }
 ```
 
-### `isOneOf`
-
-Tells whether a value is one of a list of values, and narrows it to the list's element type, so a
-string from outside the program becomes a literal union without a cast. It uses `includes`, so `NaN`
-matches `NaN`.
+Make one type claim, so your code makes none:
 
 ```ts
-import { isOneOf } from '@zgeoff/std';
+import { machineTypes, toReadonlyDeep, toRows, toTagged } from '@zgeoff/std';
 
-const sizes = ['small', 'large'] as const;
-
-const size = isOneOf(input, sizes) ? input : 'small';
+toRows<Plant>(statement.all()); // Plant[]
+toTagged<OrderID>(crypto.randomUUID()); // a type-fest Tagged<string, 'OrderID'>
+toReadonlyDeep(parseConfig(text)); // ReadonlyDeep<Config>
+setup({ types: machineTypes<{ events: { type: 'open' } }>() }); // xstate types, with no cast
 ```
 
-### `readOptionalText`
-
-Reads a file's text, or returns `undefined` when the file or a folder on its path does not exist. It
-reads to the end, so a procfs file of size 0 reads in full. Any other failure throws.
+Build a nested mock from paths:
 
 ```ts
-import { readOptionalText } from '@zgeoff/std';
+import { buildPathProxy } from '@zgeoff/std';
 
-const lefthook = await readOptionalText('lefthook.yml');
+const client = buildPathProxy<MockClient, MockLeaf>((path) => ({ handler: buildHandler(path) }));
+const handler = client.orders.list.handler; // built for ['orders', 'list']
 ```
 
-### `writeStdout`
-
-Writes a text to stdout as it is, with no newline added. Pass it as the `writeOutput` of a command's
-options at its entry point, so a test hands in its own writer.
+Wait on events, with no sleep loop:
 
 ```ts
-import { writeStdout } from '@zgeoff/std';
+import { systemClock, waitUntil } from '@zgeoff/std';
 
-process.exitCode = runCheck({ cwd: process.cwd(), writeOutput: writeStdout });
+await waitUntil({
+  read: () => readJob(jobID),
+  isDone: (job) => job.status === 'finished',
+  onChange: (wake) => jobEvents.subscribe(jobID, wake),
+  clock: systemClock,
+  deadlineMs: systemClock.now() + 30_000,
+}); // { done: true, value: job } or { done: false }
 ```
 
-### `withFileLock`
+Read, write and lock files:
 
-Runs a callback under an exclusive lock on a file that processes share. It needs Bun, so import it
-from `@zgeoff/std/with-file-lock`. [Its doc](../../docs/architecture/std-file-lock.md) has the rest.
+```ts
+import { readOptionalText, writeStdout } from '@zgeoff/std';
+import { withFileLock } from '@zgeoff/std/with-file-lock';
 
-### `waitUntil`
+await readOptionalText('lefthook.yml'); // the text, or undefined when it doesn't exist
 
-Reads a value again on each change event or clock time until `isDone` accepts it, in place of a
-sleep loop. [Its doc](../../docs/architecture/std-wait-until.md) has an example and the guarantees.
+writeStdout('cleared: prose\n'); // writes exactly this, and adds no newline
 
-## Typed helpers
+await withFileLock('.cache/build.lock', () => build()); // { kind: 'ran', value } or { kind: 'busy', holder }
+```
 
-Each typed helper holds at most the one type assertion that its job needs, so code that calls the
-helper needs none of its own, and it refuses by type the inputs for which that assertion would be
-false.
+## Documentation
 
-Read [the std typed helpers doc](../../docs/architecture/std-typed-helpers.md) for each typed helper
-and an example of its use.
+Read [the typed helpers](../../docs/architecture/std-typed-helpers.md),
+[`waitUntil`](../../docs/architecture/std-wait-until.md) and
+[`withFileLock`](../../docs/architecture/std-file-lock.md).

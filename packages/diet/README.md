@@ -12,12 +12,10 @@
   </p>
 </div>
 
-Run a command inside a cgroup memory cap with no swap, and report its peak memory and any OOM kills.
+**diet** runs a command under a memory cap, so a runaway type check dies before your host does.
 
-A test run or a type check that outgrows a small host takes the host down with it. `diet` runs the
-command in a cgroup of its own, so the kernel kills that command first, and it prints how close the
-run came to its budget. It exits with the command's status, or 1 when the kernel OOM-killed a
-process in the cgroup.
+It runs the command in a cgroup of its own with no swap, then prints how close the run came to its
+budget. It exits with the command's status, or 1 when the kernel OOM-killed it.
 
 ## Install
 
@@ -25,11 +23,19 @@ process in the cgroup.
 bun add -d @zgeoff/diet
 ```
 
-`diet` is a bash script for Linux with cgroup v2. On any other host it prints a warning and runs the
-command uncapped.
+`diet` needs Linux with cgroup v2. Anywhere else it warns and runs the command uncapped.
+
+## Usage
+
+Cap a command at the host's memory:
 
 ```sh
 diet -- bun run typecheck
+```
+
+Give it a budget:
+
+```sh
 diet --budget 4G -- bun test
 ```
 
@@ -39,17 +45,16 @@ diet: peaked at 1.2 GB of 4 GB
 
 ## Features
 
-- A budget in bytes or in binary units, such as `512M` or `4G`, or by default the host's memory
-  budget: its total memory, or the tightest cgroup cap above the process when that is lower. When
-  the host's memory grows during the run, as an elastic VM's does, the default budget grows with it.
-- A cap through a systemd scope, with or without sudo, or through a cgroup that `diet` writes
-  itself, as [the modes](../../docs/architecture/memory-caps.md#the-modes) describe.
-- The peak anonymous memory of the run, which the kernel cannot take back under the cap. After an
-  OOM kill, the peak is the cgroup's `memory.peak` when that is higher, which counts page cache too.
-- An error annotation for an OOM kill in GitHub Actions.
-- Signals to `diet` go on to the command, so the report still prints when a run is stopped.
+- **A sensible default:** with no budget, the cap is the host's memory, or the tightest cgroup cap
+  above it. On an elastic VM, it grows when the host does.
+- **[Pick your cap](../../docs/architecture/memory-caps.md#the-modes):** a systemd scope, with or
+  without sudo, or a cgroup `diet` writes itself.
+- **An honest peak:** the run's anonymous memory, which the kernel can't take back. After an OOM
+  kill, it reports the cgroup's `memory.peak` when that's higher.
+- **CI-aware:** an OOM kill in GitHub Actions gets an error annotation.
+- **Stoppable:** a signal to `diet` goes on to the command, and the report still prints.
 
 ## Documentation
 
-[Memory caps](../../docs/architecture/memory-caps.md) describes why `diet` uses a cgroup, how each
-mode caps, and what a run reports.
+[Memory caps](../../docs/architecture/memory-caps.md) covers why `diet` uses a cgroup, how each mode
+caps, and what a run reports.

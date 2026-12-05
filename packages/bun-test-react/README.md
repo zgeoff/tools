@@ -1,38 +1,59 @@
-# @zgeoff/bun-test-react
+<div align="center">
+  <h1>@zgeoff/bun-test-react</h1>
 
-`bun test` preloads for React client code: a [happy-dom](https://github.com/capricorn86/happy-dom)
-document that keeps Bun's own fetch stack, the
-[jest-dom](https://github.com/testing-library/jest-dom) matchers, and a clean slate after each test
-— every rendered tree unmounted, then every zustand store back at its initial state.
+  <p>
+    <a href="https://www.npmjs.com/package/@zgeoff/bun-test-react"><img src="https://img.shields.io/npm/v/@zgeoff/bun-test-react" alt="npm version"></a>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+  </p>
 
-## Usage
+  <p>
+    <a href="../../docs/README.md">Documentation</a>
+  </p>
+</div>
+
+**bun-test-react** sets up `bun test` for React: a DOM, the jest-dom matchers, and a clean slate
+after every test.
+
+## Install
 
 ```sh
 bun add -d @zgeoff/bun-test-react @testing-library/react react react-dom
 ```
 
+The zustand preload has to load before any store exists, so keep this order. Leave it out in a repo
+without zustand:
+
 ```toml
-# bunfig.toml — order matters: the zustand preload must wrap `createStore` before any store exists
+# bunfig.toml
 [test]
 preload = ["@zgeoff/bun-test-extended", "@zgeoff/bun-test-react/zustand", "@zgeoff/bun-test-react"]
 ```
 
 ```jsonc
-// tsconfig.json — loads the jest-dom matcher types; the DOM libs come from @zgeoff/tsconfig/react.json
+// tsconfig.json
 { "compilerOptions": { "types": ["bun", "@zgeoff/bun-test-extended", "@zgeoff/bun-test-react"] } }
 ```
 
-Leave out the `zustand` preload in a repo without zustand.
+## Usage
 
-The preload registers happy-dom with its default settings, so a test document fetches no external
-stylesheet and loads no iframe page.
+```tsx
+import { render, screen } from '@testing-library/react';
 
-## Why each piece is there
+test('the queue lists a parked job', () => {
+  render(<Queue jobs={[parkedJob]} />);
 
-- happy-dom replaces the fetch globals with its own, and Bun's `ReadableStream.pipeTo` and `fetch`
-  reject them. The preload restores Bun's fetch stack after registering happy-dom.
-- `@testing-library/dom` binds `screen` to the `document` it finds when it loads, so the preload
-  loads jest-dom and `@testing-library/react` only after happy-dom exists.
-- A failing matcher prints a DOM node as its opening tag, not as happy-dom's whole object graph.
-- Trees unmount before the store reset: a reset under a mounted tree re-renders it, and its effects
-  write the old test's state back.
+  expect(screen.getByRole('row', { name: /parked/u })).toBeInTheDocument();
+});
+```
+
+## Features
+
+- **[happy-dom](https://github.com/capricorn86/happy-dom) that keeps Bun's fetch:** the preload puts
+  Bun's `fetch` and streams back after happy-dom replaces them.
+- **[jest-dom](https://github.com/testing-library/jest-dom) matchers:** `toBeInTheDocument`,
+  `toHaveTextContent` and the rest, loaded after the DOM exists so `screen` finds it.
+- **Short failures:** a failing matcher prints a node as its opening tag, not happy-dom's whole
+  object graph.
+- **Clean slate:** after each test, every tree unmounts and then every zustand store resets, so no
+  effect writes the old test's state back.
+- **Offline:** a test document fetches no external stylesheet and loads no iframe.

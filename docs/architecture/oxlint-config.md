@@ -22,6 +22,18 @@ repo declares, `zgeoff/feature-folders` keeps a package's `src/` in feature fold
 within its lane's limit, `zgeoff/setup-test-only` keeps a test file's module level to `setupTest()`
 and its tests, and `zgeoff/no-class` bans every class but a custom error.
 
+## Plugins and type-aware rules
+
+- The config enables the `typescript`, `unicorn`, `oxc`, `import`, and `promise` plugins and loads
+  `@stylistic/eslint-plugin` through `jsPlugins`. oxlint resolves `jsPlugins` specifiers from the
+  project root, not from the config file that names them — so `@stylistic/eslint-plugin` must be a
+  direct dependency of the consuming project. Hoisting package managers (bun's default linker, npm)
+  resolve it transitively anyway, but isolated layouts (pnpm, `bun install --linker isolated`) fail
+  with `Cannot find module '@stylistic/eslint-plugin'` unless it's installed directly.
+- Type-aware rules activate under `oxlint --type-aware`, which needs a type-aware backend: install
+  `oxlint-tsgolint`, or install `tsrs`, whose `tsrs-lint` binary oxlint 1.92.0 and later finds on
+  its own. Set `TSRS_FAST=1` to run it in tsrs's fast mode. The config works without a backend.
+
 ## Type assertions
 
 `typescript/consistent-type-assertions` runs with `assertionStyle: "never"`, so every type assertion
