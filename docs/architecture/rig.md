@@ -19,10 +19,10 @@ many workers as the host's worker count allows. Every lane runs its files in ran
 `--no-isolate`, so the files of a process share one global, and a leak between files fails the run.
 rig exits 2 on an `--isolate` argument and runs nothing.
 
-A repo changes the table in `rig.config.ts`. `defineRig` merges the declared lanes over the built-in
-ones and returns the resolved table. A declaration adds a lane with its own suffix and limit, or
-sets a built-in lane's `suffix`, `limit`, `memory`, `testMemory`, `start` and `stop`, except where
-the lane refuses the field:
+Change the table in `rig.config.ts`. `defineRig` merges the declared lanes over the built-in ones
+and returns the resolved table. Declare a lane with its own suffix and limit, or set a built-in
+lane's `suffix`, `limit`, `memory`, `testMemory`, `start` and `stop`, except where the lane refuses
+the field:
 
 - `unit` takes only `memory` and `testMemory`. It runs the files that every other lane leaves, under
   the unit limit, with no hooks.
@@ -111,8 +111,8 @@ export default defineRig({ lanes: { unit: { testMemory: '64M' } } });
 
 **Why:** Bun keeps the memory that a test frees. A test that builds a huge input to reach a size
 limit leaves its process that much bigger for every later test, so a run on a small host climbs
-toward its cap. To fix a failing test, reach what it checks without building the whole input, such
-as with a size limit set low for the test.
+toward its cap. To fix a failing test, check the behaviour without building the whole input, such as
+by setting a low size limit for the test.
 
 Every `bun test` that rig starts, for a lane, `rig unit` or `rig related`, loads rig's preload and
 gets the lane's name and limit in `RIG_TEST_MEMORY_LANE` and `RIG_TEST_MEMORY_LIMIT_BYTES`. rig sets
@@ -124,7 +124,7 @@ start.
 
 On a system without `/proc/self/clear_refs`, such as macOS, the preload checks nothing. When the
 file exists and refuses the write, the preload throws, and the run fails before its first test. The
-check has three blind spots on Linux:
+check misses these on Linux:
 
 - The peak mark belongs to the process, so when tests overlap, through `test.concurrent` or the
   `--concurrent` flag, a later test's start resets the mark and replaces the earlier test's starting

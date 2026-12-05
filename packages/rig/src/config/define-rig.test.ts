@@ -312,3 +312,14 @@ test.each([['../shop/**'], ['./packages/shop/**']])(
     );
   },
 );
+
+test('it refuses a test memory size that is no string, which a JavaScript config can hold', () => {
+  const kiln = { limit: '15s' };
+
+  Reflect.set(kiln, 'testMemory', 100);
+
+  expect(() => defineRig({ lanes: { kiln } })).toThrowWithMessage(
+    TypeError,
+    /lane "kiln" has a testMemory that is no string/u,
+  );
+});
