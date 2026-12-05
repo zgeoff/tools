@@ -22,6 +22,7 @@ test('it adds a scripts object to a package.json that has none', () => {
 
   expect(outcome).toStrictEqual({
     kind: 'changed',
+    added: ['check:docs'],
     text: `${JSON.stringify(
       {
         devDependencies: {
@@ -69,4 +70,61 @@ test('it refuses a package.json whose scripts are not a JSON object', () => {
     kind: 'refused',
     reason: 'the scripts of package.json are not a JSON object',
   });
+});
+
+test('it adds a lint and a typecheck script that start with chex ci-only for a repo with the tools and no scripts', () => {
+  const outcome = buildInitPackage(
+    JSON.stringify({
+      devDependencies: {
+        '@typescript/native-preview': '7.0.0',
+        '@zgeoff/chex': '0.1.0',
+        '@zgeoff/diet': '0.1.2',
+        '@zgeoff/rig': '0.0.2',
+        oxlint: '1.0.0',
+      },
+      scripts: { 'check:docs': 'chex length' },
+    }),
+  );
+
+  expect(outcome).toMatchObject({
+    kind: 'changed',
+    added: ['lint', 'typecheck'],
+    text: expect.stringContaining('"lint": "chex ci-only lint -- oxlint"'),
+  });
+});
+
+test('it adds the typecheck script with the ci-only prefix', () => {
+  const outcome = buildInitPackage(
+    JSON.stringify({
+      devDependencies: {
+        '@typescript/native-preview': '7.0.0',
+        '@zgeoff/chex': '0.1.0',
+        '@zgeoff/diet': '0.1.2',
+        '@zgeoff/rig': '0.0.2',
+      },
+      scripts: { 'check:docs': 'chex length' },
+    }),
+  );
+
+  expect(outcome).toMatchObject({
+    kind: 'changed',
+    added: ['typecheck'],
+    text: expect.stringContaining('"typecheck": "chex ci-only typecheck -- tsgo --noEmit"'),
+  });
+});
+
+test('it keeps a lint script the repo already has', () => {
+  const outcome = buildInitPackage(
+    JSON.stringify({
+      devDependencies: {
+        '@zgeoff/chex': '0.1.0',
+        '@zgeoff/diet': '0.1.2',
+        '@zgeoff/rig': '0.0.2',
+        oxlint: '1.0.0',
+      },
+      scripts: { 'check:docs': 'chex length', lint: 'oxlint src' },
+    }),
+  );
+
+  expect(outcome).toStrictEqual({ kind: 'unchanged' });
 });
