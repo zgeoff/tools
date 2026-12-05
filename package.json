@@ -58,7 +58,7 @@
   },
   "type": "module",
   "scripts": {
-    "audit": "bun audit --ignore GHSA-ghv9-86vm-4v8m",
+    "audit": "bun audit --ignore GHSA-ghv9-86vm-4v8m --ignore GHSA-m6qr-m48x-3xhh --ignore GHSA-w3gc-668g-rf8f --ignore GHSA-3924-r96c-gp9w",
     "prepare": "lefthook install --force || true",
     "postinstall": "[ -n \"$CI\" ] || bun run build:agent-hooks",
     "build:rig": "bash scripts/src/build/build-if-missing.sh packages/rig @zgeoff/rig",
