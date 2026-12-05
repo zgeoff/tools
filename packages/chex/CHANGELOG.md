@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.2](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.9.1...@zgeoff/chex@0.9.2) (2026-12-05)
+
+
+### Features
+
+* **chex:** add a name-leaks check ([#876](https://github.com/zgeoff/tools/issues/876)) ([bd72e5c](https://github.com/zgeoff/tools/commit/bd72e5c8f8138e119ab2e0661be0ca1206ed6a68))
+
 ## [0.9.1](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.9.0...@zgeoff/chex@0.9.1) (2026-12-05)
 
 
