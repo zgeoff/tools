@@ -83,7 +83,7 @@ async function runRound<T>(
 ): Promise<WaitUntilResult<T> | undefined> {
   // A read that follows a change gets its answer even after the deadline.
   if (isRestart && isDeadlinePast(options)) {
-    return await readUntilStable(options, changes);
+    return readUntilStable(options, changes);
   }
 
   const round = new AbortController();
