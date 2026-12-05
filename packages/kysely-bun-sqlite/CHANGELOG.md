@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.4](https://github.com/zgeoff/tools/compare/@zgeoff/kysely-bun-sqlite@0.5.3...@zgeoff/kysely-bun-sqlite@0.5.4) (2026-12-05)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zgeoff/std bumped to 0.8.2
+
 ## [0.5.3](https://github.com/zgeoff/tools/compare/@zgeoff/kysely-bun-sqlite@0.5.2...@zgeoff/kysely-bun-sqlite@0.5.3) (2026-11-30)
 
 
