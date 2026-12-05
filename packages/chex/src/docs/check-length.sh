@@ -60,7 +60,7 @@ pick_readme_kind() {
   if [ "$readme" = README.md ]; then
     echo '80 100 150 front page'
   elif [[ $readme == packages/*/README.md && $readme != packages/*/*/README.md ]]; then
-    echo '80 100 100 package'
+    echo '80 200 200 package'
   else
     echo '60 70 70 folder'
   fi

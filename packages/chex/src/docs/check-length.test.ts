@@ -149,8 +149,8 @@ test('it warns and passes when a README is over its target but within its limit'
 test('it holds a README under packages/ to the package limit', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeText('packages/parser/README.md', '- The tool reads one file.\n'.repeat(100));
-  await ctx.writeText('packages/runner/README.md', '- The tool reads one file.\n'.repeat(101));
+  await ctx.writeText('packages/parser/README.md', '- The tool reads one file.\n'.repeat(200));
+  await ctx.writeText('packages/runner/README.md', '- The tool reads one file.\n'.repeat(201));
 
   const result = await ctx.run();
 
@@ -161,8 +161,8 @@ test('it holds a README under packages/ to the package limit', async () => {
   }).toStrictEqual({
     exitCode: 1,
     stdout:
-      'packages/parser/README.md: 100 lines, over the package README target of 80 (limit 100; warning)\n' +
-      'packages/runner/README.md: 101 lines, over the package README limit of 100 (target 80; error)\n' +
+      'packages/parser/README.md: 200 lines, over the package README target of 80 (limit 200; warning)\n' +
+      'packages/runner/README.md: 201 lines, over the package README limit of 200 (target 80; error)\n' +
       '\n' +
       'check-length: 2 READMEs, 1 over the line limit\n',
     stderr: '',
