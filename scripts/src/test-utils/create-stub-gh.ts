@@ -30,6 +30,7 @@ take() {
   body=$(sed -n "$(( n < total ? n + 1 : total ))p" "$file")
   echo $((n + 1)) > "$file.n"
   [ "$body" != '"error"' ] || { echo "HTTP 502" >&2; exit 1; }
+  [[ "$body" != '"error: '* ]] || { body=\${body#'"error: '}; echo "\${body%'"'}" >&2; exit 1; }
   printf '%s\\n' "$body"
 }
 case "$*" in
