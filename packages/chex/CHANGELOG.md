@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.11](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.10...@zgeoff/chex@0.8.11) (2026-12-05)
+
+
+### Bug Fixes
+
+* **chex:** flag a file that says, and check named files outside git ([#858](https://github.com/zgeoff/tools/issues/858)) ([38f4a36](https://github.com/zgeoff/tools/commit/38f4a364de724a8426023b149a64495c76e2a21b))
+
 ## [0.8.10](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.9...@zgeoff/chex@0.8.10) (2026-12-05)
 
 
