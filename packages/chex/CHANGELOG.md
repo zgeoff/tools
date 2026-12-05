@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.14](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.13...@zgeoff/chex@0.8.14) (2026-12-05)
+
+
+### Features
+
+* **chex:** raise the package readme limit to 200 lines ([#869](https://github.com/zgeoff/tools/issues/869)) ([3666560](https://github.com/zgeoff/tools/commit/3666560fa0a4b27f999ff29030eeae0b80a6f41b))
+
 ## [0.8.13](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.12...@zgeoff/chex@0.8.13) (2026-12-05)
 
 
