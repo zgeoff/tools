@@ -150,13 +150,13 @@ even when git tracks no test file. rig never refuses `rig related` for its width
 outside CI, set `RIG_ALLOW_WIDE_RUN=1`.
 
 To run the tests of a named file whose name matches a pattern, pass `-t <name>` or
-`--test-name-pattern <name>` beside the file: `rig unit src/a.test.ts -t boils`. rig joins each
-option of `bun test` that takes a value to its value with `=`, such as `-t=boils` or `--retry=1`, so
+`--test-name-pattern <name>` beside the file: `rig unit src/a.test.ts -t boils`. rig joins the value
+options of `bun test` that it knows to their value with `=`, such as `-t=boils` or `--retry=1`, so
 the value is never read as a path.
-[`join-value-options.ts`](../../packages/rig/src/cli/join-value-options.ts) lists the options. An
-option other than a test name pattern joins only when the next argument has no leading dash.
-`rig unit -t src/a.test.ts` names no file, so rig still refuses it, because bun would take the file
-as the pattern and run every test.
+[`join-value-options.ts`](../../packages/rig/src/cli/join-value-options.ts) lists them, and any
+other option, such as `--changed`, needs its `=` form. An option other than a test name pattern
+joins only when the next argument has no leading dash. `rig unit -t src/a.test.ts` names no file, so
+rig still refuses it, because bun would take the file as the pattern and run every test.
 
 Outside CI, rig also adds `--bail` to the `bun test` it starts, unless the arguments hold a `--bail`
 or `--bail=<n>` of their own. Bun's `--timeout` is per test, so a `beforeEach` that never resolves
