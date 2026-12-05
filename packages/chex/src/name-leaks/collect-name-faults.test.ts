@@ -22,7 +22,7 @@ test('it names the file, the name and the fix for a name that no exception cover
   );
 
   expect(faults).toStrictEqual([
-    "packages/kettle/src/boil.ts names teapot, which the name-leaks config bans in the folders it reads. Move the code to where teapot belongs; list the path under teapot in owned when the code is teapot's own; or, when the word means something else here, add an exception with the reason.",
+    "packages/kettle/src/boil.ts names teapot, which nameLeaks in chex.config.ts bans in the folders it reads. Move the code to where teapot belongs; list the path under teapot in owned when the code is teapot's own; or, when the word means something else here, add an exception with the reason.",
   ]);
 });
 
@@ -37,7 +37,7 @@ test.each([
   );
 
   expect(faults).toStrictEqual([
-    "packages/kettle/src/boil.ts names teapot, which the name-leaks config bans in the folders it reads. Move the code to where teapot belongs; list the path under teapot in owned when the code is teapot's own; or, when the word means something else here, add an exception with the reason.",
+    "packages/kettle/src/boil.ts names teapot, which nameLeaks in chex.config.ts bans in the folders it reads. Move the code to where teapot belongs; list the path under teapot in owned when the code is teapot's own; or, when the word means something else here, add an exception with the reason.",
   ]);
 });
 
@@ -47,7 +47,7 @@ test.each<{ title: string; file: string; faults: string[] }>([
     title: 'outside its own path',
     file: 'packages/kettle/src/boil.ts',
     faults: [
-      "packages/kettle/src/boil.ts names spout, which the name-leaks config bans in the folders it reads. Move the code to where spout belongs; list the path under spout in owned when the code is spout's own; or, when the word means something else here, add an exception with the reason.",
+      "packages/kettle/src/boil.ts names spout, which nameLeaks in chex.config.ts bans in the folders it reads. Move the code to where spout belongs; list the path under spout in owned when the code is spout's own; or, when the word means something else here, add an exception with the reason.",
     ],
   },
 ])('it finds the faults $faults for a name $title', (row) => {
@@ -66,6 +66,6 @@ test('it does not let an owned path of one name cover another name', () => {
   );
 
   expect(faults).toStrictEqual([
-    "packages/kettle/src/spout/pour.ts names urn, which the name-leaks config bans in the folders it reads. Move the code to where urn belongs; list the path under urn in owned when the code is urn's own; or, when the word means something else here, add an exception with the reason.",
+    "packages/kettle/src/spout/pour.ts names urn, which nameLeaks in chex.config.ts bans in the folders it reads. Move the code to where urn belongs; list the path under urn in owned when the code is urn's own; or, when the word means something else here, add an exception with the reason.",
   ]);
 });

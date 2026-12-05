@@ -1,4 +1,4 @@
-// The default export of name-leaks.config.ts at the repo root
+// The nameLeaks key of chex.config.ts at the repo root
 export interface NameLeaksConfig {
   // the folders the check reads, relative to the repo root, such as packages/core/src
   readonly folders: readonly string[];

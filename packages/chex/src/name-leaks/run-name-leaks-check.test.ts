@@ -6,7 +6,7 @@ function setupTest() {
   const output: string[] = [];
   const errors: string[] = [];
 
-  const run = (files: Readonly<Record<string, string>>, config: unknown) =>
+  const run = (files: Readonly<Record<string, string>>, chexConfig: unknown) =>
     runNameLeaksCheck({
       readTrackedPaths: () => Promise.resolve(Object.keys(files)),
       readText: (path) => {
@@ -16,7 +16,7 @@ function setupTest() {
           ? Promise.reject(new Error(`ENOENT: no such file, open '${path}'`))
           : Promise.resolve(text);
       },
-      readConfig: () => Promise.resolve(config),
+      readChexConfig: () => Promise.resolve(chexConfig),
       readParser: () => Promise.resolve({ Visitor, parseSync }),
       writeOutput: (text) => {
         output.push(text);
@@ -40,10 +40,12 @@ test('it exits 0 and prints nothing when every name sits under an exception or a
       'packages/urn/src/fill.ts': "export const kind = 'urn';\n",
     },
     {
-      folders: ['packages/kettle'],
-      names: ['teapot', 'spout', 'urn'],
-      exceptions: [{ where: 'packages/kettle/src/boil.ts', names: ['teapot'] }],
-      owned: { spout: ['packages/kettle/src/spout'] },
+      nameLeaks: {
+        folders: ['packages/kettle'],
+        names: ['teapot', 'spout', 'urn'],
+        exceptions: [{ where: 'packages/kettle/src/boil.ts', names: ['teapot'] }],
+        owned: { spout: ['packages/kettle/src/spout'] },
+      },
     },
   );
 
@@ -63,19 +65,21 @@ test('it prints each leak, each stale entry and the rule, and exits 1', async ()
       'packages/kettle/src/names.ts': "export const names = ['teapot'];\n",
     },
     {
-      folders: ['packages/kettle'],
-      names: ['teapot', 'urn'],
-      skip: ['packages/kettle/src/names.ts'],
-      plainWords: ['brew'],
-      exceptions: [{ where: 'packages/kettle', names: ['urn'] }],
-      owned: { teapot: ['packages/kettle/src/spout'] },
+      nameLeaks: {
+        folders: ['packages/kettle'],
+        names: ['teapot', 'urn'],
+        skip: ['packages/kettle/src/names.ts'],
+        plainWords: ['brew'],
+        exceptions: [{ where: 'packages/kettle', names: ['urn'] }],
+        owned: { teapot: ['packages/kettle/src/spout'] },
+      },
     },
   );
 
   expect({ exitCode, output: ctx.output, errors: ctx.errors }).toStrictEqual({
     exitCode: 1,
     output: [
-      "packages/kettle/src/boil.ts names teapot, which the name-leaks config bans in the folders it reads. Move the code to where teapot belongs; list the path under teapot in owned when the code is teapot's own; or, when the word means something else here, add an exception with the reason.\n",
+      "packages/kettle/src/boil.ts names teapot, which nameLeaks in chex.config.ts bans in the folders it reads. Move the code to where teapot belongs; list the path under teapot in owned when the code is teapot's own; or, when the word means something else here, add an exception with the reason.\n",
       'the exception for urn in packages/kettle matches nothing. Delete it.\n',
       'the owned path packages/kettle/src/spout of teapot holds no teapot name. Delete it.\n',
       expect.stringMatching(/^The check parses each file with oxc-parser.*plain words `brew`/u),
@@ -87,12 +91,14 @@ test('it prints each leak, each stale entry and the rule, and exits 1', async ()
 test('it exits 2 and names the config fault for a config it cannot read', async () => {
   const ctx = setupTest();
 
-  const exitCode = await ctx.run({}, { names: ['teapot'] });
+  const exitCode = await ctx.run({}, { nameLeaks: { names: ['teapot'] } });
 
   expect({ exitCode, output: ctx.output, errors: ctx.errors }).toStrictEqual({
     exitCode: 2,
     output: [],
-    errors: ['name-leaks: cannot read name-leaks.config.ts: folders is no list of strings\n'],
+    errors: [
+      'name-leaks: cannot read nameLeaks in chex.config.ts: folders is no list of strings\n',
+    ],
   });
 });
 
@@ -101,7 +107,7 @@ test('it exits 2 and names the file that does not parse', async () => {
 
   const exitCode = await ctx.run(
     { 'packages/kettle/src/boil.ts': 'export const = ;\n' },
-    { folders: ['packages/kettle'], names: ['teapot'] },
+    { nameLeaks: { folders: ['packages/kettle'], names: ['teapot'] } },
   );
 
   expect({ exitCode, output: ctx.output, errors: ctx.errors }).toStrictEqual({
@@ -116,7 +122,7 @@ test('it exits 2 for a folder that holds no file it reads', async () => {
 
   const exitCode = await ctx.run(
     { 'packages/kettle/src/boil.ts': 'export const boil = 1;\n' },
-    { folders: ['packages/kettle', 'packages/kettel'], names: ['teapot'] },
+    { nameLeaks: { folders: ['packages/kettle', 'packages/kettel'], names: ['teapot'] } },
   );
 
   expect({ exitCode, output: ctx.output, errors: ctx.errors }).toStrictEqual({
@@ -124,6 +130,20 @@ test('it exits 2 for a folder that holds no file it reads', async () => {
     output: [],
     errors: [
       'name-leaks: the folder packages/kettel holds no file the check reads; fix the path\n',
+    ],
+  });
+});
+
+test('it exits 2 and asks for the key when the chex config has no nameLeaks key', async () => {
+  const ctx = setupTest();
+
+  const exitCode = await ctx.run({ 'packages/kettle/src/boil.ts': 'export {};\n' }, {});
+
+  expect({ exitCode, output: ctx.output, errors: ctx.errors }).toStrictEqual({
+    exitCode: 2,
+    output: [],
+    errors: [
+      'name-leaks: chex.config.ts has no nameLeaks key; add one with the folders and names to check\n',
     ],
   });
 });

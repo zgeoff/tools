@@ -18,7 +18,7 @@ export function collectNameFaults(
     )
     .map(
       (leak) =>
-        `${leak.file} names ${leak.name}, which the name-leaks config bans in the folders it reads. Move the code to where ${leak.name} belongs; list the path under ${leak.name} in owned when the code is ${leak.name}'s own; or, when the word means something else here, add an exception with the reason.`,
+        `${leak.file} names ${leak.name}, which nameLeaks in chex.config.ts bans in the folders it reads. Move the code to where ${leak.name} belongs; list the path under ${leak.name} in owned when the code is ${leak.name}'s own; or, when the word means something else here, add an exception with the reason.`,
     );
 }
 

@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { readChexConfig } from '../config/read-chex-config.ts';
 import { runProgram } from '../program/run-program.ts';
 import type { OxcParserModule } from '../test-layout/oxc-parser-module.ts';
 import { readOxcParser } from '../test-layout/read-oxc-parser.ts';
@@ -18,8 +19,8 @@ export interface NameLeaksCheckOptions {
   // Reads a tracked file by its path relative to the repo root.
   readonly readText: (path: string) => Promise<string>;
 
-  // The default export of name-leaks.config.ts at the repo root
-  readonly readConfig: () => Promise<unknown>;
+  // The default export of chex.config.ts at the repo root
+  readonly readChexConfig: () => Promise<unknown>;
 
   readonly readParser: () => Promise<OxcParserModule>;
 
@@ -28,20 +29,26 @@ export interface NameLeaksCheckOptions {
   readonly writeError: (text: string) => void;
 }
 
-const nameLeaksConfigPath = 'name-leaks.config.ts';
-
 // Returns the exit code: 0 when no file names a banned name beyond the config's exceptions and
 // owned paths and no entry of the config is stale, 1 with a fault, and 2 when the check cannot run.
 export async function runNameLeaksCheck(options: NameLeaksCheckOptions): Promise<number> {
   let output: string[];
 
   try {
-    const loaded = await options.readConfig();
+    const chexConfig = await options.readChexConfig();
+
+    const loaded = findMember(chexConfig, 'nameLeaks');
+
+    if (loaded === undefined) {
+      throw new Error(
+        'chex.config.ts has no nameLeaks key; add one with the folders and names to check',
+      );
+    }
 
     const parsed = parseNameLeaksConfig(loaded);
 
     if (parsed.kind === 'refused') {
-      throw new Error(`cannot read ${nameLeaksConfigPath}: ${parsed.reason}`);
+      throw new Error(`cannot read nameLeaks in chex.config.ts: ${parsed.reason}`);
     }
 
     const config = parsed.config;
@@ -98,17 +105,7 @@ export function runNameLeaksCommand(): Promise<number> {
       return Promise.resolve(listing.stdout.split('\0').filter((path) => path !== ''));
     },
     readText: (path) => Bun.file(join(cwd, path)).text(),
-    readConfig: async () => {
-      const path = join(cwd, nameLeaksConfigPath);
-
-      if (!(await Bun.file(path).exists())) {
-        throw new Error(`no ${nameLeaksConfigPath} at the repo root; add one to run the check`);
-      }
-
-      const loaded: unknown = await import(path);
-
-      return findMember(loaded, 'default');
-    },
+    readChexConfig: () => readChexConfig(cwd),
     readParser: readOxcParser,
     writeOutput: (text) => {
       process.stdout.write(text);

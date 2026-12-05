@@ -25,6 +25,7 @@
   ],
   "type": "module",
   "exports": {
+    "./config": "./src/config/index.ts",
     "./test-utils/*": "./src/test-utils/*.ts",
     "./src/build-init-package.ts": "./src/init/build-init-package.ts",
     "./src/build-init-plan.ts": "./src/init/build-init-plan.ts",
@@ -59,7 +60,6 @@
     "./src/run-chex.ts": "./src/cli/run-chex.ts",
     "./src/run-commits-check.ts": "./src/commits/run-commits-check.ts",
     "./src/run-init.ts": "./src/init/run-init.ts",
-    "./src/name-leaks-config.ts": "./src/name-leaks/types.ts",
     "./src/run-local-paths-check.ts": "./src/local-paths/run-local-paths-check.ts",
     "./src/run-program.ts": "./src/program/run-program.ts",
     "./src/run-test-layout-check.ts": "./src/test-layout/run-test-layout-check.ts",
