@@ -31,7 +31,7 @@ Run these repo checks on the branch, the pushed commits and the repo's config:
 | `test-timeouts`    | a `bun test` timeout above its lane's limit, in a script or a `bunfig.toml`                                                                                                                                                                                                                                                                                                                                                                                                                               | none                                                            |
 | `lint-overrides`   | an oxlint config that turns a `zgeoff/*` rule, `consistent-type-assertions` or `ban-ts-comment` off or down to a warning, a config in code (`oxlint.config.ts` or `.mts`), or a config that the last commit does not hold as a plain file or that does not parse; it reads each file or symlink named `.oxlintrc*.json` or `.oxlintrc*.jsonc`, each path a `package.json` script gives `oxlint` with `-c` or `--config`, the file each symlink reaches, and each file a config extends by a relative path | none                                                            |
 | `test-layout`      | a test folder, file name or import outside [the test layout](../../docs/guides/test-layout.md), where test code covers a relative `[test] preload` file, a `.nix`-only `tests/` folder and a private workspace that only test code imports                                                                                                                                                                                                                                                                | none                                                            |
-| `name-leaks`       | a name from the repo's list in a production TypeScript file of the folders it reads, beyond the exceptions and owned paths of `name-leaks.config.ts`, and an exception or owned path that matches nothing ([details](#the-name-leaks-check))                                                                                                                                                                                                                                                              | none                                                            |
+| `name-leaks`       | a name from the repo's list in a production TypeScript file of the folders it reads, beyond the exceptions and owned paths of `name-leaks.config.ts`, and an exception, or an owned path inside those folders, that matches nothing ([details](#the-name-leaks-check))                                                                                                                                                                                                                                    | none                                                            |
 | `workflows`        | nothing: it prints each fault of the shared workflow lint, and in a repo that calls the shared `checks.yml` each break of the [ci-design](https://github.com/zgeoff/skills/blob/main/skills/ci-design/SKILL.md) rules, and fails when there is one                                                                                                                                                                                                                                                        | none                                                            |
 | `dependency-gates` | a stale age-gate exclude, an override or an audit ignore that nothing needs, a first-party package with no age-gate exclude, or a pinned release younger than the age gate ([details](../../docs/architecture/dependency-updates.md#the-dependency-gates-check))                                                                                                                                                                                                                                          | none                                                            |
 | `ci-only`          | a whole-repo `lint` or `typecheck` outside CI and the push hook; a repo puts it before the real command of its script ([details](../../docs/architecture/pre-push-baseline.md#keeping-whole-repo-runs-in-ci))                                                                                                                                                                                                                                                                                             | `lint` or `typecheck`, then `--` and the command                |
@@ -85,15 +85,15 @@ export default {
 } satisfies NameLeaksConfig;
 ```
 
-| Field                | Holds                                                                                                                              |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `folders`            | the folders to read, relative to the repo root                                                                                     |
-| `names`              | the names the code in those folders may not hold                                                                                   |
-| `skip`               | files not to read, such as the file that lists the names                                                                           |
-| `plainWords`         | names that are ordinary words, which an identifier of that word alone does not hold                                                |
-| `ignoredIdentifiers` | identifiers that are never a hit, such as `searchParams` when `search` is a name                                                   |
-| `exceptions`         | each `where`, a folder or a file, with the `names` its code may hold, and a `reason` the check ignores; other keys are ignored too |
-| `owned`              | for each name, the paths of the code that the name belongs to, where that name alone is no leak                                    |
+| Field                | Holds                                                                                                                                                       |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `folders`            | the folders to read, relative to the repo root                                                                                                              |
+| `names`              | the names the code in those folders may not hold                                                                                                            |
+| `skip`               | files not to read, such as the file that lists the names                                                                                                    |
+| `plainWords`         | names that are ordinary words: an identifier of that word alone is no hit, but a string or a longer identifier that starts with it still is                 |
+| `ignoredIdentifiers` | identifiers that are never a hit, such as `searchParams`, which would otherwise hit the name `search`                                                       |
+| `exceptions`         | each `where`, a folder or a file, with the `names` its code may hold, and an optional `reason` for the reader; the check ignores `reason` and any other key |
+| `owned`              | for each name, the paths of the code that the name belongs to, where that name alone is no leak                                                             |
 
 The check reads each tracked `.ts` and `.tsx` file under `folders`, except test files, files under a
 `test-utils` folder and the files in `skip`. It parses each file with oxc-parser and finds a name in
@@ -110,5 +110,9 @@ literal or JSX text, in an identifier in `ignoredIdentifiers`, or in a string th
 
 The check fails on a name that no exception and no owned path of that name covers, on an exception
 name that matches no hit under its `where`, and on an owned path inside `folders` that holds no hit
-of its name. Each fault gives its fix, and a run with a leak ends with the matching rule. The check
-exits 2 when `name-leaks.config.ts` is missing or malformed, or when a file does not parse.
+of its name, because a stale entry would let the name back in unnoticed. Each fault gives its fix,
+and a run with a leak ends with the matching rule. The check exits 2 when `name-leaks.config.ts` is
+missing or malformed, or when a file does not parse.
+
+For each case of the matching rule, read the tests beside
+[`collect-name-hits.ts`](../../packages/chex/src/name-leaks/collect-name-hits.ts).
