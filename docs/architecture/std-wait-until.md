@@ -1,8 +1,8 @@
 # std wait until
 
-`waitUntil`, from `@zgeoff/std`, waits until a value that `read` returns satisfies `isDone`. It
-replaces a loop that reads a state, sleeps and reads again. The
-[std README](../../packages/std/README.md#waituntil) introduces it.
+`waitUntil`, from `@zgeoff/std`, waits until a value that `read` returns satisfies `isDone`. Use it
+in place of a loop that reads a state, sleeps and reads again. Find it with the other helpers in the
+[std README](../../packages/std/README.md#waituntil).
 
 ```ts
 import { systemClock, waitUntil } from '@zgeoff/std';
@@ -24,7 +24,7 @@ end. Return `null` from `wakeAtMs` for a value with no such time. `deadlineMs` a
 absolute epoch milliseconds on the clock you pass in.
 
 The result is `{ done: true, value }` once a read is done, or `{ done: false }` when the deadline
-ends the wait first, as [At the deadline](#at-the-deadline) sets out.
+ends the wait first. The rules for the deadline are under [At the deadline](#at-the-deadline).
 
 ## What callers rely on
 
@@ -44,8 +44,8 @@ ends the wait first, as [At the deadline](#at-the-deadline) sets out.
 
 ## At the deadline
 
-The deadline limits how long the wait sleeps and how long a read can hold it. These rules decide the
-result once the deadline is due:
+The deadline limits how long the wait sleeps and how long a read can hold it. Once the deadline is
+due, the wait picks its result this way:
 
 - A read in flight with no change during it loses to the deadline straight away, and the wait
   resolves `{ done: false }`. A read that has already settled when the deadline falls due still
