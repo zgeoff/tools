@@ -43,10 +43,10 @@ Or import the config object in `oxlint.config.ts`:
 import config from '@zgeoff/oxlint-config';
 ```
 
-A repo with React extends `react.json` after the base config, as
+In a repo with React, extend `react.json` after the base config, as
 [the React overlay](../../docs/architecture/oxlint-config.md#the-react-overlay) shows.
 
-A config that wants only the `zgeoff/*` rules loads `@zgeoff/oxlint-config/plugin`.
+To use only the `zgeoff/*` rules, load `@zgeoff/oxlint-config/plugin`.
 
 ## Plugins and type-aware rules
 

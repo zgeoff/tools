@@ -154,9 +154,9 @@ repo that restricts its own imports would drop the shared ban without a warning.
 
 ## Ports
 
-The architecture skill puts every outside system, the clock included, behind a port, and builds each
-real adapter only in the composition root of an app or a service. Two rules enforce that layout, and
-both judge a file by its path below the repo root, the nearest folder that holds `.git`.
+Put every outside system, the clock included, behind a port, and build each real adapter only in the
+composition root of an app or a service, as the architecture skill says. Two rules enforce that
+layout, and both judge a file by its path below the repo root, the nearest folder that holds `.git`.
 
 `zgeoff/no-domain-io` keeps `modules/` and `libs/`, their tests included, free of I/O. It reports:
 
