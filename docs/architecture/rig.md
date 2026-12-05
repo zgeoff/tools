@@ -42,11 +42,11 @@ data, so Node can import the config when oxlint loads its plugin.
 ## Arguments
 
 `rig unit` and the lane commands pass every argument after the command on to `bun test`, so
-`bun run test --seed=1` replays a run's order, and rig drops one `--` among them. The exceptions are
-`--timeout` and `--isolate`. The lane's limit in `rig.config.ts` is its one per-test timeout, and
-every lane runs its files in random order with `--no-isolate`, so rig exits 2 on a `--timeout`,
-`--timeout=<ms>` or `--isolate` argument and runs nothing. `rig related` takes changed file paths
-only, and exits 2 on an option.
+`bun run test --seed=1` replays a run's order, and rig drops one `--` among them. rig exits 2 and
+runs nothing on `--timeout`, since the lane's limit in `rig.config.ts` is its one per-test timeout;
+on `--isolate`, since every lane runs its files in random order with `--no-isolate`; and on
+`--concurrent`, since the [test memory limit](#the-test-memory-limit) needs one test at a time.
+`rig related` takes changed file paths only, and exits 2 on an option.
 
 An `e2e/` folder is the e2e lane's in a folder that holds a `package.json`, and at the repo root
 only when the root `package.json` has no `workspaces` field.
@@ -123,12 +123,15 @@ After the test, it reads the peak and fails the test when the peak is more than 
 start.
 
 On a system without `/proc/self/clear_refs`, such as macOS, the preload checks nothing. When the
-file exists and refuses the write, the preload throws, and the run fails before its first test. The
-check misses these on Linux:
+file exists and refuses the write, as some sandboxes do, the preload checks nothing in that test
+process and prints one warning with the reason the check is off. The tests still run, because
+failing every test would block the run on a host that can't reset the mark.
 
-- The peak mark belongs to the process, so when tests overlap, through `test.concurrent` or the
-  `--concurrent` flag, a later test's start resets the mark and replaces the earlier test's starting
-  memory.
+rig exits 2 on a `--concurrent` argument and runs nothing, because the peak mark belongs to the
+process, and tests that overlap would share it. The check still misses these on Linux:
+
+- A test file's `test.concurrent` tests overlap, so a later test's start resets the mark and
+  replaces the earlier test's starting memory.
 - Bun runs a test's `onTestFinished` callbacks after the reading, so memory that a callback takes
   goes unmeasured.
 - A test that only reuses memory an earlier test freed never grows the process, so which test fails

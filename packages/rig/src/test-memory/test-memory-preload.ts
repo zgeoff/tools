@@ -1,14 +1,14 @@
 import { afterEach, beforeEach } from 'bun:test';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { hasErrorCode } from '../browser/has-error-code.ts';
 import { TEST_MEMORY_LANE_VARIABLE, TEST_MEMORY_LIMIT_VARIABLE } from './constants.ts';
 import { findTestMemoryFailure } from './find-test-memory-failure.ts';
 import type { MemoryStatus } from './parse-memory-status.ts';
 import { parseMemoryStatus } from './parse-memory-status.ts';
 import { parseTestMemorySettings } from './parse-test-memory-settings.ts';
+import { pickPeakResetOutcome } from './pick-peak-reset-outcome.ts';
 
 // Writing 5 to clear_refs resets the process's peak memory mark (VmHWM) to its current memory, so
-// each test's peak is its own. A system without the file, such as macOS, runs no check.
+// each test's peak is its own.
 const clearRefsPath = '/proc/self/clear_refs';
 const statusPath = '/proc/self/status';
 const settings = parseTestMemorySettings(process.env);
@@ -46,11 +46,13 @@ function probePeakReset(): boolean {
   try {
     writeFileSync(clearRefsPath, '5');
   } catch (error) {
-    if (hasErrorCode(error, 'ENOENT')) {
-      return false;
+    const outcome = pickPeakResetOutcome(error);
+
+    if (outcome.kind === 'refused') {
+      process.stderr.write(outcome.warning);
     }
 
-    throw error;
+    return false;
   }
 
   return true;

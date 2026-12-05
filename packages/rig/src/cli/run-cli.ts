@@ -75,6 +75,15 @@ export async function runCLI(
     return 2;
   }
 
+  // Two tests that overlap share the process's one peak memory mark, so neither reading is its own.
+  if (args.hasConcurrentOption) {
+    deps.output.err(
+      `rig: rig ${command} refuses --concurrent, because per-test memory readings need tests to run one at a time\n`,
+    );
+
+    return 2;
+  }
+
   const refusal = pickWideRunRefusal({
     command,
     args: args.extraArgs,
