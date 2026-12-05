@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.9.4](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.9.3...@zgeoff/chex@0.9.4) (2026-12-05)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/oxlint-config bumped to 0.16.3
+    * @zgeoff/rig bumped to 0.3.14
+
 ## [0.9.3](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.9.2...@zgeoff/chex@0.9.3) (2026-12-05)
 
 
