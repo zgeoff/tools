@@ -15,8 +15,7 @@
 Run each shared check of a zgeoff repo as one subcommand, and take the lefthook pre-push baseline
 that calls them with one `extends` line.
 
-Each check prints its own findings, then `cleared: <check>` when it passes or `bounced: <check>`
-when it fails, so a run of several checks shows each one that failed.
+Each check prints its findings, then `cleared: <check>` or `bounced: <check>`.
 
 ## Install
 
@@ -27,9 +26,9 @@ bun x --no-install chex init
 
 `chex` runs under Bun. The pre-push baseline runs the related tests through
 [`@zgeoff/rig`](../rig/README.md) and each job under the memory cap of
-[`@zgeoff/diet`](../diet/README.md), so a repo that takes the baseline installs both, and
-`chex init` fails until it does. In a repo that lacks `@commitlint/cli` or
-`@zgeoff/commitlint-config`, `chex commits` prints a notice and passes.
+[`@zgeoff/diet`](../diet/README.md), so a repo installs both, and `chex init` fails until it does.
+In a repo that lacks `@commitlint/cli` or `@zgeoff/commitlint-config`, `chex commits` prints a
+notice and passes.
 
 ## Commands
 
@@ -60,6 +59,7 @@ Run these repo checks on the branch, the pushed commits and the repo's config:
 | `test-layout`      | a test folder, file name or import outside [the test layout](../../docs/guides/test-layout.md), where test code covers a relative `[test] preload` file, a `.nix`-only `tests/` folder and a private workspace that only test code imports                                                                                                                                                                                                                                                                | none                                                            |
 | `workflows`        | nothing: it prints each fault of the shared workflow lint, and in a repo that calls the shared `checks.yml` each break of the [ci-design](https://github.com/zgeoff/skills/blob/main/skills/ci-design/SKILL.md) rules, and fails when there is one                                                                                                                                                                                                                                                        |
 | `dependency-gates` | a stale age-gate exclude, an override or an audit ignore that nothing needs, a first-party package with no age-gate exclude, or a pinned release younger than the age gate ([details](../../docs/architecture/dependency-updates.md#the-dependency-gates-check))                                                                                                                                                                                                                                          | none                                                            |
+| `ci-only`          | a whole-repo `lint` or `typecheck` outside CI and the push hook; a repo puts it before the real command of its script ([details](../../docs/architecture/pre-push-baseline.md#keeping-whole-repo-runs-in-ci))                                                                                                                                                                                                                                                                                             | `lint` or `typecheck`, then `--` and the command                |
 | `uncommitted`      | a file the branch changes that has an uncommitted edit, which the push does not send                                                                                                                                                                                                                                                                                                                                                                                                                      | none                                                            |
 | `typecheck`        | the repo's `typecheck` script, which it runs only over the packages the branch changes and the packages that depend on them, or over the whole repo when it cannot narrow the run, and skips when the branch changes no file a typecheck reads ([details](../../docs/architecture/pre-push-baseline.md#the-type-check))                                                                                                                                                                                   | none                                                            |
 | `pr-body`          | a PR description with a heading, a label or a code block that the [PR template](../../.github/PULL_REQUEST_TEMPLATE.md) doesn't allow, or a Deslop or Cold read line with a commit hash the branch lacks or a later doc change outdates ([details](../../docs/architecture/pr-body-check.md))                                                                                                                                                                                                             | `--body-file`, then `--base` and `--head` for the commit checks |

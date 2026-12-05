@@ -162,6 +162,47 @@ It also runs the whole script when it cannot read the branch's files, such as wi
 compare with, or when the turbo config does not parse. chex prints one line that names the run it
 picked and why, before the typecheck's own output.
 
+## Keeping whole-repo runs in CI
+
+A whole-repo `lint` or `typecheck` is slow and large on a small host, and the push hook already
+lints the branch's files and type-checks the changed packages. `chex ci-only` keeps a person or an
+agent from starting the whole-repo run by hand. A repo puts it at the front of the script's command,
+after `--`:
+
+```json
+{
+  "scripts": {
+    "lint": "chex ci-only lint -- oxlint",
+    "typecheck": "chex ci-only typecheck -- tsgo --noEmit"
+  }
+}
+```
+
+`chex ci-only` runs the command after `--` and exits with its code, or exits 1 with a one-line
+refusal. It runs the command when any of these holds:
+
+- the `CI` variable is set, as GitHub Actions sets it;
+- `CHEX_ALLOW_CI_ONLY=1` is set. The `chex-typecheck`, `chex-deadcode` and `chex-verify-lint` jobs
+  set it, and so does `chex typecheck` for its whole run and its narrowed run, so the baseline runs
+  the scripts as before. A person sets it to run the whole repo once;
+- the run is scoped. For `lint`, that is one or more file or folder arguments other than `.`. For
+  `typecheck`, that is `--filter <package>` or `-F <package>`, or a run from a workspace package's
+  own folder, which `bun run` starts in the folder of the `package.json` that holds the script. A
+  lint script in a package folder passes the same way.
+
+`bun run <script> <args>` appends the arguments to the end of the script, so `chex` never sees them
+unless the real command comes last. That is why the command follows `--`: the arguments land in its
+argv. chex tells the caller's arguments from the script's own by the script text in
+`npm_lifecycle_script`: the words after the `--` command are the script's, and the rest are the
+caller's. When the command holds a quote or shell syntax, chex counts every word after the program
+as the caller's, so keep the command bare and put its flags in the tool's own config.
+
+Put the prefix on the last command of a script, since only that command gets the appended arguments.
+For a script that chains commands, such as `bun run build && tsgo --noEmit`, write
+`bun run build && chex ci-only typecheck -- tsgo --noEmit`. `chex ci-only <check>` with no `--`
+command only gates: it exits 0 or 1 and runs nothing, and it cannot see the arguments, so use it
+only where nothing scopes the run.
+
 ## Limits of the baseline
 
 The file list comes from the checked-out branch. `git push origin <other-branch>` lints and tests
