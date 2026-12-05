@@ -50,7 +50,7 @@ export function parseNameLeaksConfig(config: unknown): ParsedNameLeaksConfig {
   ].find((path) => toRepoPath(path) === undefined);
 
   if (outside !== undefined) {
-    return { kind: 'refused', reason: `${outside} is no path inside the repo` };
+    return { kind: 'refused', reason: `${JSON.stringify(outside)} is no path inside the repo` };
   }
 
   return {
@@ -146,9 +146,13 @@ function toStrings(value: unknown): readonly string[] {
   return isStrings(value) ? value : [];
 }
 
-// The path as git lists it, or undefined for an absolute path or one that leaves the repo. The repo
-// root is `.`.
+// The path as git lists it, or undefined for an empty or absolute path or one that leaves the repo.
+// The repo root is `.`.
 function toRepoPath(path: string): string | undefined {
+  if (path === '') {
+    return undefined;
+  }
+
   const normal = posix.normalize(path).replace(/(?<=.)\/$/u, '');
 
   if (posix.isAbsolute(normal) || normal === '..' || normal.startsWith('../')) {

@@ -83,9 +83,14 @@ test.each([
     reason: 'owned is no plain object whose values are lists of paths',
   },
   {
+    title: 'an exception with an empty where',
+    config: { folders: ['src'], names: ['urn'], exceptions: [{ where: '', names: ['urn'] }] },
+    reason: '"" is no path inside the repo',
+  },
+  {
     title: 'a folder outside the repo',
     config: { folders: ['../urn'], names: [] },
-    reason: '../urn is no path inside the repo',
+    reason: '"../urn" is no path inside the repo',
   },
 ])('it refuses a config with $title', (row) => {
   expect(parseNameLeaksConfig(row.config)).toStrictEqual({ kind: 'refused', reason: row.reason });
