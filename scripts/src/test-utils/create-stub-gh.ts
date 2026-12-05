@@ -39,7 +39,7 @@ case "$*" in
   "pr view "*) take mergeable '{"mergeable":"MERGEABLE"}' ;;
   "api repos/"*"/commits/"*) take commits '{"sha":"unknown"}' ;;
   "api repos/"*"/compare/"*) take compares '{"files":[]}' ;;
-  "api repos/"*"/rules/branches/"*) take rules '[]' ;;
+  "api repos/"*"/rules/branches/"* | "api --paginate repos/"*"/rules/branches/"*) take rules '[]' ;;
   "pr merge "*) take merges '' > /dev/null ;;
   "label create "*) take labels '' > /dev/null ;;
   "pr edit "*) take edits '' > /dev/null ;;

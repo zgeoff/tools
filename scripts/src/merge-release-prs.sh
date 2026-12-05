@@ -6,7 +6,12 @@
 # poll: the release job pushes a sync commit just before this runs, and the PR
 # can still name the old head, whose checks already passed. A head with no
 # checks yet counts as pending, because GitHub starts them a few seconds after
-# the push. The merge names the checked commit, so a later push can't slip in.
+# the push. A check that a ruleset on the base branch requires counts as
+# pending until it passes: GitHub creates a reusable workflow's checks only
+# when the called workflow starts, after the caller's own jobs have passed.
+# The merge names the checked commit, so a later push can't slip in. A check
+# that fails, or a PR that never becomes mergeable, leaves the PR open with a
+# warning, and the run stays green: the next push run tries again.
 # After a merge, it writes merged=true to $GITHUB_OUTPUT, so the release job
 # can tag the merge in the same run. A held release PR, a draft or one
 # labelled "autorelease: hold", stays open: the script reads the hold before
@@ -34,12 +39,29 @@ hold_filter='if .isDraft == true then "a draft"
   elif any(.labels[]?; .name == "autorelease: hold") then "labelled autorelease: hold"
   else empty end'
 
-listed=$(gh pr list --repo "$repo" --head "$branch" --json number,isDraft,labels | jq -c '.[0] // empty')
+# Leaves the release PR open with a warning, and exits green, so the run
+# fails only over its own work; the next push run tries the merge again.
+leave_open() {
+  echo "::warning::release PR #$pr: $1; leaving it open for the next push run"
+  exit 0
+}
+
+# Prints each check that a ruleset on the base branch requires, one per line.
+# Every page, because the rules API pages its results.
+read_required() {
+  gh api --paginate "repos/$repo/rules/branches/$base" |
+    jq -r '.[] | select(.type == "required_status_checks")
+      | .parameters.required_status_checks[]?.context'
+}
+
+listed=$(gh pr list --repo "$repo" --head "$branch" \
+  --json number,isDraft,labels,baseRefName | jq -c '.[0] // empty')
 if [ -z "$listed" ]; then
   echo "no open release PR"
   exit 0
 fi
 pr=$(jq -r .number <<< "$listed")
+base=$(jq -r '.baseRefName // "main"' <<< "$listed")
 hold=$(jq -r "$hold_filter" <<< "$listed")
 if [ -n "$hold" ]; then
   echo "release PR #$pr is held ($hold); leaving it open"
@@ -71,19 +93,19 @@ query='query($owner: String!, $name: String!, $ref: String!) {
     }
   }
 }'
-# Prints the head commit, then one line per check: pass, pending:<name>, or
-# fail:<name>, plus an "actions" line per GitHub Actions check. A head with no
-# checks yet has a null rollup and prints no lines.
+# Prints the head commit, then one line per check: pass:<name>,
+# pending:<name> or fail:<name>, plus an "actions" line per GitHub Actions
+# check. A head with no checks yet has a null rollup and prints no lines.
 filter='.data.repository.ref.target
   | (.oid // error("no release branch")),
     (.statusCheckRollup.contexts.nodes // [] | .[]
       | if .__typename == "CheckRun" then
           (if .checkSuite.app.slug == "github-actions" then "actions" else empty end),
           if .status != "COMPLETED" then "pending:" + .name
-          elif (.conclusion | IN("SUCCESS", "NEUTRAL", "SKIPPED")) then "pass"
+          elif (.conclusion | IN("SUCCESS", "NEUTRAL", "SKIPPED")) then "pass:" + .name
           else "fail:" + .name end
         elif (.state | IN("PENDING", "EXPECTED")) then "pending:" + .context
-        elif .state == "SUCCESS" then "pass"
+        elif .state == "SUCCESS" then "pass:" + .context
         else "fail:" + .context end)'
 
 # The clock is a command, not $SECONDS, so a test can set the time.
@@ -105,13 +127,17 @@ while :; do
   fi
   failed=$(sed -n 's/^fail://p' <<< "$states" | awk 'NR > 1 { printf ", " } { printf "%s", $0 }')
   if [ -n "$failed" ]; then
-    echo "release PR #$pr has failing checks on $sha: $failed" >&2
-    exit 1
+    leave_open "failing checks on $sha: $failed"
   fi
   # Other apps' checks, such as a review bot's status, can pass before
-  # GitHub Actions creates this repo's own checks, so wait for those too.
-  if grep -qx actions <<< "$states" && ! grep -q '^pending:' <<< "$states"; then
-    break
+  # GitHub Actions creates this repo's own checks, so wait for those too. A
+  # failed read of the rules counts as a pending poll too.
+  if grep -qx actions <<< "$states" && ! grep -q '^pending:' <<< "$states" &&
+    required=$(read_required); then
+    missing=$(grep -vxF -f <(sed -n 's/^pass://p' <<< "$states") <<< "$required" || true)
+    if [ -z "$missing" ]; then
+      break
+    fi
   fi
   # Checks that outlast the wait leave the PR open, and the run stays green.
   # Auto-merge waits only for the checks a ruleset requires, so it turns on
@@ -126,11 +152,9 @@ while :; do
       exit 0
     fi
     base=$(jq -r .baseRefName <<< "$view")
-    required=$(gh api "repos/$repo/rules/branches/$base" |
-      jq -r '.[] | select(.type == "required_status_checks")
-        | .parameters.required_status_checks[]?.context')
+    required=$(read_required)
     unrequired=$(sed -n 's/^pending://p' <<< "$states" |
-      awk -v required="$required" 'BEGIN { split(required, names, "\n"); for (i in names) known[names[i]] = 1 }
+      REQUIRED=$required awk 'BEGIN { split(ENVIRON["REQUIRED"], names, "\n"); for (i in names) known[names[i]] = 1 }
         !($0 in known) { print $0 == "" ? "(unknown)" : $0 }')
     if ! grep -qx actions <<< "$states" || [ -n "$unrequired" ]; then
       echo "release PR #$pr checks on $sha did not finish within ${timeout}s; a ruleset on $base does not require every pending check, so the next push to $base merges it"
@@ -164,8 +188,7 @@ for _ in $(seq 1 12); do
   fi
   state=$(jq -r .mergeable <<< "$view")
   if [ "$state" = "CONFLICTING" ]; then
-    echo "release PR #$pr has conflicts" >&2
-    exit 1
+    leave_open "it has conflicts"
   fi
   if [ "$state" = "MERGEABLE" ] &&
     gh pr merge "$pr" --repo "$repo" --squash --match-head-commit "$sha"; then
@@ -176,5 +199,4 @@ for _ in $(seq 1 12); do
   sleep "$((interval < 5 ? interval : 5))"
 done
 
-echo "release PR #$pr never became mergeable" >&2
-exit 1
+leave_open "it never became mergeable"

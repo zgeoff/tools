@@ -27,8 +27,11 @@ package version that npm lacks.
 4. When the call opened or updated the PR, the job syncs `bun.lock` on the PR branch with
    [`run-sync-release-pr.ts`](./scripts/src/release/run-sync-release-pr.ts), because the lockfile
    records versions too. Then [`merge-release-prs.sh`](./scripts/src/merge-release-prs.sh) waits up
-   to 15 minutes for every check on the PR's head and merges the PR, and fails the run when a check
-   fails. When the checks run longer, it leaves the PR open, with auto-merge on when a ruleset on
+   to 15 minutes for every check on the PR's head, and for each check a ruleset on `main` requires,
+   then merges the PR. GitHub creates a reusable workflow's checks only when the called workflow
+   starts, so the script waits for a required check that has not appeared yet. When a check fails or
+   the PR never becomes mergeable, it leaves the PR open with a warning, and the next push run tries
+   again. When the checks run longer, it leaves the PR open, with auto-merge on when a ruleset on
    `main` requires every check still running. A person can merge the PR by hand instead.
 5. Merging the release PR tags nothing by itself. The `Main` run of that merge, or of a later commit
    that contains it, tags it.
@@ -144,8 +147,10 @@ From then on, CI publishes every version with no tokens.
 
 ## Troubleshooting
 
-- Release PR open but nothing published: the App isn't configured, or its token step failed. The PR
-  won't auto-merge. Merging it by hand works, and the `Main` run of the merge tags and publishes it.
+- Release job fails at `Mint GitHub App token`: the `release` environment lacks `RELEASE_APP_ID` or
+  `RELEASE_APP_PRIVATE_KEY`, or the key is wrong. Fix it, as
+  [The release environment and the GitHub App](#the-release-environment-and-the-github-app) says,
+  then rerun the failed `Main` run, which tags and publishes.
 - A release job fails with `its merge commit <sha> is no longer main's head`, or release-please
   fails with `Resource not accessible by integration`: follow
   [Recover an untagged release PR](#recover-an-untagged-release-pr).
