@@ -37,5 +37,5 @@ test('it reads dist in the files list as the source that builds it', () => {
   const ctx = setupTest();
   const picked = pickPublishedSources({ files: ['dist'] }, [...ctx.paths, 'dist/run.js']);
 
-  expect(picked).toStrictEqual(['src/run.ts', 'src/run.test.ts', 'src/test-utils/seed.ts']);
+  expect(picked).toStrictEqual(['src/run.ts', 'src/test-utils/seed.ts']);
 });

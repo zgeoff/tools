@@ -16,6 +16,7 @@ export function pickPublishedSources(manifest: unknown, paths: readonly string[]
     (path) =>
       /\.[cm]?[jt]sx?$/u.test(path) &&
       !path.endsWith('.d.ts') &&
+      !/\.test\.[cm]?[jt]sx?$/u.test(path) &&
       includes.some((pattern) => isUnder(path, toSourcePattern(pattern))) &&
       !excludes.some((pattern) => isUnder(path, pattern)),
   );

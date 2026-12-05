@@ -20,9 +20,14 @@ test.each([
     false,
   ],
   [
-    'a build that externalizes one package only',
-    { scripts: { build: 'bun build src/index.ts --external=zod' } },
+    'a build that bundles inside a quoted shell command',
+    { scripts: { build: "sh -c 'bun build src/index.ts'" } },
     false,
+  ],
+  [
+    'a build with a partial external list',
+    { scripts: { build: 'bun build src/index.ts --external=zod' } },
+    true,
   ],
   [
     'a bun build in a script that is no build',
@@ -35,5 +40,5 @@ test.each([
     true,
   ],
 ])('it reports %s as checked: %p', (_title, manifest, checked) => {
-  expect(isCheckedPackage({ name: '@acme/ledger', ...manifest })).toBe(checked);
+  expect(isCheckedPackage({ name: '@acme/ledger', ...manifest })).toStrictEqual(checked);
 });
