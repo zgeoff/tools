@@ -85,6 +85,7 @@ function resolveStandardLane(
       declared.limit === undefined ? standard.limitMs : readLimit(standard.name, declared.limit),
     parallel: standard.parallel,
     memory: readMemory(standard.name, declared.memory),
+    testMemoryBytes: readTestMemory(standard.name, declared.testMemory),
     start: readModulePath(standard.name, 'start', declared.start),
     stop: readModulePath(standard.name, 'stop', declared.stop),
   };
@@ -162,6 +163,39 @@ function readMemory(lane: string, memory: string | undefined): string | null {
   return memory;
 }
 
+const defaultTestMemory = '100M';
+const sizePattern = /^(?<count>[1-9]\d*)(?<unit>[KMG]?)$/u;
+
+const sizeUnitBytes = new Map([
+  ['', 1],
+  ['K', 1024],
+  ['M', 1024 ** 2],
+  ['G', 1024 ** 3],
+]);
+
+function readTestMemory(lane: string, testMemory: unknown): number {
+  const size = testMemory === undefined ? defaultTestMemory : testMemory;
+
+  if (typeof size !== 'string') {
+    throw new TypeError(
+      `rig.config.ts: lane "${lane}" has a testMemory that is no string, such as '100M' or '1G'`,
+    );
+  }
+
+  const parsed = sizePattern.exec(size);
+  const count = parsed?.groups?.['count'];
+  const unitBytes = sizeUnitBytes.get(parsed?.groups?.['unit'] ?? '');
+  const bytes = count === undefined || unitBytes === undefined ? null : Number(count) * unitBytes;
+
+  if (bytes === null || !Number.isSafeInteger(bytes)) {
+    throw new Error(
+      `rig.config.ts: lane "${lane}" has the testMemory "${size}", which is no size such as '100M' or '1G'`,
+    );
+  }
+
+  return bytes;
+}
+
 function readModulePath(
   lane: string,
   field: 'start' | 'stop',
@@ -191,6 +225,7 @@ function resolveProjectLane(name: string, declaration: LaneDeclaration): Resolve
     limitMs: readLimit(name, declaration.limit),
     parallel: 1,
     memory: readMemory(name, declaration.memory),
+    testMemoryBytes: readTestMemory(name, declaration.testMemory),
     start: readModulePath(name, 'start', declaration.start),
     stop: readModulePath(name, 'stop', declaration.stop),
   };

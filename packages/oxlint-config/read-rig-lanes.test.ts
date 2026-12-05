@@ -164,7 +164,13 @@ test('it reads no lanes from a repository without a rig.config.ts', async () => 
 });
 
 test('it keys each lane but unit by its suffix, and a directory lane by its name', async () => {
-  const lane = { parallel: 1, memory: null, start: null, stop: null } as const;
+  const lane = {
+    parallel: 1,
+    memory: null,
+    testMemoryBytes: 104_857_600,
+    start: null,
+    stop: null,
+  } as const;
 
   const lanes: readonly ResolvedLane[] = [
     { ...lane, name: 'unit', suffix: null, limitMs: 5000 },

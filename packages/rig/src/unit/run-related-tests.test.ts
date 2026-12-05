@@ -64,7 +64,11 @@ test('it runs the unit lane on the related test and returns its exit code', asyn
 
   expect(ctx.runCommand.mock.calls[0]?.[1]).toStrictEqual({
     cwd: '/repo',
-    environment: { PATH: '/usr/bin' },
+    environment: {
+      PATH: '/usr/bin',
+      RIG_TEST_MEMORY_LIMIT_BYTES: '104857600',
+      RIG_TEST_MEMORY_LANE: 'unit',
+    },
     signal: ctx.signal,
   });
 });

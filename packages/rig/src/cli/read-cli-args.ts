@@ -10,6 +10,8 @@ export interface CLIArgs {
   readonly extraArgs: readonly string[];
 
   readonly hasIsolateOption: boolean;
+
+  readonly hasConcurrentOption: boolean;
 }
 
 const argSchema = { command: { type: 'positional' } } as const;
@@ -31,6 +33,7 @@ export async function readCLIArgs(argv: readonly string[]): Promise<CLIArgs | st
         command: ctx.values.command,
         extraArgs: dropFirstSeparator(argv.slice(1)),
         hasIsolateOption: false,
+        hasConcurrentOption: false,
       };
     },
   });
@@ -47,7 +50,7 @@ export async function readCLIArgs(argv: readonly string[]): Promise<CLIArgs | st
 
   const commandArgs: CLIArgs = parsed;
 
-  return { ...commandArgs, hasIsolateOption: await probeIsolateOption(commandArgs.extraArgs) };
+  return { ...commandArgs, ...(await readForwardedOptions(commandArgs.extraArgs)) };
 }
 
 function dropFirstSeparator(args: readonly string[]): readonly string[] {
@@ -56,22 +59,35 @@ function dropFirstSeparator(args: readonly string[]): readonly string[] {
   return separator === -1 ? args : args.toSpliced(separator, 1);
 }
 
-const forwardedArgSchema = { isolate: { type: 'boolean' } } as const;
+const forwardedArgSchema = {
+  isolate: { type: 'boolean' },
+  concurrent: { type: 'boolean' },
+} as const;
+
+interface ForwardedOptions {
+  readonly hasIsolateOption: boolean;
+
+  readonly hasConcurrentOption: boolean;
+}
 
 // The forwarded arguments hold `bun test` options that rig never declares, so this parse is not
-// strict, and it reads only whether an isolate option, in any of its forms, is among them.
-async function probeIsolateOption(args: readonly string[]): Promise<boolean> {
-  let isExplicit = false;
+// strict, and it reads only whether an isolate or a concurrent option, in any of their forms, is
+// among them.
+async function readForwardedOptions(args: readonly string[]): Promise<ForwardedOptions> {
+  let found: ForwardedOptions = { hasIsolateOption: false, hasConcurrentOption: false };
 
   const forwarded = define({
     name: 'rig',
     args: forwardedArgSchema,
     run: (ctx) => {
-      isExplicit = ctx.explicit.isolate;
+      found = {
+        hasIsolateOption: ctx.explicit.isolate,
+        hasConcurrentOption: ctx.explicit.concurrent,
+      };
     },
   });
 
   await cli([...args], forwarded, { strict: false });
 
-  return isExplicit;
+  return found;
 }

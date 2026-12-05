@@ -8,13 +8,19 @@ test('it reads the command and the paths after it', async () => {
     command: 'related',
     extraArgs: ['src/a.ts', 'src/b.ts'],
     hasIsolateOption: false,
+    hasConcurrentOption: false,
   });
 });
 
 test('it passes on a flag after the command, which bun run hands over without its --', async () => {
   const args = await readCLIArgs(['unit', '--seed=1']);
 
-  expect(args).toStrictEqual({ command: 'unit', extraArgs: ['--seed=1'], hasIsolateOption: false });
+  expect(args).toStrictEqual({
+    command: 'unit',
+    extraArgs: ['--seed=1'],
+    hasIsolateOption: false,
+    hasConcurrentOption: false,
+  });
 });
 
 test('it passes on flags and paths after the command in their order', async () => {
@@ -24,13 +30,19 @@ test('it passes on flags and paths after the command in their order', async () =
     command: 'unit',
     extraArgs: ['--bail', './a.test.ts'],
     hasIsolateOption: false,
+    hasConcurrentOption: false,
   });
 });
 
 test('it drops a -- that leads the arguments after the command', async () => {
   const args = await readCLIArgs(['unit', '--', '--seed=1']);
 
-  expect(args).toStrictEqual({ command: 'unit', extraArgs: ['--seed=1'], hasIsolateOption: false });
+  expect(args).toStrictEqual({
+    command: 'unit',
+    extraArgs: ['--seed=1'],
+    hasIsolateOption: false,
+    hasConcurrentOption: false,
+  });
 });
 
 test('it drops a -- between the paths and the flags', async () => {
@@ -40,6 +52,7 @@ test('it drops a -- between the paths and the flags', async () => {
     command: 'unit',
     extraArgs: ['./src/a.test.ts', '--bail', '--timeout=9000'],
     hasIsolateOption: false,
+    hasConcurrentOption: false,
   });
 });
 
@@ -51,7 +64,12 @@ test.each([
 ])('it finds %s, and still passes the arguments on', async (_, extraArgs) => {
   const args = await readCLIArgs(['unit', ...extraArgs]);
 
-  expect(args).toStrictEqual({ command: 'unit', extraArgs, hasIsolateOption: true });
+  expect(args).toStrictEqual({
+    command: 'unit',
+    extraArgs,
+    hasIsolateOption: true,
+    hasConcurrentOption: false,
+  });
 });
 
 test.each([
@@ -61,7 +79,12 @@ test.each([
 ])('it finds no isolate option in %s', async (_, extraArgs) => {
   const args = await readCLIArgs(['unit', ...extraArgs]);
 
-  expect(args).toStrictEqual({ command: 'unit', extraArgs, hasIsolateOption: false });
+  expect(args).toStrictEqual({
+    command: 'unit',
+    extraArgs,
+    hasIsolateOption: false,
+    hasConcurrentOption: false,
+  });
 });
 
 test('it refuses a command line with no command', async () => {
@@ -74,4 +97,33 @@ test('it refuses a flag in the place of the command', async () => {
   const args = await readCLIArgs(['--bail']);
 
   expect(args).toBeString();
+});
+
+test.each([
+  ['a bare concurrent', ['--concurrent']],
+  ['a concurrent joined with =true', ['--concurrent=true']],
+  ['a concurrent among other arguments', ['--bail', '--concurrent', './src']],
+])('it finds %s, and still passes the arguments on', async (_, extraArgs) => {
+  const args = await readCLIArgs(['unit', ...extraArgs]);
+
+  expect(args).toStrictEqual({
+    command: 'unit',
+    extraArgs,
+    hasIsolateOption: false,
+    hasConcurrentOption: true,
+  });
+});
+
+test.each([
+  ['a max concurrency, which changes nothing without concurrent tests', ['--max-concurrency=4']],
+  ['a path that holds the word', ['./src/concurrent.test.ts']],
+])('it finds no concurrent option in %s', async (_, extraArgs) => {
+  const args = await readCLIArgs(['unit', ...extraArgs]);
+
+  expect(args).toStrictEqual({
+    command: 'unit',
+    extraArgs,
+    hasIsolateOption: false,
+    hasConcurrentOption: false,
+  });
 });

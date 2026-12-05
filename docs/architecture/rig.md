@@ -19,13 +19,13 @@ many workers as the host's worker count allows. Every lane runs its files in ran
 `--no-isolate`, so the files of a process share one global, and a leak between files fails the run.
 rig exits 2 on an `--isolate` argument and runs nothing.
 
-A repo changes the table in `rig.config.ts`. `defineRig` merges the declared lanes over the built-in
-ones and returns the resolved table. A declaration adds a lane with its own suffix and limit, or
-sets a built-in lane's `suffix`, `limit`, `memory`, `start` and `stop`, except where the lane
-refuses the field:
+Change the table in `rig.config.ts`. `defineRig` merges the declared lanes over the built-in ones
+and returns the resolved table. Declare a lane with its own suffix and limit, or set a built-in
+lane's `suffix`, `limit`, `memory`, `testMemory`, `start` and `stop`, except where the lane refuses
+the field:
 
-- `unit` takes only `memory`. It runs the files that every other lane leaves, under the unit limit,
-  with no hooks.
+- `unit` takes only `memory` and `testMemory`. It runs the files that every other lane leaves, under
+  the unit limit, with no hooks.
 - `e2e` takes no `suffix`, because its folders select its tests.
 - `browser` takes no `start` or `stop`, because its hooks are built in.
 
@@ -42,11 +42,11 @@ data, so Node can import the config when oxlint loads its plugin.
 ## Arguments
 
 `rig unit` and the lane commands pass every argument after the command on to `bun test`, so
-`bun run test --seed=1` replays a run's order, and rig drops one `--` among them. The exceptions are
-`--timeout` and `--isolate`. The lane's limit in `rig.config.ts` is its one per-test timeout, and
-every lane runs its files in random order with `--no-isolate`, so rig exits 2 on a `--timeout`,
-`--timeout=<ms>` or `--isolate` argument and runs nothing. `rig related` takes changed file paths
-only, and exits 2 on an option.
+`bun run test --seed=1` replays a run's order, and rig drops one `--` among them. rig exits 2 and
+runs nothing on `--timeout`, since the lane's limit in `rig.config.ts` is its one per-test timeout;
+on `--isolate`, since every lane runs its files in random order with `--no-isolate`; and on
+`--concurrent`, since the [test memory limit](#the-test-memory-limit) needs one test at a time.
+`rig related` takes changed file paths only, and exits 2 on an option.
 
 An `e2e/` folder is the e2e lane's in a folder that holds a `package.json`, and at the repo root
 only when the root `package.json` has no `workspaces` field.
@@ -69,7 +69,8 @@ that matches no file. Otherwise it runs three steps, and the last one always run
    that takes the lane context (repo root, lane, run ID and environment) and may return extra
    environment variables for the tests.
 2. `run` starts `bun test` under `diet`, with the lane's limit as `--timeout`, its process count as
-   `--parallel`, `--randomize --no-isolate`, and its memory as `diet`'s budget. The lane's suffix
+   `--parallel`, `--randomize --no-isolate`, the preload of the
+   [test memory limit](#the-test-memory-limit), and its memory as `diet`'s budget. The lane's suffix
    filter or its `e2e` folders select the files. The folders are the `e2e` folders that git tracks
    in a folder that holds a `package.json`, and at the repo root only when the root `package.json`
    has no `workspaces` field. When the arguments name paths, rig narrows them to the lane's own
@@ -97,6 +98,45 @@ changed files reach, as [The related tests](./pre-push-baseline.md#the-related-t
 `rig init` adds each missing `test` (as `rig unit`), `test:related`, lane, `bench` and `eval`
 script, keeps the repo's other scripts, an existing `test` among them, and writes a starter config.
 A second run changes nothing.
+
+### The test memory limit
+
+rig fails a test that grows its `bun test` process's peak memory by more than the lane's test memory
+limit. A lane takes its limit from `testMemory` in `rig.config.ts`, a size in bytes or with a `K`,
+`M` or `G` suffix for KiB, MiB or GiB, such as `'64M'`. A lane that declares none takes 100M:
+
+```ts
+export default defineRig({ lanes: { unit: { testMemory: '64M' } } });
+```
+
+**Why:** Bun keeps the memory that a test frees. A test that builds a huge input to reach a size
+limit leaves its process that much bigger for every later test, so a run on a small host climbs
+toward its cap. To fix a failing test, check the behaviour without building the whole input, such as
+by setting a low size limit for the test.
+
+Every `bun test` that rig starts, for a lane, `rig unit` or `rig related`, loads rig's preload and
+gets the lane's name and limit in `RIG_TEST_MEMORY_LANE` and `RIG_TEST_MEMORY_LIMIT_BYTES`. rig sets
+these after the lane's start hook and its programs, so neither can change the limit. Before each
+test, the preload writes `5` to `/proc/self/clear_refs`, which resets the process's peak mark
+(`VmHWM` in `/proc/self/status`) to its current memory (`VmRSS`), and reads the current memory.
+After the test, it reads the peak and fails the test when the peak is more than the limit above the
+start.
+
+On a system without `/proc/self/clear_refs`, such as macOS, the preload checks nothing. When the
+file exists and refuses the write, as some sandboxes do, the preload checks nothing either, and rig
+prints one warning per run with the reason the check is off. rig tries the write once in its own
+process before the tests start, so a run of many test processes still warns once. The tests still
+run, because failing every test would block the run on a host that can't reset the mark.
+
+rig exits 2 on a `--concurrent` argument and runs nothing, because the peak mark belongs to the
+process, and tests that overlap would share it. The check still misses these on Linux:
+
+- A test file's `test.concurrent` tests overlap, so a later test's start resets the mark and
+  replaces the earlier test's starting memory.
+- Bun runs a test's `onTestFinished` callbacks after the reading, so memory that a callback takes
+  goes unmeasured.
+- A test that only reuses memory an earlier test freed never grows the process, so which test fails
+  can depend on the random order.
 
 ### Runs outside CI
 

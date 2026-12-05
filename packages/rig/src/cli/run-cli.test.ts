@@ -40,6 +40,7 @@ function setupTest() {
       readCommandOutput: () => Promise.reject(new Error('no bench here')),
       runCommand,
       wireBrowserLaneHooks: () => Promise.reject(new Error('no browser lane here')),
+      readPeakResetWarning: () => null,
     },
   };
 }
@@ -134,6 +135,67 @@ test.each([
     expect(ctx.runCommand).not.toHaveBeenCalled();
   },
 );
+
+test.each([
+  ['unit', ['--concurrent']],
+  ['kiln', ['--bail', '--concurrent=true']],
+  ['browser', ['--concurrent']],
+])(
+  'it exits 2 and runs nothing for rig %s given %p, because per-test memory readings need one test at a time',
+  async (command, extraArgs) => {
+    const ctx = setupTest();
+
+    const exitCode = await runCLI([command, ...extraArgs], ctx.run, {
+      ...ctx.deps,
+      sources: { cwd: '/repo', probeFile: () => true },
+      readConfig: () => Promise.resolve(defineRig({ lanes: { kiln: { limit: '15s' } } })),
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () =>
+        Promise.resolve(['src/a.test.ts', 'src/a.kiln.test.ts', 'src/a.browser.test.ts']),
+    });
+
+    expect({
+      exitCode,
+      errors: ctx.output.err.mock.calls,
+      commands: ctx.runCommand.mock.calls,
+    }).toStrictEqual({
+      exitCode: 2,
+      errors: [
+        [
+          `rig: rig ${command} refuses --concurrent, because per-test memory readings need tests to run one at a time\n`,
+        ],
+      ],
+      commands: [],
+    });
+  },
+);
+
+test('it warns once that the memory check is off and still runs the tests when clear_refs refuses the write', async () => {
+  const ctx = setupTest();
+
+  const exitCode = await runCLI(
+    ['unit'],
+    { ...ctx.run, environment: { CI: 'true' } },
+    {
+      ...ctx.deps,
+      sources: { cwd: '/repo', probeFile: () => true },
+      readConfig: () => Promise.resolve(defineRig({})),
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () => Promise.resolve(['src/a.test.ts']),
+      readPeakResetWarning: () => 'rig: the per-test memory check is off for this run\n',
+    },
+  );
+
+  expect({
+    exitCode,
+    errors: ctx.output.err.mock.calls,
+    commandCount: ctx.runCommand.mock.calls.length,
+  }).toStrictEqual({
+    exitCode: 0,
+    errors: [['rig: the per-test memory check is off for this run\n']],
+    commandCount: 1,
+  });
+});
 
 test('it runs a lane that the config declares for rig <lane>', async () => {
   const ctx = setupTest();
@@ -304,5 +366,7 @@ test('it sets RIG_TEST_RUN on the bun test it starts', async () => {
     CI: 'true',
     PATH: '/usr/bin',
     RIG_TEST_RUN: '1',
+    RIG_TEST_MEMORY_LIMIT_BYTES: '104857600',
+    RIG_TEST_MEMORY_LANE: 'unit',
   });
 });

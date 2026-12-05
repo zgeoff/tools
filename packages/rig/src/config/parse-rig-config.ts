@@ -82,6 +82,7 @@ function parseResolvedLane(value: unknown, index: number): ParsedLane {
   const limitMs: unknown = Reflect.get(value, 'limitMs');
   const parallel: unknown = Reflect.get(value, 'parallel');
   const memory: unknown = Reflect.get(value, 'memory');
+  const testMemoryBytes: unknown = Reflect.get(value, 'testMemoryBytes');
   const start: unknown = Reflect.get(value, 'start');
   const stop: unknown = Reflect.get(value, 'stop');
 
@@ -105,6 +106,10 @@ function parseResolvedLane(value: unknown, index: number): ParsedLane {
     return refuseField(name, 'memory', memory);
   }
 
+  if (!isByteCount(testMemoryBytes)) {
+    return refuseField(name, 'testMemoryBytes', testMemoryBytes);
+  }
+
   if (!isNullableString(start)) {
     return refuseField(name, 'start', start);
   }
@@ -113,7 +118,10 @@ function parseResolvedLane(value: unknown, index: number): ParsedLane {
     return refuseField(name, 'stop', stop);
   }
 
-  return { kind: 'parsed', lane: { name, suffix, limitMs, parallel, memory, start, stop } };
+  return {
+    kind: 'parsed',
+    lane: { name, suffix, limitMs, parallel, memory, testMemoryBytes, start, stop },
+  };
 }
 
 function isNullableString(value: unknown): value is string | null {
@@ -129,6 +137,10 @@ function refuseField(lane: string, field: keyof ResolvedLane, value: unknown): P
 
 function isParallelism(value: unknown): value is LaneParallelism {
   return value === 'workers' || (typeof value === 'number' && Number.isInteger(value) && value > 0);
+}
+
+function isByteCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }
 
 // A config from before programs existed has none, and means no programs.

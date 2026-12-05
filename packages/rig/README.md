@@ -16,8 +16,9 @@
 **rig** runs every test lane of a Bun repo from one declaration of its limits, browser lane
 included.
 
-Unit tests, e2e, a browser, a container: each lane gets its own timeout, workers and memory cap, and
-the unit run never pulls a lane in by mistake.
+Unit tests, e2e, a browser, a container: each lane gets its own timeout, workers, memory cap and
+[test memory limit](../../docs/architecture/rig.md#the-test-memory-limit), and the unit run never
+pulls a lane in by mistake.
 
 ## Install
 
@@ -76,8 +77,8 @@ const title = await runInPage(view, () => document.title, undefined, z.string())
   `agent-sdk`, `model-api`, and any lane you declare.
 - **[Polite on a laptop](../../docs/architecture/rig.md#runs-outside-ci):** outside CI, rig runs
   only the files you name, so a wide run never times out tests your change didn't touch.
-- **[One timeout per lane](../../docs/architecture/rig.md#arguments):** rig refuses `--timeout` and
-  `--isolate`, and runs every file in random order.
+- **[One timeout per lane](../../docs/architecture/rig.md#arguments):** rig refuses `--timeout`,
+  `--isolate` and `--concurrent`, and runs every file in random order.
 - **[A browser lane](../../docs/guides/browser-lane.md):** Chrome through `Bun.WebView`, with
   `runInPage` to call a real function in the page.
 - **[Programs, benchmarks and evals](../../docs/architecture/rig.md#programs-benchmarks-and-evaluations):**
