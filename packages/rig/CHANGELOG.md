@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.15](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.14...@zgeoff/rig@0.3.15) (2026-12-05)
+
+
+### Bug Fixes
+
+* **rig:** default non-unit lanes to a one gigabyte test memory limit ([#884](https://github.com/zgeoff/tools/issues/884)) ([5f63209](https://github.com/zgeoff/tools/commit/5f6320908a24ae2da2d57c53bb178b27067be223))
+
 ## [0.3.14](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.13...@zgeoff/rig@0.3.14) (2026-12-05)
 
 
