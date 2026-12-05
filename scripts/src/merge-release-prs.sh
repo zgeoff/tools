@@ -156,7 +156,8 @@ done
 # during the wait; a merged PR reads UNKNOWN for good, and the run of its
 # merge commit tags it.
 # A PR that GitHub still reports as unmergeable when the polls end, with
-# conflicts or blocked by required checks or the branch policy, stays open
+# conflicts, blocked by required checks or the branch policy, or moved by
+# another push, stays open
 # with a warning that names the reason: another PR's state never fails this
 # run. Any other merge failure, such as an API error, fails the step.
 reason=
@@ -179,8 +180,12 @@ for _ in $(seq 1 12); do
       exit 0
     fi
     echo "$merge_error" >&2
+    # Only the last failure counts, so a later API error is not hidden.
+    reason=
     if grep -qi 'not mergeable' <<< "$merge_error"; then
       reason="GitHub reports it not mergeable ($(jq -r .mergeStateStatus <<< "$view" | tr '[:upper:]' '[:lower:]')): ${merge_error//$'\n'/ }"
+    elif grep -qiE '(head|base) branch was modified' <<< "$merge_error"; then
+      reason="the release branch moved during the merge: ${merge_error//$'\n'/ }"
     fi
   fi
   sleep "$((interval < 5 ? interval : 5))"

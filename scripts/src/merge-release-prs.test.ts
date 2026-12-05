@@ -492,6 +492,51 @@ test('it leaves the release PR open with a warning when GitHub reports it blocke
   expect(output).toBe('');
 });
 
+test('it leaves the release PR open with a warning when another push moves its head', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145 }]]);
+
+  await ctx.writeResponses('heads', [
+    buildMockHeadResponse('abc123', [
+      { name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+    ]),
+  ]);
+
+  await ctx.writeResponses('merges', [
+    'error: Head branch was modified. Review and try the merge again.',
+  ]);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      '::warning::release PR #145: the release branch moved during the merge: Head branch was modified. Review and try the merge again.; leaving it open for the next push run\n',
+  });
+});
+
+test('it fails the step when an API error follows a not-mergeable reply', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145 }]]);
+
+  await ctx.writeResponses('heads', [
+    buildMockHeadResponse('abc123', [
+      { name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
+    ]),
+  ]);
+
+  await ctx.writeResponses('merges', ['error: Pull request is not mergeable: blocked.', 'error']);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+  });
+});
+
 test('it fails the step when the merge call fails for a reason other than mergeability', async () => {
   const ctx = await setupTest();
 
