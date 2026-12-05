@@ -1414,7 +1414,10 @@ test('it prints a thing that says as a candidate and passes a pointer to a doc a
       'The ledger tells you the balance.\n\n' +
       'Run the tests as the guide says.\n\n' +
       'Tag the release as [the release notes](notes.md) say, then as the runbook says.\n\n' +
-      'Sort the file names and the table names.\n',
+      'Sort the file names and the table names.\n\n' +
+      'Mark the sample as spoiled.\n\n' +
+      'The manifest says which bin to use.\n\n' +
+      'Mark the jar as spoiled. The crate says which shelf to use.\n',
   );
 
   const result = await ctx.run('guide.md');
@@ -1429,6 +1432,8 @@ test('it prints a thing that says as a candidate and passes a pointer to a doc a
       'Candidates — speech verbs on data artifacts; make the thing the reader wants the subject, as in "The config is in the file":\n' +
       'guide.md:1:The config file says which port to use.\n' +
       'guide.md:3:The ledger tells you the balance.\n' +
+      'guide.md:13:The manifest says which bin to use.\n' +
+      'guide.md:15:Mark the jar as spoiled. The crate says which shelf to use.\n' +
       '\n' +
       'check-prose: clean (candidates above, if any, need judgment only)\n',
     stderr: '',

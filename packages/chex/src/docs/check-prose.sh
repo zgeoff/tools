@@ -722,9 +722,10 @@ candidate 'Candidates — filler words with term-of-art uses; cull the filler, k
   "$(grep_docs -nPi '\b(naturally|cleanly|trivially|easy|simple|quick)\b' -- "$@")"
 
 # A thing that names is often the noun after another noun, as in "file names". "As the guide says"
-# points the reader at another doc, so (*SKIP)(*F) drops it and the scan goes on after it.
+# points the reader at another doc, so (*SKIP)(*F) drops it and the scan goes on after it. The
+# pointer may wrap onto the next line, but never crosses a blank line or the end of a sentence.
 candidate 'Candidates — speech verbs on data artifacts; make the thing the reader wants the subject, as in "The config is in the file":' \
-  "$(grep_docs -nPi '\bas\s+(?:\S+\s+){1,4}?says\b(*SKIP)(*F)|(?:(?<!file |table |column |export |bucket |method |variable |test )\bnames|\b(?:says|tells|answers|knows|promises))\b(?! (rot|and locations|only))' -- "$@")"
+  "$(grep_docs -nPi '\bas(?:[ \t]|\n(?![ \t]*\n))+(?:(?:[^\s.]|\.(?=\S))+(?:[ \t]|\n(?![ \t]*\n))+){1,4}?says\b(*SKIP)(*F)|(?:(?<!file |table |column |export |bucket |method |variable |test )\bnames|\b(?:says|tells|answers|knows|promises))\b(?! (rot|and locations|only))' -- "$@")"
 
 candidate 'Candidates — delta-framing words; legal only when the baseline sits in the same doc:' \
   "$(grep_docs -nPi '(^|\. )(Also|Additionally|In addition),? |\b(already|today|before this work|as it does today)\b' -- "$@")"
