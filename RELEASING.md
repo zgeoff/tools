@@ -32,9 +32,11 @@ package version that npm lacks.
    to 15 minutes for every check on the PR's head, and for each check a ruleset on `main` requires,
    then merges the PR. GitHub creates a reusable workflow's checks only when the called workflow
    starts, so the script waits for a required check that has not appeared yet. When a check fails or
-   the PR never becomes mergeable, it leaves the PR open with a warning, and the next push run tries
-   again. When the checks run longer, it leaves the PR open, with auto-merge on when a ruleset on
-   `main` requires every check still running. A person can merge the PR by hand instead.
+   GitHub reports the PR unmergeable, with conflicts or blocked by required checks, it leaves the PR
+   open with a warning that names the reason, and the next push run tries again. A failed API call
+   still fails the step. When the checks run longer, it leaves the PR open, with auto-merge on when
+   a ruleset on `main` requires every check still running. A person can merge the PR by hand
+   instead.
 5. Merging the release PR tags nothing by itself. The `Main` run of that merge, or of a later commit
    that contains it, tags it.
    [`run-pick-release-tag-mode.ts`](./scripts/src/release/run-pick-release-tag-mode.ts) lets

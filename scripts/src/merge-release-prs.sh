@@ -10,8 +10,10 @@
 # pending until it passes: GitHub creates a reusable workflow's checks only
 # when the called workflow starts, after the caller's own jobs have passed.
 # The merge names the checked commit, so a later push can't slip in. A check
-# that fails, or a PR that never becomes mergeable, leaves the PR open with a
-# warning, and the run stays green: the next push run tries again.
+# that fails, or a PR that GitHub reports as unmergeable (conflicts, or blocked
+# by required checks or the branch policy), leaves the PR open with a warning
+# that names the reason, and the run stays green: the next push run tries
+# again. A failed API call still fails the step.
 # After a merge, it writes merged=true to $GITHUB_OUTPUT. Nothing tags the
 # merge in the same run: the push run of the merge tags it.
 # Usage: merge-release-prs.sh <owner/repo> [<release branch>]
@@ -148,27 +150,47 @@ done
 
 # Mergeability is recomputed asynchronously after a push, so poll until it
 # settles. A MERGEABLE read can be stale ("Base branch was modified" from the
-# merge mutation), so the merge itself retries inside the same loop. A merge
-# that fails with "Merge already in progress" can still land, and a person can
-# merge the PR during the wait; a merged PR reads UNKNOWN for good, and the
-# run of its merge commit tags it.
+# merge mutation, or a policy block that lifts once GitHub counts the checks),
+# so the merge itself retries inside the same loop. A merge that fails with
+# "Merge already in progress" can still land, and a person can merge the PR
+# during the wait; a merged PR reads UNKNOWN for good, and the run of its
+# merge commit tags it.
+# A PR that GitHub still reports as unmergeable when the polls end, with
+# conflicts or blocked by required checks or the branch policy, stays open
+# with a warning that names the reason: another PR's state never fails this
+# run. Any other merge failure, such as an API error, fails the step.
+reason=
+merge_error=
 for _ in $(seq 1 12); do
-  view=$(gh pr view "$pr" --repo "$repo" --json mergeable,state)
+  view=$(gh pr view "$pr" --repo "$repo" --json mergeable,mergeStateStatus,state)
   if [ "$(jq -r .state <<< "$view")" = MERGED ]; then
     echo "release PR #$pr is already merged; the run of its merge commit tags it"
     exit 0
   fi
   state=$(jq -r .mergeable <<< "$view")
   if [ "$state" = "CONFLICTING" ]; then
-    leave_open "it has conflicts"
+    leave_open "GitHub reports it has conflicts"
   fi
-  if [ "$state" = "MERGEABLE" ] &&
-    gh pr merge "$pr" --repo "$repo" --squash --match-head-commit "$sha"; then
-    echo "merged release PR #$pr at $sha"
-    echo "merged=true" >> "${GITHUB_OUTPUT:-/dev/null}"
-    exit 0
+  if [ "$state" = "MERGEABLE" ]; then
+    if merge_error=$(gh pr merge "$pr" --repo "$repo" --squash --match-head-commit "$sha" 2>&1); then
+      [ -z "$merge_error" ] || echo "$merge_error" >&2
+      echo "merged release PR #$pr at $sha"
+      echo "merged=true" >> "${GITHUB_OUTPUT:-/dev/null}"
+      exit 0
+    fi
+    echo "$merge_error" >&2
+    if grep -qi 'not mergeable' <<< "$merge_error"; then
+      reason="GitHub reports it not mergeable ($(jq -r .mergeStateStatus <<< "$view" | tr '[:upper:]' '[:lower:]')): ${merge_error//$'\n'/ }"
+    fi
   fi
   sleep "$((interval < 5 ? interval : 5))"
 done
 
-leave_open "it never became mergeable"
+if [ -n "$reason" ]; then
+  leave_open "$reason"
+fi
+if [ -n "$merge_error" ]; then
+  echo "release PR #$pr: the merge failed" >&2
+  exit 1
+fi
+leave_open "GitHub never settled whether it is mergeable"
