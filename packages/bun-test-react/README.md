@@ -42,7 +42,7 @@ import { render, screen } from '@testing-library/react';
 test('the queue lists a parked job', () => {
   render(<Queue jobs={[parkedJob]} />);
 
-  expect(screen.getByRole('row', { name: /parked/ })).toBeInTheDocument();
+  expect(screen.getByRole('row', { name: /parked/u })).toBeInTheDocument();
 });
 ```
 

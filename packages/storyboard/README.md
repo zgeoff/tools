@@ -31,14 +31,16 @@ bunx storyboard new hero
 Write the scene as stages:
 
 ```tsx
-<Stage caption="You give the agent a task.">
-  <Type id="prompt" on={agent} typing={{ steps: 2 }} sends={{ steps: 3 }}>
-    write a short summary
-  </Type>
-  <Status on={agent} at="prompt.sent" tone="amber">
-    thinking
-  </Status>
-</Stage>
+const intro = (
+  <Stage caption="You give the agent a task.">
+    <Type id="prompt" on={agent} typing={{ steps: 2 }} sends={{ steps: 3 }}>
+      write a short summary
+    </Type>
+    <Status on={agent} at="prompt.sent" tone="amber">
+      thinking
+    </Status>
+  </Stage>
+);
 ```
 
 Build it:

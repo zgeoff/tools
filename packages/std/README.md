@@ -58,7 +58,7 @@ Build a nested mock from paths:
 import { buildPathProxy } from '@zgeoff/std';
 
 const client = buildPathProxy<MockClient, MockLeaf>((path) => ({ handler: buildHandler(path) }));
-client.orders.list.handler; // built for ['orders', 'list']
+const handler = client.orders.list.handler; // built for ['orders', 'list']
 ```
 
 Wait on events, with no sleep loop:
@@ -82,7 +82,9 @@ import { readOptionalText, writeStdout } from '@zgeoff/std';
 import { withFileLock } from '@zgeoff/std/with-file-lock';
 
 await readOptionalText('lefthook.yml'); // the text, or undefined when it doesn't exist
+
 writeStdout('cleared: prose\n'); // writes exactly this, and adds no newline
+
 await withFileLock('.cache/build.lock', () => build()); // { kind: 'ran', value } or { kind: 'busy', holder }
 ```
 

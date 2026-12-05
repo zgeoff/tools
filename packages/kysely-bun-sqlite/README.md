@@ -39,6 +39,7 @@ Close the handle yourself, after `db.destroy()` resolves:
 
 ```ts
 await db.destroy();
+
 sqlite.close();
 ```
 

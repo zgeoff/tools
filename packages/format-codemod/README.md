@@ -45,7 +45,7 @@ Call it from code:
 ```ts
 import { transform } from '@zgeoff/format-codemod';
 
-const { output, edits, parseError } = transform(source, { filename: 'component.tsx' });
+const result = transform(source, { filename: 'component.tsx' }); // { output, edits, parseError }
 ```
 
 ## Features

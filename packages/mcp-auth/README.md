@@ -70,7 +70,9 @@ Give a CI job a service client. Show the secret once, and put only the digest in
 file:
 
 ```ts
-const { secret, digest } = mintServiceSecret();
+import { mintServiceSecret } from '@zgeoff/mcp-auth';
+
+const minted = mintServiceSecret(); // { secret, digest }
 ```
 
 ## Features
