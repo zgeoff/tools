@@ -22,10 +22,6 @@ export interface CIOnlyCheckOptions {
 
 // Returns 1 for a refusal, and otherwise the exit code of the command.
 export async function runCIOnlyCheck(options: Readonly<CIOnlyCheckOptions>): Promise<number> {
-  if (isCIOnlyAllowed(options.env)) {
-    return options.runScript(options.command, undefined);
-  }
-
   const extraArgs = pickExtraArgs(options.command, options.env['npm_lifecycle_script']);
 
   // bun run starts a script in the folder of its package.json. npm_package_json can name an outer
@@ -36,11 +32,13 @@ export async function runCIOnlyCheck(options: Readonly<CIOnlyCheckOptions>): Pro
     scriptFolder: options.cwd,
   });
 
-  const verdict = pickCIOnlyVerdict({
-    check: options.check,
-    isInPackage: scope.isInPackage,
-    isScoped: scope.isScoped,
-  });
+  const verdict = isCIOnlyAllowed(options.env)
+    ? { kind: 'allow' as const }
+    : pickCIOnlyVerdict({
+        check: options.check,
+        isInPackage: scope.isInPackage,
+        isScoped: scope.isScoped,
+      });
 
   if (verdict.kind === 'refuse') {
     options.writeError(`${verdict.message}\n`);

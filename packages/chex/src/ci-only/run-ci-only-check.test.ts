@@ -170,6 +170,25 @@ test('it runs a program that checks its own folder in the folder of the package 
   });
 });
 
+test.each([
+  { title: 'CI is set', env: { CI: 'true' } },
+  { title: 'the override is set', env: { CHEX_ALLOW_CI_ONLY: '1' } },
+])('it withholds the filter from a program that knows none when $title', async (row) => {
+  const ctx = await setupTest();
+
+  const exitCode = await ctx.run(
+    'typecheck',
+    ['tsgo', '--noEmit', '--filter', 'spout', '--filter', 'saucer'],
+    'chex ci-only typecheck -- tsgo --noEmit',
+    { env: row.env },
+  );
+
+  expect({ exitCode, calls: ctx.runScript.mock.calls }).toStrictEqual({
+    exitCode: 3,
+    calls: [[['tsgo', '--noEmit'], undefined]],
+  });
+});
+
 test('it passes a package filter on to a program that knows it', async () => {
   const ctx = await setupTest();
 

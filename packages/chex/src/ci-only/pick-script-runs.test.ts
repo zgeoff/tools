@@ -31,6 +31,16 @@ test.each([
     ],
   },
   {
+    title:
+      'one run without the filter for a program that checks its own folder and no package matched',
+    input: {
+      command: ['tsgo', '--noEmit', '--filter', 'saucer'],
+      extraArgs: ['--filter', 'saucer'],
+      filterFolders: [],
+    },
+    expected: [{ argv: ['tsgo', '--noEmit'], cwd: undefined }],
+  },
+  {
     title: 'the filter passed on to a program that knows it',
     input: {
       command: ['turbo', 'run', 'typecheck', '--filter', 'spout'],

@@ -17,18 +17,22 @@ export interface ScriptRunsInput {
 // These programs check the folder they run in and know no package filter.
 const folderPrograms = new Set(['tsgo', 'tsc']);
 
-// Returns the runs of a command that the verdict allowed. A package filter goes to the command as
-// it is, except for a program that checks its own folder: that one runs in the folder of each
-// filtered package, without the filter, so it never runs on the whole repo.
+// A program that checks its own folder and knows no filter never gets the filter. It runs in the
+// folder of each filtered package, or once where chex started when no package matches.
 export function pickScriptRuns(input: Readonly<ScriptRunsInput>): ScriptRun[] {
   const program = basename(input.command[0] ?? '');
   const parsed = parseFilterArgs(input.extraArgs);
 
-  if (input.filterFolders.length === 0 || parsed === null || !folderPrograms.has(program)) {
+  if (parsed === null || !folderPrograms.has(program)) {
     return [{ argv: input.command, cwd: undefined }];
   }
 
   const own = input.command.slice(0, input.command.length - input.extraArgs.length);
+  const argv = [...own, ...parsed.rest];
 
-  return input.filterFolders.map((folder) => ({ argv: [...own, ...parsed.rest], cwd: folder }));
+  if (input.filterFolders.length === 0) {
+    return [{ argv, cwd: undefined }];
+  }
+
+  return input.filterFolders.map((folder) => ({ argv, cwd: folder }));
 }
