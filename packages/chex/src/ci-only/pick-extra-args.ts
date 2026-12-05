@@ -11,10 +11,7 @@ export function pickExtraArgs(
     return command.slice(1);
   }
 
-  const baseText = scriptText.match(/^[\s\S]*\bci-only \S+ -- (?<base>[\s\S]*)$/u)?.groups?.[
-    'base'
-  ];
-
+  const baseText = /^[\s\S]*\bci-only \S+ -- (?<base>[\s\S]*)$/u.exec(scriptText)?.groups?.['base'];
   const baseWords = baseText === undefined ? null : parseShellWords(baseText);
 
   return baseWords === null ? [] : command.slice(baseWords.length);

@@ -14,7 +14,7 @@ export function parseFilterArgs(args: readonly string[]): FilterArgs | null {
 
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index] ?? '';
-    const inline = arg.match(/^(?:--filter|-F)=(?<value>.*)$/u)?.groups?.['value'];
+    const inline = /^(?:--filter|-F)=(?<value>.*)$/u.exec(arg)?.groups?.['value'];
 
     if (inline !== undefined) {
       filters.push(inline);
