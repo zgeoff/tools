@@ -6,6 +6,7 @@ export { type MachineTypeBound, type MachineTypeKey, machineTypes } from './type
 export { mergeDeep, type PartialDeep } from './objects/merge-deep.ts';
 export { pick } from './objects/pick.ts';
 export { readOptionalText } from './io/read-optional-text.ts';
+export { type WaitUntilOptions, type WaitUntilResult, waitUntil } from './wait/wait-until.ts';
 export { type ExactOptional, toExactOptional } from './types/to-exact-optional.ts';
 export { type ReadonlyDeep, toReadonlyDeep } from './types/to-readonly-deep.ts';
 export { toRows } from './types/to-rows.ts';

@@ -28,10 +28,9 @@ const label: string | undefined = readLabel();
 const options: { label?: string; retries: number } = toExactOptional({ label, retries: 3 });
 ```
 
-Own keys are copied, symbols and non-enumerable keys included. `null` values stay, falsy values such
-as `0` and `''` stay, and the input object is left untouched. Pass only a plain object. The helper
-throws for a class instance, since no copy can hold its `#private` fields. A union input maps member
-by member, so each member keeps its own keys.
+Own keys are copied, symbols and non-enumerable keys included. `null` and falsy values stay, and the
+input is left untouched. Pass only a plain object: a class instance throws, since no copy can hold
+its `#private` fields. A union input maps member by member.
 
 ### `isRecord`
 
@@ -48,8 +47,8 @@ const name = isRecord(parsed) ? parsed['name'] : undefined;
 ### `isOneOf`
 
 Tells whether a value is one of a list of values, and narrows it to the list's element type, so a
-string read from outside the program becomes a literal union without a cast. It compares with
-`Array.prototype.includes`, so `NaN` matches `NaN`.
+string from outside the program becomes a literal union without a cast. It uses `includes`, so `NaN`
+matches `NaN`.
 
 ```ts
 import { isOneOf } from '@zgeoff/std';
@@ -62,8 +61,7 @@ const size = isOneOf(input, sizes) ? input : 'small';
 ### `readOptionalText`
 
 Reads a file's text, or returns `undefined` when the file or a folder on its path does not exist. It
-reads to the end of the file, so a procfs or cgroupfs file that reports a size of 0 still reads in
-full. Any other failure, such as a path that names a folder, throws.
+reads to the end, so a procfs file of size 0 reads in full. Any other failure throws.
 
 ```ts
 import { readOptionalText } from '@zgeoff/std';
@@ -84,9 +82,13 @@ process.exitCode = runCheck({ cwd: process.cwd(), writeOutput: writeStdout });
 
 ### `withFileLock`
 
-Runs a callback under an exclusive lock on a file that other processes share. It needs Bun, so
-import it from `@zgeoff/std/with-file-lock`; [its doc](../../docs/architecture/std-file-lock.md)
-covers the rest.
+Runs a callback under an exclusive lock on a file that processes share. It needs Bun, so import it
+from `@zgeoff/std/with-file-lock`. [Its doc](../../docs/architecture/std-file-lock.md) has the rest.
+
+### `waitUntil`
+
+Reads a value again on each change event or clock time until `isDone` accepts it, in place of a
+sleep loop. [Its doc](../../docs/architecture/std-wait-until.md) has an example and the guarantees.
 
 ## Typed helpers
 

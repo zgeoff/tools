@@ -23,6 +23,7 @@ function setupTest() {
       'toReadonlyDeep',
       'toRows',
       'toTagged',
+      'waitUntil',
       'writeStdout',
     ],
     targets,

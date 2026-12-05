@@ -129,3 +129,44 @@ test('it removes its abort listener when the sleep ends by time', async () => {
   expect(remove.mock.calls.map((call) => call[0])).toStrictEqual(['abort']);
   expect(remove.mock.calls[0]?.[1]).toBe(add.mock.calls[0]?.[1]);
 });
+
+test('it holds a sleep longer than a timer can count until it is cancelled', async () => {
+  const ctx = setupTest();
+  const status = { slept: false };
+  const control = Promise.withResolvers<void>();
+
+  const nap = (async () => {
+    await systemClock.sleep(2 ** 31, ctx.controller.signal);
+
+    status.slept = true;
+  })();
+
+  setTimeout(control.resolve, 30);
+
+  await control.promise;
+
+  const sleptEarly = status.slept;
+
+  ctx.controller.abort();
+
+  await nap;
+
+  expect(sleptEarly).toBe(false);
+});
+
+test('it holds a scheduled callback longer than a timer can count until it is cancelled', async () => {
+  let fired = 0;
+  const control = Promise.withResolvers<void>();
+
+  const cancel = systemClock.schedule(() => {
+    fired += 1;
+  }, 2 ** 31);
+
+  setTimeout(control.resolve, 30);
+
+  await control.promise;
+
+  cancel();
+
+  expect(fired).toBe(0);
+});

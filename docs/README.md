@@ -29,6 +29,8 @@ The docs of tools: how its shared files and packages work, and the steps a contr
   [seeding rules](./architecture/oxlint-config-seeding.md).
 - [std typed helpers](./architecture/std-typed-helpers.md): the helpers in `@zgeoff/std` that each
   hold the one type assertion their job needs.
+- [std wait until](./architecture/std-wait-until.md): `waitUntil`, the wait on change events with a
+  clock deadline in `@zgeoff/std`.
 - [std file lock](./architecture/std-file-lock.md): `withFileLock`, the cross-process lock in
   `@zgeoff/std`, and how a crashed holder frees it.
 - [MCP OAuth server](./architecture/mcp-auth.md): `@zgeoff/mcp-auth`, the OAuth server that atc,
