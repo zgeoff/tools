@@ -51,7 +51,7 @@ async function setupTest() {
   const runInUtf8Locale = (...args: readonly string[]) =>
     $`bash ${scriptPath} ${args}`
       .cwd(directory)
-      .env({ ...env, LC_ALL: 'en_US.UTF-8' })
+      .env({ ...env, LC_ALL: 'C.UTF-8' })
       .nothrow()
       .quiet();
 
