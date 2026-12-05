@@ -8,6 +8,7 @@ The docs of tools: how its shared files and packages work, and the steps a contr
   entries, each kind of entry, retired files, and the sync branch.
 - [CI of this repo](./architecture/ci.md): the pull-request run, the main run, and where the release
   credentials live.
+- [chex](./architecture/chex.md): `@zgeoff/chex`, every check it runs and its arguments.
 - [The pre-push baseline](./architecture/pre-push-baseline.md): what the baseline runs.
 - [Memory caps](./architecture/memory-caps.md): `@zgeoff/diet`, which runs a command inside a cgroup
   memory cap, and its modes.

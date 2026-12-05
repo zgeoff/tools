@@ -16,8 +16,8 @@ slow-tests:
 ```
 
 After you edit the file, run `chex ci-plan --json` from the repo root. It prints the plan, or a
-message that names each fault and how to fix it. The [`chex` README](../../packages/chex/README.md)
-lists the other subcommands.
+message that names each fault and how to fix it. [chex](../architecture/chex.md) lists the other
+subcommands.
 
 - With no `scripts` key, or no file, the plan lists `format:check`, `lint`, `typecheck`, `deadcode`
   and `test`, each one that `package.json` defines. `scripts: []` runs none. A repo with no
