@@ -2,11 +2,13 @@ import { basename, sep } from 'node:path';
 import collectGlobalReads from './collect-global-reads.js';
 import findPropertyKey from './find-property-key.js';
 import findStaticKey from './find-static-key.js';
+import findStaticText from './find-static-text.js';
 import getImportedName from './get-imported-name.js';
 import isInTestUtils from './is-in-test-utils.js';
 import resolveRepoPath from './resolve-repo-path.js';
 import resolveRepoRoot from './resolve-repo-root.js';
 import resolveSuiteDirectory from './resolve-suite-directory.js';
+import skipTypeWrappers from './skip-type-wrappers.js';
 
 const judgedFolders = new Set(['apps', 'services']);
 
@@ -53,8 +55,13 @@ const noUnportedCall = {
           }
         }
       },
+      ExportAllDeclaration(node) {
+        if (node.source.value === 'bun' && node.exportKind !== 'type') {
+          context.report({ node, messageId: 'spawn' });
+        }
+      },
       ImportExpression(node) {
-        if (node.source.type !== 'Literal' || node.source.value !== 'bun') {
+        if (findStaticText(node.source) !== 'bun') {
           return;
         }
 
@@ -119,24 +126,6 @@ function emitBunImportReports(context, node) {
       }
     }
   }
-}
-
-const typeWrappers = new Set([
-  'TSAsExpression',
-  'TSNonNullExpression',
-  'TSSatisfiesExpression',
-  'ParenthesizedExpression',
-]);
-
-// `Date!.now()` and `(Bun as typeof Bun).spawn` read the same member
-function skipTypeWrappers(node) {
-  let current = node;
-
-  while (typeWrappers.has(current.parent.type)) {
-    current = current.parent;
-  }
-
-  return current;
 }
 
 function findKeyRead(parent, object, keyNames) {

@@ -80,8 +80,8 @@ To use only the `zgeoff/*` rules, load `@zgeoff/oxlint-config/plugin`.
   [seeding rules](../../docs/architecture/oxlint-config-seeding.md).
 - Require functions: `zgeoff/no-require` and `import/no-commonjs` ban `require` and CommonJS. See
   [require functions](../../docs/architecture/oxlint-config.md#require-functions).
-- Ports: I/O in `modules/` and `libs/`, and the clock, `fetch` and `Bun.spawn` in an app, fail. See
-  [ports](../../docs/architecture/oxlint-config.md#ports).
+- Ports: `node:` and Bun I/O in `modules/` and `libs/`, and the clock, `fetch` and `Bun.spawn` in an
+  app, fail. See [ports](../../docs/architecture/oxlint-config.md#ports).
 - Import boundaries: `zgeoff/import-zones` fails an import that crosses a declared zone boundary.
   See [import zones](../../docs/architecture/oxlint-config-import-zones.md).
 - Feature folders: `zgeoff/feature-folders` caps the loose modules at the root of a package's

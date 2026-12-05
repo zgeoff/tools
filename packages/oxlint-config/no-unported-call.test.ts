@@ -94,6 +94,28 @@ test.each([
     'whose factory takes `fetch`',
   ],
   ['global.fetch', 'export const send = global.fetch;\n', 'whose factory takes `fetch`'],
+  [
+    'a logical assignment that reads globalThis.fetch',
+    'globalThis.fetch ||= async () => new Response();\n',
+    'whose factory takes `fetch`',
+  ],
+  [
+    'fetch destructured from globalThis in an assignment',
+    'let send;\n({ fetch: send } = globalThis);\n\nexport const sender = send;\n',
+    'whose factory takes `fetch`',
+  ],
+  ['globalThis!.fetch', 'export const send = globalThis!.fetch;\n', 'whose factory takes `fetch`'],
+  [
+    'Date.now() through an angle-bracket assertion',
+    'export const brewedAtMs = (<DateConstructor>Date).now();\n',
+    'such as `deps.clock.now()`',
+  ],
+  [
+    'spawn destructured from a template-literal import of bun',
+    'const { spawn } = await import(`bun`);\n\nexport const run = spawn;\n',
+    'that calls `Bun.spawn`',
+  ],
+  ['an export star from bun', "export * from 'bun';\n", 'that calls `Bun.spawn`'],
 ])('it reports %s in an app', async (_, source, text) => {
   const result = await runLintTree({ 'apps/cli/src/brew.ts': source }, 'apps/cli/src/brew.ts', {
     'zgeoff/no-unported-call': 'error',

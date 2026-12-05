@@ -44,6 +44,7 @@ test.each([
   ],
   ['a call to the require global', "export const kettle = require('./kettle');\n", 'require'],
   ['a read of the require global', 'export const load = require;\n', 'require'],
+  ['a logical assignment to globalThis.require', 'globalThis.require ||= () => null;\n', 'require'],
 ])('it reports %s', async (_, source, word) => {
   const result = await runLintTree({ 'brew.ts': source }, 'brew.ts', {
     'zgeoff/no-require': 'error',

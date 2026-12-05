@@ -51,6 +51,8 @@
     "no-unported-call.js",
     "collect-global-reads.js",
     "find-property-key.js",
+    "find-static-text.js",
+    "skip-type-wrappers.js",
     "get-imported-name.js",
     "find-storyboard-checks.js",
     "is-storyboard-check-call.js",

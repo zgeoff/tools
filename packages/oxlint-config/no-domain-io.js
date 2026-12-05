@@ -1,5 +1,6 @@
 import { sep } from 'node:path';
 import collectGlobalReads from './collect-global-reads.js';
+import findStaticText from './find-static-text.js';
 import resolveRepoPath from './resolve-repo-path.js';
 
 const domainFolders = new Set(['modules', 'libs']);
@@ -87,18 +88,6 @@ function emitModuleReport(context, source) {
   if (specifier !== null && isIOModule(specifier)) {
     context.report({ node: source, messageId: 'module', data: { module: specifier } });
   }
-}
-
-function findStaticText(node) {
-  if (node.type === 'Literal' && typeof node.value === 'string') {
-    return node.value;
-  }
-
-  if (node.type === 'TemplateLiteral' && node.expressions.length === 0) {
-    return node.quasis[0].value.cooked;
-  }
-
-  return null;
 }
 
 const ioModules = new Set([

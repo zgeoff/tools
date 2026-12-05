@@ -1,5 +1,6 @@
 import findPropertyKey from './find-property-key.js';
 import findStaticKey from './find-static-key.js';
+import skipTypeWrappers from './skip-type-wrappers.js';
 
 const globalObjects = ['globalThis', 'global', 'self', 'window'];
 
@@ -18,7 +19,7 @@ export default function collectGlobalReads(context, program, names) {
 
   for (const objectName of globalObjects) {
     for (const reference of collectGlobalReferences(scope, objectName)) {
-      reads.push(...collectMemberReads(reference.identifier, names));
+      reads.push(...collectMemberReads(skipTypeWrappers(reference.identifier), names));
     }
   }
 
@@ -56,20 +57,32 @@ function collectMemberReads(object, names) {
   if (parent.type === 'MemberExpression' && parent.object === object) {
     const key = findStaticKey(parent);
     const isAssigned =
-      parent.parent.type === 'AssignmentExpression' && parent.parent.left === parent;
+      parent.parent.type === 'AssignmentExpression' &&
+      parent.parent.operator === '=' &&
+      parent.parent.left === parent;
 
     return key !== null && names.includes(key) && !isAssigned ? [{ name: key, node: parent }] : [];
   }
 
-  if (
-    parent.type !== 'VariableDeclarator' ||
-    parent.init !== object ||
-    parent.id.type !== 'ObjectPattern'
-  ) {
+  const pattern = findDestructuringPattern(parent, object);
+
+  if (pattern?.type !== 'ObjectPattern') {
     return [];
   }
 
-  return parent.id.properties
+  return pattern.properties
     .filter((property) => property.type === 'Property' && names.includes(findPropertyKey(property)))
     .map((property) => ({ name: findPropertyKey(property), node: property }));
+}
+
+function findDestructuringPattern(parent, object) {
+  if (parent.type === 'VariableDeclarator' && parent.init === object) {
+    return parent.id;
+  }
+
+  if (parent.type === 'AssignmentExpression' && parent.right === object) {
+    return parent.left;
+  }
+
+  return null;
 }
