@@ -35,7 +35,7 @@ export async function runCIOnlyCheck(options: Readonly<CIOnlyCheckOptions>): Pro
   const verdict = isCIOnlyAllowed(options.env)
     ? { kind: 'allow' as const }
     : pickCIOnlyVerdict({
-        canSeeArgs: canSeeCallerArgs(options.env['npm_lifecycle_script']),
+        canSeeArgs: canSeeCallerArgs(options.check, options.env['npm_lifecycle_script']),
         check: options.check,
         isInPackage: scope.isInPackage,
         isScoped: scope.isScoped,

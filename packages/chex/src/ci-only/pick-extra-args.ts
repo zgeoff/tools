@@ -17,9 +17,16 @@ export function pickExtraArgs(
 }
 
 // True when chex can tell the caller's arguments from the script's own: no script text to read, or a
-// command after `--` that is plain words. A chained or expanded command hides them.
-export function canSeeCallerArgs(scriptText: string | undefined): boolean {
-  return scriptText === undefined || splitBaseWords(scriptText) !== null;
+// command after `--` that is plain words. A chained or expanded command hides them, and so does a
+// later guard for another check, which is the one that gets bun's appended arguments.
+export function canSeeCallerArgs(check: string, scriptText: string | undefined): boolean {
+  if (scriptText === undefined) {
+    return true;
+  }
+
+  const lastCheck = /^[\s\S]*\bci-only (?<check>\S+) -- /u.exec(scriptText)?.groups?.['check'];
+
+  return lastCheck === check && splitBaseWords(scriptText) !== null;
 }
 
 function splitBaseWords(scriptText: string): string[] | null {
