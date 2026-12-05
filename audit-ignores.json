@@ -3,5 +3,15 @@
     "package": "cross-spawn",
     "reason": "Command injection on Windows only, and no runner here is Windows. The fixed 7.1.0 has no npm provenance, so it waits out the release-age gate, which it passes on 2026-12-05.",
     "expires": "2026-12-06"
+  },
+  "GHSA-m6qr-m48x-3xhh": {
+    "package": "cross-spawn",
+    "reason": "Argument injection on Windows only, and no runner here is Windows. The fixed 7.1.0 was published 2026-11-28 and passes the release-age gate on 2026-12-05, then the lockfile can move to it.",
+    "expires": "2027-01-04"
+  },
+  "GHSA-w3gc-668g-rf8f": {
+    "package": "cross-spawn",
+    "reason": "Command injection on Windows only, and no runner here is Windows. The fixed 7.1.1 was published 2026-11-28 and passes the release-age gate on 2026-12-05, then the lockfile can move to it.",
+    "expires": "2027-01-04"
   }
 }
