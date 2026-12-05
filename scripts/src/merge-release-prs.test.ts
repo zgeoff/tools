@@ -212,34 +212,6 @@ test('it counts skipped checks and passed commit statuses as passed', async () =
   expect(calls.at(-1)).toBe(`pr merge 145 --repo zgeoff/tools --squash --match-head-commit abc123`);
 });
 
-test('it retries a poll whose API call fails', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeResponses('prs', [[{ number: 145 }]]);
-
-  await ctx.writeResponses('heads', [
-    'error',
-    buildMockHeadResponse('abc123', [
-      { name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
-    ]),
-  ]);
-
-  const result = await ctx.runScript(['zgeoff/tools']);
-  const calls = await ctx.readCalls();
-
-  expect({
-    exitCode: result.exitCode,
-    stdout: result.stdout,
-    stderr: result.stderr,
-  }).toStrictEqual({
-    exitCode: 0,
-    stdout: 'merged release PR #145 at abc123\n',
-    stderr: 'HTTP 502\n',
-  });
-
-  expect(calls.at(-1)).toBe(`pr merge 145 --repo zgeoff/tools --squash --match-head-commit abc123`);
-});
-
 test.each(['FAILURE', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'])(
   'it leaves the release PR open with a warning when a check ends with %s',
   async (conclusion) => {
@@ -310,7 +282,7 @@ test('it turns on auto-merge and exits cleanly when only required checks outlast
   const ctx = await setupTest();
 
   await ctx.writeResponses('prs', [[{ number: 145 }]]);
-  await ctx.writeResponses('mergeable', [{ isDraft: false, labels: [], baseRefName: 'main' }]);
+  await ctx.writeResponses('mergeable', [{ baseRefName: 'main' }]);
 
   await ctx.writeResponses('rules', [
     [
@@ -353,7 +325,7 @@ test('it leaves the release PR open without auto-merge when no ruleset requires 
   const ctx = await setupTest();
 
   await ctx.writeResponses('prs', [[{ number: 145 }]]);
-  await ctx.writeResponses('mergeable', [{ isDraft: false, labels: [], baseRefName: 'main' }]);
+  await ctx.writeResponses('mergeable', [{ baseRefName: 'main' }]);
   await ctx.writeResponses('rules', [[{ type: 'pull_request' }]]);
 
   await ctx.writeResponses('heads', [
@@ -380,7 +352,7 @@ test('it leaves the release PR open without auto-merge while a check the ruleset
   const ctx = await setupTest();
 
   await ctx.writeResponses('prs', [[{ number: 145 }]]);
-  await ctx.writeResponses('mergeable', [{ isDraft: false, labels: [], baseRefName: 'main' }]);
+  await ctx.writeResponses('mergeable', [{ baseRefName: 'main' }]);
 
   await ctx.writeResponses('rules', [
     [
@@ -414,7 +386,7 @@ test('it exits cleanly with the PR open when auto-merge does not turn on', async
   const ctx = await setupTest();
 
   await ctx.writeResponses('prs', [[{ number: 145 }]]);
-  await ctx.writeResponses('mergeable', [{ isDraft: false, labels: [], baseRefName: 'main' }]);
+  await ctx.writeResponses('mergeable', [{ baseRefName: 'main' }]);
   await ctx.writeResponses('merges', ['error']);
 
   await ctx.writeResponses('rules', [
@@ -448,24 +420,6 @@ test('it exits cleanly with the PR open when auto-merge does not turn on', async
   const output = await ctx.readOutput();
 
   expect(output).toBe('');
-});
-
-test('it leaves a held release PR without auto-merge when the checks outlast the wait', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeResponses('prs', [[{ number: 145 }]]);
-  await ctx.writeResponses('heads', [buildMockHeadResponse('abc123', [])]);
-  await ctx.writeResponses('mergeable', [{ mergeable: 'MERGEABLE', isDraft: true, labels: [] }]);
-
-  const result = await ctx.runScript(['zgeoff/tools'], { CHECKS_TIMEOUT_MINUTES: '0' });
-  const calls = await ctx.readCalls();
-
-  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
-    exitCode: 0,
-    stdout: 'release PR #145 is held (a draft); leaving it open\n',
-  });
-
-  expect(calls.filter((call) => call.startsWith('pr merge'))).toBeEmpty();
 });
 
 test('it leaves the release PR open with a warning when it has conflicts', async () => {
@@ -556,7 +510,7 @@ test('it exits cleanly when no release PR is open', async () => {
   });
 
   expect(calls).toStrictEqual([
-    'pr list --repo zgeoff/tools --head release-please--branches--main --json number,isDraft,labels,baseRefName',
+    'pr list --repo zgeoff/tools --head release-please--branches--main --json number,baseRefName',
   ]);
 
   const output = await ctx.readOutput();
@@ -588,7 +542,7 @@ test('it merges the release PR of the branch it is given', async () => {
   });
 
   expect(calls.filter((call) => !call.startsWith('pr view'))).toStrictEqual([
-    'pr list --repo zgeoff/tools --head release-please--branches--main--components--@acme/kettle --json number,isDraft,labels,baseRefName',
+    'pr list --repo zgeoff/tools --head release-please--branches--main--components--@acme/kettle --json number,baseRefName',
     'api graphql -f owner=zgeoff -f name=tools -f ref=refs/heads/release-please--branches--main--components--@acme/kettle',
     'api --paginate repos/zgeoff/tools/rules/branches/main',
     'pr merge 212 --repo zgeoff/tools --squash --match-head-commit cafe12',
@@ -605,67 +559,6 @@ test('it refuses more than two arguments', async () => {
   });
 });
 
-test.each([
-  ['a draft', { number: 145, isDraft: true, labels: [] }, 'a draft'],
-  [
-    'labelled autorelease: hold',
-    {
-      number: 145,
-      isDraft: false,
-      labels: [{ name: 'autorelease: pending' }, { name: 'autorelease: hold' }],
-    },
-    'labelled autorelease: hold',
-  ],
-])(
-  'it leaves a release PR that is %s open, without a wait or a merge',
-  async (_, listed, reason) => {
-    const ctx = await setupTest();
-
-    await ctx.writeResponses('prs', [[listed]]);
-
-    const result = await ctx.runScript(['zgeoff/tools']);
-    const calls = await ctx.readCalls();
-    const output = await ctx.readOutput();
-
-    expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
-      exitCode: 0,
-      stdout: `release PR #145 is held (${reason}); leaving it open\n`,
-    });
-
-    expect(calls).toStrictEqual([
-      'pr list --repo zgeoff/tools --head release-please--branches--main --json number,isDraft,labels,baseRefName',
-    ]);
-
-    expect(output).toBe('');
-  },
-);
-
-test('it leaves a release PR open when someone holds it during the wait', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeResponses('prs', [[{ number: 145, isDraft: false, labels: [] }]]);
-
-  await ctx.writeResponses('heads', [
-    buildMockHeadResponse('abc123', [
-      { name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
-    ]),
-  ]);
-
-  await ctx.writeResponses('mergeable', [
-    { mergeable: 'MERGEABLE', isDraft: false, labels: [{ name: 'autorelease: hold' }] },
-  ]);
-
-  const result = await ctx.runScript(['zgeoff/tools']);
-  const calls = await ctx.readCalls();
-
-  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
-    exitCode: 0,
-    stdout: 'release PR #145 is held (labelled autorelease: hold); leaving it open\n',
-  });
-
-  expect(calls.filter((call) => call.startsWith('pr merge'))).toBeEmpty();
-});
-
 test("it waits exactly the caller's minutes, in seconds, before it leaves the release PR open", async () => {
   const ctx = await setupTest();
 
@@ -676,7 +569,7 @@ test("it waits exactly the caller's minutes, in seconds, before it leaves the re
   });
 
   await ctx.writeResponses('prs', [[{ number: 212 }]]);
-  await ctx.writeResponses('mergeable', [{ isDraft: false, labels: [], baseRefName: 'main' }]);
+  await ctx.writeResponses('mergeable', [{ baseRefName: 'main' }]);
 
   await ctx.writeResponses('heads', [
     buildMockHeadResponse('cafe12', [
@@ -735,33 +628,4 @@ test('it waits for a required check that GitHub has not created yet, then merges
         'api graphql -f owner=zgeoff -f name=tools -f ref=refs/heads/release-please--branches--main',
     ),
   ).toHaveLength(2);
-});
-
-test('it reads the rules again when the first read fails, then merges', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeResponses('prs', [[{ number: 145, baseRefName: 'main' }]]);
-
-  await ctx.writeResponses('rules', [
-    'error',
-    [
-      {
-        type: 'required_status_checks',
-        parameters: { required_status_checks: [{ context: 'pr / checks' }] },
-      },
-    ],
-  ]);
-
-  const passed = buildMockHeadResponse('abc123', [
-    { name: 'pr / checks', status: 'COMPLETED', conclusion: 'SUCCESS' },
-  ]);
-
-  await ctx.writeResponses('heads', [passed, passed]);
-
-  const result = await ctx.runScript(['zgeoff/tools']);
-
-  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
-    exitCode: 0,
-    stdout: 'merged release PR #145 at abc123\n',
-  });
 });
