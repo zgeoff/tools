@@ -273,7 +273,7 @@ test('it resolves done for a change during a stale read at the deadline', async 
   expect(settled).toStrictEqual({ done: true, value: 10 });
 });
 
-test('it makes exactly one more read for a change during a stale read at the deadline', async () => {
+test('it gives up when the one read after a change at the deadline is not done', async () => {
   const ctx = setupTest();
   const result = waitUntil({ ...ctx.options, deadlineMs: 2000 });
 
@@ -287,10 +287,25 @@ test('it makes exactly one more read for a change during a stale read at the dea
   const settled = await result;
 
   expect(settled).toStrictEqual({ done: false });
+});
+
+test('it makes exactly one more read for a change during a stale read at the deadline', async () => {
+  const ctx = setupTest();
+  const result = waitUntil({ ...ctx.options, deadlineMs: 2000 });
+
+  ctx.change();
+  ctx.clock.advance(1000);
+
+  await ctx.waitForRead(2);
+
+  ctx.reads[1]?.resolve(1);
+
+  await result;
+
   expect(ctx.reads).toHaveLength(2);
 });
 
-test('it reads again for a change during the last read at the deadline', async () => {
+test('it decides from the last read at the deadline when a change lands during it', async () => {
   const ctx = setupTest();
   const result = waitUntil({ ...ctx.options, deadlineMs: 2000 });
 
@@ -302,9 +317,33 @@ test('it reads again for a change during the last read at the deadline', async (
   ctx.change();
   ctx.reads[1]?.resolve(1);
 
-  await ctx.waitForRead(3);
+  const settled = await result;
 
-  ctx.reads[2]?.resolve(10);
+  expect(settled).toStrictEqual({ done: false });
+});
+
+test('it makes no read beyond the last one when changes keep landing at the deadline', async () => {
+  const ctx = setupTest();
+  const result = waitUntil({ ...ctx.options, deadlineMs: 2000 });
+
+  ctx.change();
+  ctx.clock.advance(1000);
+
+  await ctx.waitForRead(2);
+
+  ctx.change();
+  ctx.reads[1]?.resolve(1);
+
+  await result;
+
+  expect(ctx.reads).toHaveLength(2);
+});
+
+test('it resolves done for a read that settles at once when the deadline has passed', async () => {
+  const ctx = setupTest();
+  const result = waitUntil({ ...ctx.options, deadlineMs: 1000 });
+
+  ctx.reads[0]?.resolve(10);
 
   const settled = await result;
 

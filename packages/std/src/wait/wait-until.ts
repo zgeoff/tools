@@ -81,9 +81,9 @@ async function runRound<T>(
   changes: ChangeState,
   isRestart: boolean,
 ): Promise<WaitUntilResult<T> | undefined> {
-  // A read that follows a change gets its answer even after the deadline.
+  // A read that follows a change gets its answer even after the deadline, once.
   if (isRestart && isDeadlinePast(options)) {
-    return readUntilStable(options, changes);
+    return readLast(options);
   }
 
   const round = new AbortController();
@@ -99,7 +99,7 @@ async function runRound<T>(
     options.signal?.throwIfAborted();
 
     if (outcome === 'deadline') {
-      return changes.version === since ? { done: false } : await readUntilStable(options, changes);
+      return changes.version === since ? { done: false } : await readLast(options);
     }
 
     if (changes.version !== since) {
@@ -135,9 +135,7 @@ async function runRound<T>(
 
     const isWakeDue = dueAtMs !== null && dueAtMs <= options.clock.now();
 
-    return changes.version === since && !isWakeDue
-      ? { done: false }
-      : await readUntilStable(options, changes);
+    return changes.version === since && !isWakeDue ? { done: false } : await readLast(options);
   } finally {
     round.abort();
   }
@@ -147,28 +145,10 @@ function isDeadlinePast<T>(options: WaitUntilOptions<T>): boolean {
   return options.deadlineMs !== undefined && options.clock.now() >= options.deadlineMs;
 }
 
-// Reads until a read finishes with no change during it, then answers from that read. It races
-// only an abort, so it holds a slow read past the deadline.
-async function readUntilStable<T>(
-  options: WaitUntilOptions<T>,
-  changes: ChangeState,
-): Promise<WaitUntilResult<T>> {
-  for (;;) {
-    const result = await readStable(options, changes);
-
-    if (result !== undefined) {
-      return result;
-    }
-  }
-}
-
-async function readStable<T>(
-  options: WaitUntilOptions<T>,
-  changes: ChangeState,
-): Promise<WaitUntilResult<T> | undefined> {
+// The one read after the deadline, for a change that landed before it. It decides from that read
+// whatever happens during it, and races only an abort, so a slow read holds the wait.
+async function readLast<T>(options: WaitUntilOptions<T>): Promise<WaitUntilResult<T>> {
   const round = new AbortController();
-
-  const since = changes.version;
 
   try {
     const outcome = await Promise.race([
@@ -177,11 +157,6 @@ async function readStable<T>(
     ]);
 
     options.signal?.throwIfAborted();
-
-    if (changes.version !== since) {
-      return undefined;
-    }
-
     const isDone = options.isDone(outcome.value);
 
     options.signal?.throwIfAborted();
@@ -241,10 +216,22 @@ function watchDeadline<T>(options: WaitUntilOptions<T>, round: AbortSignal): Pro
   }
 
   if (isDeadlinePast(options)) {
-    return Promise.resolve('deadline');
+    return fireAfterMicrotasks('deadline');
   }
 
   return sleepUntil(options.clock, options.deadlineMs, round, 'deadline');
+}
+
+const dueDeadlineTurns = 8;
+
+// A deadline that is already due fires after a few microtask turns, so a read that has already
+// settled still wins and a blocked read loses.
+async function fireAfterMicrotasks<Tag extends string>(tag: Tag): Promise<Tag> {
+  for (let turn = 0; turn < dueDeadlineTurns; turn += 1) {
+    await Promise.resolve();
+  }
+
+  return tag;
 }
 
 async function sleepUntil<Tag extends string>(
