@@ -1,7 +1,7 @@
 import { isCIOnlyAllowed } from './is-ci-only-allowed.ts';
 import type { CIOnlyCheck } from './pick-ci-only-verdict.ts';
 import { pickCIOnlyVerdict } from './pick-ci-only-verdict.ts';
-import { pickExtraArgs } from './pick-extra-args.ts';
+import { canSeeCallerArgs, pickExtraArgs } from './pick-extra-args.ts';
 import { pickScriptRuns } from './pick-script-runs.ts';
 import { readScope } from './read-scope.ts';
 
@@ -35,6 +35,7 @@ export async function runCIOnlyCheck(options: Readonly<CIOnlyCheckOptions>): Pro
   const verdict = isCIOnlyAllowed(options.env)
     ? { kind: 'allow' as const }
     : pickCIOnlyVerdict({
+        canSeeArgs: canSeeCallerArgs(options.check, options.env['npm_lifecycle_script']),
         check: options.check,
         isInPackage: scope.isInPackage,
         isScoped: scope.isScoped,
