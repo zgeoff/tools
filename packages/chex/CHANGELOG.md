@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.9.0](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.14...@zgeoff/chex@0.9.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **oxlint-config:** add the no-domain-io and no-unported-call rules ([#866](https://github.com/zgeoff/tools/issues/866))
+
+### Features
+
+* **oxlint-config:** add the no-domain-io and no-unported-call rules ([#866](https://github.com/zgeoff/tools/issues/866)) ([a2f9a1c](https://github.com/zgeoff/tools/commit/a2f9a1cb0fa6a575e88545cb90addbc9c05a2793))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/oxlint-config bumped to 0.16.0
+
 ## [0.8.14](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.8.13...@zgeoff/chex@0.8.14) (2026-12-05)
 
 

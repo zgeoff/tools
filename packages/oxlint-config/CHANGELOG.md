@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.16.0](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.15.5...@zgeoff/oxlint-config@0.16.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **oxlint-config:** add the no-domain-io and no-unported-call rules ([#866](https://github.com/zgeoff/tools/issues/866))
+
+### Features
+
+* **oxlint-config:** add the no-domain-io and no-unported-call rules ([#866](https://github.com/zgeoff/tools/issues/866)) ([a2f9a1c](https://github.com/zgeoff/tools/commit/a2f9a1cb0fa6a575e88545cb90addbc9c05a2793))
+
 ## [0.15.5](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.15.4...@zgeoff/oxlint-config@0.15.5) (2026-12-05)
 
 
