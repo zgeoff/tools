@@ -1,3 +1,4 @@
+import { isBuiltin } from 'node:module';
 import { isRecord } from '../../../packages/std/src/guards/is-record.ts';
 import { collectPackageImports } from '../collect-package-imports.ts';
 
@@ -11,13 +12,12 @@ export interface PackageSource {
 const runtimeFields = ['dependencies', 'peerDependencies', 'optionalDependencies'] as const;
 
 // A consumer installs only the runtime fields, so a published source file that imports a package
-// listed elsewhere, or nowhere, fails there. A build that bundles its imports, with `bun build` and
-// no `--packages external`, ships them inside its output and needs no runtime entry.
+// listed elsewhere, or nowhere, fails there. Each fault comes back as one line.
 export function collectUndeclaredImports(
   manifest: unknown,
   sources: readonly PackageSource[],
 ): readonly string[] {
-  if (!isRecord(manifest) || manifest['private'] === true || isBundled(manifest)) {
+  if (!isRecord(manifest)) {
     return [];
   }
 
@@ -35,26 +35,22 @@ export function collectUndeclaredImports(
 
   const devEntries = manifest['devDependencies'];
 
-  return sources.flatMap((source) =>
-    (collectPackageImports(source.text, source.path) ?? [])
-      .filter((name) => !declared.has(name))
+  return sources.flatMap((source) => {
+    const imports = collectPackageImports(source.text, source.path);
+
+    if (imports === null) {
+      return [`${String(manifest['name'])}: ${source.path} does not parse`];
+    }
+
+    return imports
+      .filter((name) => !declared.has(name) && !isBuiltin(name) && !/^(?:#|file:)/u.test(name))
       .map((name) => {
         const where =
-          isRecord(devEntries) && name in devEntries ? 'only in devDependencies' : 'missing';
+          isRecord(devEntries) && Object.hasOwn(devEntries, name)
+            ? 'only in devDependencies'
+            : 'missing';
 
         return `${String(manifest['name'])}: ${source.path} imports ${name}, which is ${where}; move it to dependencies`;
-      }),
-  );
-}
-
-function isBundled(manifest: Record<string, unknown>): boolean {
-  const scripts = manifest['scripts'];
-
-  const build = isRecord(scripts)
-    ? Object.values(scripts)
-        .filter((script) => typeof script === 'string' && script.includes('bun build'))
-        .join(' ')
-    : '';
-
-  return build !== '' && !build.includes('--packages external');
+      });
+  });
 }

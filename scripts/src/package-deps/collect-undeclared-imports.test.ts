@@ -13,13 +13,25 @@ test('it flags an import that the manifest lists only in devDependencies', () =>
 });
 
 test('it flags an import that the manifest does not list', () => {
-  const faults = collectUndeclaredImports({ name: '@acme/ledger' }, [
-    { path: 'src/run.ts', text: "import { sum } from '@acme/other/sum';" },
+  const faults = collectUndeclaredImports({ name: '@acme/ledger', devDependencies: {} }, [
+    {
+      path: 'src/run.ts',
+      text: "import { sum } from '@acme/other/sum';\nimport c from 'constructor';",
+    },
   ]);
 
   expect(faults).toStrictEqual([
     '@acme/ledger: src/run.ts imports @acme/other, which is missing; move it to dependencies',
+    '@acme/ledger: src/run.ts imports constructor, which is missing; move it to dependencies',
   ]);
+});
+
+test('it flags a file that does not parse', () => {
+  const faults = collectUndeclaredImports({ name: '@acme/ledger' }, [
+    { path: 'src/run.ts', text: 'import {' },
+  ]);
+
+  expect(faults).toStrictEqual(['@acme/ledger: src/run.ts does not parse']);
 });
 
 test.each([
@@ -34,46 +46,18 @@ test.each([
   expect(faults).toStrictEqual([]);
 });
 
-test('it accepts a relative import, a node built-in and the package itself', () => {
+test('it accepts a relative import, a node built-in, an alias and the package itself', () => {
   const faults = collectUndeclaredImports({ name: '@acme/ledger' }, [
     {
       path: 'src/run.ts',
-      text: "import { a } from './a.ts';\nimport fs from 'node:fs';\nimport { b } from '@acme/ledger/b';",
+      text: [
+        "import { a } from './a.ts';",
+        "import fs from 'node:fs';",
+        "import { readFile } from 'fs/promises';",
+        "import { c } from '#internal/c';",
+        "import { b } from '@acme/ledger/b';",
+      ].join('\n'),
     },
-  ]);
-
-  expect(faults).toStrictEqual([]);
-});
-
-test('it skips a package whose build bundles its imports', () => {
-  const faults = collectUndeclaredImports(
-    {
-      name: '@acme/ledger',
-      scripts: { build: 'bun build src/index.ts --outdir dist' },
-      devDependencies: { zod: '1.0.0' },
-    },
-    [{ path: 'src/run.ts', text: "import { z } from 'zod';" }],
-  );
-
-  expect(faults).toStrictEqual([]);
-});
-
-test('it checks a package whose build keeps its imports external', () => {
-  const faults = collectUndeclaredImports(
-    {
-      name: '@acme/ledger',
-      scripts: { build: 'bun build src/index.ts --outdir dist --packages external' },
-      devDependencies: { zod: '1.0.0' },
-    },
-    [{ path: 'src/run.ts', text: "import { z } from 'zod';" }],
-  );
-
-  expect(faults).toHaveLength(1);
-});
-
-test('it skips a private package', () => {
-  const faults = collectUndeclaredImports({ name: '@acme/ledger', private: true }, [
-    { path: 'src/run.ts', text: "import { z } from 'zod';" },
   ]);
 
   expect(faults).toStrictEqual([]);

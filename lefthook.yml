@@ -56,8 +56,7 @@ pre-push:
       run: bun run --silent check:build-scripts
     - name: package-deps
       glob:
-        - 'packages/*/package.json'
-        - 'packages/*/src/**'
+        - 'packages/*/**'
       run: bun run --silent check:package-deps
     - name: release-workflow
       glob: '.github/workflows/release-please.yml'

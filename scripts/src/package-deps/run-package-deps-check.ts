@@ -2,6 +2,8 @@ import { join } from 'node:path';
 import { isRecord } from '../../../packages/std/src/guards/is-record.ts';
 import { collectUndeclaredImports } from './collect-undeclared-imports.ts';
 import type { PackageSource } from './collect-undeclared-imports.ts';
+import { isCheckedPackage } from './is-checked-package.ts';
+import { pickPublishedSources } from './pick-published-sources.ts';
 
 export interface PackageDepsCheckOptions {
   // Reads and parses a JSON file, by its path from the repo root.
@@ -10,8 +12,11 @@ export interface PackageDepsCheckOptions {
   // Lists the folders, from the repo root, that a workspaces pattern matches.
   readonly readMatchingFolders: (pattern: string) => Promise<readonly string[]>;
 
-  // Reads the published source files of a package folder, such as its non-test `.ts` files.
-  readonly readSources: (folder: string) => Promise<readonly PackageSource[]>;
+  // Reads the source files of a package folder that `pick` keeps, from the paths inside the folder.
+  readonly readSources: (
+    folder: string,
+    pick: (paths: readonly string[]) => readonly string[],
+  ) => Promise<readonly PackageSource[]>;
 
   readonly writeOutput: (text: string) => void;
 
@@ -31,10 +36,15 @@ export async function runPackageDepsCheck(options: PackageDepsCheckOptions): Pro
 
     const faultLists = await Promise.all(
       folderLists.flat().map(async (folder) => {
-        const [manifest, sources] = await Promise.all([
-          options.readJSON(join(folder, 'package.json')),
-          options.readSources(folder),
-        ]);
+        const manifest = await options.readJSON(join(folder, 'package.json'));
+
+        if (!isCheckedPackage(manifest)) {
+          return [];
+        }
+
+        const sources = await options.readSources(folder, (paths) =>
+          pickPublishedSources(manifest, paths),
+        );
 
         return collectUndeclaredImports(manifest, sources).map((fault) => `${fault} (${folder})`);
       }),
@@ -71,18 +81,14 @@ async function runCLI(): Promise<void> {
 
       return manifests.map((manifest) => join(manifest, '..')).toSorted();
     },
-    readSources: async (folder) => {
-      const paths = await Array.fromAsync(new Bun.Glob('**/*.{ts,tsx,js,mjs}').scan(folder));
-
-      const published = paths.filter(
-        (path) =>
-          !/(?:^|\/)(?:node_modules|dist|test-utils|e2e)\//u.test(path) &&
-          !/\.test\.[a-z]+$/u.test(path) &&
-          !path.endsWith('.d.ts'),
-      );
+    readSources: async (folder, pick) => {
+      const paths = await Array.fromAsync(new Bun.Glob('**/*').scan(folder));
 
       return Promise.all(
-        published.map(async (path) => ({ path, text: await Bun.file(join(folder, path)).text() })),
+        pick(paths.filter((path) => !path.startsWith('node_modules/'))).map(async (path) => ({
+          path,
+          text: await Bun.file(join(folder, path)).text(),
+        })),
       );
     },
     writeOutput: (text) => {
