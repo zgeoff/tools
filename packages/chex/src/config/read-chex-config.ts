@@ -14,5 +14,11 @@ export async function readChexConfig(repoRoot: string): Promise<unknown> {
 
   const loaded: unknown = await import(path);
 
-  return findMember(loaded, 'default');
+  const config = findMember(loaded, 'default');
+
+  if (config === undefined) {
+    throw new Error(`${chexConfigPath} has no default export; export the config as its default`);
+  }
+
+  return config;
 }

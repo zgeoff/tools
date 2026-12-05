@@ -40,7 +40,7 @@ test('it drops a repeated name and the other keys of an exception', () => {
 });
 
 test.each([
-  { title: 'no object', config: null, reason: 'its default export is no object' },
+  { title: 'no object', config: null, reason: 'it is no object' },
   { title: 'no folders', config: { names: [] }, reason: 'folders is no list of strings' },
   {
     title: 'a name that is no string',

@@ -11,7 +11,7 @@ export type ParsedNameLeaksConfig =
 // back in the form git lists it, so `./src/` and `src` name the same folder.
 export function parseNameLeaksConfig(config: unknown): ParsedNameLeaksConfig {
   if (!isRecord(config)) {
-    return { kind: 'refused', reason: 'its default export is no object' };
+    return { kind: 'refused', reason: 'it is no object' };
   }
 
   const lists = ['folders', 'names', 'skip', 'plainWords', 'ignoredIdentifiers'] as const;

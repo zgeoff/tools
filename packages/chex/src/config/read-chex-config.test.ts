@@ -26,6 +26,20 @@ test('it reads the default export of chex.config.ts', async () => {
   });
 });
 
+test('it refuses a chex.config.ts with no default export', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    join(ctx.root, 'chex.config.ts'),
+    "export const nameLeaks = { folders: ['src'], names: ['teapot'] };\n",
+  );
+
+  expect(readChexConfig(ctx.root)).rejects.toThrowWithMessage(
+    Error,
+    'chex.config.ts has no default export; export the config as its default',
+  );
+});
+
 test('it refuses a repo with no chex.config.ts', async () => {
   const ctx = await setupTest();
 
