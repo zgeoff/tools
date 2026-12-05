@@ -164,7 +164,7 @@ test('it names the allow option when a config turns zgeoff/no-domain-io off', as
     {
       path: '.oxlintrc.json',
       message:
-        'line 1 sets zgeoff/no-domain-io to off; fix the code, or add the name to the `allow` option of the rule; delete the setting',
+        'line 1 sets zgeoff/no-domain-io to off; fix the code, or add the name of a call that reaches nothing outside the module to the `allow` option of the rule; delete the setting',
     },
   ]);
 });

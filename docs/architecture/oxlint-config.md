@@ -169,10 +169,10 @@ layout, and both judge a file by its path below the repo root, the nearest folde
 - every value read of `fetch`, `process` and `Date`, bare, or read or destructured off `globalThis`,
   `global`, `self` or `window`, so `new Date(value)` reports too. An assignment to the global is no
   read;
-- a member of `Bun` or an export of `bun` that does I/O, uses the system clock or draws on system
-  randomness, read off the `Bun` global, imported, re-exported, or read off a namespace, default,
-  `import x = require()` or `await import()` of `bun`. The list of these names, checked against the
-  keys of `Bun` in Bun 1.4.3, is in
+- a member of `Bun` or an export of `bun` that does I/O, acts on the whole process, uses the system
+  clock or draws on system randomness, read off the `Bun` global, imported, re-exported, or read off
+  a namespace, default, `import x = require()` or `await import()` of `bun`. The list of these
+  names, checked against the keys of `Bun` in Bun 1.4.3, is in
   [`pick-bun-category.js`](../../packages/oxlint-config/pick-bun-category.js). Every other member
   passes, such as `Bun.hash`, `Bun.Glob` or a member a later Bun adds;
 - `Bun` or a namespace of `bun` used whole, such as passed on, exported or read by a computed key, a
@@ -210,9 +210,9 @@ outside the five layout folders `apps/`, `services/`, `modules/`, `adapters/` an
 `packages/` or `scripts/`. A repo with another layout passes until it moves to this one. Each
 message tells the agent which port to call in place of the read.
 
-When a call does no I/O, add the name that its `zgeoff/no-domain-io` report gives, such as
-`Bun.file`, `Date.now`, `process.env`, `fetch` or `node:os`, to the rule's `allow` option in
-`.oxlintrc.json`, with a comment that gives the reason:
+When a call reaches nothing outside the module, add the name that its `zgeoff/no-domain-io` report
+gives, such as `Bun.file`, `Date.now`, `process.env`, `fetch` or `node:os`, to the rule's `allow`
+option in `.oxlintrc.json`, with a comment that gives the reason:
 
 ```jsonc
 {

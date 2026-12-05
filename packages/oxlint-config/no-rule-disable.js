@@ -81,7 +81,7 @@ const optionFixes = new Map([
   ],
   [
     'zgeoff/no-domain-io',
-    'Reach the I/O through a port, or add the name of a call that does no I/O to the `allow` option of zgeoff/no-domain-io.',
+    'Reach the outside call through a port, or add the name of a call that reaches nothing outside the module to the `allow` option of zgeoff/no-domain-io.',
   ],
   [
     'zgeoff/function-verb',

@@ -151,7 +151,7 @@ test.each([
   [
     'an allow hint on every message',
     'export const brewedAtMs = Date.now();\n',
-    "When this call does no I/O, add it to the rule's `allow` option in `.oxlintrc.json`, with the reason.",
+    "When this call reaches nothing outside the module, add it to the rule's `allow` option in `.oxlintrc.json`, with the reason.",
   ],
   [
     'a namespace import of bun exported whole',
@@ -182,6 +182,12 @@ test.each([
     'env destructured from process off globalThis',
     'const {\n  process: { env },\n} = globalThis;\n\nexport const settings = env;\n',
     '`process.env` reads the process',
+  ],
+  ['Bun.Image', "export const image = new Bun.Image('tea.png');\n", '`Bun.Image` does I/O'],
+  [
+    'Bun.gc',
+    'export function collect() {\n  Bun.gc(true);\n}\n',
+    '`Bun.gc` acts on the whole process. Call it from the entry point of an app or a service.',
   ],
 ])('it reports %s in a module', async (_, source, text) => {
   const result = await runLintTree(

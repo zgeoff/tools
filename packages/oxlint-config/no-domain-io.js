@@ -16,7 +16,7 @@ const ioGlobals = ['Bun', 'Date', 'fetch', 'process'];
 const declarationFileName = /\.d\.[cm]?ts$/u;
 
 const allowFix =
-  "When this call does no I/O, add it to the rule's `allow` option in `.oxlintrc.json`, with the reason.";
+  "When this call reaches nothing outside the module, add it to the rule's `allow` option in `.oxlintrc.json`, with the reason.";
 
 const noDomainIO = {
   meta: {
@@ -25,6 +25,7 @@ const noDomainIO = {
       module: `Reach \`{{name}}\` through a port: declare an interface for the work in this module, implement it with \`{{name}}\` in an adapter under \`adapters/\`, and take the adapter as a dependency that the composition root passes in. ${allowFix}`,
       fetch: `Call the outside system through a port: declare an interface for the call in this module, implement it in an adapter under \`adapters/\` whose factory takes \`fetch\`, and take the adapter as a dependency that the composition root passes in. ${allowFix}`,
       bunIO: `\`{{name}}\` does I/O. Reach it through a port that an adapter under \`adapters/\` implements, taken as a dependency. ${allowFix}`,
+      bunProcess: `\`{{name}}\` acts on the whole process. Call it from the entry point of an app or a service. ${allowFix}`,
       bunTime: `\`{{name}}\` uses the system clock. Take the time from the clock passed in as a dependency, such as \`deps.clock.now()\`, and wait or schedule through a port. ${allowFix}`,
       bunRandom: `\`{{name}}\` draws on system randomness. Take the ID or random value from the ID source passed in as a dependency, such as \`deps.ids.next()\`. ${allowFix}`,
       bunWhole: `\`{{name}}\` is used whole, so the rule can't tell which of its APIs runs. Read the member you need by name, such as \`Bun.hash\`, and reach I/O through a port that an adapter under \`adapters/\` implements. ${allowFix}`,
@@ -174,7 +175,12 @@ function emitBunImportReports(context, emit, node, bunBindings) {
   }
 }
 
-const bunMessageIDs = { io: 'bunIO', time: 'bunTime', random: 'bunRandom' };
+const bunMessageIDs = {
+  io: 'bunIO',
+  process: 'bunProcess',
+  time: 'bunTime',
+  random: 'bunRandom',
+};
 
 function emitBunKeyReport(emit, node, key) {
   const category = pickBunCategory(key);

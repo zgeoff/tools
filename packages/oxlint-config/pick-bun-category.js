@@ -1,5 +1,5 @@
-// the members of `Bun` and exports of `bun` that do I/O, read the clock or draw on system
-// randomness, checked against the keys of `Bun` in Bun 1.4.3; any other member passes
+// the members of `Bun` and exports of `bun` that do I/O, act on the whole process, read the clock
+// or draw on system randomness, checked against the keys of `Bun` in Bun 1.4.3; any other member passes
 const bunCategories = new Map([
   ...[
     '$',
@@ -20,6 +20,7 @@ const bunCategories = new Map([
     'argv',
     'env',
     'Archive',
+    'Image',
     'FileSystemRouter',
     'build',
     'plugin',
@@ -43,11 +44,9 @@ const bunCategories = new Map([
     'secrets',
     'FFI',
     'unsafe',
-    'gc',
-    'generateHeapSnapshot',
-    'shrink',
     'enableANSIColors',
   ].map((name) => [name, 'io']),
+  ...['gc', 'generateHeapSnapshot', 'shrink'].map((name) => [name, 'process']),
   ...['nanoseconds', 'sleep', 'sleepSync', 'cron'].map((name) => [name, 'time']),
   ...['randomUUIDv7', 'password', 'CSRF'].map((name) => [name, 'random']),
 ]);
