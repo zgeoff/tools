@@ -51,6 +51,8 @@ export async function runTypecheckCheck(options: Readonly<TypecheckCheckOptions>
     .with({ kind: 'whole' }, (whole) => {
       options.writeOutput(`typecheck: the whole repo, because ${whole.reason}\n`);
 
+      // A hook job sets CHEX_ALLOW_CI_ONLY itself, so a person who runs chex typecheck by hand
+      // gets the script's own refusal.
       return options.runScript(['bun', 'run', 'typecheck'], options.env);
     })
     .with({ kind: 'scoped' }, (scoped) => {
@@ -65,6 +67,7 @@ export async function runTypecheckCheck(options: Readonly<TypecheckCheckOptions>
 
       return options.runScript(['sh', '-c', scoped.command], {
         ...options.env,
+        CHEX_ALLOW_CI_ONLY: '1',
         PATH: searchPath,
       });
     })

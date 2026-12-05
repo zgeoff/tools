@@ -3,7 +3,7 @@ import type { LefthookOutcome } from '../lefthook/build-lefthook-extends.ts';
 import { baselinePath, buildLefthookExtends } from '../lefthook/build-lefthook-extends.ts';
 import { buildLefthookGuard, guardName, guardedHooks } from '../lefthook/build-lefthook-guard.ts';
 import type { PackageOutcome } from './build-init-package.ts';
-import { buildInitPackage, docsScript } from './build-init-package.ts';
+import { buildInitPackage, docsScript, toolScripts } from './build-init-package.ts';
 
 export interface InitWrite {
   readonly file: 'lefthook.yml' | 'package.json';
@@ -44,7 +44,7 @@ export function buildInitPlan(
         {
           reasons: [],
           writes: [{ file: 'package.json', text: outcome.text }],
-          notes: [`package.json runs "${docsScript}" as check:docs`],
+          notes: outcome.added.map((name) => describeAddedScript(name)),
         },
       ]),
     )
@@ -111,4 +111,12 @@ function buildGuardStep(text: string, notes: readonly string[]): InitStep {
     }))
     .with({ kind: 'refused' }, (outcome) => ({ reasons: [outcome.reason], writes: [], notes: [] }))
     .exhaustive();
+}
+
+function describeAddedScript(name: string): string {
+  const tool = toolScripts.find((entry) => entry.name === name);
+
+  return tool === undefined
+    ? `package.json runs "${docsScript}" as ${name}`
+    : `package.json runs "${tool.body}" as ${name}`;
 }

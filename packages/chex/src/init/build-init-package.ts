@@ -4,10 +4,27 @@ import { isRecord } from '@zgeoff/std';
 export const baselinePackages = ['@zgeoff/chex', '@zgeoff/rig', '@zgeoff/diet'] as const;
 export const docsScript = 'chex prose length links readmes skill';
 
+// A script that init writes for a tool the repo installs and has no script for. It starts with
+// chex ci-only, so a whole-repo run happens only in CI and the push hook.
+export const toolScripts = [
+  { name: 'lint', tool: 'oxlint', body: 'chex ci-only lint -- oxlint' },
+  {
+    name: 'typecheck',
+    tool: '@typescript/native-preview',
+    body: 'chex ci-only typecheck -- tsgo --noEmit',
+  },
+] as const;
+
 export type PackageOutcome =
   | { readonly kind: 'missing'; readonly packages: readonly string[] }
   | { readonly kind: 'unchanged' }
-  | { readonly kind: 'changed'; readonly text: string }
+  | {
+      readonly kind: 'changed';
+      readonly text: string;
+
+      // The names of the scripts it adds.
+      readonly added: readonly string[];
+    }
   | { readonly kind: 'refused'; readonly reason: string };
 
 export function buildInitPackage(text: string): PackageOutcome {
@@ -43,13 +60,26 @@ export function buildInitPackage(text: string): PackageOutcome {
     return { kind: 'refused', reason: 'the scripts of package.json are not a JSON object' };
   }
 
-  if (scripts['check:docs'] !== undefined) {
+  const added = {
+    ...(scripts['check:docs'] === undefined ? { 'check:docs': docsScript } : {}),
+    ...Object.fromEntries(
+      toolScripts
+        .filter((entry) => installed.has(entry.tool) && scripts[entry.name] === undefined)
+        .map((entry) => [entry.name, entry.body]),
+    ),
+  };
+
+  if (Object.keys(added).length === 0) {
     return { kind: 'unchanged' };
   }
 
-  const edited = { ...parsed, scripts: { ...scripts, 'check:docs': docsScript } };
+  const edited = { ...parsed, scripts: { ...scripts, ...added } };
 
-  return { kind: 'changed', text: `${JSON.stringify(edited, null, 2)}\n` };
+  return {
+    kind: 'changed',
+    text: `${JSON.stringify(edited, null, 2)}\n`,
+    added: Object.keys(added),
+  };
 }
 
 function listKeys(value: unknown): string[] {
