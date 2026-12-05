@@ -1,8 +1,8 @@
 # std file lock
 
 `withFileLock`, from `@zgeoff/std/with-file-lock`, runs a callback while this process holds an
-exclusive `flock` on a file. The [std README](../../packages/std/README.md#withfilelock) gives its
-API.
+exclusive `flock` on a file. The [std README](../../packages/std/README.md#features) lists it with
+the other helpers.
 
 ## What callers rely on
 

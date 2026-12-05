@@ -12,12 +12,8 @@
   </p>
 </div>
 
-Drive a real program from a Bun test: type into it in a terminal, or run it as a process and wait
-for it to be ready.
-
-A test passes the program's command, a `readonly string[]`, and gets back a handle that cleans up
-after the test. The package knows nothing about how the command was found. In a repo that uses
-[`@zgeoff/rig`](../rig/README.md), `resolveProgram` from `@zgeoff/rig/e2e` supplies it.
+**testing** drives a real program from a Bun test: type into it in a terminal, or start it and wait
+until it's ready.
 
 ## Install
 
@@ -25,12 +21,15 @@ after the test. The package knows nothing about how the command was found. In a 
 bun add -d @zgeoff/testing
 ```
 
-The package runs under Bun and needs `bun:test`.
+```toml
+# bunfig.toml
+[test]
+preload = ["@zgeoff/testing/preload"]
+```
 
-## Use
+## Usage
 
-An interactive program runs in a pseudo-terminal. `screen` reads what a person would see, and `user`
-types:
+Type into a CLI the way a person would:
 
 ```ts
 import { spawnCLI } from '@zgeoff/testing/cli';
@@ -44,20 +43,17 @@ await cli.user.pressEnter();
 expect(await cli.result).toBe(0);
 ```
 
-A server or a program with no terminal runs as a process in its own process group:
+Start a server and call it:
 
 ```ts
-import { run, start } from '@zgeoff/testing/process';
-
-const { exitCode, stdout } = await run(command, { args: ['--version'] });
+import { start } from '@zgeoff/testing/process';
 
 await using ledger = await start(command, { ready: { url: '/health' } });
 
 await fetch(`${ledger.url}/entries`);
 ```
 
-Small helpers for any Bun test live in the root export, `@zgeoff/testing`. `waitFor` retries a check
-until it stops throwing, and `updateEnv` overrides an environment variable that a hook restores:
+Wait for a condition, with no sleep:
 
 ```ts
 import { updateEnv, waitFor } from '@zgeoff/testing';
@@ -67,25 +63,20 @@ updateEnv('LEDGER_REGION', 'north');
 await waitFor(() => expect(readEntries()).toHaveLength(2), { label: 'two entries' });
 ```
 
-List the kit's preload in `bunfig.toml`, so no override outlives its test:
-
-```toml
-[test]
-preload = ["@zgeoff/testing/preload"]
-```
-
 ## Features
 
-- `spawnCLI` runs a program in a pseudo-terminal, with `screen` queries, `user` keystrokes, `resize`
-  and OSC 8 links.
-- `run` runs a program to its exit, with `input` on stdin and a time limit.
-- `start` picks a free port, waits until the program is ready, and stops the whole process group.
-- Each handle kills its program when the test ends.
-- A subpath per area holds the helpers that tests in several repos share: `./bin`, `./clock`,
-  `./fetch`, `./fs`, `./git`, `./mocks`, `./process` and `./server`.
-- An exit code is 128 plus the signal number when a signal killed the program.
+- **A real terminal:** `spawnCLI` gives you `screen` queries, `user` keystrokes, `resize` and OSC 8
+  links.
+- **Processes that clean up:** `run` runs to exit with stdin and a time limit, and `start` picks a
+  free port and stops the whole process group. Every handle dies with its test.
+- **No leaks:** the preload restores every `updateEnv` override after its test.
+- **Shared kit:** `./bin`, `./clock`, `./fetch`, `./fs`, `./git`, `./mocks`, `./process` and
+  `./server` hold the helpers several repos' tests share.
+- **Bring your own command:** the package takes a `readonly string[]`. With
+  [`@zgeoff/rig`](../rig/README.md), `resolveProgram` from `@zgeoff/rig/e2e` supplies it.
+
+A signal kill exits with 128 plus the signal number.
 
 ## Documentation
 
-See [Testing programs](../../docs/guides/testing-package.md), and the
-[docs index](../../docs/README.md).
+Read [testing programs](../../docs/guides/testing-package.md).
