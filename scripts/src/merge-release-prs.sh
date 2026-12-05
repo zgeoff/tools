@@ -13,9 +13,7 @@
 # that fails, or a PR that never becomes mergeable, leaves the PR open with a
 # warning, and the run stays green: the next push run tries again.
 # After a merge, it writes merged=true to $GITHUB_OUTPUT. Nothing tags the
-# merge in the same run: the push run of the merge tags it. A held release PR, a draft or one
-# labelled "autorelease: hold", stays open: the script reads the hold before
-# the wait and again before each merge attempt, and changes neither.
+# merge in the same run: the push run of the merge tags it.
 # Usage: merge-release-prs.sh <owner/repo> [<release branch>]
 #        (default branch: release-please--branches--main)
 # Env: CHECKS_TIMEOUT_MINUTES, the whole minutes to wait for the checks
@@ -34,11 +32,6 @@ branch=${2:-release-please--branches--main}
 timeout=$((${CHECKS_TIMEOUT_MINUTES:-15} * 60))
 interval=${POLL_INTERVAL:-10}
 
-# Prints why a release PR is held, or nothing, from its JSON on stdin.
-hold_filter='if .isDraft == true then "a draft"
-  elif any(.labels[]?; .name == "autorelease: hold") then "labelled autorelease: hold"
-  else empty end'
-
 # Leaves the release PR open with a warning, and exits green, so the run
 # fails only over its own work; the next push run tries the merge again.
 leave_open() {
@@ -55,18 +48,13 @@ read_required() {
 }
 
 listed=$(gh pr list --repo "$repo" --head "$branch" \
-  --json number,isDraft,labels,baseRefName | jq -c '.[0] // empty')
+  --json number,baseRefName | jq -c '.[0] // empty')
 if [ -z "$listed" ]; then
   echo "no open release PR"
   exit 0
 fi
 pr=$(jq -r .number <<< "$listed")
 base=$(jq -r '.baseRefName // "main"' <<< "$listed")
-hold=$(jq -r "$hold_filter" <<< "$listed")
-if [ -n "$hold" ]; then
-  echo "release PR #$pr is held ($hold); leaving it open"
-  exit 0
-fi
 
 # One query returns the branch head and the checks on it, so the two always
 # match. It reads the same status rollup as `gh pr checks`: check runs from
@@ -113,27 +101,21 @@ now() { date +%s; }
 deadline=$(($(now) + timeout))
 sha=unknown
 while :; do
-  # A failed read counts as a pending poll, so one API error doesn't end the
-  # wait, and the deadline still bounds it.
-  if head=$(gh api graphql -f owner="${repo%%/*}" -f name="${repo#*/}" \
-    -f ref="refs/heads/$branch" -f query="$query" | jq -r "$filter"); then
-    # Expansions and here-strings, not pipes: under pipefail, a reader that
-    # exits early, like head or grep -q, can fail the pipe with SIGPIPE.
-    sha=${head%%$'\n'*}
-    states=${head#"$sha"}
-    states=${states#$'\n'}
-  else
-    states=pending:
-  fi
+  head=$(gh api graphql -f owner="${repo%%/*}" -f name="${repo#*/}" \
+    -f ref="refs/heads/$branch" -f query="$query" | jq -r "$filter")
+  # Expansions and here-strings, not pipes: under pipefail, a reader that
+  # exits early, like head or grep -q, can fail the pipe with SIGPIPE.
+  sha=${head%%$'\n'*}
+  states=${head#"$sha"}
+  states=${states#$'\n'}
   failed=$(sed -n 's/^fail://p' <<< "$states" | awk 'NR > 1 { printf ", " } { printf "%s", $0 }')
   if [ -n "$failed" ]; then
     leave_open "failing checks on $sha: $failed"
   fi
   # Other apps' checks, such as a review bot's status, can pass before
-  # GitHub Actions creates this repo's own checks, so wait for those too. A
-  # failed read of the rules counts as a pending poll too.
-  if grep -qx actions <<< "$states" && ! grep -q '^pending:' <<< "$states" &&
-    required=$(read_required); then
+  # GitHub Actions creates this repo's own checks, so wait for those too.
+  if grep -qx actions <<< "$states" && ! grep -q '^pending:' <<< "$states"; then
+    required=$(read_required)
     missing=$(grep -vxF -f <(sed -n 's/^pass://p' <<< "$states") <<< "$required" || true)
     if [ -z "$missing" ]; then
       break
@@ -145,12 +127,7 @@ while :; do
   # rules require every pending one; otherwise GitHub could merge before a
   # check passes, and the next push to main runs this wait again.
   if [ "$(now)" -ge "$deadline" ]; then
-    view=$(gh pr view "$pr" --repo "$repo" --json isDraft,labels,baseRefName)
-    hold=$(jq -r "$hold_filter" <<< "$view")
-    if [ -n "$hold" ]; then
-      echo "release PR #$pr is held ($hold); leaving it open"
-      exit 0
-    fi
+    view=$(gh pr view "$pr" --repo "$repo" --json baseRefName)
     base=$(jq -r .baseRefName <<< "$view")
     required=$(read_required)
     unrequired=$(sed -n 's/^pending://p' <<< "$states" |
@@ -176,14 +153,9 @@ done
 # merge the PR during the wait; a merged PR reads UNKNOWN for good, and the
 # run of its merge commit tags it.
 for _ in $(seq 1 12); do
-  view=$(gh pr view "$pr" --repo "$repo" --json mergeable,state,isDraft,labels)
+  view=$(gh pr view "$pr" --repo "$repo" --json mergeable,state)
   if [ "$(jq -r .state <<< "$view")" = MERGED ]; then
     echo "release PR #$pr is already merged; the run of its merge commit tags it"
-    exit 0
-  fi
-  hold=$(jq -r "$hold_filter" <<< "$view")
-  if [ -n "$hold" ]; then
-    echo "release PR #$pr is held ($hold); leaving it open"
     exit 0
   fi
   state=$(jq -r .mergeable <<< "$view")
