@@ -170,6 +170,26 @@ export const chexJobCases: readonly BaselineJobCase[] = [
     },
   },
   {
+    title: 'the deadcode job lets a repo script that starts with chex ci-only run the whole repo',
+    check: async (sandbox) => {
+      writeStubPrograms(join(sandbox.repo, 'node_modules/.bin'), { diet: 'exec "$@"' });
+
+      await writeFile(
+        join(sandbox.repo, 'package.json'),
+        JSON.stringify({ scripts: { deadcode: 'echo "allowed=$CHEX_ALLOW_CI_ONLY"' } }),
+      );
+
+      const run = await sandbox.runJob(
+        { hook: 'pre-push', name: 'chex-deadcode', files: [] },
+        sandbox.env,
+      );
+
+      return run.exitCode === 0 && run.output.includes('allowed=1')
+        ? null
+        : `it exited ${run.exitCode} without setting CHEX_ALLOW_CI_ONLY: ${run.output.trim()}`;
+    },
+  },
+  {
     title: 'a commit that stages a code file runs no typecheck',
     check: async (sandbox) => {
       const gitEnv = readGitEnv(sandbox.repo, `${sandbox.bin}:${process.env['PATH'] ?? ''}`);

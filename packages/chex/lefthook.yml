@@ -48,11 +48,18 @@ pre-push:
       run:
         '{clear-git-env} bun x --no-install diet -- bun x --no-install oxlint --type-aware
         --type-check --threads=2 --no-error-on-unmatched-pattern {files}'
-    # A repo without the script passes: bun run --if-present exits 0.
+    # The jobs that can run a repo's lint or typecheck script set
+    # CHEX_ALLOW_CI_ONLY=1, which lets a script that starts with chex ci-only
+    # through: this hook and CI are the two places such a script runs the whole
+    # repo. A repo without the script passes: bun run --if-present exits 0.
     - name: chex-deadcode
-      run: '{clear-git-env} bun x --no-install diet -- bun run --if-present deadcode'
+      run:
+        '{clear-git-env} CHEX_ALLOW_CI_ONLY=1 bun x --no-install diet -- bun run --if-present
+        deadcode'
     - name: chex-verify-lint
-      run: '{clear-git-env} bun x --no-install diet -- bun run --if-present verify lint'
+      run:
+        '{clear-git-env} CHEX_ALLOW_CI_ONLY=1 bun x --no-install diet -- bun run --if-present verify
+        lint'
     # Each file check reads only the files the branch changes that match its
     # glob, so a file the branch leaves unchanged never fails a push. A check
     # whose program the machine lacks prints a notice and passes: CI installs
@@ -152,7 +159,9 @@ pre-push:
     # dependents. A change that every package reads, and a repo it cannot
     # narrow, run the whole typecheck script.
     - name: chex-typecheck
-      run: '{clear-git-env} bun x --no-install diet -- bun x --no-install chex typecheck'
+      run:
+        '{clear-git-env} CHEX_ALLOW_CI_ONLY=1 bun x --no-install diet -- bun x --no-install chex
+        typecheck'
     # A bunfig.toml reaches the job too, because rig related runs a spread
     # of the tests under a changed bunfig.
     - name: chex-test

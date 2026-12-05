@@ -51,7 +51,10 @@ export async function runTypecheckCheck(options: Readonly<TypecheckCheckOptions>
     .with({ kind: 'whole' }, (whole) => {
       options.writeOutput(`typecheck: the whole repo, because ${whole.reason}\n`);
 
-      return options.runScript(['bun', 'run', 'typecheck'], options.env);
+      return options.runScript(['bun', 'run', 'typecheck'], {
+        ...options.env,
+        CHEX_ALLOW_CI_ONLY: '1',
+      });
     })
     .with({ kind: 'scoped' }, (scoped) => {
       options.writeOutput(
@@ -65,6 +68,7 @@ export async function runTypecheckCheck(options: Readonly<TypecheckCheckOptions>
 
       return options.runScript(['sh', '-c', scoped.command], {
         ...options.env,
+        CHEX_ALLOW_CI_ONLY: '1',
         PATH: searchPath,
       });
     })

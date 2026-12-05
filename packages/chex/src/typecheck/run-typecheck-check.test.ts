@@ -105,6 +105,26 @@ test('it runs the repo script with a turbo filter for each changed package, with
   });
 });
 
+test('it lets a ci-only script through on the narrowed run', async () => {
+  const ctx = await setupTest('turbo run typecheck');
+
+  ctx.writeTurbo();
+
+  await ctx.createCommit({ 'libs/spout/src/pour.ts': 'export const cup = 1;\n' });
+  await ctx.runCheck();
+
+  expect(ctx.runScript.mock.calls[0]?.[1]['CHEX_ALLOW_CI_ONLY']).toBe('1');
+});
+
+test('it lets a ci-only script through on the whole run', async () => {
+  const ctx = await setupTest('tsgo');
+
+  await ctx.createCommit({ 'libs/spout/src/pour.ts': 'export const cup = 1;\n' });
+  await ctx.runCheck();
+
+  expect(ctx.runScript.mock.calls[0]?.[1]['CHEX_ALLOW_CI_ONLY']).toBe('1');
+});
+
 test("it returns the typecheck's exit code", async () => {
   const ctx = await setupTest('turbo run typecheck');
 
