@@ -103,7 +103,9 @@ A second run changes nothing.
 
 rig fails a test that grows its `bun test` process's peak memory by more than the lane's test memory
 limit. A lane takes its limit from `testMemory` in `rig.config.ts`, a size in bytes or with a `K`,
-`M` or `G` suffix for KiB, MiB or GiB, such as `'64M'`. A lane that declares none takes 100M:
+`M` or `G` suffix for KiB, MiB or GiB, such as `'64M'`. A lane that declares none takes 1G, a
+backstop that only a runaway test reaches, except the unit lane, which takes 100M to keep unit tests
+cheap:
 
 ```ts
 export default defineRig({ lanes: { unit: { testMemory: '64M' } } });

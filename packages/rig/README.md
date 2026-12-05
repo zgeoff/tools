@@ -17,8 +17,8 @@
 included.
 
 Unit tests, e2e, a browser, a container: each lane gets its own timeout, workers, memory cap and
-[test memory limit](../../docs/architecture/rig.md#the-test-memory-limit), and the unit run never
-pulls a lane in by mistake.
+[test memory limit](../../docs/architecture/rig.md#the-test-memory-limit) (100M for unit tests, 1G
+for every other lane), and the unit run never pulls a lane in by mistake.
 
 ## Install
 

@@ -20,7 +20,7 @@ test('it resolves the built-in lanes when nothing is declared', () => {
     limitMs: 10_000,
     parallel: 1,
     memory: null,
-    testMemoryBytes: 104_857_600,
+    testMemoryBytes: 1_073_741_824,
     start: null,
     stop: null,
   });
@@ -35,7 +35,7 @@ test('it gives a declared lane the default suffix and one process per file', () 
     limitMs: 15_000,
     parallel: 1,
     memory: null,
-    testMemoryBytes: 104_857_600,
+    testMemoryBytes: 1_073_741_824,
     start: null,
     stop: null,
   });
@@ -60,7 +60,7 @@ test('it reads a millisecond limit, a suffix, a memory budget and hook paths on 
     limitMs: 1500,
     parallel: 1,
     memory: '8G',
-    testMemoryBytes: 104_857_600,
+    testMemoryBytes: 1_073_741_824,
     start: './test-utils/start-kiln.ts',
     stop: 'test-utils/stop-kiln.ts',
   });
@@ -77,7 +77,7 @@ test('it lets a declaration override the limit, memory and hooks of a built-in l
     limitMs: 30_000,
     parallel: 1,
     memory: '2G',
-    testMemoryBytes: 104_857_600,
+    testMemoryBytes: 1_073_741_824,
     start: 'test-utils/start-docker.ts',
     stop: null,
   });
@@ -88,6 +88,12 @@ test('it lets the unit lane take a memory budget', () => {
     defineRig({ lanes: { unit: { memory: '4G' } } }).lanes.find((lane) => lane.name === 'unit')
       ?.memory,
   ).toBe('4G');
+});
+
+test('it gives the unit lane a 100 MiB test memory limit by default', () => {
+  expect(defineRig({}).lanes.find((lane) => lane.name === 'unit')?.testMemoryBytes).toStrictEqual(
+    104_857_600,
+  );
 });
 
 test('it lets the unit lane take a test memory limit', () => {
@@ -127,7 +133,7 @@ test('it lets the e2e lane take a limit, a memory budget and hooks', () => {
     limitMs: 20_000,
     parallel: 1,
     memory: '2G',
-    testMemoryBytes: 104_857_600,
+    testMemoryBytes: 1_073_741_824,
     start: 'test-utils/pack.ts',
     stop: 'test-utils/unpack.ts',
   });
