@@ -123,9 +123,10 @@ After the test, it reads the peak and fails the test when the peak is more than 
 start.
 
 On a system without `/proc/self/clear_refs`, such as macOS, the preload checks nothing. When the
-file exists and refuses the write, as some sandboxes do, the preload checks nothing in that test
-process and prints one warning with the reason the check is off. The tests still run, because
-failing every test would block the run on a host that can't reset the mark.
+file exists and refuses the write, as some sandboxes do, the preload checks nothing either, and rig
+prints one warning per run with the reason the check is off. rig tries the write once in its own
+process before the tests start, so a run of many test processes still warns once. The tests still
+run, because failing every test would block the run on a host that can't reset the mark.
 
 rig exits 2 on a `--concurrent` argument and runs nothing, because the peak mark belongs to the
 process, and tests that overlap would share it. The check still misses these on Linux:

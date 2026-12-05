@@ -5,7 +5,6 @@ import { findTestMemoryFailure } from './find-test-memory-failure.ts';
 import type { MemoryStatus } from './parse-memory-status.ts';
 import { parseMemoryStatus } from './parse-memory-status.ts';
 import { parseTestMemorySettings } from './parse-test-memory-settings.ts';
-import { pickPeakResetOutcome } from './pick-peak-reset-outcome.ts';
 
 // Writing 5 to clear_refs resets the process's peak memory mark (VmHWM) to its current memory, so
 // each test's peak is its own.
@@ -42,16 +41,11 @@ if (probePeakReset()) {
   });
 }
 
+// rig itself warns once per run when the write fails, so each test process skips the check quietly.
 function probePeakReset(): boolean {
   try {
     writeFileSync(clearRefsPath, '5');
-  } catch (error) {
-    const outcome = pickPeakResetOutcome(error);
-
-    if (outcome.kind === 'refused') {
-      process.stderr.write(outcome.warning);
-    }
-
+  } catch {
     return false;
   }
 

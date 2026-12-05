@@ -40,6 +40,7 @@ function setupTest() {
       readCommandOutput: () => Promise.reject(new Error('no bench here')),
       runCommand,
       wireBrowserLaneHooks: () => Promise.reject(new Error('no browser lane here')),
+      readPeakResetWarning: () => null,
     },
   };
 }
@@ -153,15 +154,48 @@ test.each([
         Promise.resolve(['src/a.test.ts', 'src/a.kiln.test.ts', 'src/a.browser.test.ts']),
     });
 
-    expect(exitCode).toBe(2);
-
-    expect(ctx.output.err).toHaveBeenCalledExactlyOnceWith(
-      `rig: rig ${command} refuses --concurrent, because per-test memory readings need tests to run one at a time\n`,
-    );
-
-    expect(ctx.runCommand).not.toHaveBeenCalled();
+    expect({
+      exitCode,
+      errors: ctx.output.err.mock.calls,
+      commands: ctx.runCommand.mock.calls,
+    }).toStrictEqual({
+      exitCode: 2,
+      errors: [
+        [
+          `rig: rig ${command} refuses --concurrent, because per-test memory readings need tests to run one at a time\n`,
+        ],
+      ],
+      commands: [],
+    });
   },
 );
+
+test('it warns once that the memory check is off and still runs the tests when clear_refs refuses the write', async () => {
+  const ctx = setupTest();
+
+  const exitCode = await runCLI(
+    ['unit'],
+    { ...ctx.run, environment: { CI: 'true' } },
+    {
+      ...ctx.deps,
+      sources: { cwd: '/repo', probeFile: () => true },
+      readConfig: () => Promise.resolve(defineRig({})),
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () => Promise.resolve(['src/a.test.ts']),
+      readPeakResetWarning: () => 'rig: the per-test memory check is off for this run\n',
+    },
+  );
+
+  expect({
+    exitCode,
+    errors: ctx.output.err.mock.calls,
+    commandCount: ctx.runCommand.mock.calls.length,
+  }).toStrictEqual({
+    exitCode: 0,
+    errors: [['rig: the per-test memory check is off for this run\n']],
+    commandCount: 1,
+  });
+});
 
 test('it runs a lane that the config declares for rig <lane>', async () => {
   const ctx = setupTest();

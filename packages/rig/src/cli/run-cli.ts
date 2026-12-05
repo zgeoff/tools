@@ -19,7 +19,9 @@ import { pickWideRunRefusal } from './pick-wide-run-refusal.ts';
 import { readCLIArgs } from './read-cli-args.ts';
 
 export interface CLIDeps
-  extends LaneDeps, UnitDeps, RelatedTestDeps, InitDeps, BenchDeps, EvalDeps {}
+  extends LaneDeps, UnitDeps, RelatedTestDeps, InitDeps, BenchDeps, EvalDeps {
+  readonly readPeakResetWarning: () => string | null;
+}
 
 export async function runCLI(
   argv: readonly string[],
@@ -45,7 +47,11 @@ export async function runCLI(
       .with('bench', () => runBench(args.extraArgs, config, run, deps))
       .with('eval', () => runEval(args.extraArgs, run, deps))
       .with('init', () => runInit(run.repoRoot, config, deps))
-      .with('related', () => runRelatedTests(args.extraArgs, config, run, deps))
+      .with('related', () => {
+        writePeakResetWarning(deps);
+
+        return runRelatedTests(args.extraArgs, config, run, deps);
+      })
       .exhaustive();
   }
 
@@ -98,9 +104,19 @@ export async function runCLI(
     return 2;
   }
 
+  writePeakResetWarning(deps);
+
   return lane.name === 'unit'
     ? runUnit(config, args.extraArgs, run, deps)
     : runLane({ config, lane, extraArgs: args.extraArgs }, run, deps);
+}
+
+function writePeakResetWarning(deps: CLIDeps): void {
+  const warning = deps.readPeakResetWarning();
+
+  if (warning !== null) {
+    deps.output.err(warning);
+  }
 }
 
 function reportUsage(config: RigConfig, deps: CLIDeps, command: string): number {
