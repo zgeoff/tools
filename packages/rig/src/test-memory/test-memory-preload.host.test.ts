@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
@@ -53,6 +53,56 @@ test('it fails the one test that grows its bun test process past the limit', asy
     exitCode: 1,
     failed: ['(fail) loaf builds a 64 MiB buffer'],
     passed: '1 pass',
+    message: expect.stringMatching(
+      /^error: This test grew its process by [\d.]+ MiB, above the 16 MiB test memory limit of the unit lane\./u,
+    ),
+  });
+});
+
+test('it runs the onTestFinished cleanups of a test that grows past the limit', async () => {
+  const ctx = await setupTest();
+
+  const markerPath = join(ctx.directory, 'cleaned-up.txt');
+
+  await writeFile(
+    join(ctx.directory, 'cleanup.test.ts'),
+    [
+      "import { onTestFinished, test } from 'bun:test';",
+      "import { writeFileSync } from 'node:fs';",
+      "test('loaf cleans up after building a 64 MiB buffer', () => {",
+      `  onTestFinished(() => writeFileSync(${JSON.stringify(markerPath)}, 'done'));`,
+      '  new Uint8Array(64 * 1024 * 1024).fill(1);',
+      '});',
+      '',
+    ].join('\n'),
+  );
+
+  const child = Bun.spawn(
+    ['bun', 'test', '--preload', testMemoryPreloadPath, './cleanup.test.ts'],
+    {
+      cwd: ctx.directory,
+      env: {
+        PATH: process.env['PATH'],
+        RIG_TEST_MEMORY_LIMIT_BYTES: String(16 * 1024 * 1024),
+        RIG_TEST_MEMORY_LANE: 'unit',
+      },
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
+  );
+
+  const [exitCode, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
+  const marker = await readFile(markerPath, 'utf8').catch(() => null);
+
+  expect({
+    exitCode,
+    failed: stderr.match(/^\(fail\) .*$/gmu)?.map((line) => line.replace(/ \[.*\]$/u, '')),
+    marker,
+    message: /^error: This test grew .*$/mu.exec(stderr)?.[0],
+  }).toStrictEqual({
+    exitCode: 1,
+    failed: ['(fail) loaf cleans up after building a 64 MiB buffer'],
+    marker: 'done',
     message: expect.stringMatching(
       /^error: This test grew its process by [\d.]+ MiB, above the 16 MiB test memory limit of the unit lane\./u,
     ),
