@@ -108,6 +108,13 @@ const repoOptions: readonly RepoOption[] = [
     reportsWithOption: false,
   },
   {
+    rule: 'zgeoff/no-domain-io',
+    option: { allow: ['Date.now'] },
+    files: { 'modules/tea/src/brewed-at-ms.ts': 'export const brewedAtMs = Date.now();\n' },
+    target: 'modules/tea/src/brewed-at-ms.ts',
+    reportsWithOption: false,
+  },
+  {
     rule: 'zgeoff/no-restricted-words',
     option: { words: ['kettle'] },
     files: { 'src/label.ts': "export const label = 'kettle lid';\n" },

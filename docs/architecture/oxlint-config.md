@@ -75,12 +75,12 @@ other rules passes. The report sits at the first line of the file, because oxlin
 that sits on the lines a block-comment disable covers, and the message gives the line of the
 comment. The message tells the agent to fix the code. For a rule with an exemption option, it names
 the option: `allowedKeys` of `zgeoff/no-abbreviated-names`, `loaderFiles` of
-`zgeoff/file-named-for-export`, and `exemptNames` of `zgeoff/function-verb` and
-`zgeoff/verb-contract`. For `zgeoff/max-test-timeout`, it names the causes in the "Slow tests"
-section of the testing skill, and a rewrite or split of the test. For `zgeoff/import-zones`, it
-names the `ignore` option of the entry that reports. For every other rule, it names no exemption,
-since none exists. No `zgeoff/*` rule message suggests an override or any other way to switch the
-rule off.
+`zgeoff/file-named-for-export`, `allow` of `zgeoff/no-domain-io`, and `exemptNames` of
+`zgeoff/function-verb` and `zgeoff/verb-contract`. For `zgeoff/max-test-timeout`, it names the
+causes in the "Slow tests" section of the testing skill, and a rewrite or split of the test. For
+`zgeoff/import-zones`, it names the `ignore` option of the entry that reports. For every other rule,
+it names no exemption, since none exists. No `zgeoff/*` rule message suggests an override or any
+other way to switch the rule off.
 
 oxlint has no built-in for the disable half: it has no `eslint-comments` plugin and no
 `no-restricted-disable` rule, and its `options` take no `noInlineConfig`. The built-in
@@ -165,10 +165,19 @@ layout, and both judge a file by its path below the repo root, the nearest folde
   module, with or without the prefix: `child_process`, `cluster`, `dgram`, `dns`, `fs`, `http`,
   `http2`, `https`, `inspector`, `net`, `os`, `perf_hooks`, `process`, `readline`, `repl`, `tls`,
   `trace_events`, `v8`, `wasi` and `worker_threads`, their `/promises` subpaths, and `node:sqlite`;
-- a value import of `bun`, `bun:sqlite` or `bun:ffi`. `bun:test` passes;
-- every value read of `fetch`, `Bun`, `process` and `Date`, bare, or read or destructured off
-  `globalThis`, `global`, `self` or `window`, so `new Date(value)` reports too. An assignment to the
-  global is no read.
+- a value import of `bun:sqlite` or `bun:ffi`. `bun:test` passes;
+- every value read of `fetch`, `process` and `Date`, bare, or read or destructured off `globalThis`,
+  `global`, `self` or `window`, so `new Date(value)` reports too. An assignment to the global is no
+  read;
+- a member of `Bun` or an export of `bun` that does I/O, uses the system clock or draws on system
+  randomness, read off the `Bun` global, imported, re-exported, or read off a namespace, default,
+  `import x = require()` or `await import()` of `bun`. The list of these names, checked against the
+  keys of `Bun` in Bun 1.4.3, is in
+  [`pick-bun-category.js`](../../packages/oxlint-config/pick-bun-category.js). Every other member
+  passes, such as `Bun.hash`, `Bun.Glob` or a member a later Bun adds;
+- `Bun` or a namespace of `bun` used whole, such as passed on, exported or read by a computed key, a
+  dynamic `import('bun')` that no `await` reads, and `export * from 'bun'`, because the rule can't
+  tell which member runs.
 
 Any other builtin passes, such as `node:path`, and so does `node:crypto`, its random sources
 included. A type passes too, such as `at: Date`, `typeof fetch` or
@@ -201,7 +210,21 @@ outside the five layout folders `apps/`, `services/`, `modules/`, `adapters/` an
 `packages/` or `scripts/`. A repo with another layout passes until it moves to this one. Each
 message tells the agent which port to call in place of the read.
 
-Neither rule has an option. Move the call behind a port, or into an adapter or the entry point.
+When a call does no I/O, add the name that its `zgeoff/no-domain-io` report gives, such as
+`Bun.file`, `Date.now`, `process.env`, `fetch` or `node:os`, to the rule's `allow` option in
+`.oxlintrc.json`, with a comment that gives the reason:
+
+```jsonc
+{
+  "rules": {
+    // process.nextTick only queues a callback
+    "zgeoff/no-domain-io": ["error", { "allow": ["process.nextTick"] }],
+  },
+}
+```
+
+A name matches whole, so `Date.parse` leaves `Date.now` reported. `zgeoff/no-unported-call` has no
+option: move the call behind a port, or into an adapter or the entry point.
 
 **Why:** both rules are plugin rules, though `no-restricted-imports`, `no-restricted-globals` and
 `no-restricted-properties` could list the same names. oxlint replaces a rule's options when a repo

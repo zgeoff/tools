@@ -1,4 +1,5 @@
 const typeWrappers = new Set([
+  'ChainExpression',
   'ParenthesizedExpression',
   'TSAsExpression',
   'TSNonNullExpression',
@@ -6,7 +7,8 @@ const typeWrappers = new Set([
   'TSTypeAssertion',
 ]);
 
-// `Date!.now()` and `(Bun as typeof Bun).spawn` read the same member as the bare forms
+// `Date!.now()`, `(Bun as typeof Bun).spawn` and `(globalThis?.Bun).file` read the same member as
+// the bare forms
 export default function skipTypeWrappers(node) {
   let current = node;
 

@@ -99,6 +99,7 @@ function isStdHelperFiles(entries: readonly JSONCEntry[]): boolean {
 const optionFixes = new Map([
   ['zgeoff/no-abbreviated-names', 'add the key to the `allowedKeys` option of the rule'],
   ['zgeoff/file-named-for-export', 'add the file to the `loaderFiles` option of the rule'],
+  ['zgeoff/no-domain-io', 'add the name to the `allow` option of the rule'],
   ['zgeoff/function-verb', 'add the name to the `exemptNames` option of the rule'],
   ['zgeoff/verb-contract', 'add the name to the `exemptNames` option of the rule'],
 ]);

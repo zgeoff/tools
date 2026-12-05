@@ -37,7 +37,7 @@ test.each([
   [
     'a value import from bun',
     "import { file } from 'bun';\n\nexport const open = file;\n",
-    'Reach `bun` through a port',
+    '`Bun.file` does I/O',
   ],
   [
     'a bun:sqlite import',
@@ -50,11 +50,11 @@ test.each([
     'whose factory takes `fetch`',
   ],
   ['globalThis.fetch', 'export const send = globalThis.fetch;\n', 'whose factory takes `fetch`'],
-  ['a Bun call', "export const kettle = Bun.file('kettle.txt');\n", 'instead of `Bun`'],
+  ['a Bun call', "export const kettle = Bun.file('kettle.txt');\n", '`Bun.file` does I/O'],
   [
     'a read of process.env',
     'export const kettle = process.env.KETTLE;\n',
-    'Only the entry point of an app or a service reads `process`',
+    '`process.env` reads the process',
   ],
   ['Date.now()', 'export const brewedAtMs = Date.now();\n', 'such as `deps.clock.now()`'],
   [
@@ -88,11 +88,100 @@ test.each([
     'whose factory takes `fetch`',
   ],
   ['global.fetch', 'export const send = global.fetch;\n', 'whose factory takes `fetch`'],
-  ['process.exit', 'export function stop() {\n  process.exit(1);\n}\n', 'turns into an exit code'],
+  [
+    'process.exit',
+    'export function stop() {\n  process.exit(1);\n}\n',
+    '`process.exit` reads the process',
+  ],
   [
     'new Date with a time the module holds',
     'export const year = new Date(0).getUTCFullYear();\n',
-    'Format or split a time you already hold',
+    '`Date` can read the system clock',
+  ],
+  ['Bun.spawn', "export const child = Bun.spawn(['git']);\n", '`Bun.spawn` does I/O'],
+  [
+    'Bun.nanoseconds',
+    'export const tick = Bun.nanoseconds();\n',
+    '`Bun.nanoseconds` uses the system clock',
+  ],
+  ['Bun.sleep', 'export const wait = Bun.sleep(10);\n', '`Bun.sleep` uses the system clock'],
+  [
+    'Bun.randomUUIDv7',
+    'export const id = Bun.randomUUIDv7();\n',
+    '`Bun.randomUUIDv7` draws on system randomness',
+  ],
+  [
+    'Bun.password',
+    "export const digest = Bun.password.hash('tea');\n",
+    '`Bun.password` draws on system randomness',
+  ],
+  ['the Bun global used whole', 'export const runtime = Bun;\n', '`Bun` is used whole'],
+  [
+    'a computed member of Bun',
+    "export function pick(name: 'hash') {\n  return Bun[name];\n}\n",
+    '`Bun` is used whole',
+  ],
+  [
+    'file destructured from Bun',
+    'const { file } = Bun;\n\nexport const open = file;\n',
+    '`Bun.file` does I/O',
+  ],
+  [
+    'globalThis.Bun.file',
+    "export const kettle = globalThis.Bun.file('kettle.txt');\n",
+    '`Bun.file` does I/O',
+  ],
+  [
+    'file read off a namespace import of bun',
+    "import * as runtime from 'bun';\n\nexport const open = runtime.file;\n",
+    '`Bun.file` does I/O',
+  ],
+  [
+    'a namespace import of bun used whole',
+    "import * as runtime from 'bun';\n\nexport const all = runtime;\n",
+    '`bun` is used whole',
+  ],
+  ['write re-exported from bun', "export { write } from 'bun';\n", '`Bun.write` does I/O'],
+  ['an export star from bun', "export * from 'bun';\n", '`bun` is used whole'],
+  [
+    'sleep destructured from a dynamic import of bun',
+    "const { sleep } = await import('bun');\n\nexport const wait = sleep;\n",
+    '`Bun.sleep` uses the system clock',
+  ],
+  [
+    'an allow hint on every message',
+    'export const brewedAtMs = Date.now();\n',
+    "When this call does no I/O, add it to the rule's `allow` option in `.oxlintrc.json`, with the reason.",
+  ],
+  [
+    'a namespace import of bun exported whole',
+    "import * as runtime from 'bun';\n\nexport { runtime };\n",
+    '`bun` is used whole',
+  ],
+  [
+    'a dynamic import of bun read through then',
+    "export const open = import('bun').then((runtime) => runtime.file);\n",
+    '`bun` is used whole',
+  ],
+  [
+    'file read off a wrapped dynamic import of bun',
+    "export const open = (await (import('bun')!)).file;\n",
+    '`Bun.file` does I/O',
+  ],
+  [
+    'file read off an import-equals of bun',
+    "import runtime = require('bun');\n\nexport const open = runtime.file;\n",
+    '`Bun.file` does I/O',
+  ],
+  [
+    'file destructured from Bun off globalThis',
+    'const {\n  Bun: { file },\n} = globalThis;\n\nexport const open = file;\n',
+    '`Bun.file` does I/O',
+  ],
+  [
+    'env destructured from process off globalThis',
+    'const {\n  process: { env },\n} = globalThis;\n\nexport const settings = env;\n',
+    '`process.env` reads the process',
   ],
 ])('it reports %s in a module', async (_, source, text) => {
   const result = await runLintTree(
@@ -165,6 +254,34 @@ test.each([
     'an import of the sqlite npm package',
     "import sqlite from 'sqlite';\n\nexport const open = sqlite;\n",
   ],
+  ['Bun.hash', "export const digest = Bun.hash('tea');\n"],
+  ['Bun.Glob', "export const glob = new Bun.Glob('*.ts');\n"],
+  [
+    'a member of Bun that the deny list does not name',
+    "export const width = Bun.stringWidth('tea');\n",
+  ],
+  ['hash imported from bun', "import { hash } from 'bun';\n\nexport const digest = hash('tea');\n"],
+  [
+    'hash read off a namespace import of bun',
+    "import * as runtime from 'bun';\n\nexport const digest = runtime.hash('tea');\n",
+  ],
+  [
+    'a type read off a namespace import of bun',
+    "import * as runtime from 'bun';\n\nexport type Child = ReturnType<typeof runtime.spawn>;\n",
+  ],
+  [
+    'hash read off an import-equals of bun',
+    "import runtime = require('bun');\n\nexport const digest = runtime.hash('tea');\n",
+  ],
+  [
+    'hash destructured from Bun in a parameter default',
+    'export const pick = ({ hash } = Bun) => hash;\n',
+  ],
+  [
+    'hash read off an optional chain of globalThis.Bun',
+    "export const digest = (globalThis?.Bun).hash('tea');\n",
+  ],
+  ['an assignment to Bun.file', 'Bun.file = () => null;\n'],
 ])('it accepts %s in a module', async (_, source) => {
   const result = await runLintTree(
     { 'modules/tea/src/brew.ts': source },
@@ -226,4 +343,72 @@ test('it accepts a module augmentation in a declaration file', async () => {
   );
 
   expect(result.exitCode).toBe(0);
+});
+
+test.each(['<Bun.WebView />', '<globalThis.Bun.WebView />'])('it reports %s', async (element) => {
+  const result = await runLintTree(
+    { 'modules/tea/src/view.tsx': `export const view = ${element};\n` },
+    'modules/tea/src/view.tsx',
+    { 'zgeoff/no-domain-io': 'error' },
+  );
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringContaining('`Bun.WebView` does I/O'),
+  });
+});
+
+test('it accepts a JSX member of Bun that does no I/O', async () => {
+  const result = await runLintTree(
+    { 'modules/tea/src/glob.tsx': 'export const glob = <Bun.Glob />;\n' },
+    'modules/tea/src/glob.tsx',
+    { 'zgeoff/no-domain-io': 'error' },
+  );
+
+  expect(result.exitCode).toBe(0);
+});
+
+test('it reports a bun namespace aliased to an allowed name as bun', async () => {
+  const result = await runLintTree(
+    {
+      'modules/tea/src/brew.ts': "import * as fetch from 'bun';\n\nexport const runtime = fetch;\n",
+    },
+    'modules/tea/src/brew.ts',
+    { 'zgeoff/no-domain-io': ['error', { allow: ['fetch'] }] },
+  );
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringContaining('`bun` is used whole'),
+  });
+});
+
+test.each([
+  ['Bun.file', "export const kettle = Bun.file('kettle.txt');\n"],
+  ['Date.now', 'export const brewedAtMs = Date.now();\n'],
+  ['process.nextTick', 'export function defer(run: () => void) {\n  process.nextTick(run);\n}\n'],
+  ['node:os', "import { EOL } from 'node:os';\n\nexport const newline = EOL;\n"],
+])('it accepts %s when the allow option names it', async (name, source) => {
+  const result = await runLintTree(
+    { 'modules/tea/src/brew.ts': source },
+    'modules/tea/src/brew.ts',
+    {
+      'zgeoff/no-domain-io': ['error', { allow: [name] }],
+    },
+  );
+
+  expect(result.exitCode).toBe(0);
+});
+
+test('it still reports a name the allow option leaves out', async () => {
+  const result = await runLintTree(
+    { 'modules/tea/src/brew.ts': "export const brewedAtMs = Date.now() + Date.parse('2026');\n" },
+    'modules/tea/src/brew.ts',
+    { 'zgeoff/no-domain-io': ['error', { allow: ['Date.parse'] }] },
+  );
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringContaining('`Date.now` can read the system clock'),
+  });
 });

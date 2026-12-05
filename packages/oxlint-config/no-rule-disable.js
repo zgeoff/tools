@@ -80,6 +80,10 @@ const optionFixes = new Map([
     'Name the main export for the file, or add the file that a loader fixes to the `loaderFiles` option of zgeoff/file-named-for-export.',
   ],
   [
+    'zgeoff/no-domain-io',
+    'Reach the I/O through a port, or add the name of a call that does no I/O to the `allow` option of zgeoff/no-domain-io.',
+  ],
+  [
     'zgeoff/function-verb',
     'Rename the function, or add the name that a library fixes to the `exemptNames` option of zgeoff/function-verb.',
   ],

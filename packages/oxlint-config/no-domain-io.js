@@ -1,7 +1,13 @@
 import { sep } from 'node:path';
 import collectGlobalReads from './collect-global-reads.js';
+import collectKeyReads from './collect-key-reads.js';
 import findStaticText from './find-static-text.js';
+import getExportedLocalName from './get-exported-local-name.js';
+import getImportedName from './get-imported-name.js';
+import isInTypeQuery from './is-in-type-query.js';
+import pickBunCategory from './pick-bun-category.js';
 import resolveRepoPath from './resolve-repo-path.js';
+import skipTypeWrappers from './skip-type-wrappers.js';
 
 const domainFolders = new Set(['modules', 'libs']);
 
@@ -9,20 +15,31 @@ const ioGlobals = ['Bun', 'Date', 'fetch', 'process'];
 
 const declarationFileName = /\.d\.[cm]?ts$/u;
 
+const allowFix =
+  "When this call does no I/O, add it to the rule's `allow` option in `.oxlintrc.json`, with the reason.";
+
 const noDomainIO = {
   meta: {
     type: 'problem',
     messages: {
-      module:
-        'Reach `{{module}}` through a port: declare an interface for the work in this module, implement it with `{{module}}` in an adapter under `adapters/`, and take the adapter as a dependency that the composition root passes in. A module or a lib does no I/O.',
-      fetch:
-        'Call the outside system through a port: declare an interface for the call in this module, implement it in an adapter under `adapters/` whose factory takes `fetch`, and take the adapter as a dependency that the composition root passes in. A module or a lib does no I/O.',
-      Bun: 'Reach files, subprocesses and the network through a port that an adapter under `adapters/` implements, taken as a dependency, and take a pure helper from a library instead of `Bun`. A module or a lib does no I/O.',
-      process:
-        'Take the setting, environment value or argument as a parameter, and return an outcome that the entry point turns into an exit code. Only the entry point of an app or a service reads `process` or calls `process.exit`. A module or a lib does no I/O.',
-      Date: 'Take the current time from the clock passed in as a dependency, such as `deps.clock.now()`, as epoch milliseconds. Format or split a time you already hold with `Intl.DateTimeFormat` or a date library. Only an adapter or the composition root reads the system clock.',
+      module: `Reach \`{{name}}\` through a port: declare an interface for the work in this module, implement it with \`{{name}}\` in an adapter under \`adapters/\`, and take the adapter as a dependency that the composition root passes in. ${allowFix}`,
+      fetch: `Call the outside system through a port: declare an interface for the call in this module, implement it in an adapter under \`adapters/\` whose factory takes \`fetch\`, and take the adapter as a dependency that the composition root passes in. ${allowFix}`,
+      bunIO: `\`{{name}}\` does I/O. Reach it through a port that an adapter under \`adapters/\` implements, taken as a dependency. ${allowFix}`,
+      bunTime: `\`{{name}}\` uses the system clock. Take the time from the clock passed in as a dependency, such as \`deps.clock.now()\`, and wait or schedule through a port. ${allowFix}`,
+      bunRandom: `\`{{name}}\` draws on system randomness. Take the ID or random value from the ID source passed in as a dependency, such as \`deps.ids.next()\`. ${allowFix}`,
+      bunWhole: `\`{{name}}\` is used whole, so the rule can't tell which of its APIs runs. Read the member you need by name, such as \`Bun.hash\`, and reach I/O through a port that an adapter under \`adapters/\` implements. ${allowFix}`,
+      process: `\`{{name}}\` reads the process. Take the setting, environment value or argument as a parameter, and return an outcome that the entry point turns into an exit code: only the entry point of an app or a service reads \`process\`. ${allowFix}`,
+      date: `\`{{name}}\` can read the system clock. Take the current time from the clock passed in as a dependency, such as \`deps.clock.now()\`, as epoch milliseconds, and format a time you hold with \`Intl.DateTimeFormat\` or a date library. ${allowFix}`,
     },
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: {
+          allow: { type: 'array', items: { type: 'string', minLength: 1 }, uniqueItems: true },
+        },
+        additionalProperties: false,
+      },
+    ],
   },
   create(context) {
     const [folder] = resolveRepoPath(context.filename, context.cwd).split(sep);
@@ -31,40 +48,99 @@ const noDomainIO = {
       return {};
     }
 
+    const allowed = new Set(context.options[0]?.allow);
+    const bunBindings = new Set();
+    const emit = (node, messageId, name) => {
+      if (!allowed.has(name)) {
+        context.report({ node, messageId, data: { name } });
+      }
+    };
+
     return {
       ImportDeclaration(node) {
-        if (node.importKind !== 'type' && !isTypeOnlySpecifierList(node.specifiers)) {
-          emitModuleReport(context, node.source);
+        if (node.importKind === 'type' || isTypeOnlySpecifierList(node.specifiers)) {
+          return;
         }
+
+        if (node.source.value === 'bun') {
+          emitBunImportReports(context, emit, node, bunBindings);
+
+          return;
+        }
+
+        emitModuleReport(emit, node.source);
       },
       ExportNamedDeclaration(node) {
-        if (
-          node.source !== null &&
-          node.exportKind !== 'type' &&
-          !isTypeOnlySpecifierList(node.specifiers)
-        ) {
-          emitModuleReport(context, node.source);
+        if (node.source === null) {
+          emitBunBindingExports(emit, node, bunBindings);
+
+          return;
+        }
+
+        if (node.exportKind === 'type' || isTypeOnlySpecifierList(node.specifiers)) {
+          return;
+        }
+
+        if (node.source.value !== 'bun') {
+          emitModuleReport(emit, node.source);
+
+          return;
+        }
+
+        for (const specifier of node.specifiers) {
+          if (specifier.exportKind !== 'type') {
+            emitBunKeyReport(emit, specifier, getExportedLocalName(specifier));
+          }
         }
       },
       ExportAllDeclaration(node) {
-        if (node.exportKind !== 'type') {
-          emitModuleReport(context, node.source);
+        if (node.exportKind === 'type') {
+          return;
         }
+
+        if (node.source.value === 'bun') {
+          emit(node, 'bunWhole', 'bun');
+
+          return;
+        }
+
+        emitModuleReport(emit, node.source);
       },
       ImportExpression(node) {
-        emitModuleReport(context, node.source);
+        if (findStaticText(node.source) !== 'bun') {
+          emitModuleReport(emit, node.source);
+
+          return;
+        }
+
+        const promise = skipTypeWrappers(node);
+
+        if (promise.parent.type === 'AwaitExpression') {
+          emitBunObjectReports(emit, promise.parent, 'bun');
+        } else {
+          emit(node, 'bunWhole', 'bun');
+        }
       },
       TSImportEqualsDeclaration(node) {
         if (
-          node.importKind !== 'type' &&
-          node.moduleReference.type === 'TSExternalModuleReference'
+          node.importKind === 'type' ||
+          node.moduleReference.type !== 'TSExternalModuleReference'
         ) {
-          emitModuleReport(context, node.moduleReference.expression);
+          return;
         }
+
+        if (findStaticText(node.moduleReference.expression) === 'bun') {
+          bunBindings.add(node.id.name);
+          emitBindingReports(context, emit, node);
+
+          return;
+        }
+
+        emitModuleReport(emit, node.moduleReference.expression);
       },
       'Program:exit'(program) {
         for (const read of collectGlobalReads(context, program, ioGlobals)) {
-          context.report({ node: read.node, messageId: read.name });
+          emitGlobalReport(emit, read);
         }
       },
     };
@@ -82,11 +158,57 @@ function isTypeOnlySpecifierList(specifiers) {
   );
 }
 
-function emitModuleReport(context, source) {
+function emitBunImportReports(context, emit, node, bunBindings) {
+  for (const specifier of node.specifiers) {
+    if (specifier.type === 'ImportSpecifier') {
+      if (specifier.importKind !== 'type') {
+        emitBunKeyReport(emit, specifier, getImportedName(specifier));
+      }
+
+      continue;
+    }
+
+    // a default import of `bun` is the same object as its namespace
+    bunBindings.add(specifier.local.name);
+    emitBindingReports(context, emit, specifier);
+  }
+}
+
+const bunMessageIDs = { io: 'bunIO', time: 'bunTime', random: 'bunRandom' };
+
+function emitBunKeyReport(emit, node, key) {
+  const category = pickBunCategory(key);
+
+  if (category !== null) {
+    emit(node, bunMessageIDs[category], `Bun.${key}`);
+  }
+}
+
+function emitBindingReports(context, emit, node) {
+  for (const variable of context.sourceCode.getDeclaredVariables(node)) {
+    for (const reference of variable.references) {
+      if (!reference.isTypeReference && !isInTypeQuery(reference.identifier)) {
+        emitBunObjectReports(emit, reference.identifier, 'bun');
+      }
+    }
+  }
+}
+
+function emitBunObjectReports(emit, node, wholeName) {
+  for (const read of collectKeyReads(node)) {
+    if (read.key === null) {
+      emit(read.node, 'bunWhole', wholeName);
+    } else {
+      emitBunKeyReport(emit, read.node, read.key);
+    }
+  }
+}
+
+function emitModuleReport(emit, source) {
   const specifier = findStaticText(source);
 
   if (specifier !== null && isIOModule(specifier)) {
-    context.report({ node: source, messageId: 'module', data: { module: specifier } });
+    emit(source, 'module', specifier);
   }
 }
 
@@ -128,4 +250,34 @@ function isIOModule(specifier) {
     prefixOnlyModules.has(specifier) ||
     ioModules.has(specifier.replace(/^node:/u, ''))
   );
+}
+
+function emitBunBindingExports(emit, node, bunBindings) {
+  for (const specifier of node.specifiers) {
+    if (specifier.exportKind !== 'type' && bunBindings.has(getExportedLocalName(specifier))) {
+      emit(specifier, 'bunWhole', 'bun');
+    }
+  }
+}
+
+function emitGlobalReport(emit, read) {
+  if (read.name === 'fetch') {
+    emit(read.node, 'fetch', 'fetch');
+
+    return;
+  }
+
+  if (read.name === 'Bun') {
+    emitBunObjectReports(emit, read.node, 'Bun');
+
+    return;
+  }
+
+  const messageID = read.name === 'Date' ? 'date' : 'process';
+
+  for (const keyRead of collectKeyReads(read.node)) {
+    const name = keyRead.key === null ? read.name : `${read.name}.${keyRead.key}`;
+
+    emit(keyRead.node, messageID, name);
+  }
 }

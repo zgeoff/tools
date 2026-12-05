@@ -3,6 +3,7 @@ import collectGlobalReads from './collect-global-reads.js';
 import findPropertyKey from './find-property-key.js';
 import findStaticKey from './find-static-key.js';
 import findStaticText from './find-static-text.js';
+import getExportedLocalName from './get-exported-local-name.js';
 import getImportedName from './get-imported-name.js';
 import isInTestUtils from './is-in-test-utils.js';
 import resolveRepoPath from './resolve-repo-path.js';
@@ -50,7 +51,7 @@ const noUnportedCall = {
         }
 
         for (const specifier of node.specifiers) {
-          if (specifier.exportKind !== 'type' && spawnNames.has(findExportedLocalName(specifier))) {
+          if (specifier.exportKind !== 'type' && spawnNames.has(getExportedLocalName(specifier))) {
             context.report({ node: specifier, messageId: 'spawn' });
           }
         }
@@ -156,10 +157,6 @@ function findDestructuringPattern(parent, object) {
   }
 
   return null;
-}
-
-function findExportedLocalName(specifier) {
-  return specifier.local.type === 'Identifier' ? specifier.local.name : specifier.local.value;
 }
 
 function emitReadReport(context, read) {

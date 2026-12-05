@@ -1,5 +1,6 @@
 import findPropertyKey from './find-property-key.js';
 import findStaticKey from './find-static-key.js';
+import isInTypeQuery from './is-in-type-query.js';
 import skipTypeWrappers from './skip-type-wrappers.js';
 
 const globalObjects = ['globalThis', 'global', 'self', 'window'];
@@ -41,16 +42,6 @@ function collectGlobalReferences(scope, name) {
   );
 }
 
-function isInTypeQuery(identifier) {
-  let node = identifier.parent;
-
-  while (node.type === 'TSQualifiedName' || node.type === 'MemberExpression') {
-    node = node.parent;
-  }
-
-  return node.type === 'TSTypeQuery';
-}
-
 function collectMemberReads(object, names) {
   const parent = object.parent;
 
@@ -62,6 +53,14 @@ function collectMemberReads(object, names) {
       parent.parent.left === parent;
 
     return key !== null && names.includes(key) && !isAssigned ? [{ name: key, node: parent }] : [];
+  }
+
+  if (
+    parent.type === 'JSXMemberExpression' &&
+    parent.object === object &&
+    names.includes(parent.property.name)
+  ) {
+    return [{ name: parent.property.name, node: parent }];
   }
 
   const pattern = findDestructuringPattern(parent, object);
