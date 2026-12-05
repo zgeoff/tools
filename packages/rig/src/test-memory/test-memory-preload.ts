@@ -1,4 +1,4 @@
-import { afterEach, beforeEach } from 'bun:test';
+import { afterEach, beforeEach, onTestFinished } from 'bun:test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { TEST_MEMORY_LANE_VARIABLE, TEST_MEMORY_LIMIT_VARIABLE } from './constants.ts';
 import { findTestMemoryFailure } from './find-test-memory-failure.ts';
@@ -36,7 +36,11 @@ if (probePeakReset()) {
     });
 
     if (failure !== null) {
-      throw new Error(failure);
+      // Bun skips a test's own onTestFinished callbacks when a preload afterEach throws, so the
+      // failure is raised from the last one to run.
+      onTestFinished(() => {
+        throw new Error(failure);
+      });
     }
   });
 }
