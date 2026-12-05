@@ -220,13 +220,21 @@ test('it reads a tag of the form v1.0.0 as a release tag', async () => {
   });
 });
 
-test('it compares with the base commit when no release tag exists', async () => {
+test('it compares with the merge base when no release tag is reachable from it', async () => {
   const ctx = await setupTest();
-  const base = await ctx.commitAPI('add(a, b)\n');
+  const split = await ctx.commitAPI('add(a, b)\n');
 
   await ctx.tag('not-a-release');
+  await ctx.branch('feature', split);
 
-  const head = await ctx.commitAPI('add(a, b)\n');
+  const head = await ctx.commitFiles({ 'unrelated.txt': 'x\n' });
+
+  await ctx.branch('moved', split);
+
+  const base = await ctx.commitAPI('sub(a, b)\n');
+
+  await ctx.tag('v2.0.0');
+  await ctx.checkout(head);
 
   const result = await ctx.compare({
     AGAINST: 'last-release',
@@ -238,7 +246,7 @@ test('it compares with the base commit when no release tag exists', async () => 
   expect(result).toStrictEqual({
     exitCode: 0,
     output: expect.stringContaining(
-      `comparing with ${base}: the merge base of the pull request with its base branch, since no`,
+      `comparing with ${split}: the merge base of the pull request with its base branch, since no`,
     ),
   });
 });
@@ -310,10 +318,10 @@ test('it fails with the stderr of a compare command that fails only at the again
 
   expect(result).toStrictEqual({
     exitCode: 1,
-    output: expect.stringContaining(`exited with 1 at the commit ${base}`),
+    output: expect.stringMatching(
+      new RegExp(`exited with 1 at the commit ${base}.*No such file or directory`, 'su'),
+    ),
   });
-
-  expect(result.output).toContain('No such file or directory');
 });
 
 test('it fails with the stderr of a compare command that fails at the head', async () => {
@@ -331,10 +339,10 @@ test('it fails with the stderr of a compare command that fails at the head', asy
 
   expect(result).toStrictEqual({
     exitCode: 1,
-    output: expect.stringContaining('exited with 3 at the pull request head'),
+    output: expect.stringMatching(
+      /exited with 3 at the pull request head.*the contract is broken/su,
+    ),
   });
-
-  expect(result.output).toContain('the contract is broken');
 });
 
 // With one shared line before the changed ones, the diff has 4 lines and 2 more for each changed line.
@@ -464,6 +472,33 @@ test('it installs the head dependencies before it runs the command at the head',
   });
 });
 
+test('it reports a removed line when a command leaves read-only files where the diff inputs go', async () => {
+  const ctx = await setupTest();
+  const base = await ctx.commitAPI('add(a, b)\n');
+  const head = await ctx.commitAPI('sub(a, b)\n');
+
+  const plant = [
+    'cat api.txt',
+    'dir="$RUNNER_TEMP/breaking-change"',
+    'mkdir -p "$dir/diff"',
+    'for file in "$dir/against.txt" "$dir/head.txt" "$dir/diff/against.txt" "$dir/diff/head.txt"',
+    'do touch "$file"; chmod 444 "$file"; done',
+  ].join('; ');
+
+  const result = await ctx.compare({
+    AGAINST: 'base',
+    BASE_SHA: base,
+    HEAD_SHA: head,
+    TITLE: 'feat: change',
+    COMPARE: plant,
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    output: expect.stringContaining('-add(a, b)\n+sub(a, b)\n'),
+  });
+});
+
 test('it fails when AGAINST names neither last-release nor base', async () => {
   const ctx = await setupTest();
   const base = await ctx.commitAPI('add(a, b)\n');
@@ -587,12 +622,12 @@ test('it throws with the stderr of a failed merge-base lookup', async () => {
   const ctx = await setupTest();
   const base = await ctx.commitAPI('add(a, b)\n');
 
-  await expect(
+  expect(
     ctx.compare({
       AGAINST: 'base',
       BASE_SHA: base,
       HEAD_SHA: '0000000000000000000000000000000000000000',
       TITLE: 'fix: nothing',
     }),
-  ).rejects.toThrow(/git merge-base failed: .+/u);
+  ).rejects.toThrowWithMessage(Error, /^git merge-base failed: .*Not a valid commit name/su);
 });

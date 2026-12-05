@@ -188,20 +188,25 @@ async function runHead(
 }
 
 // A unified diff of the two outputs. It runs diff, not git, because git reads the checkout's
-// config and hooks, which the pull request's commands have already had a chance to change.
+// config and hooks, which the pull request's commands may have changed. It writes the inputs to a
+// folder made after both commands ran, since a command can leave files at a path it knew.
 async function readDiff(
   comparison: Readonly<ApiComparison>,
   work: string,
   before: Readonly<CommandResult>,
   head: Readonly<CommandResult>,
 ): Promise<string> {
-  await comparison.fileSystem.writeText(join(work, 'against.txt'), before.stdout);
-  await comparison.fileSystem.writeText(join(work, 'head.txt'), head.stdout);
+  const folder = join(work, 'diff');
+
+  await comparison.fileSystem.removePath(folder);
+  await comparison.fileSystem.createDirectory(folder);
+  await comparison.fileSystem.writeText(join(folder, 'against.txt'), before.stdout);
+  await comparison.fileSystem.writeText(join(folder, 'head.txt'), head.stdout);
 
   // Exit code 1 means the files differ, which a diff to show needs.
   const diff = await comparison.runCommand(
     ['diff', '-u', '--label', 'against', '--label', 'head', 'against.txt', 'head.txt'],
-    { cwd: work, env: comparison.env },
+    { cwd: folder, env: comparison.env },
   );
 
   return diff.stdout;
