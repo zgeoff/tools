@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.51](https://github.com/zgeoff/tools/compare/@zgeoff/skill-gate@0.2.50...@zgeoff/skill-gate@0.2.51) (2026-12-05)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zgeoff/agent-hooks bumped to 0.3.17
+
 ## [0.2.50](https://github.com/zgeoff/tools/compare/@zgeoff/skill-gate@0.2.49...@zgeoff/skill-gate@0.2.50) (2026-12-05)
 
 

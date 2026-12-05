@@ -1,6 +1,6 @@
 {
   "name": "@zgeoff/storyboard",
-  "version": "0.2.10",
+  "version": "0.2.11",
   "description": "Build the animated SVG images at the top of a README from one JSX scene, and check them",
   "keywords": [
     "animation",
