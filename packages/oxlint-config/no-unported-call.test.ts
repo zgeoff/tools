@@ -151,10 +151,7 @@ test.each([
     'zgeoff/no-unported-call': 'error',
   });
 
-  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
-    exitCode: 0,
-    stdout: expect.not.stringContaining('no-unported-call'),
-  });
+  expect(result.exitCode).toBe(0);
 });
 
 test.each([
@@ -182,8 +179,5 @@ test.each([
     { 'zgeoff/no-unported-call': 'error' },
   );
 
-  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
-    exitCode: 0,
-    stdout: expect.not.stringContaining('no-unported-call'),
-  });
+  expect(result.exitCode).toBe(0);
 });

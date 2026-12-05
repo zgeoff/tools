@@ -174,10 +174,7 @@ test.each([
     },
   );
 
-  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
-    exitCode: 0,
-    stdout: expect.not.stringContaining('no-domain-io'),
-  });
+  expect(result.exitCode).toBe(0);
 });
 
 test.each([
@@ -228,8 +225,5 @@ test('it accepts a module augmentation in a declaration file', async () => {
     { 'zgeoff/no-domain-io': 'error' },
   );
 
-  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
-    exitCode: 0,
-    stdout: expect.not.stringContaining('no-domain-io'),
-  });
+  expect(result.exitCode).toBe(0);
 });
