@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.15.5](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.15.4...@zgeoff/oxlint-config@0.15.5) (2026-12-05)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/rig bumped to 0.3.11
+    * @zgeoff/std bumped to 0.8.2
+    * @zgeoff/testing bumped to 0.5.5
+
 ## [0.15.4](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.15.3...@zgeoff/oxlint-config@0.15.4) (2026-12-01)
 
 

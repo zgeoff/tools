@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.2](https://github.com/zgeoff/tools/compare/@zgeoff/std@0.8.1...@zgeoff/std@0.8.2) (2026-12-05)
+
+
+### Features
+
+* **std:** add a wait on change events with a clock deadline ([#854](https://github.com/zgeoff/tools/issues/854)) ([beb61c4](https://github.com/zgeoff/tools/commit/beb61c45806fe19985d8d54a2ecf97365952c600))
+
 ## [0.8.1](https://github.com/zgeoff/tools/compare/@zgeoff/std@0.8.0...@zgeoff/std@0.8.1) (2026-11-30)
 
 
