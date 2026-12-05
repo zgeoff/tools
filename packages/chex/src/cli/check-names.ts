@@ -8,6 +8,7 @@ export const checkNames = [
   'test-timeouts',
   'lint-overrides',
   'test-layout',
+  'name-leaks',
   'workflows',
   'dependency-gates',
   'uncommitted',

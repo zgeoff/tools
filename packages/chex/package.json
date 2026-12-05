@@ -25,6 +25,7 @@
   ],
   "type": "module",
   "exports": {
+    "./config": "./src/config/index.ts",
     "./test-utils/*": "./src/test-utils/*.ts",
     "./src/build-init-package.ts": "./src/init/build-init-package.ts",
     "./src/build-init-plan.ts": "./src/init/build-init-plan.ts",

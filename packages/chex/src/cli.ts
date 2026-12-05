@@ -12,6 +12,7 @@ import { runDependencyGatesCommand } from './dependency-gates/run-dependency-gat
 import { runInit } from './init/run-init.ts';
 import { runLintOverridesCommand } from './lint-overrides/run-lint-overrides-check.ts';
 import { runLocalPathsCommand } from './local-paths/run-local-paths-check.ts';
+import { runNameLeaksCommand } from './name-leaks/run-name-leaks-check.ts';
 import { writeTextFile } from './output/write-text-file.ts';
 import { runPrBodyCheck } from './pr-body/run-pr-body-check.ts';
 import { runTestLayoutCommand } from './test-layout/run-test-layout-check.ts';
@@ -30,6 +31,7 @@ process.exitCode = await runChex(process.argv.slice(2), {
       'test-timeouts': runTestTimeoutsCommand,
       'lint-overrides': runLintOverridesCommand,
       'test-layout': runTestLayoutCommand,
+      'name-leaks': runNameLeaksCommand,
       workflows: runWorkflowsCommand,
       'dependency-gates': runDependencyGatesCommand,
       uncommitted: runUncommittedCommand,
