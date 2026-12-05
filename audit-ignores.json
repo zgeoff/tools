@@ -13,5 +13,10 @@
     "package": "cross-spawn",
     "reason": "Command injection on Windows only, and no runner here is Windows. The fixed 7.1.1 was published 2026-11-28 and passes the release-age gate on 2026-12-05, then the lockfile can move to it.",
     "expires": "2027-01-04"
+  },
+  "GHSA-3924-r96c-gp9w": {
+    "package": "minimatch",
+    "reason": "Low severity: a key named __proto__ skips the cache-key weighting in minimatch's shared matcher cache, and only the eslint dev tooling here uses minimatch. The fixed 11.0.10 was published 2026-11-30 and passes the release-age gate on 2026-12-07, then the lockfile can move to it.",
+    "expires": "2027-01-04"
   }
 }
