@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { pickExtraArgs } from './pick-extra-args.ts';
+import { canSeeCallerArgs, pickExtraArgs } from './pick-extra-args.ts';
 
 test.each([
   {
@@ -46,4 +46,21 @@ test.each([
   },
 ])('it picks $title', (row) => {
   expect(pickExtraArgs(row.command, row.script)).toStrictEqual(row.expected);
+});
+
+test.each([
+  { title: 'no script text', script: undefined, expected: true },
+  {
+    title: 'a command of plain words',
+    script: 'chex ci-only lint -- oxlint --fix',
+    expected: true,
+  },
+  {
+    title: 'a chained command',
+    script: 'w=$(count) && chex ci-only typecheck -- tsrs --checkers $w && turbo run typecheck',
+    expected: false,
+  },
+  { title: 'a script with no command after --', script: 'chex ci-only typecheck', expected: false },
+])('it says whether chex sees the caller arguments for $title', (row) => {
+  expect(canSeeCallerArgs(row.script)).toBe(row.expected);
 });

@@ -238,3 +238,33 @@ test('it runs a bare typecheck from the folder of a workspace package', async ()
 
   expect(exitCode).toBe(3);
 });
+
+test.each([
+  {
+    title: 'a typecheck whose arguments reach chex',
+    check: 'typecheck',
+    command: ['tsgo'],
+    script: 'chex ci-only typecheck -- tsgo',
+    expected: 'bun run typecheck --filter <package>',
+  },
+  {
+    title: 'a typecheck in a chained script',
+    check: 'typecheck',
+    command: ['tsgo', '--filter', 'spout'],
+    script: 'w=$(count) && chex ci-only typecheck -- tsgo && turbo run typecheck',
+    expected: "running `bun run typecheck` in that package's folder",
+  },
+  {
+    title: 'a lint in a chained script',
+    check: 'lint',
+    command: ['oxlint'],
+    script: 'w=$(count) && chex ci-only lint -- oxlint && turbo run lint',
+    expected: '`bun x oxlint <file>...`',
+  },
+] as const)('it suggests only a form that works for $title', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.run(row.check, row.command, row.script);
+
+  expect(ctx.errors.join('')).toContain(row.expected);
+});

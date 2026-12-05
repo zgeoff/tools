@@ -17,6 +17,10 @@ export interface CIOnlyVerdictInput {
   // True when the caller's arguments name files or folders inside the script's folder for lint,
   // or workspace packages for typecheck.
   readonly isScoped: boolean;
+
+  // True when the caller's arguments reach chex, so a scope the caller types can be seen. False for
+  // a chained script, where bun appends them to a later command.
+  readonly canSeeArgs: boolean;
 }
 
 export type CIOnlyVerdict =
@@ -30,16 +34,23 @@ export function pickCIOnlyVerdict(input: Readonly<CIOnlyVerdictInput>): CIOnlyVe
     return { kind: 'allow' };
   }
 
-  return { kind: 'refuse', message: buildRefusal(input.check) };
+  return { kind: 'refuse', message: buildRefusal(input) };
 }
 
-function buildRefusal(check: CIOnlyCheck): string {
-  const checked = check === 'lint' ? 'the files you changed' : 'the packages you changed';
+function buildRefusal(input: Readonly<CIOnlyVerdictInput>): string {
+  const checked = input.check === 'lint' ? 'the files you changed' : 'the packages you changed';
 
-  const instead =
-    check === 'lint'
+  return `${input.check} runs on the whole repo only in CI and the push hook, which checks ${checked}. Push, or ${pickInstead(input)}. To run it here anyway, set ${overrideVariable}=1.`;
+}
+
+function pickInstead(input: Readonly<CIOnlyVerdictInput>): string {
+  if (input.check === 'lint') {
+    return input.canSeeArgs
       ? 'lint named files with `bun run lint <file>...`'
-      : 'check one package with `bun run typecheck --filter <package>`';
+      : 'lint named files with `bun x oxlint <file>...`';
+  }
 
-  return `${check} runs on the whole repo only in CI and the push hook, which checks ${checked}. Push, or ${instead}. To run it here anyway, set ${overrideVariable}=1.`;
+  return input.canSeeArgs
+    ? 'check one package with `bun run typecheck --filter <package>`'
+    : "check one package by running `bun run typecheck` in that package's folder";
 }

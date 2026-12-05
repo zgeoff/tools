@@ -11,8 +11,19 @@ export function pickExtraArgs(
     return command.slice(1);
   }
 
-  const baseText = /^[\s\S]*\bci-only \S+ -- (?<base>[\s\S]*)$/u.exec(scriptText)?.groups?.['base'];
-  const baseWords = baseText === undefined ? null : parseShellWords(baseText);
+  const baseWords = splitBaseWords(scriptText);
 
   return baseWords === null ? [] : command.slice(baseWords.length);
+}
+
+// True when chex can tell the caller's arguments from the script's own: no script text to read, or a
+// command after `--` that is plain words. A chained or expanded command hides them.
+export function canSeeCallerArgs(scriptText: string | undefined): boolean {
+  return scriptText === undefined || splitBaseWords(scriptText) !== null;
+}
+
+function splitBaseWords(scriptText: string): string[] | null {
+  const baseText = /^[\s\S]*\bci-only \S+ -- (?<base>[\s\S]*)$/u.exec(scriptText)?.groups?.['base'];
+
+  return baseText === undefined ? null : parseShellWords(baseText);
 }

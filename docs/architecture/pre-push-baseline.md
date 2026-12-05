@@ -204,6 +204,11 @@ flag fails and never runs on the whole repo. The one exception is a command that
 it runs in: `tsgo` and `tsc`, which is what `chex init` writes. chex runs it once in the folder of
 each filtered package, with the filter removed.
 
+A refusal names only a scoped run that works for the script it came from. When the arguments reach
+chex, it suggests `bun run typecheck --filter <package>` or `bun run lint <file>...`. When they do
+not, as in a chained script, it suggests running `bun run typecheck` in the package's folder, or
+`bun x oxlint <file>...` for lint.
+
 `bun run <script> <args>` appends the arguments to the end of the script. Put the real command last,
 after `--`, so the arguments land in its argv and `chex` sees them. chex tells the caller's
 arguments from the script's own by the script text in `npm_lifecycle_script`: it splits the words
