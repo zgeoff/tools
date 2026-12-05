@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import type { CommandOptions } from '../command/run-command.ts';
 import { defineRig } from '../config/define-rig.ts';
+import { testMemoryPreloadPath } from '../test-memory/constants.ts';
 import { makeRecordingStub } from '../test-utils/make-recording-stub.ts';
 import { runUnitTests } from './run-unit-tests.ts';
 
@@ -102,7 +103,15 @@ test('it runs the unit command under diet in the repo and returns its exit code'
     {
       commandStart: ['bash', '/diet.sh', '--', 'bun', 'test', '--parallel=2'],
       lastArg: './src/a.test.ts',
-      options: { cwd: '/repo', environment: { PATH: '/usr/bin' }, signal: ctx.signal },
+      options: {
+        cwd: '/repo',
+        environment: {
+          PATH: '/usr/bin',
+          RIG_TEST_MEMORY_LIMIT_BYTES: '104857600',
+          RIG_TEST_MEMORY_LANE: 'unit',
+        },
+        signal: ctx.signal,
+      },
     },
   ]);
 });
@@ -129,6 +138,35 @@ test('it gives diet the memory that the config declares for the unit lane', asyn
     '--budget',
     '4G',
     '--',
+  ]);
+});
+
+test('it loads the test memory preload with the limit that the config declares for the unit lane', async () => {
+  const ctx = setupTest();
+
+  await runUnitTests(
+    defineRig({ lanes: { unit: { testMemory: '64M' } } }),
+    { workerCount: 1, flags: ['--bail'], tests: ['src/a.test.ts'], isDiscovery: false },
+    { repoRoot: '/repo', environment: {}, signal: ctx.signal, runID: '4417' },
+    {
+      dietScript: '/diet.sh',
+      runCommand: ctx.runCommand,
+      output: ctx.output,
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () => Promise.resolve([]),
+    },
+  );
+
+  expect(
+    ctx.runCommand.mock.calls.map(([command, options]) => ({
+      lastArgs: command.slice(-4),
+      environment: options.environment,
+    })),
+  ).toStrictEqual([
+    {
+      lastArgs: ['--preload', testMemoryPreloadPath, '--bail', './src/a.test.ts'],
+      environment: { RIG_TEST_MEMORY_LIMIT_BYTES: '67108864', RIG_TEST_MEMORY_LANE: 'unit' },
+    },
   ]);
 });
 

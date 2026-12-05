@@ -304,5 +304,7 @@ test('it sets RIG_TEST_RUN on the bun test it starts', async () => {
     CI: 'true',
     PATH: '/usr/bin',
     RIG_TEST_RUN: '1',
+    RIG_TEST_MEMORY_LIMIT_BYTES: '104857600',
+    RIG_TEST_MEMORY_LANE: 'unit',
   });
 });

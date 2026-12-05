@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { match } from 'ts-pattern';
 import type { CommandOptions } from '../command/run-command.ts';
 import { pickE2EDirs } from '../programs/pick-e2e-dirs.ts';
+import { buildTestMemoryRun } from '../test-memory/build-test-memory-run.ts';
 import type { RigConfig, RigOutput, RigRun } from '../types.ts';
 import { buildDietCommand } from './build-diet-command.ts';
 import { buildUnitCommand } from './build-unit-command.ts';
@@ -68,24 +69,30 @@ async function runTestRuns(
   e2eDirs: readonly string[],
   ctx: TestRunsContext,
 ): Promise<number> {
-  const memory = ctx.config.lanes.find((lane) => lane.name === 'unit')?.memory ?? null;
+  const unitLane = ctx.config.lanes.find((lane) => lane.name === 'unit');
+
+  if (unitLane === undefined) {
+    throw new Error('the rig config holds no unit lane');
+  }
+
+  const testMemory = buildTestMemoryRun(unitLane);
   let exitCode = 0;
 
   for (const testRun of testRuns) {
     const runExitCode = await ctx.deps.runCommand(
       buildDietCommand(
         ctx.deps.dietScript,
-        memory,
+        unitLane.memory,
         buildUnitCommand(ctx.config, {
           e2eDirs,
           workerCount: ctx.request.workerCount,
           testRun,
-          flags: ctx.request.flags,
+          flags: [...testMemory.args, ...ctx.request.flags],
         }),
       ),
       {
         cwd: join(ctx.run.repoRoot, testRun.folder),
-        environment: ctx.run.environment,
+        environment: { ...ctx.run.environment, ...testMemory.environment },
         signal: ctx.run.signal,
       },
     );

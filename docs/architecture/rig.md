@@ -21,11 +21,11 @@ rig exits 2 on an `--isolate` argument and runs nothing.
 
 A repo changes the table in `rig.config.ts`. `defineRig` merges the declared lanes over the built-in
 ones and returns the resolved table. A declaration adds a lane with its own suffix and limit, or
-sets a built-in lane's `suffix`, `limit`, `memory`, `start` and `stop`, except where the lane
-refuses the field:
+sets a built-in lane's `suffix`, `limit`, `memory`, `testMemory`, `start` and `stop`, except where
+the lane refuses the field:
 
-- `unit` takes only `memory`. It runs the files that every other lane leaves, under the unit limit,
-  with no hooks.
+- `unit` takes only `memory` and `testMemory`. It runs the files that every other lane leaves, under
+  the unit limit, with no hooks.
 - `e2e` takes no `suffix`, because its folders select its tests.
 - `browser` takes no `start` or `stop`, because its hooks are built in.
 
@@ -69,7 +69,8 @@ that matches no file. Otherwise it runs three steps, and the last one always run
    that takes the lane context (repo root, lane, run ID and environment) and may return extra
    environment variables for the tests.
 2. `run` starts `bun test` under `diet`, with the lane's limit as `--timeout`, its process count as
-   `--parallel`, `--randomize --no-isolate`, and its memory as `diet`'s budget. The lane's suffix
+   `--parallel`, `--randomize --no-isolate`, the preload of the
+   [test memory limit](#the-test-memory-limit), and its memory as `diet`'s budget. The lane's suffix
    filter or its `e2e` folders select the files. The folders are the `e2e` folders that git tracks
    in a folder that holds a `package.json`, and at the repo root only when the root `package.json`
    has no `workspaces` field. When the arguments name paths, rig narrows them to the lane's own
@@ -97,6 +98,41 @@ changed files reach, as [The related tests](./pre-push-baseline.md#the-related-t
 `rig init` adds each missing `test` (as `rig unit`), `test:related`, lane, `bench` and `eval`
 script, keeps the repo's other scripts, an existing `test` among them, and writes a starter config.
 A second run changes nothing.
+
+### The test memory limit
+
+rig fails a test that grows its `bun test` process's peak memory by more than the lane's test memory
+limit. A lane takes its limit from `testMemory` in `rig.config.ts`, a size in bytes or with a `K`,
+`M` or `G` suffix for KiB, MiB or GiB, such as `'64M'`. A lane that declares none takes 100M:
+
+```ts
+export default defineRig({ lanes: { unit: { testMemory: '64M' } } });
+```
+
+**Why:** Bun keeps the memory that a test frees. A test that builds a huge input to reach a size
+limit leaves its process that much bigger for every later test, so a run on a small host climbs
+toward its cap. To fix a failing test, reach what it checks without building the whole input, such
+as with a size limit set low for the test.
+
+Every `bun test` that rig starts, for a lane, `rig unit` or `rig related`, loads rig's preload and
+gets the lane's name and limit in `RIG_TEST_MEMORY_LANE` and `RIG_TEST_MEMORY_LIMIT_BYTES`. rig sets
+these after the lane's start hook and its programs, so neither can change the limit. Before each
+test, the preload writes `5` to `/proc/self/clear_refs`, which resets the process's peak mark
+(`VmHWM` in `/proc/self/status`) to its current memory (`VmRSS`), and reads the current memory.
+After the test, it reads the peak and fails the test when the peak is more than the limit above the
+start.
+
+On a system without `/proc/self/clear_refs`, such as macOS, the preload checks nothing. When the
+file exists and refuses the write, the preload throws, and the run fails before its first test. The
+check has three blind spots on Linux:
+
+- The peak mark belongs to the process, so when tests overlap, through `test.concurrent` or the
+  `--concurrent` flag, a later test's start resets the mark and replaces the earlier test's starting
+  memory.
+- Bun runs a test's `onTestFinished` callbacks after the reading, so memory that a callback takes
+  goes unmeasured.
+- A test that only reuses memory an earlier test freed never grows the process, so which test fails
+  can depend on the random order.
 
 ### Runs outside CI
 

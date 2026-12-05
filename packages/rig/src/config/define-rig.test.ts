@@ -20,6 +20,7 @@ test('it resolves the built-in lanes when nothing is declared', () => {
     limitMs: 10_000,
     parallel: 1,
     memory: null,
+    testMemoryBytes: 104_857_600,
     start: null,
     stop: null,
   });
@@ -34,6 +35,7 @@ test('it gives a declared lane the default suffix and one process per file', () 
     limitMs: 15_000,
     parallel: 1,
     memory: null,
+    testMemoryBytes: 104_857_600,
     start: null,
     stop: null,
   });
@@ -58,6 +60,7 @@ test('it reads a millisecond limit, a suffix, a memory budget and hook paths on 
     limitMs: 1500,
     parallel: 1,
     memory: '8G',
+    testMemoryBytes: 104_857_600,
     start: './test-utils/start-kiln.ts',
     stop: 'test-utils/stop-kiln.ts',
   });
@@ -74,6 +77,7 @@ test('it lets a declaration override the limit, memory and hooks of a built-in l
     limitMs: 30_000,
     parallel: 1,
     memory: '2G',
+    testMemoryBytes: 104_857_600,
     start: 'test-utils/start-docker.ts',
     stop: null,
   });
@@ -84,6 +88,25 @@ test('it lets the unit lane take a memory budget', () => {
     defineRig({ lanes: { unit: { memory: '4G' } } }).lanes.find((lane) => lane.name === 'unit')
       ?.memory,
   ).toBe('4G');
+});
+
+test('it lets the unit lane take a test memory limit', () => {
+  expect(
+    defineRig({ lanes: { unit: { testMemory: '64M' } } }).lanes.find((lane) => lane.name === 'unit')
+      ?.testMemoryBytes,
+  ).toBe(67_108_864);
+});
+
+test.each([
+  ['512K', 524_288],
+  ['2G', 2_147_483_648],
+  ['4096', 4096],
+])('it reads the test memory limit %s as %d bytes', (testMemory, bytes) => {
+  expect(
+    defineRig({ lanes: { kiln: { limit: '15s', testMemory } } }).lanes.find(
+      (lane) => lane.name === 'kiln',
+    )?.testMemoryBytes,
+  ).toBe(bytes);
 });
 
 test('it lets the e2e lane take a limit, a memory budget and hooks', () => {
@@ -104,6 +127,7 @@ test('it lets the e2e lane take a limit, a memory budget and hooks', () => {
     limitMs: 20_000,
     parallel: 1,
     memory: '2G',
+    testMemoryBytes: 104_857_600,
     start: 'test-utils/pack.ts',
     stop: 'test-utils/unpack.ts',
   });
@@ -114,6 +138,12 @@ test.each([
   [{ kiln: { limit: '15' } }, 'lane "kiln" has the limit "15"'],
   [{ docker: { limit: '0s' } }, 'lane "docker" has the limit "0s"'],
   [{ kiln: { limit: '15s', memory: '8GB' } }, 'lane "kiln" has the memory "8GB"'],
+  [{ kiln: { limit: '15s', testMemory: '100MB' } }, 'lane "kiln" has the testMemory "100MB"'],
+  [{ unit: { testMemory: '0M' } }, 'lane "unit" has the testMemory "0M"'],
+  [
+    { unit: { testMemory: '9007199254740992' } },
+    'lane "unit" has the testMemory "9007199254740992"',
+  ],
   [{ kiln: { limit: '15s', suffix: 'kiln' } }, 'lane "kiln" has the suffix "kiln"'],
   [{ kiln: { limit: '15s', start: '/abs/start.ts' } }, 'lane "kiln" has the start "/abs/start.ts"'],
   [{ kiln: { limit: '15s', stop: '' } }, 'lane "kiln" has the stop ""'],

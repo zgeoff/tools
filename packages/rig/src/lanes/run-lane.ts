@@ -14,6 +14,7 @@ import { formatNoTestsMessage } from '../unit/format-no-tests-message.ts';
 import { isTestFile } from '../unit/is-test-file.ts';
 import { parseTestArgs } from '../unit/parse-test-args.ts';
 import { buildProgramLaneHooks } from './build-program-lane-hooks.ts';
+import { buildTestMemoryLaneHooks } from './build-test-memory-lane-hooks.ts';
 import { hasLaneSuffix } from './has-lane-suffix.ts';
 import type { LaneHooks } from './lane-hooks.ts';
 import { makeRepoLaneHooks } from './make-repo-lane-hooks.ts';
@@ -98,7 +99,7 @@ export async function runLane(request: LaneRequest, run: RigRun, deps: LaneDeps)
 
   const exitCode = await runLaneHooks(
     testArgs,
-    buildProgramLaneHooks(hooks, run.repoRoot, programs),
+    buildTestMemoryLaneHooks(buildProgramLaneHooks(hooks, run.repoRoot, programs), lane),
   );
 
   // A signal that arrives while the stop hook cleans up still fails the run.

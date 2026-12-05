@@ -16,8 +16,9 @@
 **rig** runs every test lane of a Bun repo from one declaration of its limits, browser lane
 included.
 
-Unit tests, e2e, a browser, a container: each lane gets its own timeout, workers and memory cap, and
-the unit run never pulls a lane in by mistake.
+Unit tests, e2e, a browser, a container: each lane gets its own timeout, workers, memory cap and
+[test memory limit](../../docs/architecture/rig.md#the-test-memory-limit), and the unit run never
+pulls a lane in by mistake.
 
 ## Install
 

@@ -16,14 +16,35 @@ test.each([
   ['a lane that is no object', { lanes: ['unit'] }, 'lane 0 is no object'],
   [
     'a lane with no name',
-    { lanes: [{ suffix: null, limitMs: 1, parallel: 1, memory: null, start: null, stop: null }] },
+    {
+      lanes: [
+        {
+          suffix: null,
+          limitMs: 1,
+          parallel: 1,
+          memory: null,
+          testMemoryBytes: 1,
+          start: null,
+          stop: null,
+        },
+      ],
+    },
     'lane 0 has no name',
   ],
   [
     'a lane with a suffix that is no text',
     {
       lanes: [
-        { name: 'a', suffix: 3, limitMs: 5, parallel: 1, memory: null, start: null, stop: null },
+        {
+          name: 'a',
+          suffix: 3,
+          limitMs: 5,
+          parallel: 1,
+          memory: null,
+          testMemoryBytes: 1,
+          start: null,
+          stop: null,
+        },
       ],
     },
     'lane "a" has the suffix 3, which defineRig never resolves',
@@ -38,6 +59,7 @@ test.each([
           limitMs: '5s',
           parallel: 1,
           memory: null,
+          testMemoryBytes: 1,
           start: null,
           stop: null,
         },
@@ -49,7 +71,16 @@ test.each([
     'a lane with parallel 0',
     {
       lanes: [
-        { name: 'a', suffix: null, limitMs: 5, parallel: 0, memory: null, start: null, stop: null },
+        {
+          name: 'a',
+          suffix: null,
+          limitMs: 5,
+          parallel: 0,
+          memory: null,
+          testMemoryBytes: 1,
+          start: null,
+          stop: null,
+        },
       ],
     },
     'lane "a" has the parallel 0, which defineRig never resolves',
@@ -60,10 +91,46 @@ test.each([
     'lane "a" has the memory undefined, which defineRig never resolves',
   ],
   [
+    'a lane with no test memory limit',
+    {
+      lanes: [
+        { name: 'a', suffix: null, limitMs: 5, parallel: 1, memory: null, start: null, stop: null },
+      ],
+    },
+    'lane "a" has the testMemoryBytes undefined, which defineRig never resolves',
+  ],
+  [
+    'a lane with a test memory limit of 0 bytes',
+    {
+      lanes: [
+        {
+          name: 'a',
+          suffix: null,
+          limitMs: 5,
+          parallel: 1,
+          memory: null,
+          testMemoryBytes: 0,
+          start: null,
+          stop: null,
+        },
+      ],
+    },
+    'lane "a" has the testMemoryBytes 0, which defineRig never resolves',
+  ],
+  [
     'a lane with a start that is no text',
     {
       lanes: [
-        { name: 'a', suffix: null, limitMs: 5, parallel: 1, memory: null, start: 1, stop: null },
+        {
+          name: 'a',
+          suffix: null,
+          limitMs: 5,
+          parallel: 1,
+          memory: null,
+          testMemoryBytes: 1,
+          start: 1,
+          stop: null,
+        },
       ],
     },
     'lane "a" has the start 1, which defineRig never resolves',
@@ -72,7 +139,16 @@ test.each([
     'a lane with a stop that is no text',
     {
       lanes: [
-        { name: 'a', suffix: null, limitMs: 5, parallel: 1, memory: null, start: null, stop: 1 },
+        {
+          name: 'a',
+          suffix: null,
+          limitMs: 5,
+          parallel: 1,
+          memory: null,
+          testMemoryBytes: 1,
+          start: null,
+          stop: 1,
+        },
       ],
     },
     'lane "a" has the stop 1, which defineRig never resolves',
@@ -84,17 +160,36 @@ test.each([
 test('it refuses a config by its first bad lane', () => {
   const value = {
     lanes: [
-      { name: 'a', suffix: null, limitMs: 5, parallel: 1, memory: null, start: null, stop: null },
+      {
+        name: 'a',
+        suffix: null,
+        limitMs: 5,
+        parallel: 1,
+        memory: null,
+        testMemoryBytes: 1,
+        start: null,
+        stop: null,
+      },
       {
         name: 'b',
         suffix: null,
         limitMs: '5s',
         parallel: 1,
         memory: null,
+        testMemoryBytes: 1,
         start: null,
         stop: null,
       },
-      { name: 'c', suffix: null, limitMs: 5, parallel: 0, memory: null, start: null, stop: null },
+      {
+        name: 'c',
+        suffix: null,
+        limitMs: 5,
+        parallel: 0,
+        memory: null,
+        testMemoryBytes: 1,
+        start: null,
+        stop: null,
+      },
     ],
   };
 

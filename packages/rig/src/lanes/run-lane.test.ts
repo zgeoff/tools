@@ -3,6 +3,7 @@ import invariant from 'tiny-invariant';
 import type { BrowserLaneWiring } from '../browser/wire-browser-lane-hooks.ts';
 import type { CommandOptions } from '../command/run-command.ts';
 import { defineRig } from '../config/define-rig.ts';
+import { testMemoryPreloadPath } from '../test-memory/constants.ts';
 import { makeRecordingStub } from '../test-utils/make-recording-stub.ts';
 import type { LaneHooks } from './lane-hooks.ts';
 import { runLane } from './run-lane.ts';
@@ -100,6 +101,8 @@ test('it runs a repo lane under diet with its limit, its suffix filter and the s
       '--parallel=1',
       '--randomize',
       '--no-isolate',
+      '--preload',
+      testMemoryPreloadPath,
       '--timeout=15000',
       '.kiln.test.ts',
       '.kiln.test.tsx',
@@ -107,7 +110,13 @@ test('it runs a repo lane under diet with its limit, its suffix filter and the s
     ],
     {
       cwd: '/repo',
-      environment: { PATH: '/usr/bin', KILN_URL: 'http://localhost:7001', RIG_TEST_RUN: '1' },
+      environment: {
+        PATH: '/usr/bin',
+        KILN_URL: 'http://localhost:7001',
+        RIG_TEST_RUN: '1',
+        RIG_TEST_MEMORY_LIMIT_BYTES: '104857600',
+        RIG_TEST_MEMORY_LANE: 'kiln',
+      },
       signal: ctx.signal,
     },
   );
@@ -218,6 +227,8 @@ test('it runs only the lane files that a path selects, in place of the suffix fi
     '--parallel=1',
     '--randomize',
     '--no-isolate',
+    '--preload',
+    testMemoryPreloadPath,
     '--timeout=15000',
     './pkg/src/fire.kiln.test.ts',
     '--seed=1',
@@ -332,12 +343,54 @@ test('it runs the browser lane through its built-in hooks, with the lane memory 
   });
 
   expect(ctx.browserHooks.run).toHaveBeenCalledExactlyOnceWith(
-    ['--timeout=10000', '.browser.test.ts', '.browser.test.tsx'],
-    {},
+    [
+      '--preload',
+      testMemoryPreloadPath,
+      '--timeout=10000',
+      '.browser.test.ts',
+      '.browser.test.tsx',
+    ],
+    { RIG_TEST_MEMORY_LIMIT_BYTES: '104857600', RIG_TEST_MEMORY_LANE: 'browser' },
   );
 
   expect(ctx.browserHooks.stop).toHaveBeenCalledTimes(1);
   expect(ctx.runCommand).not.toHaveBeenCalled();
+});
+
+test('it hands the start hook environment over to the lane test memory limit', async () => {
+  const ctx = setupTest();
+
+  const config = defineRig({
+    lanes: { kiln: { limit: '15s', testMemory: '64M', start: 'test-utils/start-kiln.ts' } },
+  });
+
+  const lane = config.lanes.find((candidate) => candidate.name === 'kiln');
+
+  invariant(lane, 'the config holds no kiln lane');
+
+  ctx.startKiln.mockResolvedValue({
+    environment: { RIG_TEST_MEMORY_LIMIT_BYTES: '1', RIG_TEST_MEMORY_LANE: 'other' },
+  });
+
+  await runLane(
+    { config, lane, extraArgs: [] },
+    { repoRoot: '/repo', environment: {}, signal: ctx.signal, runID: '4417' },
+    {
+      dietScript: '/diet.sh',
+      output: ctx.output,
+      probeWorkspaceRepo: () => Promise.resolve(false),
+      readTrackedFiles: () => Promise.resolve(['pkg/src/fire.kiln.test.ts']),
+      importModule: ctx.importModule,
+      runCommand: ctx.runCommand,
+      wireBrowserLaneHooks: ctx.wireBrowserLaneHooks,
+    },
+  );
+
+  expect(ctx.runCommand.mock.calls[0]?.[1].environment).toStrictEqual({
+    RIG_TEST_RUN: '1',
+    RIG_TEST_MEMORY_LIMIT_BYTES: '67108864',
+    RIG_TEST_MEMORY_LANE: 'kiln',
+  });
 });
 
 test('it leaves the files of the other lanes out of the e2e run', async () => {
@@ -441,6 +494,8 @@ test('it builds each program once in its package folder and sets its artifact pa
     environment: {
       PATH: '/usr/bin',
       RIG_PROGRAM_KETTLE_CLI: '/repo/packages/kettle/dist/cli.js',
+      RIG_TEST_MEMORY_LIMIT_BYTES: '104857600',
+      RIG_TEST_MEMORY_LANE: 'e2e',
     },
     signal: ctx.signal,
   });
