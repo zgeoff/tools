@@ -87,8 +87,8 @@ from `@zgeoff/std/with-file-lock`. [Its doc](../../docs/architecture/std-file-lo
 
 ### `waitUntil`
 
-Waits for a change event, a clock time, a deadline or an abort in place of a sleep loop.
-[Its doc](../../docs/architecture/std-wait-until.md) has an example and the guarantees.
+Reads a value again on each change event or clock time until `isDone` accepts it, in place of a
+sleep loop. [Its doc](../../docs/architecture/std-wait-until.md) has an example and the guarantees.
 
 ## Typed helpers
 
