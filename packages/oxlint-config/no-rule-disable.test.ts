@@ -169,6 +169,7 @@ test('it passes a disable of a rule whose name only ends in a locked name', asyn
 test.each([
   ['zgeoff/no-abbreviated-names', 'allowedKeys'],
   ['zgeoff/file-named-for-export', 'loaderFiles'],
+  ['zgeoff/no-domain-io', 'allow'],
   ['zgeoff/function-verb', 'exemptNames'],
   ['zgeoff/verb-contract', 'exemptNames'],
 ])('it points a disable of %s at the %s option', async (rule, option) => {

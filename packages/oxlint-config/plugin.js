@@ -15,6 +15,7 @@ import noAbbreviatedNames from './no-abbreviated-names.js';
 import noClass from './no-class.js';
 import noCommentRuleOverride from './no-comment-rule-override.js';
 import noDestructuredParams from './no-destructured-params.js';
+import noDomainIO from './no-domain-io.js';
 import noFileSnapshot from './no-file-snapshot.js';
 import noHiddenCast from './no-hidden-cast.js';
 import noJSDoc from './no-jsdoc.js';
@@ -23,6 +24,7 @@ import noRestrictedWords from './no-restricted-words.js';
 import noRuleDisable from './no-rule-disable.js';
 import noTestSleep from './no-test-sleep.js';
 import noUnknownOverload from './no-unknown-overload.js';
+import noUnportedCall from './no-unported-call.js';
 import readFolderSources from './read-folder-sources.js';
 import readRigLanes from './read-rig-lanes.js';
 import resolveFromParent from './resolve-from-parent.js';
@@ -134,6 +136,8 @@ const plugin = {
     'no-test-sleep': noTestSleep,
     'use-testing-kit': useTestingKit,
     'no-require': noRequire,
+    'no-domain-io': noDomainIO,
+    'no-unported-call': noUnportedCall,
     'test-shape': testShape,
     'import-zones': importZones,
     'feature-folders': featureFolders,

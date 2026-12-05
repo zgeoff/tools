@@ -153,6 +153,22 @@ test('it reports a rule that a second config file turns down, and names the opti
   ]);
 });
 
+test('it names the allow option when a config turns zgeoff/no-domain-io off', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({ '.oxlintrc.json': '{ "rules": { "zgeoff/no-domain-io": "off" } }\n' });
+
+  const findings = ctx.runCheck();
+
+  expect(findings).toStrictEqual([
+    {
+      path: '.oxlintrc.json',
+      message:
+        'line 1 sets zgeoff/no-domain-io to off; fix the code, or add the name of a call that reaches nothing outside the module to the `allow` option of the rule; delete the setting',
+    },
+  ]);
+});
+
 test('it leaves alone a rule whose name only ends in a house rule name, and an error with options', async () => {
   const ctx = await setupTest();
 

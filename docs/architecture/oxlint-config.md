@@ -3,8 +3,8 @@
 `@zgeoff/oxlint-config` is the shareable oxlint config of the zgeoff repos, with a bundled JS plugin
 of `zgeoff/*` rules for the shapes that no native oxlint rule can express or hold against a repo's
 own settings. This doc covers the config's ban on type assertions, its comment rules, its ban on
-require functions, the React overlay, and `zgeoff/no-restricted-words`. Five more docs cover the
-plugin's other rules: [code style](./oxlint-config-code-style.md),
+require functions, its port rules, the React overlay, and `zgeoff/no-restricted-words`. Five more
+docs cover the plugin's other rules: [code style](./oxlint-config-code-style.md),
 [test files](./oxlint-config-tests.md), [seeding](./oxlint-config-seeding.md),
 [import zones](./oxlint-config-import-zones.md) and
 [feature folders](./oxlint-config-feature-folders.md). The
@@ -75,12 +75,12 @@ other rules passes. The report sits at the first line of the file, because oxlin
 that sits on the lines a block-comment disable covers, and the message gives the line of the
 comment. The message tells the agent to fix the code. For a rule with an exemption option, it names
 the option: `allowedKeys` of `zgeoff/no-abbreviated-names`, `loaderFiles` of
-`zgeoff/file-named-for-export`, and `exemptNames` of `zgeoff/function-verb` and
-`zgeoff/verb-contract`. For `zgeoff/max-test-timeout`, it names the causes in the "Slow tests"
-section of the testing skill, and a rewrite or split of the test. For `zgeoff/import-zones`, it
-names the `ignore` option of the entry that reports. For every other rule, it names no exemption,
-since none exists. No `zgeoff/*` rule message suggests an override or any other way to switch the
-rule off.
+`zgeoff/file-named-for-export`, `allow` of `zgeoff/no-domain-io`, and `exemptNames` of
+`zgeoff/function-verb` and `zgeoff/verb-contract`. For `zgeoff/max-test-timeout`, it names the
+causes in the "Slow tests" section of the testing skill, and a rewrite or split of the test. For
+`zgeoff/import-zones`, it names the `ignore` option of the entry that reports. For every other rule,
+it names no exemption, since none exists. No `zgeoff/*` rule message suggests an override or any
+other way to switch the rule off.
 
 oxlint has no built-in for the disable half: it has no `eslint-comments` plugin and no
 `no-restricted-disable` rule, and its `options` take no `noInlineConfig`. The built-in
@@ -151,6 +151,87 @@ name, or read or destructured off a default or namespace import. `import/no-comm
 The ban is a plugin rule rather than options of `no-restricted-imports` and `no-restricted-globals`,
 because oxlint replaces a rule's options when a repo config or an override sets the rule again. A
 repo that restricts its own imports would drop the shared ban without a warning.
+
+## Ports
+
+Put every outside system, the clock included, behind a port, and build each real adapter only in the
+composition root of an app or a service, as the architecture skill says. Two rules enforce that
+layout, and both judge a file by its path below the repo root, the nearest folder that holds `.git`.
+
+`zgeoff/no-domain-io` keeps `modules/` and `libs/`, their tests included, free of I/O. It skips a
+`.d.ts` file, which runs no code. It reports:
+
+- a value import, a re-export, an `import x = require()` or a static `import()` of a `node:` I/O
+  module, with or without the prefix: `child_process`, `cluster`, `dgram`, `dns`, `fs`, `http`,
+  `http2`, `https`, `inspector`, `net`, `os`, `perf_hooks`, `process`, `readline`, `repl`, `tls`,
+  `trace_events`, `v8`, `wasi` and `worker_threads`, their `/promises` subpaths, and `node:sqlite`;
+- a value import of `bun:sqlite` or `bun:ffi`. `bun:test` passes;
+- every value read of `fetch`, `process` and `Date`, bare, or read or destructured off `globalThis`,
+  `global`, `self` or `window`, so `new Date(value)` reports too. An assignment to the global is no
+  read;
+- a member of `Bun` or an export of `bun` that does I/O, acts on the whole process, uses the system
+  clock or draws on system randomness, read off the `Bun` global, imported, re-exported, or read off
+  a namespace, default, `import x = require()` or `await import()` of `bun`. The list of these
+  names, checked against the keys of `Bun` in Bun 1.4.3, is in
+  [`pick-bun-category.js`](../../packages/oxlint-config/pick-bun-category.js). Every other member
+  passes, such as `Bun.hash`, `Bun.Glob` or a member a later Bun adds;
+- `Bun` or a namespace of `bun` used whole, such as passed on, exported or read by a computed key, a
+  dynamic `import('bun')` that no `await` reads, and `export * from 'bun'`, because the rule can't
+  tell which member runs.
+
+Any other builtin passes, such as `node:path`, and so does `node:crypto`, its random sources
+included. A type passes too, such as `at: Date`, `typeof fetch` or
+`import type { Stats } from 'node:fs'`, so a port can name the type of the global it takes.
+
+`zgeoff/no-unported-call` judges every file under the top-level `apps/` and `services/` folders. It
+reports:
+
+- `Date.now`, read or called, through destructuring and `!` too, and `new Date` with no argument,
+  with or without parentheses. A `Date()` call reports whatever its arguments, since it returns the
+  current time as a string. `new Date(value)` and every other `Date` member pass;
+- every value read of the global `fetch`, a call or a value passed on, through the global objects as
+  above;
+- `Bun.spawn`, `Bun.spawnSync` and `Bun.$`, read off `Bun`, imported or re-exported by name from
+  `bun`, or read off a namespace, default or `await import()` of `bun`.
+
+The rule leaves these files alone:
+
+- the entry point of an app or a service: `main.ts`, `main.tsx` or a `start-<name>.ts` or
+  `start-<name>.tsx` file, with no dot in `<name>`, directly in `apps/<app>/src/` or
+  `services/<service>/src/`. `main.ts` reads the environment and calls `start<Name>(deps)`, and the
+  start file is the composition root that builds the adapters;
+- a test file by the name that rig runs, `.test.` or `.spec.` before a `.ts`, `.tsx`, `.js` or
+  `.jsx` extension, after a `.` or a `_`, lane suites included, a file in a `test-utils/` folder,
+  and a file in the `e2e/` or `evals/` folder of an app or in a `-e2e` package, as
+  [`zgeoff/test-beside-module`](./oxlint-config-tests.md#zgeofftest-beside-module) finds them.
+
+Neither rule reads the top-level `adapters/` folder, which is the home of these calls, or a file
+outside the five layout folders `apps/`, `services/`, `modules/`, `adapters/` and `libs/`, such as
+`packages/` or `scripts/`. A repo with another layout passes until it moves to this one. Each
+message tells the agent which port to call in place of the read.
+
+When a call reaches nothing outside the module, add the name that its `zgeoff/no-domain-io` report
+gives, such as `Bun.file`, `Date.now`, `process.env`, `fetch` or `node:os`, to the rule's `allow`
+option in `.oxlintrc.json`, with a comment that gives the reason:
+
+```jsonc
+{
+  "rules": {
+    // process.nextTick only queues a callback
+    "zgeoff/no-domain-io": ["error", { "allow": ["process.nextTick"] }],
+  },
+}
+```
+
+A name matches whole, so `Date.parse` leaves `Date.now` reported. `zgeoff/no-unported-call` has no
+option: move the call behind a port, or into an adapter or the entry point.
+
+**Why:** both rules are plugin rules, though `no-restricted-imports`, `no-restricted-globals` and
+`no-restricted-properties` could list the same names. oxlint replaces a rule's options when a repo
+config or a later override sets the rule again, so a shared override for `modules/**` would drop a
+repo's own root ban on another global, and a repo override that restricts one more import would drop
+the shared ban. `chex lint-overrides` also refuses a repo config that turns off a `zgeoff/*` rule,
+and lets one turn off any `no-restricted-*` rule.
 
 ## The React overlay
 

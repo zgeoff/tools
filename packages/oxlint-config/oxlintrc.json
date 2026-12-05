@@ -43,6 +43,8 @@
     "zgeoff/no-test-sleep": "error",
     "zgeoff/use-testing-kit": "error",
     "zgeoff/no-require": "error",
+    "zgeoff/no-domain-io": "error",
+    "zgeoff/no-unported-call": "error",
     "zgeoff/test-shape": "error",
     "zgeoff/feature-folders": "error",
     "zgeoff/seed-only": "error",
