@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.13](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.12...@zgeoff/rig@0.3.13) (2026-12-05)
+
+
+### Features
+
+* **rig:** stop a broken hook fast and allow -t on a named file ([#880](https://github.com/zgeoff/tools/issues/880)) ([cbd5aa6](https://github.com/zgeoff/tools/commit/cbd5aa6785e3e9e5aedc5a583ddf69e50641bbb8))
+
 ## [0.3.12](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.11...@zgeoff/rig@0.3.12) (2026-12-05)
 
 
