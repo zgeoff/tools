@@ -2,7 +2,7 @@
 
 `waitUntil`, from `@zgeoff/std`, waits until a value that `read` returns satisfies `isDone`. Use it
 in place of a loop that reads a state, sleeps and reads again. Find it with the other helpers in the
-[std README](../../packages/std/README.md#features).
+[std README](../../packages/std/README.md#usage).
 
 ```ts
 import { systemClock, waitUntil } from '@zgeoff/std';

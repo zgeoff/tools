@@ -22,49 +22,72 @@ bun add @zgeoff/std
 
 ## Usage
 
-Drop the `undefined` keys, so an object fits `exactOptionalPropertyTypes`:
+Narrow what comes from outside:
 
 ```ts
-import { toExactOptional } from '@zgeoff/std';
+import { isOneOf, isRecord } from '@zgeoff/std';
 
-const options: { label?: string; retries: number } = toExactOptional({ label, retries: 3 });
+isRecord(JSON.parse(text)); // true for a plain object, false for an array or null
+isOneOf(input, ['small', 'large'] as const); // narrows input to 'small' | 'large'
 ```
 
-Index parsed JSON:
+Shape objects:
 
 ```ts
-import { isRecord } from '@zgeoff/std';
+import { mergeDeep, pick, toExactOptional } from '@zgeoff/std';
 
-const name = isRecord(parsed) ? parsed['name'] : undefined;
+pick(order, ['id', 'total']); // { id, total }
+mergeDeep(defaultSettings, { theme: { size: 14 } }); // the defaults, with one size changed
+toExactOptional({ label: undefined, retries: 3 }); // { retries: 3 }, fits { label?: string }
 ```
 
-Turn outside input into a literal union, with no cast:
+Make one type claim, so your code makes none:
 
 ```ts
-import { isOneOf } from '@zgeoff/std';
+import { machineTypes, toReadonlyDeep, toRows, toTagged } from '@zgeoff/std';
 
-const size = isOneOf(input, ['small', 'large'] as const) ? input : 'small';
+toRows<Plant>(statement.all()); // Plant[]
+toTagged<OrderID>(crypto.randomUUID()); // a type-fest Tagged<string, 'OrderID'>
+toReadonlyDeep(parseConfig(text)); // ReadonlyDeep<Config>
+setup({ types: machineTypes<{ events: { type: 'open' } }>() }); // xstate types, with no cast
 ```
 
-Read a file that may not exist:
+Build a nested mock from paths:
 
 ```ts
-import { readOptionalText } from '@zgeoff/std';
+import { buildPathProxy } from '@zgeoff/std';
 
-const lefthook = await readOptionalText('lefthook.yml');
+const client = buildPathProxy<MockClient, MockLeaf>((path) => ({ handler: buildHandler(path) }));
+client.orders.list.handler; // built for ['orders', 'list']
 ```
 
-## Features
+Wait on events, with no sleep loop:
 
-- **[Typed helpers](../../docs/architecture/std-typed-helpers.md):** `toExactOptional`, `toRows`,
-  `pick`, `mergeDeep` and more, each holding the one type assertion its job needs, so your code
-  needs none.
-- **Honest narrowing:** `isRecord` rejects arrays and `null`, and `isOneOf` matches `NaN`.
-- **Quiet misses:** `readOptionalText` returns `undefined` for a missing file or folder, throws on
-  anything else, and reads a procfs file in full.
-- **Testable output:** pass `writeStdout` as a command's writer at its entry point, so a test hands
-  in its own.
-- **[A file lock](../../docs/architecture/std-file-lock.md):** `withFileLock`, from
-  `@zgeoff/std/with-file-lock`, because it needs Bun.
-- **[No sleep loops](../../docs/architecture/std-wait-until.md):** `waitUntil` reads a value again
-  on each change or tick until it's done.
+```ts
+import { systemClock, waitUntil } from '@zgeoff/std';
+
+await waitUntil({
+  read: () => readJob(jobID),
+  isDone: (job) => job.status === 'finished',
+  onChange: (wake) => jobEvents.subscribe(jobID, wake),
+  clock: systemClock,
+  deadlineMs: systemClock.now() + 30_000,
+}); // { done: true, value: job } or { done: false }
+```
+
+Read, write and lock files:
+
+```ts
+import { readOptionalText, writeStdout } from '@zgeoff/std';
+import { withFileLock } from '@zgeoff/std/with-file-lock';
+
+await readOptionalText('lefthook.yml'); // the text, or undefined when it doesn't exist
+writeStdout('cleared: prose\n'); // writes exactly this, and adds no newline
+await withFileLock('.cache/build.lock', () => build()); // { kind: 'ran', value } or { kind: 'busy', holder }
+```
+
+## Documentation
+
+Read [the typed helpers](../../docs/architecture/std-typed-helpers.md),
+[`waitUntil`](../../docs/architecture/std-wait-until.md) and
+[`withFileLock`](../../docs/architecture/std-file-lock.md).
