@@ -8,8 +8,44 @@ import { writeStubPrograms } from './write-stub-programs.ts';
 const chexFolder = join(import.meta.dir, '../../../packages/chex');
 const lefthookPath = join(import.meta.dir, '../../../node_modules/.bin/lefthook');
 
+// Each job that can run a repo's lint or typecheck script sets the override that lets a script
+// starting with chex ci-only run the whole repo, so a case fails when its job stops setting it.
+const jobsThatSetCIOnlyOverride = [
+  {
+    job: 'chex-deadcode',
+    stubs: { diet: 'exec "$@"' },
+    package: { scripts: { deadcode: 'echo "allowed=$CHEX_ALLOW_CI_ONLY"' } },
+  },
+  {
+    job: 'chex-verify-lint',
+    stubs: { diet: 'exec "$@"' },
+    package: { scripts: { verify: 'echo "allowed=$CHEX_ALLOW_CI_ONLY"' } },
+  },
+  {
+    job: 'chex-typecheck',
+    stubs: { diet: 'exec "$@"', chex: 'echo "allowed=$CHEX_ALLOW_CI_ONLY"' },
+    package: { scripts: {} },
+  },
+] as const;
+
+const ciOnlyOverrideCases: readonly BaselineJobCase[] = jobsThatSetCIOnlyOverride.map((entry) => ({
+  title: `the ${entry.job} job sets CHEX_ALLOW_CI_ONLY for the script it runs`,
+  check: async (sandbox) => {
+    writeStubPrograms(join(sandbox.repo, 'node_modules/.bin'), entry.stubs);
+
+    await writeFile(join(sandbox.repo, 'package.json'), JSON.stringify(entry.package));
+
+    const run = await sandbox.runJob({ hook: 'pre-push', name: entry.job, files: [] }, sandbox.env);
+
+    return run.exitCode === 0 && run.output.includes('allowed=1')
+      ? null
+      : `it exited ${run.exitCode} without setting CHEX_ALLOW_CI_ONLY: ${run.output.trim()}`;
+  },
+}));
+
 // What each job of chex's lefthook.yml does with the programs and scripts a repo has.
 export const chexJobCases: readonly BaselineJobCase[] = [
+  ...ciOnlyOverrideCases,
   {
     title: 'the shell job passes with a notice when the machine lacks shfmt',
     check: async (sandbox) => {
@@ -167,26 +203,6 @@ export const chexJobCases: readonly BaselineJobCase[] = [
       }
 
       return rigCall === 'related kettle.ts\n' ? null : `rig ran as: rig ${rigCall.trim()}`;
-    },
-  },
-  {
-    title: 'the deadcode job lets a repo script that starts with chex ci-only run the whole repo',
-    check: async (sandbox) => {
-      writeStubPrograms(join(sandbox.repo, 'node_modules/.bin'), { diet: 'exec "$@"' });
-
-      await writeFile(
-        join(sandbox.repo, 'package.json'),
-        JSON.stringify({ scripts: { deadcode: 'echo "allowed=$CHEX_ALLOW_CI_ONLY"' } }),
-      );
-
-      const run = await sandbox.runJob(
-        { hook: 'pre-push', name: 'chex-deadcode', files: [] },
-        sandbox.env,
-      );
-
-      return run.exitCode === 0 && run.output.includes('allowed=1')
-        ? null
-        : `it exited ${run.exitCode} without setting CHEX_ALLOW_CI_ONLY: ${run.output.trim()}`;
     },
   },
   {

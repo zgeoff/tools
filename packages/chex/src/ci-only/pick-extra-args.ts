@@ -1,17 +1,21 @@
-// bun run appends the caller's arguments to the script's command. The script text says how many
-// words the command had, so the words after them are the caller's. A command with quotes or shell
-// syntax cannot be counted, so every word after its program counts.
+import { parseShellWords } from './parse-shell-words.ts';
+
+// bun run appends the caller's arguments to the script's command. The script text says what the
+// command was, so the words after its own are the caller's. When the text holds shell syntax that
+// chex cannot count, no word is known to be the caller's, so the result is empty.
 export function pickExtraArgs(
   command: readonly string[],
   scriptText: string | undefined,
 ): readonly string[] {
-  const baseText = scriptText?.match(/ -- (?<base>.*)$/su)?.groups?.['base'];
-
-  if (baseText === undefined || /["'`$&|;()<>*\\]/u.test(baseText)) {
+  if (scriptText === undefined) {
     return command.slice(1);
   }
 
-  const baseWords = baseText.trim().split(/\s+/u).length;
+  const baseText = scriptText.match(/^[\s\S]*\bci-only \S+ -- (?<base>[\s\S]*)$/u)?.groups?.[
+    'base'
+  ];
 
-  return command.slice(baseWords);
+  const baseWords = baseText === undefined ? null : parseShellWords(baseText);
+
+  return baseWords === null ? [] : command.slice(baseWords.length);
 }

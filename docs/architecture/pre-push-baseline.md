@@ -179,32 +179,44 @@ after `--`:
 ```
 
 `chex ci-only` runs the command after `--` and exits with its code, or exits 1 with a one-line
-refusal. It runs the command when any of these holds:
+refusal. It runs the command when any of these holds, checked in this order:
 
-- the `CI` variable is set, as GitHub Actions sets it;
+- the `CI` variable is set, as GitHub Actions sets it. chex reads nothing else first, so CI needs
+  neither git nor a readable folder;
 - `CHEX_ALLOW_CI_ONLY=1` is set. The `chex-typecheck`, `chex-deadcode` and `chex-verify-lint` jobs
-  set it, and so does `chex typecheck` for its whole run and its narrowed run, so the baseline runs
-  the scripts as before. A person sets it to run the whole repo once;
-- the run is scoped. For `lint`, that is one or more file or folder arguments other than `.`. For
-  `typecheck`, that is `--filter <package>` or `-F <package>`, or a run from a workspace package's
-  own folder, which `bun run` starts in the folder of the `package.json` that holds the script. A
-  lint script in a package folder passes the same way.
+  set it, and so does `chex typecheck` for its narrowed run, so the baseline runs the scripts as
+  before. The whole-repo fallback of `chex typecheck` passes its own environment on, so a person who
+  runs `chex typecheck` by hand gets the script's refusal. A person sets the variable to run the
+  whole repo once;
+- the script runs from a workspace package's own folder. bun starts a script in the folder of the
+  `package.json` that holds it, and chex asks whether a `package.json` above that folder lists it
+  under `workspaces`. The workspace root is not a package, wherever it sits in the repo;
+- the run is scoped, and chex can prove the scope. For `lint`, every path argument must exist and
+  sit strictly inside the script's folder, so `.`, the repo root by its full path and a path above
+  the folder do not count. A word that follows a flag chex does not know is that flag's value, not a
+  path, so `--config 'lint config.json'` is no scope. chex knows the flags of oxlint that take no
+  value, such as `--fix` and `--quiet`. For `typecheck`, every `--filter <package>` or
+  `-F <package>` must be the exact name of a package in the workspace, so `'*'`, `!pkg`, `...pkg`
+  and a path name no package.
+
+When the run is filtered, chex passes `--filter` on to the command, so a tool that does not know the
+flag fails and never runs on the whole repo. The one exception is a command that checks the folder
+it runs in: `tsgo` and `tsc`, which is what `chex init` writes. chex runs it once in the folder of
+each filtered package, with the filter removed.
 
 `bun run <script> <args>` appends the arguments to the end of the script, so `chex` never sees them
 unless the real command comes last. That is why the command follows `--`: the arguments land in its
 argv. chex tells the caller's arguments from the script's own by the script text in
-`npm_lifecycle_script`: the words after the `--` command are the script's, and the rest are the
-caller's. When the command holds a quote or shell syntax, chex counts every word after the program
-as the caller's, so keep the command bare and put its flags in the tool's own config.
+`npm_lifecycle_script`: it splits the words after the last `chex ci-only <check> --` as a shell
+does, understanding quotes, and the words after those are the caller's. When the command holds shell
+syntax that chex cannot split, such as `$PWD`, a glob, `&&` or a pipe, chex counts no word as the
+caller's, so the run counts as unscoped. Keep the command to plain words and quoted values.
 
-A script that chains commands has two choices, and `chex typecheck` narrows either, since its
-`turbo run typecheck` stays in the script text:
-
-- Put `chex ci-only <check> --` before the last command, which gets the appended arguments, such as
-  `bun run build && chex ci-only typecheck -- tsgo --noEmit`. The commands before it run first.
-- Put `chex ci-only <check> &&` at the front. This gate has no command, so it refuses before any
-  step runs, but it never sees the arguments: only `CI`, the override and a run from a package
-  folder let it through.
+The guarded command goes last in the script. A step that must run after it goes in the
+`post<script>` script, such as `postlint`, since `bun run lint` runs it. A step that runs first goes
+before the command: `bun run build && chex ci-only typecheck -- tsgo --noEmit`. `chex ci-only` with
+no command after `--` is a usage error, because a gate in front of the command never sees the
+caller's arguments and so could not tell a scoped run from a whole-repo one.
 
 ## Limits of the baseline
 

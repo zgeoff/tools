@@ -168,7 +168,8 @@ its jobs one at a time, so a push fits a 2 GiB host:
 5. To keep whole-repo `lint` and `typecheck` runs in CI and the push hook, put
    `chex ci-only <check> --` before the real command of each script, such as
    `"typecheck": "chex ci-only typecheck -- tsgo --noEmit"`. Run `bun run typecheck` and expect the
-   one-line refusal, and `bun run typecheck --filter <package>` and expect the typecheck to run.
+   one-line refusal, and `bun run typecheck --filter <package>` and expect the typecheck to run in
+   that package's folder.
    [Keeping whole-repo runs in CI](../architecture/pre-push-baseline.md#keeping-whole-repo-runs-in-ci)
    says what lets a run through. `chex init` writes the prefix only into a script it adds, so an
    existing repo edits its own scripts.

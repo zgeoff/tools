@@ -15,10 +15,28 @@ test.each([
     expected: [],
   },
   {
-    title: 'every word after the program for a command with quotes',
+    title: 'none for a quoted config value that the caller did not type',
+    command: ['oxlint', '--config', 'lint config.json'],
+    script: 'chex ci-only lint -- oxlint --config "lint config.json"',
+    expected: [],
+  },
+  {
+    title: 'the words after a command with quotes',
     command: ['oxlint', '-c', 'a b.json', 'x.ts'],
     script: "chex ci-only lint -- oxlint -c 'a b.json'",
-    expected: ['-c', 'a b.json', 'x.ts'],
+    expected: ['x.ts'],
+  },
+  {
+    title: 'the words after the last chex ci-only, not the first',
+    command: ['oxlint', 'x.ts'],
+    script: 'chex ci-only typecheck -- tsgo && chex ci-only lint -- oxlint',
+    expected: ['x.ts'],
+  },
+  {
+    title: 'none for a command with shell syntax, which chex cannot count',
+    command: ['oxlint', '--config', '/srv/kettle', 'x.ts'],
+    script: 'chex ci-only lint -- oxlint --config "$PWD"',
+    expected: [],
   },
   {
     title: 'every word after the program with no script text',

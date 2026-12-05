@@ -62,10 +62,10 @@ async function setupTest(script: string) {
       });
     },
     createCommit: (files: Readonly<Record<string, string>>) => createGitCommit(repo, env, files),
-    runCheck: () =>
+    runCheck: (extraEnv: Readonly<Record<string, string>> = {}) =>
       runTypecheckCheck({
         cwd: repo,
-        env,
+        env: { ...env, ...extraEnv },
         runProgram,
         readText: readOptionalText,
         probeFile: existsSync,
@@ -116,11 +116,20 @@ test('it lets a ci-only script through on the narrowed run', async () => {
   expect(ctx.runScript.mock.calls[0]?.[1]['CHEX_ALLOW_CI_ONLY']).toBe('1');
 });
 
-test('it lets a ci-only script through on the whole run', async () => {
+test('it leaves the override unset on the whole run, so a ci-only script decides', async () => {
   const ctx = await setupTest('tsgo');
 
   await ctx.createCommit({ 'libs/spout/src/pour.ts': 'export const cup = 1;\n' });
   await ctx.runCheck();
+
+  expect(ctx.runScript.mock.calls[0]?.[1]['CHEX_ALLOW_CI_ONLY']).toBeUndefined();
+});
+
+test('it passes the override of a hook job on to the whole run', async () => {
+  const ctx = await setupTest('tsgo');
+
+  await ctx.createCommit({ 'libs/spout/src/pour.ts': 'export const cup = 1;\n' });
+  await ctx.runCheck({ CHEX_ALLOW_CI_ONLY: '1' });
 
   expect(ctx.runScript.mock.calls[0]?.[1]['CHEX_ALLOW_CI_ONLY']).toBe('1');
 });

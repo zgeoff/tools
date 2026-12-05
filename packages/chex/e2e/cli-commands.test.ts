@@ -3,10 +3,12 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveProgram } from '@zgeoff/rig/e2e';
+import { createStubBin } from '@zgeoff/testing/bin';
 import { readRunFolderPrefix, writeTreeFiles } from '@zgeoff/testing/fs';
 import { readGitEnv } from '@zgeoff/testing/git';
 import { run } from '@zgeoff/testing/process';
 import { $ } from 'bun';
+import { toolScripts } from '../src/init/build-init-package.ts';
 import { buildInitGuardHooks } from '../src/test-utils/build-init-guard-hooks.ts';
 import { commitAllFiles } from '../src/test-utils/commit-all-files.ts';
 
@@ -162,72 +164,111 @@ test.each([
     script: 'typecheck',
     args: [],
     env: {},
-    ran: false,
-    exitCode: 1,
+    ran: null,
   },
   {
     title: 'runs a whole-repo typecheck in CI',
     script: 'typecheck',
     args: [],
     env: { CI: 'true' },
-    ran: true,
-    exitCode: 0,
+    ran: 'ran-tsgo in . with --noEmit',
   },
   {
     title: 'runs a whole-repo typecheck with the override',
     script: 'typecheck',
     args: [],
     env: { CHEX_ALLOW_CI_ONLY: '1' },
-    ran: true,
-    exitCode: 0,
+    ran: 'ran-tsgo in . with --noEmit',
   },
   {
-    title: 'runs a typecheck filtered to one package',
+    title: 'runs a typecheck filtered to one package in the folder of that package',
     script: 'typecheck',
     args: ['--filter', 'spout'],
     env: {},
-    ran: true,
-    exitCode: 0,
+    ran: 'ran-tsgo in libs/spout with --noEmit',
+  },
+  {
+    title: 'refuses a typecheck filtered with a glob that selects every package',
+    script: 'typecheck',
+    args: ['--filter', '*'],
+    env: {},
+    ran: null,
   },
   {
     title: 'refuses a whole-repo lint outside CI',
     script: 'lint',
     args: [],
     env: {},
-    ran: false,
-    exitCode: 1,
+    ran: null,
+  },
+  {
+    title: 'refuses a lint of the repo root by its full path',
+    script: 'lint',
+    args: ['$PWD'],
+    env: {},
+    ran: null,
   },
   {
     title: 'runs a lint of named files',
     script: 'lint',
     args: ['src/pour.ts'],
     env: {},
-    ran: true,
-    exitCode: 0,
+    ran: 'ran-oxlint in . with src/pour.ts',
   },
-])('it $title for a script that starts with chex ci-only', async (row) => {
+])('it $title for the scripts that chex init writes', async (row) => {
   const ctx = await setupTest();
   const chex = await resolveProgram('chex');
 
-  const chexCommand = chex.command.join(' ');
+  const [lint, typecheck] = toolScripts.map((entry) =>
+    entry.body.replace('chex', chex.command.join(' ')),
+  );
+
+  // A stand-in for a tool that rejects a package filter and says where it ran.
+  const toolStub = [
+    '#!/bin/sh',
+    'for arg in "$@"; do',
+    '  case "$arg" in --filter*|-F*) echo "unknown option $arg" >&2; exit 5;; esac',
+    'done',
+    'echo "ran-NAME in $(realpath --relative-to="$ROOT" "$PWD") with $*"',
+  ].join('\n');
 
   await writeTreeFiles(ctx.repo, {
     'package.json': JSON.stringify({
-      scripts: {
-        typecheck: `${chexCommand} ci-only typecheck -- echo ran-typecheck`,
-        lint: `${chexCommand} ci-only lint -- echo ran-lint`,
-      },
+      workspaces: ['libs/*'],
+      scripts: { lint, typecheck },
     }),
+    'libs/spout/package.json': JSON.stringify({ name: 'spout' }),
+    'src/pour.ts': 'export {};\n',
   });
 
-  const result = await run([process.execPath, 'run', row.script, ...row.args], {
-    cwd: ctx.repo,
-    env: { ...ctx.env, CI: '', CHEX_ALLOW_CI_ONLY: '', ...row.env },
+  createStubBin(join(ctx.repo, 'node_modules/.bin'), 'oxlint', {
+    script: toolStub.replace('NAME', 'oxlint'),
   });
+
+  createStubBin(join(ctx.repo, 'node_modules/.bin'), 'tsgo', {
+    script: toolStub.replace('NAME', 'tsgo'),
+  });
+
+  const result = await run(
+    [
+      process.execPath,
+      'run',
+      row.script,
+      ...row.args.map((arg) => (arg === '$PWD' ? ctx.repo : arg)),
+    ],
+    {
+      cwd: ctx.repo,
+      env: { ...ctx.env, ROOT: ctx.repo, CI: '', CHEX_ALLOW_CI_ONLY: '', ...row.env },
+    },
+  );
 
   expect({
     exitCode: result.exitCode,
-    ran: result.stdout.includes(`ran-${row.script}`),
+    ran: result.stdout.split('\n').find((line) => line.startsWith('ran-')) ?? null,
     refused: result.stderr.includes(`${row.script} runs on the whole repo only in CI`),
-  }).toStrictEqual({ exitCode: row.exitCode, ran: row.ran, refused: !row.ran });
+  }).toStrictEqual({
+    exitCode: row.ran === null ? 1 : 0,
+    ran: row.ran,
+    refused: row.ran === null,
+  });
 });

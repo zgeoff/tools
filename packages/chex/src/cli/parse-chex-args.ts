@@ -31,7 +31,7 @@ const checksWithArgs: ReadonlySet<CheckName> = new Set([
 ]);
 
 export const chexUsage = `usage: chex <check>... | chex <check> [args...] | chex init | chex ci-plan [--json]
-       | chex ci-only <${ciOnlyChecks.join('|')}> [-- command...]
+       | chex ci-only <${ciOnlyChecks.join('|')}> -- command...
 checks: ${checkNames.join(', ')}`;
 
 export function parseChexArgs(argv: readonly string[]): ChexRequest {
@@ -107,11 +107,7 @@ function parseCIOnlyArgs(rest: readonly string[]): ChexRequest {
     return { kind: 'refused', message: `ci-only takes ${ciOnlyChecks.join(' or ')}` };
   }
 
-  if (separator === undefined) {
-    return { kind: 'ci-only', check, command: [] };
-  }
-
   return separator === '--' && command.length > 0
     ? { kind: 'ci-only', check, command }
-    : { kind: 'refused', message: 'ci-only takes a command only after --' };
+    : { kind: 'refused', message: 'ci-only takes the command to guard after --' };
 }

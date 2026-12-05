@@ -1,67 +1,79 @@
-import { realpathSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { runProgram as defaultRunProgram } from '../program/run-program.ts';
-import type { RunProgram } from '../program/run-program.ts';
+import { isCIOnlyAllowed } from './is-ci-only-allowed.ts';
 import type { CIOnlyCheck } from './pick-ci-only-verdict.ts';
 import { pickCIOnlyVerdict } from './pick-ci-only-verdict.ts';
 import { pickExtraArgs } from './pick-extra-args.ts';
+import { pickScriptRuns } from './pick-script-runs.ts';
+import { readScope } from './read-scope.ts';
 
 export interface CIOnlyCheckOptions {
   readonly check: CIOnlyCheck;
 
-  // The real command, which runs when the verdict allows it. Empty for a gate with no command.
+  // The real command, which runs when the verdict allows it.
   readonly command: readonly string[];
 
+  readonly cwd: string;
   readonly env: Readonly<Record<string, string | undefined>>;
-  readonly runProgram: RunProgram;
-  readonly runScript: (argv: readonly string[]) => Promise<number>;
+
+  // Runs a command with this process's output streams, and returns its exit code.
+  readonly runScript: (argv: readonly string[], cwd: string | undefined) => Promise<number>;
+
   readonly writeError: (text: string) => void;
 }
 
-// Returns 1 for a refusal, and otherwise the exit code of the command, or 0 with none.
-export function runCIOnlyCheck(options: Readonly<CIOnlyCheckOptions>): Promise<number> {
+// Returns 1 for a refusal, and otherwise the exit code of the command.
+export async function runCIOnlyCheck(options: Readonly<CIOnlyCheckOptions>): Promise<number> {
+  if (isCIOnlyAllowed(options.env)) {
+    return options.runScript(options.command, undefined);
+  }
+
+  const extraArgs = pickExtraArgs(options.command, options.env['npm_lifecycle_script']);
+
+  // bun run starts a script in the folder of its package.json. npm_package_json can name an outer
+  // run's file, so the working folder is the one to trust.
+  const scope = readScope({
+    check: options.check,
+    extraArgs,
+    scriptFolder: options.cwd,
+  });
+
   const verdict = pickCIOnlyVerdict({
     check: options.check,
-    env: options.env,
-    extraArgs: pickExtraArgs(options.command, options.env['npm_lifecycle_script']),
-    isInPackage: probeInPackage(options),
-    hasCommand: options.command.length > 0,
+    isInPackage: scope.isInPackage,
+    isScoped: scope.isScoped,
   });
 
   if (verdict.kind === 'refuse') {
     options.writeError(`${verdict.message}\n`);
 
-    return Promise.resolve(1);
+    return 1;
   }
 
-  return options.command.length === 0 ? Promise.resolve(0) : options.runScript(options.command);
-}
+  for (const run of pickScriptRuns({
+    command: options.command,
+    extraArgs,
+    filterFolders: scope.filterFolders,
+  })) {
+    const exitCode = await options.runScript(run.argv, run.cwd);
 
-// bun run starts a script in the folder of its package.json, which npm_package_json names.
-function probeInPackage(options: Readonly<CIOnlyCheckOptions>): boolean {
-  const manifest = options.env['npm_package_json'];
-
-  if (manifest === undefined) {
-    return false;
+    if (exitCode !== 0) {
+      return exitCode;
+    }
   }
 
-  const result = options.runProgram(['git', 'rev-parse', '--show-toplevel'], {
-    cwd: dirname(manifest),
-    env: options.env,
-  });
-
-  return (
-    result.exitCode === 0 && realpathSync(result.stdout.trim()) !== realpathSync(dirname(manifest))
-  );
+  return 0;
 }
 
 export function runCIOnlyCommand(check: CIOnlyCheck, command: readonly string[]): Promise<number> {
   return runCIOnlyCheck({
     check,
     command,
+    cwd: process.cwd(),
     env: process.env,
-    runProgram: defaultRunProgram,
-    runScript: (argv) => Bun.spawn([...argv], { stdio: ['inherit', 'inherit', 'inherit'] }).exited,
+    runScript: (argv, cwd) =>
+      Bun.spawn([...argv], {
+        ...(cwd === undefined ? {} : { cwd }),
+        stdio: ['inherit', 'inherit', 'inherit'],
+      }).exited,
     writeError: (text) => {
       process.stderr.write(text);
     },
