@@ -53,8 +53,8 @@ process.exitCode = exitCode;
 ```
 
 ```ts
-// @zgeoff/orpc-cli. Peer dependencies: @orpc/contract and @orpc/client 2.0.0-beta.52, and gunshi
-// 1.0.0-rc.1, each pinned exactly in the tools catalog, which gains the two @orpc entries.
+// @zgeoff/orpc-cli. Peer dependencies: @orpc/contract, @orpc/client and @orpc/mcp 2.0.0-beta.52,
+// and gunshi 1.0.0-rc.1, each pinned exactly in the tools catalog, which gains the @orpc entries.
 interface CLIConfig<TContract extends AnyContractRouter> {
   name: string;
   contract: TContract;
@@ -239,6 +239,9 @@ type FlagInput =
 
 - Each procedure gets one command. Its words are the router path, each segment in kebab case, so
   `item.closeAll` becomes `item close-all`.
+- Each command's help line is its procedure's description, read with `@orpc/mcp`'s `getMcpToolMeta`,
+  which falls back to the OpenAPI `description`, then `summary`. MCP and the CLI show the same text,
+  and the CLI app writes none.
 - Each input field becomes a flag named in kebab case, with its type, description and enum choices
   taken from the input's JSON Schema (draft 2020-12). The mapping reads fields under `properties`,
   `allOf`, `anyOf` and `oneOf`. A boolean field is negatable, and an array of scalars is a repeated
