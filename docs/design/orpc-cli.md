@@ -103,15 +103,17 @@ interface InputIssue {
 type ExitCode = 0 | 1 | 2 | 3 | 4;
 ```
 
-Each result maps to one exit code, and an agent takes one next step on each:
+Each result maps to one exit code, and an agent takes one next step on each. The CLI checks the rows
+from top to bottom, and the first row that matches wins:
 
-| Result        | Exit | Comes from                                                                                                                           | The agent next       |
-| ------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
-| `ok`          | 0    | the procedure's output                                                                                                               | uses the output      |
-| `refused`     | 1    | an `ORPCError` the procedure declares, or an undeclared one whose code `COMMON_ERROR_STATUS_MAP` maps to a 4xx status other than 400 | reads the error code |
-| `usage`       | 2    | a parse or validation failure in the CLI, or a `BAD_REQUEST` from the server                                                         | fixes the command    |
-| `unavailable` | 3    | a connection error, or `SERVICE_UNAVAILABLE`, `TOO_MANY_REQUESTS`, `BAD_GATEWAY` or `GATEWAY_TIMEOUT`                                | retries later        |
-| `bug`         | 4    | any other error, `INTERNAL_SERVER_ERROR` included                                                                                    | reports a bug        |
+| Result        | Exit | Comes from                                                                                                                                             | The agent next       |
+| ------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| `ok`          | 0    | the procedure's output                                                                                                                                 | uses the output      |
+| `usage`       | 2    | a parse or validation failure in the CLI, an unknown command, or an `ORPCError` with code `BAD_REQUEST`                                                | fixes the command    |
+| `unavailable` | 3    | a connection error, or an `ORPCError` with code `TIMEOUT`, `TOO_MANY_REQUESTS`, `BAD_GATEWAY`, `SERVICE_UNAVAILABLE` or `GATEWAY_TIMEOUT`              | retries later        |
+| `bug`         | 4    | an `ORPCError` with code `INTERNAL_SERVER_ERROR`                                                                                                       | reports a bug        |
+| `refused`     | 1    | any other `ORPCError` that the procedure declares, or whose code `COMMON_ERROR_STATUS_MAP` maps to a 4xx status, such as `NOT_FOUND` or `UNAUTHORIZED` | reads the error code |
+| `bug`         | 4    | any other error                                                                                                                                        | reports a bug        |
 
 ```text
 stdout, on ok
@@ -129,8 +131,9 @@ expect(snapshot).toMatchSnapshot();
 // {
 //   commands: {
 //     'item close': {
-//       usage: 'boxxy item close <item> [--reason <text> | --reason-file <path>] [--of <item>...]',
-//       flags: [{ name: 'reason', short: 'r', type: 'string', required: true }, …],
+//       usage: 'boxxy item close <item> (--reason <string> | --reason-file <path>)',
+//       flags: [{ name: 'reason', short: 'r', type: 'string', required: true, fromFile: true,
+//                 description: 'Why the item closes.' }],
 //       output: { type: 'object', properties: { … } },
 //     },
 //   },
@@ -147,24 +150,48 @@ const flags = buildGunshiFlags(inputJSONSchema, {
   flags: { reason: { short: 'r', fromFile: true } },
 });
 // → { args: { item: { type: 'positional', … }, reason: { type: 'string', short: 'r', … },
-//      'reason-file': { type: 'string', … } }, … }
+//      'reason-file': { type: 'string', … } },
+//    fields: [{ field: 'item', flag: 'item', type: 'string', positional: true, … }, …] }
 
 const input = await readFlagInput(flags, parsed, { readTextFile });
 // → { kind: 'ok', input: { item: 'i-12', reason: 'done' } }
-//   or { kind: 'usage', message: 'Give --reason or --reason-file, not both.', issues: [] }
+//   or { kind: 'usage', message: 'Give --reason or --reason-file, not both.' }
 ```
 
 ```ts
 // @zgeoff/gunshi-flags; gunshi 1.0 as a peer dependency
-interface FlagOverride {
-  short?: string; // one letter
-  fromFile?: true; // adds --<flag>-file <path>; the file's text parses as the flag's text does
-}
-
 interface FlagOptions {
-  positionals?: readonly string[];
+  positionals?: readonly string[]; // in order; scalar fields, then at most one array of scalars last
   flags?: Readonly<Record<string, FlagOverride>>;
 }
+
+interface FlagOverride {
+  short?: string; // one letter
+  fromFile?: true; // adds --<flag>-file <path>; string and JSON-text flags only, never a positional
+}
+
+interface GunshiFlags {
+  args: Readonly<Record<string, ArgSchema>>; // what gunshi parses with
+  fields: readonly FieldFlag[]; // one per input field; wringer's lint reads these too
+}
+
+interface FieldFlag {
+  field: string; // the input field's name
+  flag: string; // the flag's name, in kebab case
+  type: 'string' | 'number' | 'integer' | 'boolean' | 'json';
+  choices?: readonly string[];
+  repeated: boolean;
+  required: boolean;
+  positional: boolean;
+  description?: string;
+}
+
+// The parts of gunshi's command context that the reader needs.
+type ParsedFlags = Pick<CommandContext, 'tokens' | 'values' | 'explicit' | 'rest'>;
+
+type FlagInput =
+  | { kind: 'ok'; input: Record<string, unknown> }
+  | { kind: 'usage'; message: string };
 ```
 
 ## Constraints
@@ -179,10 +206,11 @@ interface FlagOptions {
 - A field that is not a scalar or an array of scalars takes JSON text, and its help says so.
 - A procedure with no input gets no flags. A procedure whose input is not an object takes it whole
   from one `--input` flag, as JSON text.
-- A procedure with several input schemas takes the fields of all of them, as `@orpc/mcp` combines
-  them.
-- gunshi only types the flags. The input schema validates the whole input before the call.
-- The CLI reserves the flags `--help`, `--version` and `--human`, and the short flags `-h` and `-v`.
+- oRPC 2.0 holds a list of input schemas on each procedure. The CLI combines them with `allOf`, as
+  `@orpc/mcp` does, so the command takes the fields of all of them.
+- gunshi only types the flags. The input schema validates the whole input before the call, and the
+  client gets the input as the flags gave it, since the server validates it again.
+- The CLI reserves the flags `--help`, `--version` and `--human`, and the short flag `-h`.
 - `runContractCLI` and `buildCLISnapshot` throw at start-up when two flags of a command share a name
   or a short flag, when a flag takes a reserved name, when two commands share their words, when an
   extra command takes a group's word on its own, or when an override names a path or a field the
@@ -201,6 +229,7 @@ interface FlagOptions {
 - A word that starts with `-` reaches a positional only after `--`.
 - When both `--<flag>` and `--<flag>-file` are given, the command exits 2. When the file can't be
   read, it exits 2 and names the path.
+- A file read for `--<flag>-file` loses one trailing newline, and keeps the rest of its text.
 
 ### Output
 
@@ -209,19 +238,21 @@ interface FlagOptions {
 - `--human` with no formatter prints each top-level field as `key: value`, one per line, and prints
   any output that is not an object as JSON.
 - Every other result writes one line of JSON to stderr, and nothing to stdout. `code` and `data`
-  appear on `refused` only, and `issues` on `usage` only.
+  appear on `refused` only, and `issues` on `usage` only. On a `BAD_REQUEST`, `issues` comes from
+  the error's `data.issues`, and is left out when the server sent none.
 - `--help`, a bare `boxxy` and a group word, such as `boxxy item`, print usage to stdout and exit 0.
   `--version` prints the version to stdout and exits 0. An unknown command is `usage`.
-- By default, a `TypeError` thrown by `fetch`, or an error whose `cause.code` is `ECONNREFUSED`,
-  `ECONNRESET`, `ENOTFOUND` or `ETIMEDOUT`, is a connection error.
+- By default, a connection error is an error whose `code` or `cause.code` is `ECONNREFUSED`,
+  `ECONNRESET`, `ENOTFOUND`, `ETIMEDOUT` or `ConnectionRefused`.
 - The package never reads `process`, never calls `process.exit`, and never writes to stdout or
   stderr except through `io`. gunshi's own printing is switched off.
 
 ### Snapshot
 
-- `buildCLISnapshot` holds each command's usage line, flags and output JSON Schema, with commands
-  sorted by their words and keys sorted throughout, so the same contract gives the same snapshot. It
-  holds no help prose, so a gunshi upgrade that only rewords help leaves it unchanged.
+- `buildCLISnapshot` holds each command's usage line, each flag's `FieldFlag` and the output JSON
+  Schema, with commands sorted by their words and keys sorted throughout, so the same contract gives
+  the same snapshot. It holds no help prose, so a gunshi upgrade that only rewords help leaves it
+  unchanged.
 
 ## Decisions
 
@@ -230,16 +261,15 @@ interface FlagOptions {
   the contract would put display choices in the shared contract.
 - **Build on gunshi.** atc, impz, nixie and the tools packages already use it.
 - **Move wringer's flag mapping into tools,** and have wringer depend on it, so one piece of code
-  turns a schema into gunshi flags.
+  turns a schema into gunshi flags. The mapping and its tests move into `@zgeoff/gunshi-flags`
+  first. wringer keeps its own copy until it moves to gunshi 1.0, then switches.
+- **Keep the flag mapping and the CLI in two packages.**
 - **Use one exit-code scheme in every CLI,** the one in the result table.
 - **Support oRPC 2.0 only.** atc, impz and nixie move to the 2.0 beta before they adopt the package.
 - **Leave MCP tools to `@orpc/mcp`.**
 
 ## Designer's calls and assumptions
 
-- **The flag mapping is its own package, `@zgeoff/gunshi-flags`.** wringer runs oRPC 1.16 and needs
-  no oRPC at all, so it can't depend on a package that pins oRPC 2.0. A subpath of orpc-cli would
-  still install oRPC 2.0 into wringer.
 - **The flag mapping reads JSON Schema, never zod.** orpc-cli gets each input's JSON Schema from
   oRPC, and wringer converts its zod schemas before it calls the package. A zod-only mapping would
   tie both callers to one schema library.
@@ -252,11 +282,12 @@ interface FlagOptions {
 - **No `--json` flag.** JSON is the default, so the flag would do nothing.
 - **The snapshot holds no help prose.** It catches every change to a command's shape, and a gunshi
   upgrade that rewords help never turns a Renovate PR red in every repo that uses the package.
-- **Assumes each oRPC 2.0 schema gives its input JSON Schema through Standard JSON Schema.**
-  `@orpc/mcp` reads it that way, through `@orpc/json-schema`. Before building on it, the builder
-  reads the input JSON Schema of three boxxy procedures, which use zod 4.6.7. When zod gives none,
-  the package converts zod schemas itself with `z.toJSONSchema(schema, { io: 'input' })`, and lists
-  zod as a peer dependency.
+- **The package reads each input's JSON Schema through Standard JSON Schema,** with
+  `schema['~standard'].jsonSchema.input({ target: 'draft-2020-12' })`, as `@orpc/mcp` does. zod
+  4.6.7 gives it, so the package needs no zod.
+- **Assumes Bun's `fetch` reports a refused connection with the code `ConnectionRefused`.** Before
+  building the default connection test, the builder points a client at a closed port and reads the
+  error. When the code differs, the builder adds the code Bun gives to the default list.
 - **Assumes wringer's mapping runs on the JSON Schema that `z.toJSONSchema` gives.** wringer
   converts its zod schemas that way today, before it maps them. Before moving the mapping, the
   builder runs it on the JSON Schema of the same three boxxy procedures. When a schema fails to map,
@@ -265,6 +296,7 @@ interface FlagOptions {
 ## Builder decides
 
 - The names of internal functions and files, and the snapshot file's layout.
+- The exact peer range for gunshi and oRPC, and the gunshi release candidate the tools catalog pins.
 - How the package walks the contract.
 - The text of each usage error.
 - How wringer's own errors and hints wrap a `usage` result from gunshi-flags.
@@ -273,8 +305,9 @@ interface FlagOptions {
 
 - MCP tools: `@orpc/mcp` builds them.
 - Shell completion, interactive prompts and reading a flag from stdin. Agents use none of them.
-- Each repo's move to the packages, wringer's move to gunshi 1.0 included. Each repo's own work
-  items cover it.
+- Each repo's move to the packages, wringer's move to gunshi 1.0 and its switch to
+  `@zgeoff/gunshi-flags` included. Each repo's own work items cover it.
+- The first npm publish of each package, which the owner runs.
 
 ## Open questions
 
