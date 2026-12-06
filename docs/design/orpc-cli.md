@@ -3,7 +3,7 @@
 An agent drives each zgeoff service through its CLI, and each repo builds that CLI by hand, with its
 own JSON output, flags and exit codes. Two new packages replace that work. `@zgeoff/orpc-cli` builds
 a gunshi CLI from an oRPC 2.0 contract: one command per procedure, JSON on stdout, and one exit-code
-scheme. `@zgeoff/gunshi-flags` turns a JSON Schema into gunshi flags, for orpc-cli and for wringer.
+scheme. `@zgeoff/gunshi-schema` turns a JSON Schema into gunshi flags, for orpc-cli and for wringer.
 Each repo configures its CLI in its CLI app, never on the contract, and writes by hand only the
 commands no procedure backs.
 
@@ -12,7 +12,7 @@ commands no procedure backs.
 ```mermaid
 flowchart LR
   app["service CLI app (main.ts)"] -->|"runContractCLI"| cli["@zgeoff/orpc-cli"]
-  cli -->|"input JSON Schema"| flags["@zgeoff/gunshi-flags"]
+  cli -->|"input JSON Schema"| flags["@zgeoff/gunshi-schema"]
   wringer["@wringer/core and @wringer/gunshi"] -->|"input JSON Schema"| flags
   flags -->|"gunshi args"| gunshi
   cli -->|"validated input"| client[oRPC client]
@@ -141,7 +141,7 @@ expect(snapshot).toMatchSnapshot();
 // }
 ```
 
-### `@zgeoff/gunshi-flags`
+### `@zgeoff/gunshi-schema`
 
 ```ts
 // orpc-cli and wringer both call it; it imports nothing from oRPC or zod
@@ -159,7 +159,7 @@ const input = await readFlagInput(flags, parsed, { readTextFile });
 ```
 
 ```ts
-// @zgeoff/gunshi-flags; gunshi 1.0 as a peer dependency
+// @zgeoff/gunshi-schema; gunshi 1.0 as a peer dependency
 interface FlagOptions {
   positionals?: readonly string[]; // in order; scalar fields, then at most one array of scalars last
   flags?: Readonly<Record<string, FlagOverride>>;
@@ -261,7 +261,7 @@ type FlagInput =
   the contract would put display choices in the shared contract.
 - **Build on gunshi.** atc, impz, nixie and the tools packages already use it.
 - **Move wringer's flag mapping into tools,** and have wringer depend on it, so one piece of code
-  turns a schema into gunshi flags. The mapping and its tests move into `@zgeoff/gunshi-flags`
+  turns a schema into gunshi flags. The mapping and its tests move into `@zgeoff/gunshi-schema`
   first. wringer keeps its own copy until it moves to gunshi 1.0, then switches.
 - **Keep the flag mapping and the CLI in two packages.**
 - **Use one exit-code scheme in every CLI,** the one in the result table.
@@ -299,14 +299,14 @@ type FlagInput =
 - The exact peer range for gunshi and oRPC, and the gunshi release candidate the tools catalog pins.
 - How the package walks the contract.
 - The text of each usage error.
-- How wringer's own errors and hints wrap a `usage` result from gunshi-flags.
+- How wringer's own errors and hints wrap a `usage` result from gunshi-schema.
 
 ## Out of scope
 
 - MCP tools: `@orpc/mcp` builds them.
 - Shell completion, interactive prompts and reading a flag from stdin. Agents use none of them.
 - Each repo's move to the packages, wringer's move to gunshi 1.0 and its switch to
-  `@zgeoff/gunshi-flags` included. Each repo's own work items cover it.
+  `@zgeoff/gunshi-schema` included. Each repo's own work items cover it.
 - The first npm publish of each package, which the owner runs.
 
 ## Open questions
