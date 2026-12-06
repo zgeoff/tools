@@ -117,14 +117,14 @@ type ExitCode = 0 | 1 | 2 | 3 | 4;
 Each result maps to one exit code, and an agent takes one next step on each. The CLI checks the rows
 from top to bottom, and the first row that matches wins:
 
-| Result        | Exit | Comes from                                                                                                                                                                                                    | The agent next       |
-| ------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| `ok`          | 0    | the procedure's output                                                                                                                                                                                        | uses the output      |
-| `refused`     | 1    | an `ORPCError` the procedure declares, whatever its code                                                                                                                                                      | reads the error code |
-| `usage`       | 2    | a parse failure in the CLI, an unknown command, or an `ORPCError` with code `BAD_REQUEST`                                                                                                                     | fixes the command    |
-| `unavailable` | 3    | a connection error; an `ORPCError` with code `TIMEOUT`, `TOO_MANY_REQUESTS`, `BAD_GATEWAY`, `SERVICE_UNAVAILABLE` or `GATEWAY_TIMEOUT`; or any other error with an HTTP `status` of 408, 429, 502, 503 or 504 | retries later        |
-| `refused`     | 1    | any other `ORPCError` whose code `COMMON_ERROR_STATUS_MAP` maps to a 4xx status, such as `NOT_FOUND` or `UNAUTHORIZED`                                                                                        | reads the error code |
-| `bug`         | 4    | any other error, `INTERNAL_SERVER_ERROR` included                                                                                                                                                             | reports a bug        |
+| Result        | Exit | Comes from                                                                                                                                                                                                                  | The agent next       |
+| ------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `ok`          | 0    | the procedure's output                                                                                                                                                                                                      | uses the output      |
+| `usage`       | 2    | a parse failure in the CLI, an unknown command, or an `ORPCError` with code `BAD_REQUEST`                                                                                                                                   | fixes the command    |
+| `refused`     | 1    | an `ORPCError` the procedure declares, whatever its code                                                                                                                                                                    | reads the error code |
+| `unavailable` | 3    | a connection error; an `ORPCError` with code `TIMEOUT`, `TOO_MANY_REQUESTS`, `BAD_GATEWAY`, `SERVICE_UNAVAILABLE` or `GATEWAY_TIMEOUT`; or any other error whose `status` or `response.status` is 408, 429, 502, 503 or 504 | retries later        |
+| `refused`     | 1    | any other `ORPCError` whose code `COMMON_ERROR_STATUS_MAP` maps to a 4xx status, such as `NOT_FOUND` or `UNAUTHORIZED`                                                                                                      | reads the error code |
+| `bug`         | 4    | any other error, `INTERNAL_SERVER_ERROR` included                                                                                                                                                                           | reports a bug        |
 
 ```text
 stdout, on ok
@@ -169,7 +169,7 @@ test('cli.json matches the contract and the CLI config', async () => {
       ],
       "output": {
         "type": "object",
-        "properties": { "item": { "type": "string" }, "ended": { "type": "array" } },
+        "properties": { "item": { "type": "string" }, "ended": { "type": "array", "items": { … } } },
       },
     },
     "login": { "usage": "boxxy login" },
@@ -246,8 +246,8 @@ type FlagInput =
 - A field that is not a scalar or an array of scalars takes JSON text, and its help says so.
 - Every generated command also takes its whole input as JSON, from `--input <json>` or
   `--input-file <path>`, so an agent can send what flags can't, such as an empty list. `--input`
-  with any field flag exits 2. A procedure whose input is not an object takes it from `--input`
-  only.
+  with any field flag or positional exits 2, and with `--input` no positional is required. A
+  procedure whose input is not an object takes it from `--input` or `--input-file` only.
 - oRPC 2.0 holds a list of input schemas on each procedure. The CLI combines them with `allOf`, as
   `@orpc/mcp` does, to find the flags.
 - The CLI never validates the input against the procedure's schema. gunshi-schema types each flag,
@@ -294,10 +294,10 @@ type FlagInput =
 
 ### Snapshot
 
-- `buildCLISnapshot` holds each generated command's usage line, each flag's `FieldFlag` and the
-  output JSON Schema, and each extra command's usage line, with commands sorted by their words and
-  keys sorted throughout. It holds no help prose, so a gunshi upgrade that only rewords help leaves
-  it unchanged.
+- `buildCLISnapshot` holds each generated command's usage line, each flag's `FieldFlag` and the full
+  output JSON Schema, or `null` for a procedure with no output schema, and each extra command's
+  usage line, with commands sorted by their words and keys sorted throughout. It holds no help
+  prose, so a gunshi upgrade that only rewords help leaves it unchanged.
 - The same config gives the same snapshot on every build, and orpc-cli's own tests assert it.
 
 ## Decisions
@@ -327,6 +327,8 @@ type FlagInput =
   it gets no writer.
 - **An extra command appears in the snapshot by its usage line only.** Its output has no schema to
   read, and asking each one for a schema adds work to every hand-written command for little gain.
+  The `architecture` skill's rule of an output schema per command changes with this design to cover
+  generated commands only.
 - **The error JSON on stderr is `{"error": {kind, message, …}}`.** An agent reads one shape for
   every failure, and the validation issues as data, with no prose to parse.
 - **The server validates the input, and the CLI doesn't.** oRPC feeds each input schema's result
@@ -353,7 +355,8 @@ type FlagInput =
 
 - **A retry after a dropped connection can repeat a write that landed.** An agent that gets exit 3
   from `boxxy item note` retries, and the item gets the note twice. Whoever reads the item sees both
-  notes, and a later note can say the first was a repeat.
+  notes, and so does the item's next attempt. A repeated note adds noise and changes no outcome, and
+  a later note can say the first was a repeat.
 
 ## Builder decides
 
