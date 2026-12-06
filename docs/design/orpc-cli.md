@@ -258,9 +258,9 @@ type FlagInput =
 
 ## Decisions
 
-- **Generate the CLI from the contract, and configure it in the CLI app.** CLIs serve agents, so a
-  generated CLI loses nothing a reader needs, and it can't drift from the contract. CLI metadata on
-  the contract would put display choices in the shared contract.
+- **Generate the CLI from the contract, and configure it in the CLI app.** A generated CLI loses
+  nothing an agent needs, and it can't drift from the contract. CLI metadata on the contract would
+  put display choices in the shared contract.
 - **Build on gunshi.** atc, impz, nixie and the tools packages already use it.
 - **Move wringer's flag mapping into tools,** and have wringer depend on it, so one piece of code
   turns a schema into gunshi flags. The mapping and its tests move into `@zgeoff/gunshi-schema`
@@ -279,8 +279,7 @@ type FlagInput =
   exit-code map serve both. Letting an extra command print and exit for itself would let it break
   the stdout rule.
 - **The error JSON on stderr is `{"error": {kind, message, …}}`.** An agent reads one shape for
-  every failure, and the validation issues as data. Printing the error as text would make the agent
-  parse prose.
+  every failure, and the validation issues as data, with no prose to parse.
 - **No `--json` flag.** JSON is the default, so the flag would do nothing.
 - **The snapshot holds no help prose.** It catches every change to a command's shape, and a gunshi
   upgrade that rewords help never turns a Renovate PR red in every repo that uses the package.
