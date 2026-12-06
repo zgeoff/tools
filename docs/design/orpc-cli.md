@@ -69,7 +69,7 @@ interface CLIIO {
 // ProcedurePath is a procedure's dotted router path, such as 'item.close'. InputField is a
 // top-level field of its input, and ProcedureOutput its output type.
 interface CommandOverride<TContract, Path> {
-  positionals?: readonly InputField<TContract, Path>[]; // in order; scalar fields only
+  positionals?: readonly InputField<TContract, Path>[]; // in order, as gunshi-schema's FlagOptions allows
   flags?: { [Field in InputField<TContract, Path>]?: FlagOverride };
   human?: (output: ProcedureOutput<TContract, Path>) => string;
 }
@@ -132,7 +132,7 @@ expect(snapshot).toMatchSnapshot();
 //   commands: {
 //     'item close': {
 //       usage: 'boxxy item close <item> (--reason <string> | --reason-file <path>)',
-//       flags: [{ name: 'reason', short: 'r', type: 'string', required: true, fromFile: true,
+//       flags: [{ field: 'reason', flag: 'reason', short: 'r', type: 'string', required: true, fromFile: true,
 //                 description: 'Why the item closes.' }],
 //       output: { type: 'object', properties: { … } },
 //     },
@@ -180,6 +180,8 @@ interface FieldFlag {
   flag: string; // the flag's name, in kebab case
   type: 'string' | 'number' | 'integer' | 'boolean' | 'json';
   choices?: readonly string[];
+  short?: string;
+  fromFile: boolean;
   repeated: boolean;
   required: boolean;
   positional: boolean;
