@@ -880,6 +880,7 @@ test.each([
 test.each([
   { flag: '--help=false', argv: ['book', 'add', '--help=false', '--title', 'Dune'] },
   { flag: '-h=false', argv: ['book', '-h=false'] },
+  { flag: '-v=false', argv: ['-v=false'] },
   { flag: '--version=false', argv: ['--version=false'] },
 ])('it exits 2 and calls no procedure for $flag', async (row) => {
   const ctx = setupTest();
@@ -1132,10 +1133,16 @@ test.each<{
     message: /`search`.*names a positional `input`, which the CLI reserves/v,
   },
   {
-    clash: 'an override that takes the reserved short flag',
+    clash: 'an override that takes the short flag of --help',
     fields: ['shelf'],
     overrides: { search: { flags: { shelf: { short: 'h' } } } },
     message: /`search`.*`--shelf` the short flag `-h`, which the CLI reserves/v,
+  },
+  {
+    clash: 'an override that takes the short flag of --version',
+    fields: ['shelf'],
+    overrides: { search: { flags: { shelf: { short: 'v' } } } },
+    message: /`search`.*`--shelf` the short flag `-v`, which the CLI reserves/v,
   },
   {
     clash: 'two fields that share a flag name',
@@ -1261,10 +1268,16 @@ test.each<{ clash: string; args: Record<string, ArgSchema>; message: RegExp }>([
     message: /The extra command `login` names a positional `human`, which the CLI reserves/v,
   },
   {
-    clash: 'gives a flag the reserved short flag',
+    clash: 'gives a flag the short flag of --help',
     args: { hall: { type: 'string', short: 'h' } },
     message:
       /The extra command `login` gives `--hall` the short flag `-h`, which the CLI reserves/v,
+  },
+  {
+    clash: 'gives a flag the short flag of --version',
+    args: { vault: { type: 'string', short: 'v' } },
+    message:
+      /The extra command `login` gives `--vault` the short flag `-v`, which the CLI reserves/v,
   },
   {
     clash: 'gives two flags one short flag',

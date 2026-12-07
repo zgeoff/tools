@@ -265,7 +265,7 @@ type FlagInput =
 - The CLI never validates the input against the procedure's schema. gunshi-schema types each flag,
   and the server validates the whole input, so a bad value comes back as a `BAD_REQUEST`.
 - The CLI reserves the flags `--help`, `--version`, `--human`, `--input` and `--input-file`, and the
-  short flag `-h`.
+  short flags `-h` and `-v`.
 - `runContractCLI` and `buildCLISnapshot` throw at start-up when two flags of a command share a name
   or a short flag, when a flag takes a reserved name, when a flag is the `no-` form of a boolean
   flag of its command or of a reserved flag, when an extra command names a flag in camel case

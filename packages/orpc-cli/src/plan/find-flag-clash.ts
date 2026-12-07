@@ -1,6 +1,6 @@
 import type { ArgSchema } from 'gunshi';
 import { kebabnize } from 'gunshi/utils';
-import { reservedFlags, reservedShortFlag } from '../constants.ts';
+import { reservedFlags, reservedShortFlags } from '../constants.ts';
 
 // What stops a command's flags from working beside each other and the flags every command takes,
 // worded to follow the command's name.
@@ -59,10 +59,10 @@ export function findFlagClash(args: Readonly<Record<string, ArgSchema>>): string
     schema.short === undefined ? [] : [{ name: kebabnize(name), short: schema.short }],
   );
 
-  const reservedShort = shorts.find((flag) => flag.short === reservedShortFlag);
+  const reservedShort = shorts.find((flag) => reservedShortFlags.includes(flag.short));
 
   if (reservedShort !== undefined) {
-    return `gives \`--${reservedShort.name}\` the short flag \`-${reservedShortFlag}\`, which the CLI reserves.`;
+    return `gives \`--${reservedShort.name}\` the short flag \`-${reservedShort.short}\`, which the CLI reserves.`;
   }
 
   const sharedShort = shorts.find((flag, index) =>
