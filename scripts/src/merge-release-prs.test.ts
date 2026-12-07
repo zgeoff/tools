@@ -244,27 +244,15 @@ test.each(['FAILURE', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAIL
   },
 );
 
-test('it merges when a newer run of a check passed after an older run was cancelled', async () => {
+test('it merges when a later run of a check passed after an earlier run was cancelled', async () => {
   const ctx = await setupTest();
 
   await ctx.writeResponses('prs', [[{ number: 145 }]]);
 
   await ctx.writeResponses('heads', [
     buildMockHeadResponse('abc123', [
-      {
-        name: 'verify / gate',
-        status: 'COMPLETED',
-        conclusion: 'SUCCESS',
-        workflow: 'verify',
-        startedAt: '2026-03-02T10:00:04Z',
-      },
-      {
-        name: 'verify / gate',
-        status: 'COMPLETED',
-        conclusion: 'CANCELLED',
-        workflow: 'verify',
-        startedAt: '2026-03-02T10:00:01Z',
-      },
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'SUCCESS', suite: 8 },
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'CANCELLED', suite: 7 },
     ]),
   ]);
 
@@ -281,27 +269,15 @@ test('it merges when a newer run of a check passed after an older run was cancel
   });
 });
 
-test('it leaves the release PR open when the newest run of a check was cancelled', async () => {
+test('it leaves the release PR open when the latest run of a check was cancelled', async () => {
   const ctx = await setupTest();
 
   await ctx.writeResponses('prs', [[{ number: 145 }]]);
 
   await ctx.writeResponses('heads', [
     buildMockHeadResponse('abc123', [
-      {
-        name: 'verify / gate',
-        status: 'COMPLETED',
-        conclusion: 'SUCCESS',
-        workflow: 'verify',
-        startedAt: '2026-03-02T10:00:01Z',
-      },
-      {
-        name: 'verify / gate',
-        status: 'COMPLETED',
-        conclusion: 'CANCELLED',
-        workflow: 'verify',
-        startedAt: '2026-03-02T10:00:04Z',
-      },
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'SUCCESS', suite: 7 },
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'CANCELLED', suite: 8 },
     ]),
   ]);
 
@@ -319,70 +295,15 @@ test('it leaves the release PR open when the newest run of a check was cancelled
   });
 });
 
-test('it waits for a run of a check that has not started, whatever an older run concluded', async () => {
+test('it leaves the release PR open when an earlier run of a check failed and a later run passed', async () => {
   const ctx = await setupTest();
 
   await ctx.writeResponses('prs', [[{ number: 145 }]]);
 
   await ctx.writeResponses('heads', [
     buildMockHeadResponse('abc123', [
-      {
-        name: 'verify / gate',
-        status: 'COMPLETED',
-        conclusion: 'CANCELLED',
-        workflow: 'verify',
-        startedAt: '2026-03-02T10:00:01Z',
-      },
-      { name: 'verify / gate', status: 'QUEUED', conclusion: null, workflow: 'verify' },
-    ]),
-    buildMockHeadResponse('abc123', [
-      {
-        name: 'verify / gate',
-        status: 'COMPLETED',
-        conclusion: 'SUCCESS',
-        workflow: 'verify',
-        startedAt: '2026-03-02T10:00:04Z',
-      },
-    ]),
-  ]);
-
-  const result = await ctx.runScript(['zgeoff/tools']);
-  const calls = await ctx.readCalls();
-
-  expect({
-    exitCode: result.exitCode,
-    stdout: result.stdout,
-    stderr: result.stderr,
-  }).toStrictEqual({
-    exitCode: 0,
-    stdout: 'merged release PR #145 at abc123\n',
-    stderr: '',
-  });
-
-  expect(calls.filter((call) => call.startsWith('api graphql'))).toHaveLength(2);
-});
-
-test('it counts a failed check of one workflow beside a passed check of the same name in another', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeResponses('prs', [[{ number: 145 }]]);
-
-  await ctx.writeResponses('heads', [
-    buildMockHeadResponse('abc123', [
-      {
-        name: 'checks',
-        status: 'COMPLETED',
-        conclusion: 'FAILURE',
-        workflow: 'PR',
-        startedAt: '2026-03-02T10:00:01Z',
-      },
-      {
-        name: 'checks',
-        status: 'COMPLETED',
-        conclusion: 'SUCCESS',
-        workflow: 'Docs',
-        startedAt: '2026-03-02T10:00:04Z',
-      },
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'FAILURE', suite: 7 },
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'SUCCESS', suite: 8 },
     ]),
   ]);
 
@@ -395,7 +316,62 @@ test('it counts a failed check of one workflow beside a passed check of the same
   }).toStrictEqual({
     exitCode: 0,
     stdout:
-      '::warning::release PR #145: failing checks on abc123: checks; leaving it open for the next push run\n',
+      '::warning::release PR #145: failing checks on abc123: verify / gate; leaving it open for the next push run\n',
+    stderr: '',
+  });
+});
+
+test('it leaves the release PR open when one run holds a cancelled and a passed check of one name', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145 }]]);
+
+  await ctx.writeResponses('heads', [
+    buildMockHeadResponse('abc123', [
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'CANCELLED', suite: 7 },
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'SUCCESS', suite: 7 },
+    ]),
+  ]);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      '::warning::release PR #145: failing checks on abc123: verify / gate; leaving it open for the next push run\n',
+    stderr: '',
+  });
+});
+
+test('it waits for a later run of a check that has not finished, then merges past the cancelled one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145 }]]);
+
+  await ctx.writeResponses('heads', [
+    buildMockHeadResponse('abc123', [
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'CANCELLED', suite: 7 },
+      { name: 'verify / gate', status: 'QUEUED', conclusion: null, suite: 8 },
+    ]),
+    buildMockHeadResponse('abc123', [
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'CANCELLED', suite: 7 },
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'SUCCESS', suite: 8 },
+    ]),
+  ]);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout: 'merged release PR #145 at abc123\n',
     stderr: '',
   });
 });

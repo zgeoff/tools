@@ -73,10 +73,7 @@ query='query($owner: String!, $name: String!, $ref: String!) {
             contexts(first: 100) {
               nodes {
                 __typename
-                ... on CheckRun {
-                  name status conclusion startedAt
-                  checkSuite { app { slug } workflowRun { workflow { name } } }
-                }
+                ... on CheckRun { name status conclusion checkSuite { databaseId app { slug } } }
                 ... on StatusContext { context state }
               }
             }
@@ -89,17 +86,22 @@ query='query($owner: String!, $name: String!, $ref: String!) {
 # Prints the head commit, then one line per check: pass:<name>,
 # pending:<name> or fail:<name>, plus an "actions" line per GitHub Actions
 # check. A head with no checks yet has a null rollup and prints no lines. A
-# branch that is gone prints an empty head. One head can hold several runs of
-# one check: an edit of the PR cancels the push's run and starts another. Only
-# the newest run of a check counts, and a run that has not started is newest.
+# branch that is gone prints an empty head. An edit of the PR cancels the
+# push's run of a workflow and starts another on the same head, so a cancelled
+# check does not count when a later check suite of the same app holds a check
+# of the same name, which is the run GitHub itself reads for a required check.
+# The query reads no workflow run: the release App has no Actions permission.
+# shellcheck disable=SC2016 # jq variables, not shell ones
 filter='.data.repository.ref.target
   | (.oid // ""),
-    (.statusCheckRollup.contexts.nodes // []
-      | (map(select(.__typename == "CheckRun"))
-          | group_by([.checkSuite.app.slug, .checkSuite.workflowRun.workflow.name, .name])
-          | map(max_by(.startedAt // "9999")))
-        + map(select(.__typename != "CheckRun"))
-      | .[]
+    ((.statusCheckRollup.contexts.nodes // []) as $nodes | $nodes[]
+      | select(
+          (.__typename == "CheckRun" and .conclusion == "CANCELLED"
+            and (. as $run | any($nodes[];
+              .__typename == "CheckRun" and .name == $run.name
+              and .checkSuite.app.slug == $run.checkSuite.app.slug
+              and (.checkSuite.databaseId // 0) > ($run.checkSuite.databaseId // 0))))
+          | not)
       | if .__typename == "CheckRun" then
           (if .checkSuite.app.slug == "github-actions" then "actions" else empty end),
           if .status != "COMPLETED" then "pending:" + .name

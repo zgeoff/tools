@@ -3,8 +3,7 @@ export interface MockCheck {
   status: string;
   conclusion: string | null;
   app?: string;
-  workflow?: string;
-  startedAt?: string;
+  suite?: number;
 }
 
 export interface MockStatus {
@@ -24,11 +23,7 @@ export function buildMockHeadResponse(
       name: check.name,
       status: check.status,
       conclusion: check.conclusion,
-      startedAt: check.startedAt ?? null,
-      checkSuite: {
-        app: { slug: check.app ?? 'github-actions' },
-        workflowRun: { workflow: { name: check.workflow ?? null } },
-      },
+      checkSuite: { databaseId: check.suite ?? 1, app: { slug: check.app ?? 'github-actions' } },
     })),
     ...statuses.map((status) => ({ __typename: 'StatusContext', ...status })),
   ];
