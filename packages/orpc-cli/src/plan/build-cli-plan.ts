@@ -34,21 +34,20 @@ export function buildCLIPlan<TClient>(config: PlanConfig<TClient>): CLIPlan<TCli
     }
   }
 
-  const skipped = procedures
-    .filter((entry) => isEventIterator(entry))
-    .map((entry): SkippedProcedure => ({ path: entry.path.join('.'), reason: 'event-iterator' }));
+  const skipped: SkippedProcedure[] = [];
+  const generated: GeneratedCommand[] = [];
 
-  for (const entry of skipped) {
-    if (overrides[entry.path] !== undefined) {
-      throw new Error(
-        `An override names \`${entry.path}\`, which gets no command: its output is an event iterator.`,
-      );
+  for (const entry of procedures) {
+    const path = entry.path.join('.');
+    const override = overrides[path];
+    const reason = pickSkipReason(path, override, isEventIterator(entry));
+
+    if (reason === undefined) {
+      generated.push(buildGeneratedCommand(entry, override));
+    } else {
+      skipped.push({ path, reason });
     }
   }
-
-  const generated = procedures
-    .filter((entry) => !isEventIterator(entry))
-    .map((entry) => buildGeneratedCommand(entry, overrides[entry.path.join('.')]));
 
   const extra = Object.entries(config.extra ?? {}).map(
     ([key, command]): PlannedExtraCommand<TClient> => {
@@ -67,6 +66,46 @@ export function buildCLIPlan<TClient>(config: PlanConfig<TClient>): CLIPlan<TCli
   refuseSharedWords(commands);
 
   return { commands, skipped };
+}
+
+// Why the procedure gets no command, if it gets none. Throws on an override that asks both to
+// hide the command and to shape it, and on one that shapes a command the procedure never gets.
+function pickSkipReason(
+  path: string,
+  override: PlanOverride | undefined,
+  isIterator: boolean,
+): SkippedProcedure['reason'] | undefined {
+  if (override?.hidden !== undefined) {
+    if (override.hidden !== true) {
+      throw new Error(
+        `The override of \`${path}\` sets \`hidden\` to ${JSON.stringify(override.hidden)}: \`hidden\` takes only \`true\`.`,
+      );
+    }
+
+    const field = Object.entries(override).find(
+      ([key, value]) => key !== 'hidden' && value !== undefined,
+    );
+
+    if (field !== undefined) {
+      throw new Error(
+        `The override of \`${path}\` is hidden and sets \`${field[0]}\`: a hidden procedure gets no command, so its override takes no other field.`,
+      );
+    }
+
+    return 'hidden';
+  }
+
+  if (!isIterator) {
+    return undefined;
+  }
+
+  if (override !== undefined) {
+    throw new Error(
+      `An override names \`${path}\`, which gets no command: its output is an event iterator.`,
+    );
+  }
+
+  return 'event-iterator';
 }
 
 function isEventIterator(entry: ContractProcedure): boolean {
@@ -101,7 +140,7 @@ function buildGeneratedCommand(
 
     return {
       kind: 'generated',
-      words: entry.path.map((segment) => kebabnize(segment)),
+      words: pickCommandWords(entry.path, override?.command),
       path: entry.path,
       procedure: entry.procedure,
       description: findDescription(entry.procedure),
@@ -126,6 +165,34 @@ function buildInputSchema(entry: ContractProcedure): Record<string, unknown> {
       { cause: error },
     );
   }
+}
+
+const commandWord = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/v;
+
+// The words of the override, or the router path with each segment in kebab case.
+function pickCommandWords(
+  path: readonly string[],
+  command: readonly string[] | undefined,
+): readonly string[] {
+  if (command === undefined) {
+    return path.map((segment) => kebabnize(segment));
+  }
+
+  if (command.length === 0) {
+    throw new Error(
+      'its `command` holds no word: give one or more kebab-case words, such as `["book", "lend-out"]`.',
+    );
+  }
+
+  const bad = command.find((word) => !commandWord.test(word));
+
+  if (bad !== undefined) {
+    throw new Error(
+      `its \`command\` holds the word \`${bad}\`, which is not kebab case: write lower-case letters, digits and single hyphens, starting with a letter.`,
+    );
+  }
+
+  return command;
 }
 
 function refuseSharedWords<TClient>(commands: readonly PlannedCommand<TClient>[]): void {

@@ -7,7 +7,7 @@ import { buildCLISnapshot } from './build-cli-snapshot.ts';
 import { libraryContract } from './test-utils/library-contract.ts';
 import type { CLIConfig } from './types.ts';
 
-test('it holds the usage line, the flags and the output schema of each generated command, the usage line of each extra command and the skipped procedures', () => {
+test('it holds the usage line, the procedure path, the flags and the output schema of each generated command, the usage line of each extra command and the skipped procedures', () => {
   const snapshot = buildCLISnapshot({
     name: 'library',
     contract: {
@@ -101,6 +101,7 @@ test('it holds the usage line, the flags and the output schema of each generated
         ],
         "type": "object"
       },
+      "path": "book.lendOut",
       "usage": "library book lend-out <book> --member <string> [--days <integer>] [--note <string> | --note-file <path>]"
     },
     "book remove": {
@@ -116,6 +117,7 @@ test('it holds the usage line, the flags and the output schema of each generated
         }
       ],
       "output": null,
+      "path": "book.remove",
       "usage": "library book remove --book <string>"
     },
     "login": {
@@ -456,6 +458,144 @@ test('it throws for an input field that takes the negated form of a reserved fla
     Error,
     /`search`.*takes the flag `--no-human`, the `no-` form of `--human`, which the CLI reserves/v,
   );
+});
+
+test('it holds the path of each procedure on its command, whether an override names the command or the router path does, and none on an extra command', () => {
+  const snapshot = buildCLISnapshot({
+    name: 'library',
+    contract: {
+      book: { lendOut: libraryContract.book.lendOut, remove: libraryContract.book.remove },
+      shelf: { list: libraryContract.shelf.list },
+    },
+    overrides: { 'book.lendOut': { command: ['loans', 'new'] } },
+    extra: {
+      login: {
+        description: 'Saves a library card.',
+        args: {},
+        run: () => Promise.resolve({ kind: 'ok', output: null }),
+      },
+    },
+  });
+
+  expect(snapshot.match(/^ {4}"[^"]+": \{$|^ {6}"(?:path|usage)": .*$/gmv)).toStrictEqual([
+    '    "book remove": {',
+    '      "path": "book.remove",',
+    '      "usage": "library book remove --book <string>"',
+    '    "loans new": {',
+    '      "path": "book.lendOut",',
+    '      "usage": "library loans new --book <string> --member <string> [--days <integer>] [--note <string>]"',
+    '    "login": {',
+    '      "usage": "library login"',
+    '    "shelf list": {',
+    '      "path": "shelf.list",',
+    '      "usage": "library shelf list"',
+  ]);
+});
+
+test('it lists a hidden procedure under skipped, sorted by path beside the event iterators, and holds no command for it', () => {
+  const snapshot = buildCLISnapshot({
+    name: 'library',
+    contract: {
+      shelf: { list: libraryContract.shelf.list },
+      book: { watch: libraryContract.book.watch, remove: libraryContract.book.remove },
+    },
+    overrides: { 'shelf.list': { hidden: true }, 'book.remove': { hidden: true } },
+  });
+
+  expect(snapshot).toBe(`{
+  "commands": {},
+  "skipped": [
+    {
+      "path": "book.remove",
+      "reason": "hidden"
+    },
+    {
+      "path": "book.watch",
+      "reason": "event-iterator"
+    },
+    {
+      "path": "shelf.list",
+      "reason": "hidden"
+    }
+  ]
+}
+`);
+});
+
+test('it lists a hidden procedure whose output is an event iterator once, as hidden', () => {
+  const snapshot = buildCLISnapshot({
+    name: 'library',
+    contract: { book: { watch: libraryContract.book.watch } },
+    overrides: { 'book.watch': { hidden: true } },
+  });
+
+  expect(snapshot).toBe(`{
+  "commands": {},
+  "skipped": [
+    {
+      "path": "book.watch",
+      "reason": "hidden"
+    }
+  ]
+}
+`);
+});
+
+test('it holds an extra command under the words of a hidden procedure', () => {
+  const snapshot = buildCLISnapshot({
+    name: 'library',
+    contract: { book: { remove: libraryContract.book.remove } },
+    overrides: { 'book.remove': { hidden: true } },
+    extra: {
+      'book remove': {
+        description: 'Removes a book after asking the shelf.',
+        args: { book: { type: 'positional' } },
+        run: () => Promise.resolve({ kind: 'ok', output: null }),
+      },
+    },
+  });
+
+  expect(snapshot).toBe(`{
+  "commands": {
+    "book remove": {
+      "usage": "library book remove <book>"
+    }
+  },
+  "skipped": [
+    {
+      "path": "book.remove",
+      "reason": "hidden"
+    }
+  ]
+}
+`);
+});
+
+test.each([
+  {
+    fault: 'no word',
+    command: [],
+    message: /The procedure `book\.lendOut` gives no command: its `command` holds no word/v,
+  },
+  {
+    fault: 'a word that is not kebab case',
+    command: ['loans', 'newLoan'],
+    message: /`book\.lendOut`.*its `command` holds the word `newLoan`, which is not kebab case/v,
+  },
+  {
+    fault: 'the words of another procedure',
+    command: ['book', 'remove'],
+    message:
+      /Two commands share the words `book remove`: the procedure `book\.lendOut` and the procedure `book\.remove`/v,
+  },
+])('it throws for a command of an override with $fault', (row) => {
+  const config: CLIConfig<typeof libraryContract> = {
+    name: 'library',
+    contract: libraryContract,
+    overrides: { 'book.lendOut': { command: row.command } },
+  };
+
+  expect(() => buildCLISnapshot(config)).toThrowWithMessage(Error, row.message);
 });
 
 test('it throws for an override of a procedure whose output is an event iterator', () => {

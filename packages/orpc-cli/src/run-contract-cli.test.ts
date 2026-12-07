@@ -101,6 +101,29 @@ test('it types a config as refusing a flag override of a procedure with no input
   }>().not.toExtend<Pick<CLIConfig<typeof libraryContract>, 'overrides'>>();
 });
 
+test('it types an override as taking a command of words', () => {
+  expectTypeOf<{ command: readonly ['loans', 'new'] }>().toExtend<
+    CommandOverride<typeof libraryContract, 'book.lendOut'>
+  >();
+});
+
+test('it types a hidden override as taking no other field', () => {
+  type LendOverride = CommandOverride<typeof libraryContract, 'book.lendOut'>;
+
+  expectTypeOf<{ hidden: true }>().toExtend<LendOverride>();
+  expectTypeOf<{ hidden: false }>().not.toExtend<LendOverride>();
+  expectTypeOf<{ hidden: true; command: readonly string[] }>().not.toExtend<LendOverride>();
+  expectTypeOf<{ hidden: true; positionals: readonly 'book'[] }>().not.toExtend<LendOverride>();
+  expectTypeOf<{ hidden: true; flags: { note: FlagOverride } }>().not.toExtend<LendOverride>();
+  expectTypeOf<{ hidden: true; human: () => string }>().not.toExtend<LendOverride>();
+});
+
+test('it types a config as refusing a hidden override beside another field', () => {
+  expectTypeOf<{
+    overrides: { 'book.lendOut': { hidden: true; positionals: readonly ['book'] } };
+  }>().not.toExtend<Pick<CLIConfig<typeof libraryContract>, 'overrides'>>();
+});
+
 test('it gives a procedure the value of each flag, typed by the input, and prints its output as one line of JSON', async () => {
   const ctx = setupTest();
 
@@ -1360,4 +1383,290 @@ test('it throws at start-up for an override of a procedure whose output is an ev
     Error,
     /An override names `book\.watch`, which gets no command/v,
   );
+});
+
+test('it runs a procedure under the words of the command of its override', async () => {
+  const ctx = setupTest();
+
+  const run = await ctx.run({
+    name: 'library',
+    contract: libraryContract,
+    overrides: { 'book.lendOut': { command: ['loans', 'new'], positionals: ['book'] } },
+    client: ctx.client,
+    argv: ['loans', 'new', 'b-7', '--member', 'm-2'],
+  });
+
+  expect(run).toStrictEqual({
+    exitCode: 0,
+    stdout: '{"book":"b-7","member":"m-2","days":14}\n',
+    stderr: '',
+  });
+});
+
+test('it exits 2 for the router-path words of a procedure whose override gives a command', async () => {
+  const ctx = setupTest();
+
+  const run = await ctx.run({
+    name: 'library',
+    contract: libraryContract,
+    overrides: { 'book.lendOut': { command: ['loans', 'new'] } },
+    client: ctx.client,
+    argv: ['book', 'lend-out', '--book', 'b-7', '--member', 'm-2'],
+  });
+
+  expect(run).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr:
+      '{"error":{"kind":"usage","message":"Command not found: lend-out. Unknown option: --book. Unknown option: --member."}}\n',
+  });
+});
+
+test('it runs a procedure under a command of one word that sits in no group', async () => {
+  const ctx = setupTest();
+
+  const run = await ctx.run({
+    name: 'library',
+    contract: libraryContract,
+    overrides: { 'shelf.list': { command: ['shelves'] } },
+    client: ctx.client,
+    argv: ['shelves'],
+  });
+
+  expect(run).toStrictEqual({ exitCode: 0, stdout: '["fiction","maps"]\n', stderr: '' });
+});
+
+test.each([
+  { argv: ['--help'], usage: 'COMMANDS:\n  book\n  loans\n  member\n  shelf\n\n' },
+  {
+    argv: ['loans'],
+    usage:
+      'USAGE:\n  library loans [COMMANDS] [OPTIONS]\n\nCOMMANDS:\n  new [OPTIONS]          Lends a book to a member.\n\n',
+  },
+  {
+    argv: ['book'],
+    usage:
+      'COMMANDS:\n  add [OPTIONS]             Adds a book to the catalogue.\n  remove [OPTIONS]          Removes a book.\n\n',
+  },
+  { argv: ['loans', 'new', '--help'], usage: 'USAGE:\n  library loans new [OPTIONS]\n' },
+])(
+  'it shows the words of the command of an override, and never the router-path words, in the usage for the words $argv',
+  async (row) => {
+    const ctx = setupTest();
+
+    const run = await ctx.run({
+      name: 'library',
+      contract: libraryContract,
+      overrides: { 'book.lendOut': { command: ['loans', 'new'] } },
+      client: ctx.client,
+      argv: row.argv,
+    });
+
+    expect(run).toStrictEqual({
+      exitCode: 0,
+      stdout: expect.stringContaining(row.usage),
+      stderr: '',
+    });
+  },
+);
+
+test.each([
+  {
+    fault: 'no word',
+    command: [],
+    message: /The procedure `book\.lendOut` gives no command: its `command` holds no word/v,
+  },
+  {
+    fault: 'an empty word',
+    command: ['loans', ''],
+    message: /`book\.lendOut`.*its `command` holds the word ``, which is not kebab case/v,
+  },
+  {
+    fault: 'a word with a capital',
+    command: ['loans', 'newLoan'],
+    message: /`book\.lendOut`.*its `command` holds the word `newLoan`, which is not kebab case/v,
+  },
+  {
+    fault: 'a word that starts with a digit',
+    command: ['2nd-loan'],
+    message: /`book\.lendOut`.*its `command` holds the word `2nd-loan`, which is not kebab case/v,
+  },
+  {
+    fault: 'a word that starts with a hyphen',
+    command: ['-loan'],
+    message: /`book\.lendOut`.*its `command` holds the word `-loan`, which is not kebab case/v,
+  },
+  {
+    fault: 'a word with two hyphens in a row',
+    command: ['new--loan'],
+    message: /`book\.lendOut`.*its `command` holds the word `new--loan`, which is not kebab case/v,
+  },
+  {
+    fault: 'a word that ends with a hyphen',
+    command: ['loan-'],
+    message: /`book\.lendOut`.*its `command` holds the word `loan-`, which is not kebab case/v,
+  },
+  {
+    fault: 'two words in one element',
+    command: ['loans new'],
+    message: /`book\.lendOut`.*its `command` holds the word `loans new`, which is not kebab case/v,
+  },
+])('it throws at start-up for a command of an override with $fault', (row) => {
+  const ctx = setupTest();
+
+  const run = ctx.run({
+    name: 'library',
+    contract: libraryContract,
+    overrides: { 'book.lendOut': { command: row.command } },
+    client: ctx.client,
+    argv: ['--help'],
+  });
+
+  expect(run).rejects.toThrowWithMessage(Error, row.message);
+});
+
+test.each([
+  {
+    clash: 'the words of another procedure',
+    command: ['book', 'remove'],
+    message:
+      /Two commands share the words `book remove`: the procedure `book\.lendOut` and the procedure `book\.remove`/v,
+  },
+  {
+    clash: 'the words of an extra command',
+    command: ['login'],
+    message:
+      /Two commands share the words `login`: the procedure `book\.lendOut` and the extra command `login`/v,
+  },
+  {
+    clash: "a group's word on its own",
+    command: ['shelf'],
+    message:
+      /The word `shelf` is both a command and a group: the procedure `book\.lendOut` takes it on its own, and the procedure `shelf\.count` sits inside it/v,
+  },
+  {
+    clash: 'words inside the words of another procedure',
+    command: ['book', 'remove', 'all'],
+    message:
+      /The word `book remove` is both a command and a group: the procedure `book\.remove` takes it on its own, and the procedure `book\.lendOut` sits inside it/v,
+  },
+])('it throws at start-up for a command of an override that takes $clash', (row) => {
+  const ctx = setupTest();
+
+  const run = ctx.run({
+    name: 'library',
+    contract: libraryContract,
+    overrides: { 'book.lendOut': { command: row.command } },
+    extra: {
+      login: {
+        description: 'Saves a library card.',
+        args: {},
+        run: () => Promise.resolve({ kind: 'ok', output: null }),
+      },
+    },
+    client: ctx.client,
+    argv: ['--help'],
+  });
+
+  expect(run).rejects.toThrowWithMessage(Error, row.message);
+});
+
+test('it throws at start-up for two overrides whose commands share their words', () => {
+  const ctx = setupTest();
+
+  const run = ctx.run({
+    name: 'library',
+    contract: libraryContract,
+    overrides: {
+      'book.lendOut': { command: ['loans', 'new'] },
+      'member.join': { command: ['loans', 'new'] },
+    },
+    client: ctx.client,
+    argv: ['--help'],
+  });
+
+  expect(run).rejects.toThrowWithMessage(
+    Error,
+    /Two commands share the words `loans new`: the procedure `book\.lendOut` and the procedure `member\.join`/v,
+  );
+});
+
+test('it exits 2 and calls no procedure for the words of a hidden procedure', async () => {
+  const ctx = setupTest();
+
+  const run = await ctx.run({
+    name: 'library',
+    contract: libraryContract,
+    overrides: { 'book.remove': { hidden: true } },
+    client: ctx.client,
+    argv: ['book', 'remove', '--book', 'b-7'],
+  });
+
+  expect(run).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr:
+      '{"error":{"kind":"usage","message":"Command not found: remove. Unknown option: --book."}}\n',
+  });
+});
+
+test.each([
+  { argv: [], usage: 'COMMANDS:\n  book\n  shelf\n\n' },
+  {
+    argv: ['book'],
+    usage:
+      'COMMANDS:\n  add [OPTIONS]               Adds a book to the catalogue.\n  lend-out [OPTIONS]          Lends a book to a member.\n\n',
+  },
+])('it lists no hidden procedure in the usage for the words $argv', async (row) => {
+  const ctx = setupTest();
+
+  const run = await ctx.run({
+    name: 'library',
+    contract: libraryContract,
+    overrides: { 'book.remove': { hidden: true }, 'member.join': { hidden: true } },
+    client: ctx.client,
+    argv: row.argv,
+  });
+
+  expect(run).toStrictEqual({
+    exitCode: 0,
+    stdout: expect.stringContaining(row.usage),
+    stderr: '',
+  });
+});
+
+test('it runs an extra command that takes the words of a hidden procedure', async () => {
+  const ctx = setupTest();
+
+  const run = await ctx.run({
+    name: 'library',
+    contract: libraryContract,
+    overrides: { 'book.remove': { hidden: true } },
+    extra: {
+      'book remove': {
+        description: 'Removes a book after asking the shelf.',
+        args: { book: { type: 'positional' } },
+        run: (context) =>
+          Promise.resolve({ kind: 'ok', output: { removed: context.values['book'] } }),
+      },
+    },
+    client: ctx.client,
+    argv: ['book', 'remove', 'b-7'],
+  });
+
+  expect(run).toStrictEqual({ exitCode: 0, stdout: '{"removed":"b-7"}\n', stderr: '' });
+});
+
+test('it runs the other commands beside a hidden procedure whose output is an event iterator', async () => {
+  const ctx = setupTest();
+
+  const run = await ctx.run({
+    name: 'library',
+    contract: libraryContract,
+    overrides: { 'book.watch': { hidden: true } },
+    client: ctx.client,
+    argv: ['shelf', 'list'],
+  });
+
+  expect(run).toStrictEqual({ exitCode: 0, stdout: '["fiction","maps"]\n', stderr: '' });
 });
