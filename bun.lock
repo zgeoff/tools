@@ -165,6 +165,24 @@
         "typescript": "catalog:",
       },
     },
+    "packages/gunshi-schema": {
+      "name": "@zgeoff/gunshi-schema",
+      "version": "0.0.0",
+      "dependencies": {
+        "@zgeoff/std": "workspace:*",
+        "ts-pattern": "catalog:",
+      },
+      "devDependencies": {
+        "@types/bun": "catalog:",
+        "@zgeoff/testing": "workspace:*",
+        "gunshi": "catalog:",
+        "tsrs": "catalog:",
+        "typescript": "catalog:",
+      },
+      "peerDependencies": {
+        "gunshi": "catalog:",
+      },
+    },
     "packages/kysely-bun-sqlite": {
       "name": "@zgeoff/kysely-bun-sqlite",
       "version": "0.5.4",
@@ -902,6 +920,8 @@
     "@zgeoff/diet": ["@zgeoff/diet@workspace:packages/diet"],
 
     "@zgeoff/format-codemod": ["@zgeoff/format-codemod@workspace:packages/format-codemod"],
+
+    "@zgeoff/gunshi-schema": ["@zgeoff/gunshi-schema@workspace:packages/gunshi-schema"],
 
     "@zgeoff/kysely-bun-sqlite": ["@zgeoff/kysely-bun-sqlite@workspace:packages/kysely-bun-sqlite"],
 
