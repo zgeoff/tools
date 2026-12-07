@@ -566,3 +566,246 @@ test.each([
 
   expect(() => buildGunshiFlags(schema, row.options)).toThrowWithMessage(Error, row.message);
 });
+
+test('it maps the input schema that zod gives for a close command to flags', () => {
+  const flags = buildGunshiFlags(
+    {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        item: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 64,
+          description: 'The item ID, such as i-12.',
+        },
+        reason: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 500,
+          description: 'Why, in one sentence. It is stored with the change.',
+        },
+        of: {
+          description: 'The item that this one duplicates.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 64,
+        },
+      },
+      required: ['item', 'reason'],
+    },
+    { positionals: ['item'], flags: { reason: { short: 'r', fromFile: true } } },
+  );
+
+  expect([flags.fields, Object.keys(flags.args).slice(0, -1)]).toStrictEqual([
+    [
+      {
+        field: 'item',
+        flag: 'item',
+        type: 'string',
+        fromFile: false,
+        repeated: false,
+        required: true,
+        positional: true,
+        description: 'The item ID, such as i-12.',
+      },
+      {
+        field: 'reason',
+        flag: 'reason',
+        type: 'string',
+        short: 'r',
+        fromFile: true,
+        repeated: false,
+        required: true,
+        positional: false,
+        description: 'Why, in one sentence. It is stored with the change.',
+      },
+      {
+        field: 'of',
+        flag: 'of',
+        type: 'string',
+        fromFile: false,
+        repeated: false,
+        required: false,
+        positional: false,
+        description: 'The item that this one duplicates.',
+      },
+    ],
+    ['reason', 'reason-file', 'of', 'item'],
+  ]);
+});
+
+test('it maps the input schema that zod gives for an edit command to flags', () => {
+  const flags = buildGunshiFlags(
+    {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        item: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 64,
+          description: 'The item ID, such as i-12.',
+        },
+        title: { type: 'string', minLength: 1, maxLength: 200 },
+        outcome: { type: 'string', minLength: 1, maxLength: 4000 },
+        body: { description: 'The whole new body.', type: 'string', maxLength: 40_000 },
+        acceptance: {
+          maxItems: 30,
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              id: {
+                description: 'The ID of an existing criterion to keep.',
+                type: 'string',
+                minLength: 1,
+                maxLength: 64,
+              },
+              text: { type: 'string', minLength: 1, maxLength: 1000 },
+              tags: {
+                description: 'The whole new tag list; left out, a kept criterion keeps its tags.',
+                maxItems: 10,
+                type: 'array',
+                items: { type: 'string', minLength: 1, maxLength: 50 },
+              },
+            },
+            required: ['text'],
+          },
+        },
+        designMode: { type: 'string', enum: ['agent', 'attended'] },
+        security: {
+          description: 'true sets the security mark; false clears it.',
+          type: 'boolean',
+        },
+        labels: {
+          description: 'The whole new list of labels.',
+          maxItems: 20,
+          type: 'array',
+          items: { type: 'string', minLength: 1, maxLength: 50 },
+        },
+      },
+      required: ['item'],
+    },
+    { positionals: ['item'], flags: { body: { fromFile: true } } },
+  );
+
+  expect([
+    flags.fields.map((field) => [field.field, field.flag, field.type, field.repeated]),
+    flags.fields.filter((field) => field.positional).map((field) => field.field),
+    flags.args,
+  ]).toStrictEqual([
+    [
+      ['item', 'item', 'string', false],
+      ['title', 'title', 'string', false],
+      ['outcome', 'outcome', 'string', false],
+      ['body', 'body', 'string', false],
+      ['acceptance', 'acceptance', 'json', false],
+      ['designMode', 'design-mode', 'string', false],
+      ['security', 'security', 'boolean', false],
+      ['labels', 'labels', 'string', true],
+    ],
+    ['item'],
+    {
+      title: { type: 'string' },
+      outcome: { type: 'string' },
+      body: { type: 'string', description: 'The whole new body.' },
+      'body-file': { type: 'string', metavar: 'path', description: 'Read --body from this file' },
+      acceptance: {
+        type: 'custom',
+        metavar: 'json',
+        parse: expect.any(Function),
+        description: 'JSON text',
+      },
+      'design-mode': { type: 'enum', choices: ['agent', 'attended'] },
+      security: {
+        type: 'boolean',
+        negatable: true,
+        description: 'true sets the security mark; false clears it.',
+      },
+      labels: { type: 'string', multiple: true, description: 'The whole new list of labels.' },
+      item: {
+        type: 'positional',
+        required: false,
+        parse: expect.any(Function),
+        description: 'The item ID, such as i-12.',
+      },
+      'gunshi-schema-extra-words': {
+        type: 'positional',
+        required: false,
+        multiple: true,
+        hidden: true,
+      },
+    },
+  ]);
+});
+
+test('it maps the input schema that zod gives for a note command to flags', () => {
+  const flags = buildGunshiFlags(
+    {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        item: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 64,
+          description: 'The item ID, such as i-12.',
+        },
+        text: { type: 'string', minLength: 1, maxLength: 8000 },
+      },
+      required: ['item', 'text'],
+    },
+    { positionals: ['item'], flags: { text: { fromFile: true } } },
+  );
+
+  expect([flags.fields, Object.keys(flags.args).slice(0, -1)]).toStrictEqual([
+    [
+      {
+        field: 'item',
+        flag: 'item',
+        type: 'string',
+        fromFile: false,
+        repeated: false,
+        required: true,
+        positional: true,
+        description: 'The item ID, such as i-12.',
+      },
+      {
+        field: 'text',
+        flag: 'text',
+        type: 'string',
+        fromFile: true,
+        repeated: false,
+        required: true,
+        positional: false,
+      },
+    ],
+    ['text', 'text-file', 'item'],
+  ]);
+});
+
+test('it maps a list of enum values to a repeated flag that keeps the choices', () => {
+  const flags = buildGunshiFlags({
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    type: 'object',
+    properties: { colours: { type: 'array', items: { type: 'string', enum: ['red', 'blue'] } } },
+    required: ['colours'],
+  });
+
+  expect([flags.args['colours'], flags.fields]).toStrictEqual([
+    { type: 'enum', choices: ['red', 'blue'], multiple: true },
+    [
+      {
+        field: 'colours',
+        flag: 'colours',
+        type: 'string',
+        choices: ['red', 'blue'],
+        fromFile: false,
+        repeated: true,
+        required: true,
+        positional: false,
+      },
+    ],
+  ]);
+});

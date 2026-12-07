@@ -174,7 +174,7 @@ test('it gives a word that starts with `-` to a positional only after `--`', asy
   expect(input).toStrictEqual({ kind: 'ok', input: { degrees: -15, notes: ['', '-frost'] } });
 });
 
-test('it maps the input schema that zod gives for a close command, and reads one call', async () => {
+test('it reads one close call, given the input schema that zod gives for a close command', async () => {
   const ctx = setupTest();
 
   const flags = buildGunshiFlags(
@@ -208,46 +208,13 @@ test('it maps the input schema that zod gives for a close command, and reads one
 
   const input = await ctx.readInput(flags, ['i-12', '-r', 'Shipped in the spring sale.']);
 
-  expect([flags.fields, Object.keys(flags.args).slice(0, -1), input]).toStrictEqual([
-    [
-      {
-        field: 'item',
-        flag: 'item',
-        type: 'string',
-        fromFile: false,
-        repeated: false,
-        required: true,
-        positional: true,
-        description: 'The item ID, such as i-12.',
-      },
-      {
-        field: 'reason',
-        flag: 'reason',
-        type: 'string',
-        short: 'r',
-        fromFile: true,
-        repeated: false,
-        required: true,
-        positional: false,
-        description: 'Why, in one sentence. It is stored with the change.',
-      },
-      {
-        field: 'of',
-        flag: 'of',
-        type: 'string',
-        fromFile: false,
-        repeated: false,
-        required: false,
-        positional: false,
-        description: 'The item that this one duplicates.',
-      },
-    ],
-    ['reason', 'reason-file', 'of', 'item'],
-    { kind: 'ok', input: { item: 'i-12', reason: 'Shipped in the spring sale.' } },
-  ]);
+  expect(input).toStrictEqual({
+    kind: 'ok',
+    input: { item: 'i-12', reason: 'Shipped in the spring sale.' },
+  });
 });
 
-test('it maps the input schema that zod gives for an edit command, and reads one call', async () => {
+test('it reads one edit call, given the input schema that zod gives for an edit command', async () => {
   const ctx = setupTest();
 
   const flags = buildGunshiFlags(
@@ -317,71 +284,22 @@ test('it maps the input schema that zod gives for an edit command, and reads one
     '--no-security',
   ]);
 
-  expect([
-    flags.fields.map((field) => [field.field, field.flag, field.type, field.repeated]),
-    flags.fields.filter((field) => field.positional).map((field) => field.field),
-    flags.args,
-    input,
-  ]).toStrictEqual([
-    [
-      ['item', 'item', 'string', false],
-      ['title', 'title', 'string', false],
-      ['outcome', 'outcome', 'string', false],
-      ['body', 'body', 'string', false],
-      ['acceptance', 'acceptance', 'json', false],
-      ['designMode', 'design-mode', 'string', false],
-      ['security', 'security', 'boolean', false],
-      ['labels', 'labels', 'string', true],
-    ],
-    ['item'],
-    {
-      title: { type: 'string' },
-      outcome: { type: 'string' },
-      body: { type: 'string', description: 'The whole new body.' },
-      'body-file': { type: 'string', metavar: 'path', description: 'Read --body from this file' },
-      acceptance: {
-        type: 'custom',
-        metavar: 'json',
-        parse: expect.any(Function),
-        description: 'JSON text',
-      },
-      'design-mode': { type: 'enum', choices: ['agent', 'attended'] },
-      security: {
-        type: 'boolean',
-        negatable: true,
-        description: 'true sets the security mark; false clears it.',
-      },
-      labels: { type: 'string', multiple: true, description: 'The whole new list of labels.' },
-      item: {
-        type: 'positional',
-        required: false,
-        parse: expect.any(Function),
-        description: 'The item ID, such as i-12.',
-      },
-      'gunshi-schema-extra-words': {
-        type: 'positional',
-        required: false,
-        multiple: true,
-        hidden: true,
-      },
+  expect(input).toStrictEqual({
+    kind: 'ok',
+    input: {
+      item: 'i-12',
+      labels: ['garden', 'spring'],
+      acceptance: [
+        { text: 'The gate closes.' },
+        { id: 'c-2', text: 'The path is swept.', tags: ['yard'] },
+      ],
+      designMode: 'attended',
+      security: false,
     },
-    {
-      kind: 'ok',
-      input: {
-        item: 'i-12',
-        labels: ['garden', 'spring'],
-        acceptance: [
-          { text: 'The gate closes.' },
-          { id: 'c-2', text: 'The path is swept.', tags: ['yard'] },
-        ],
-        designMode: 'attended',
-        security: false,
-      },
-    },
-  ]);
+  });
 });
 
-test('it maps the input schema that zod gives for a note command, and reads one call', async () => {
+test('it reads one note call, given the input schema that zod gives for a note command', async () => {
   const ctx = setupTest();
 
   const flags = buildGunshiFlags(
@@ -408,29 +326,8 @@ test('it maps the input schema that zod gives for a note command, and reads one 
 
   const input = await ctx.readInput(flags, ['i-12', '--text-file', path]);
 
-  expect([flags.fields, Object.keys(flags.args).slice(0, -1), input]).toStrictEqual([
-    [
-      {
-        field: 'item',
-        flag: 'item',
-        type: 'string',
-        fromFile: false,
-        repeated: false,
-        required: true,
-        positional: true,
-        description: 'The item ID, such as i-12.',
-      },
-      {
-        field: 'text',
-        flag: 'text',
-        type: 'string',
-        fromFile: true,
-        repeated: false,
-        required: true,
-        positional: false,
-      },
-    ],
-    ['text', 'text-file', 'item'],
-    { kind: 'ok', input: { item: 'i-12', text: 'The gate sticks in the rain.' } },
-  ]);
+  expect(input).toStrictEqual({
+    kind: 'ok',
+    input: { item: 'i-12', text: 'The gate sticks in the rain.' },
+  });
 });

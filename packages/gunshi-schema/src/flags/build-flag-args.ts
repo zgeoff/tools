@@ -3,9 +3,8 @@ import { match } from 'ts-pattern';
 import type { FieldFlag, FieldShape, GunshiArgs } from '../types.ts';
 import { formatJSONDescription } from './format-json-description.ts';
 
-// gunshi only types each flag, and none is required to it: whoever validates the whole input
-// refuses a missing flag, a range or a refinement. A boolean flag also takes `--no-<flag>`. A flag
-// read from a file gets its `--<flag>-file` beside it.
+// gunshi only types each flag and requires none: whoever validates the whole input refuses a
+// missing flag.
 export function buildFlagArgs(field: FieldFlag, shape: FieldShape): GunshiArgs {
   const flag: ArgSchema = {
     ...buildTypedArg(field, shape),
@@ -27,8 +26,6 @@ export function buildFlagArgs(field: FieldFlag, shape: FieldShape): GunshiArgs {
   };
 }
 
-// An enum flag whose choices are all text has gunshi check the choice. A flag that takes JSON text
-// says so in its help.
 function buildTypedArg(field: FieldFlag, shape: FieldShape): ArgSchema {
   const described = field.description === undefined ? {} : { description: field.description };
 

@@ -1,3 +1,4 @@
+import { isRecord } from '@zgeoff/std';
 import { kebabnize } from 'gunshi/utils';
 import { extraWordsArg } from '../constants.ts';
 import { collectSchemaProperties } from '../schema/collect-schema-properties.ts';
@@ -13,9 +14,6 @@ import type {
 import { buildFlagArgs } from './build-flag-args.ts';
 import { buildPositionalArg } from './build-positional-arg.ts';
 
-// Each field of the input's JSON Schema becomes a flag, or a positional when the options name it.
-// gunshi assigns positionals in key order, so they follow the flags in the order the options give.
-// Options and schemas that give no usable command line throw, for the caller to fix at start-up.
 export function buildGunshiFlags(inputJSONSchema: unknown, options: FlagOptions = {}): GunshiFlags {
   const properties = collectSchemaProperties(inputJSONSchema);
   const positionals = options.positionals ?? [];
@@ -68,7 +66,13 @@ function buildShapedField(
   const override = Object.hasOwn(options.flags ?? {}, name) ? options.flags?.[name] : undefined;
   const shape = pickFieldShape(property.schema, positional);
   const flag = kebabnize(name);
-  const choices = property.schema['enum'];
+  const items = property.schema['items'];
+
+  const choices =
+    shape.repeated && shape.type !== 'json' && isRecord(items)
+      ? items['enum']
+      : property.schema['enum'];
+
   const description = property.schema['description'];
 
   if (positional && (override?.short !== undefined || override?.fromFile === true)) {
@@ -122,8 +126,6 @@ function refuseBadPositionals(positionals: readonly string[], fields: readonly F
   }
 }
 
-// `--<flag>` and `--no-<flag>` are one boolean flag, and a flag read from a file also takes
-// `--<flag>-file`.
 function refuseSharedNames(fields: readonly FieldFlag[]): void {
   const names = fields.flatMap((field) => [
     field.flag,

@@ -40,8 +40,8 @@ const flags = buildGunshiFlags(
   // FlagOptions: the positionals in order, and a FlagOverride per flag
   { positionals: ['shelf'], flags: { reason: { short: 'r', fromFile: true } } },
 );
-// GunshiFlags: `args` holds --reason, -r, --reason-file, --tags and <shelf>, and `fields` one
-// FieldFlag per field, such as { field: 'reason', flag: 'reason', type: 'string', short: 'r', … }.
+// GunshiFlags: `args` holds reason (short `r`), reason-file, tags and the shelf positional, and
+// `fields` one FieldFlag per field, such as { field: 'reason', flag: 'reason', type: 'string', … }.
 ```
 
 Give `flags.args` to a gunshi command, and read the input in its `run`:

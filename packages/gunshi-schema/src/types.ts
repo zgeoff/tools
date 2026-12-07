@@ -17,24 +17,16 @@ export interface FlagOverride {
 export type GunshiArgs = Readonly<Record<string, ArgSchema>>;
 
 export interface GunshiFlags {
-  // What gunshi parses with.
   args: GunshiArgs;
-
-  // One per input field.
   fields: readonly FieldFlag[];
 }
 
 export type FieldType = 'string' | 'number' | 'integer' | 'boolean' | 'json';
 
 export interface FieldFlag {
-  // The input field's name.
   field: string;
-
-  // The flag's name, in kebab case.
   flag: string;
   type: FieldType;
-
-  // The enum values, of any JSON type.
   choices?: readonly unknown[];
   short?: string;
   fromFile: boolean;
@@ -44,7 +36,6 @@ export interface FieldFlag {
   description?: string;
 }
 
-// The parts of gunshi's command context that the reader needs.
 export type ParsedFlags = Pick<CommandContext, 'tokens' | 'values' | 'explicit' | 'rest'>;
 
 export type FlagInput =
@@ -54,10 +45,7 @@ export type FlagInput =
 export interface FieldShape {
   type: FieldType;
 
-  // Whether the field takes a value per flag or per word, and gathers them in a list.
   repeated: boolean;
-
-  // The enum values, when every one is a string, for gunshi to check.
   textChoices?: readonly string[];
 }
 

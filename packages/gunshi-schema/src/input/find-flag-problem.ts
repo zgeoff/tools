@@ -3,7 +3,6 @@ import { collectBooleanFlagsWithValue } from './collect-boolean-flags-with-value
 import { collectFlagsWithoutValue } from './collect-flags-without-value.ts';
 import { collectRepeatedFlags } from './collect-repeated-flags.ts';
 
-// The message for words that gunshi parsed but the flags cannot take, or undefined when they fit.
 export function findFlagProblem(flags: GunshiFlags, parsed: ParsedFlags): string | undefined {
   const bareFlags = collectFlagsWithoutValue(parsed.tokens, flags.args);
 

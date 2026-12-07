@@ -1,8 +1,6 @@
 import { isRecord } from '@zgeoff/std';
 import type { SchemaProperty } from '../types.ts';
 
-// The JSON Schema of an input gives each field's type. Every field of a union becomes a flag, and
-// whoever validates the input checks which branch matched.
 export function collectSchemaProperties(
   jsonSchema: unknown,
 ): Readonly<Record<string, SchemaProperty>> {
@@ -63,7 +61,6 @@ function collectProperties(jsonSchema: unknown, definitions: Definitions): Prope
   return collected;
 }
 
-// The schema a local `$ref` names, or the schema itself when it holds no such reference.
 function findReferenced(jsonSchema: unknown, definitions: Definitions): unknown {
   const reference = isRecord(jsonSchema) ? jsonSchema['$ref'] : undefined;
   const prefix = '#/$defs/';
@@ -86,8 +83,6 @@ function toList(value: unknown): readonly unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
-// The branches of one union as groups to merge, with each field required only when every branch
-// requires it.
 function toUnionGroups(branches: readonly Properties[]): readonly Properties[] {
   return branches.map(
     (branch) =>

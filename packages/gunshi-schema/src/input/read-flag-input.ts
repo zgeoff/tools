@@ -7,9 +7,6 @@ interface FlagInputDependencies {
   readTextFile: (path: string) => Promise<string>;
 }
 
-// Turns what gunshi parsed into the input, keyed by field. Each parse failure that gunshi lets
-// through comes back as a usage result, for the caller to print. The only outside effect is a read
-// of each `--<flag>-file`, through `readTextFile`.
 export async function readFlagInput(
   flags: GunshiFlags,
   parsed: ParsedFlags,
@@ -27,14 +24,16 @@ export async function readFlagInput(
     return rawArgs;
   }
 
-  const fileTexts: Record<string, string> = {};
+  const fileTexts = new Map<string, string>();
 
   for (const field of flags.fields) {
     const path = field.fromFile ? rawArgs.raw[`${field.flag}-file`] : undefined;
 
     if (typeof path === 'string') {
       try {
-        fileTexts[field.flag] = await dependencies.readTextFile(path);
+        const text = await dependencies.readTextFile(path);
+
+        fileTexts.set(field.flag, text);
       } catch {
         return {
           kind: 'usage',

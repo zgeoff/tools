@@ -17,7 +17,7 @@ test('it keys each value the caller gave by its field, and leaves the others out
     { positionals: ['shelfName'] },
   );
 
-  const input = buildFlagInput(flags, { 'shelf-name': 'aisle-4', 'dry-run': false }, {});
+  const input = buildFlagInput(flags, { 'shelf-name': 'aisle-4', 'dry-run': false }, new Map());
 
   expect(input).toStrictEqual({ kind: 'ok', input: { shelfName: 'aisle-4', dryRun: false } });
 });
@@ -38,7 +38,11 @@ test.each([
     { flags: { reason: { fromFile: true } } },
   );
 
-  const input = buildFlagInput(flags, { 'reason-file': 'reason.txt' }, { reason: row.text });
+  const input = buildFlagInput(
+    flags,
+    { 'reason-file': 'reason.txt' },
+    new Map([['reason', row.text]]),
+  );
 
   expect(input).toStrictEqual({ kind: 'ok', input: { reason: row.value } });
 });
@@ -56,7 +60,7 @@ test('it reads the text of a file for a JSON-text flag as JSON', () => {
   const input = buildFlagInput(
     flags,
     { 'address-file': 'address.json' },
-    { address: '{"city":"Porto"}\n' },
+    new Map([['address', '{"city":"Porto"}\n']]),
   );
 
   expect(input).toStrictEqual({ kind: 'ok', input: { address: { city: 'Porto' } } });
@@ -72,7 +76,11 @@ test('it returns a usage failure for a file that holds no JSON, given to a JSON-
     { flags: { address: { fromFile: true } } },
   );
 
-  const input = buildFlagInput(flags, { 'address-file': 'address.json' }, { address: '{city' });
+  const input = buildFlagInput(
+    flags,
+    { 'address-file': 'address.json' },
+    new Map([['address', '{city']]),
+  );
 
   expect(input).toStrictEqual({
     kind: 'usage',
@@ -107,7 +115,10 @@ test.each([
     { positionals: row.positionals },
   );
 
-  expect(buildFlagInput(flags, row.raw, {})).toStrictEqual({ kind: 'usage', message: row.message });
+  expect(buildFlagInput(flags, row.raw, new Map())).toStrictEqual({
+    kind: 'usage',
+    message: row.message,
+  });
 });
 
 test('it leaves out an optional positional and a required flag that the caller did not give', () => {
@@ -121,5 +132,5 @@ test('it leaves out an optional positional and a required flag that the caller d
     { positionals: ['shelf'] },
   );
 
-  expect(buildFlagInput(flags, {}, {})).toStrictEqual({ kind: 'ok', input: {} });
+  expect(buildFlagInput(flags, {}, new Map())).toStrictEqual({ kind: 'ok', input: {} });
 });

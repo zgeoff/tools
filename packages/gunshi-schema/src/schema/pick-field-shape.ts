@@ -3,14 +3,10 @@ import type { FieldShape, SchemaProperty } from '../types.ts';
 
 const scalarTypes = ['string', 'number', 'integer', 'boolean'] as const;
 
-// A scalar field takes its own type, and a list of scalars takes one value per flag or word. Any
-// other field takes JSON text: its flag takes the whole value, and a positional list takes one
-// JSON value per word.
 export function pickFieldShape(schema: SchemaProperty['schema'], positional: boolean): FieldShape {
-  const choices = Array.isArray(schema['enum']) ? schema['enum'] : [];
-  const textChoices = choices.filter((choice) => typeof choice === 'string');
+  const textChoices = pickTextChoices(schema['enum']);
 
-  if (textChoices.length > 0 && textChoices.length === choices.length) {
+  if (textChoices !== undefined) {
     return { type: 'string', repeated: false, textChoices };
   }
 
@@ -22,11 +18,27 @@ export function pickFieldShape(schema: SchemaProperty['schema'], positional: boo
     return { type: 'json', repeated: false };
   }
 
-  const itemType = isRecord(schema['items']) ? schema['items']['type'] : undefined;
+  const items = isRecord(schema['items']) ? schema['items'] : {};
 
-  if (isOneOf(itemType, scalarTypes)) {
-    return { type: itemType, repeated: true };
+  if (isOneOf(items['type'], scalarTypes)) {
+    const itemChoices = pickTextChoices(items['enum']);
+
+    return {
+      type: items['type'],
+      repeated: true,
+      ...(itemChoices === undefined ? {} : { textChoices: itemChoices }),
+    };
   }
 
   return { type: 'json', repeated: positional };
+}
+
+function pickTextChoices(choices: unknown): readonly string[] | undefined {
+  if (!Array.isArray(choices) || choices.length === 0) {
+    return undefined;
+  }
+
+  const textChoices = choices.filter((choice) => typeof choice === 'string');
+
+  return textChoices.length === choices.length ? textChoices : undefined;
 }

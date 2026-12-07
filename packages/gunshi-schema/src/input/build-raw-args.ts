@@ -6,9 +6,6 @@ export type RawArgs =
   | { kind: 'ok'; raw: Record<string, unknown> }
   | { kind: 'usage'; message: string };
 
-// A word such as `-15` reaches a positional only after `--`, and a word no positional takes is a
-// usage failure. Only the caller's own values are kept, so a default never stands in for a missing
-// argument. A flag whose value gunshi refused has none: gunshi's validation error reports it.
 export function buildRawArgs(args: GunshiArgs, parsed: ParsedFlags): RawArgs {
   const raw: Record<string, unknown> = Object.fromEntries(
     Object.keys(args).flatMap((name) =>
