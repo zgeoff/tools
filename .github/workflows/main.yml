@@ -273,6 +273,7 @@ jobs:
       artifact: npm-tarballs
       packed: ${{ needs.pack.outputs.packed }}
       paths: ${{ inputs.republish_paths }}
+      republish: ${{ github.event_name == 'workflow_dispatch' && inputs.republish_paths != '' }}
     # The job in npm-publish.yml that holds the token sets the release environment, and reads it
     # there.
     secrets: inherit

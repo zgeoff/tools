@@ -34,6 +34,13 @@ on:
         type: string
         required: false
         default: ''
+      republish:
+        description:
+          Publish a version even when its release tag is at another commit. Set it only on a
+          dispatch a person starts to recover a release.
+        type: boolean
+        required: false
+        default: false
     secrets:
       # A token that may send a repository_dispatch to zgeoff/tools, such as the
       # release App's installation token for that repo. A caller that passes
@@ -80,6 +87,10 @@ jobs:
           PACKED: ${{ inputs.packed }}
           PATHS: ${{ inputs.paths }}
           TARBALLS: ${{ runner.temp }}/tarballs
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPUBLISH: ${{ inputs.republish }}
         run: bash "$RUNNER_TEMP/tools/publish-npm-tarballs.sh"
 
   # Renovate runs once a day. This job dispatches a run now, so each repo gets the new first-party
