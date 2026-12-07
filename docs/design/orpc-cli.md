@@ -161,21 +161,24 @@ test('cli.json matches the contract and the CLI config', async () => {
 {
   "commands": {
     "item close": {
-      "usage": "boxxy item close <item> (--reason <string> | --reason-file <path>) [--of <string>]",
       "flags": [
+        // one FieldFlag per field, positionals included; `item` and `of` are left out here
         {
           "field": "reason",
           "flag": "reason",
+          "fromFile": true,
+          "positional": false,
+          "repeated": false,
+          "required": true,
           "short": "r",
           "type": "string",
-          "required": true,
-          "fromFile": true,
         },
       ],
       "output": {
+        "properties": { "ended": { "items": { … }, "type": "array" }, "item": { "type": "string" } },
         "type": "object",
-        "properties": { "item": { "type": "string" }, "ended": { "type": "array", "items": { … } } },
       },
+      "usage": "boxxy item close <item> (--reason <string> | --reason-file <path>) [--of <string>]",
     },
     "login": { "usage": "boxxy login" },
   },
@@ -245,8 +248,8 @@ type FlagInput =
 
 ### Commands and flags
 
-- Each procedure gets one command. Its words are the router path, each segment in kebab case, so
-  `item.closeAll` becomes `item close-all`.
+- Each procedure gets one command, except one whose output is an event iterator. Its words are the
+  router path, each segment in kebab case, so `item.closeAll` becomes `item close-all`.
 - Each command's help line is its procedure's MCP tool description, read with `@orpc/mcp`'s
   `getMcpToolMeta`. Without one, it is the procedure's OpenAPI `description`, then its `summary`,
   the order `@orpc/mcp` falls back in for a tool. MCP and the CLI show the same text, and the CLI
@@ -281,9 +284,10 @@ type FlagInput =
 
 ### Parsing
 
-- These exit 2: an undeclared flag, a flag with no value, a missing positional, a word no positional
-  takes, a single-value flag given twice, a value gunshi refuses, such as text for a number flag,
-  and a value given to a boolean flag, such as `--force=false`.
+- On a line without `--help` or `--version`, these exit 2: an undeclared flag, a flag with no value,
+  a missing positional, a word no positional takes, a single-value flag given twice, a value gunshi
+  refuses, such as text for a number flag, and a value given to a boolean flag, such as
+  `--force=false`.
 - A word that starts with `-` reaches a positional only after `--`.
 - When both `--<flag>` and `--<flag>-file` are given, the command exits 2. When the file can't be
   read, it exits 2 and names the path.
