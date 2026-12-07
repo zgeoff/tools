@@ -78,7 +78,7 @@ function pickSkipReason(
   if (override?.hidden !== undefined) {
     if (override.hidden !== true) {
       throw new Error(
-        `The override of \`${path}\` sets \`hidden\` to ${JSON.stringify(override.hidden) ?? String(override.hidden)}: \`hidden\` takes only \`true\`.`,
+        `The override of \`${path}\` sets \`hidden\` to ${JSON.stringify(override.hidden)}: \`hidden\` takes only \`true\`.`,
       );
     }
 
