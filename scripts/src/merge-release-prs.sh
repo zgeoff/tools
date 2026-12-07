@@ -85,9 +85,10 @@ query='query($owner: String!, $name: String!, $ref: String!) {
 }'
 # Prints the head commit, then one line per check: pass:<name>,
 # pending:<name> or fail:<name>, plus an "actions" line per GitHub Actions
-# check. A head with no checks yet has a null rollup and prints no lines.
+# check. A head with no checks yet has a null rollup and prints no lines. A
+# branch that is gone prints an empty head.
 filter='.data.repository.ref.target
-  | (.oid // error("no release branch")),
+  | (.oid // ""),
     (.statusCheckRollup.contexts.nodes // [] | .[]
       | if .__typename == "CheckRun" then
           (if .checkSuite.app.slug == "github-actions" then "actions" else empty end),
@@ -110,6 +111,22 @@ while :; do
   sha=${head%%$'\n'*}
   states=${head#"$sha"}
   states=${states#$'\n'}
+  # A person can merge or close the release PR and delete its branch during
+  # the wait, which is no failure of this run. A branch that is gone under an
+  # open PR fails the step.
+  if [ -z "$sha" ]; then
+    gone=$(gh pr view "$pr" --repo "$repo" --json state | jq -r .state)
+    if [ "$gone" = MERGED ]; then
+      echo "release PR #$pr is already merged; the run of its merge commit tags it"
+      exit 0
+    fi
+    if [ "$gone" = CLOSED ]; then
+      echo "release PR #$pr was closed during the wait"
+      exit 0
+    fi
+    echo "release PR #$pr: its branch $branch is gone" >&2
+    exit 1
+  fi
   failed=$(sed -n 's/^fail://p' <<< "$states" | awk 'NR > 1 { printf ", " } { printf "%s", $0 }')
   if [ -n "$failed" ]; then
     leave_open "failing checks on $sha: $failed"

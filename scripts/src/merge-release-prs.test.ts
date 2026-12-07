@@ -602,6 +602,62 @@ test('it exits cleanly when the release PR merges while its own merge call fails
   expect(output).toBe('');
 });
 
+test.each([
+  {
+    state: 'MERGED',
+    stdout: 'release PR #145 is already merged; the run of its merge commit tags it\n',
+  },
+  { state: 'CLOSED', stdout: 'release PR #145 was closed during the wait\n' },
+])('it exits cleanly when the release branch is deleted under a $state release PR', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145 }]]);
+
+  await ctx.writeResponses('heads', [
+    buildMockHeadResponse('abc123', [
+      { name: 'pr / checks', status: 'IN_PROGRESS', conclusion: null },
+    ]),
+    { data: { repository: { ref: null } } },
+  ]);
+
+  await ctx.writeResponses('mergeable', [{ state: row.state }]);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+  const calls = await ctx.readCalls();
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  }).toStrictEqual({ exitCode: 0, stdout: row.stdout, stderr: '' });
+
+  expect(calls.filter((call) => call.startsWith('pr merge'))).toBeEmpty();
+
+  const output = await ctx.readOutput();
+
+  expect(output).toBe('');
+});
+
+test('it fails the step when the release branch is gone under an open release PR', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145 }]]);
+  await ctx.writeResponses('heads', [{ data: { repository: { ref: null } } }]);
+  await ctx.writeResponses('mergeable', [{ state: 'OPEN' }]);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  }).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr: 'release PR #145: its branch release-please--branches--main is gone\n',
+  });
+});
+
 test('it exits cleanly when no release PR is open', async () => {
   const ctx = await setupTest();
   const result = await ctx.runScript(['zgeoff/tools']);
