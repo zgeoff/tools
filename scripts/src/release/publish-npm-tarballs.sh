@@ -23,28 +23,36 @@ if [ -z "${REPOSITORY:-}" ] || [ -z "${SHA:-}" ]; then
 fi
 
 # An npm version can't be replaced, and a later run's tarballs hold commits that the release lacks,
-# so a run publishes only when a release tag points at its own commit. The newest 100 tags are
-# enough, because the tag for this commit is new.
+# so a run publishes a version only when a tag that names it points at the run's commit. The tag
+# must name the package's version, because other tags can sit on a commit. This reads the names of
+# every tag at the commit, and the loop matches each version against them.
+tags='[]'
+
 if [ "${REPUBLISH:-}" = true ]; then
   echo "::warning::publishing from ${SHA:0:7} without checking for a release tag"
 else
-  # shellcheck disable=SC2016 # the $owner and $name are GraphQL variables, not shell
-  query='query($owner:String!,$name:String!){repository(owner:$owner,name:$name){refs(refPrefix:"refs/tags/",first:100,orderBy:{field:TAG_COMMIT_DATE,direction:DESC}){nodes{target{oid ... on Tag{target{oid}}}}}}}'
+  # shellcheck disable=SC2016 # the $owner, $name and $endCursor are GraphQL variables, not shell
+  query='query($owner:String!,$name:String!,$endCursor:String){repository(owner:$owner,name:$name){refs(refPrefix:"refs/tags/",first:100,after:$endCursor){nodes{name target{oid ... on Tag{target{oid}}}} pageInfo{hasNextPage endCursor}}}}'
 
-  tagged=$(gh api graphql -f owner="${REPOSITORY%%/*}" -f name="${REPOSITORY#*/}" -f query="$query" 2> /dev/null |
-    jq -r --arg sha "$SHA" \
-      '[.data.repository.refs.nodes[].target | .oid == $sha or .target.oid == $sha] | any' 2> /dev/null) || tagged=""
+  tags=$(gh api graphql --paginate -f owner="${REPOSITORY%%/*}" -f name="${REPOSITORY#*/}" -f query="$query" 2> /dev/null |
+    jq -sc --arg sha "$SHA" \
+      '[.[].data.repository.refs.nodes | if type == "array" then .[] else error("nodes") end
+        | select(.target.oid == $sha or .target.target.oid == $sha) | .name
+        | if type == "string" then . else error("name") end]' 2> /dev/null) || tags=""
 
-  if [ "$tagged" != true ] && [ "$tagged" != false ]; then
+  if [ -z "$tags" ]; then
     echo "::error::reading the tags of $REPOSITORY failed"
     exit 1
   fi
-
-  if [ "$tagged" = false ]; then
-    echo "::warning::no release tag points at ${SHA:0:7}, so this run's tarballs are not a release; publishing nothing"
-    exit 0
-  fi
 fi
+
+# True when a tag ends with the version and the character before it is no digit or dot, so v1.2.0
+# and pkg@1.2.0 name 1.2.0, and v11.2.0 and v1.2.0.1 do not.
+names_version() {
+  jq -n --argjson tags "$tags" --arg version "$1" \
+    'any($tags[]; endswith($version) and length > ($version | length)
+      and (.[length - ($version | length) - 1:length - ($version | length)] | test("[0-9.]") | not))'
+}
 
 # A path the packing job did not pack is a typo or a private package, never a success: fail before
 # publishing anything. Parsing here also fails a malformed list, so it never publishes nothing.
@@ -75,6 +83,8 @@ while IFS= read -r entry; do
   elif [ ! -f "$file" ] || [ "$(sha256sum "$file" | cut -d' ' -f1)" != "$expected" ]; then
     echo "::error::$name@$version: the tarball is missing or its SHA-256 is not $expected"
     failed=1
+  elif [ "${REPUBLISH:-}" != true ] && [ "$(names_version "$version")" != true ]; then
+    echo "::warning::$name@$version: no release tag for it points at ${SHA:0:7}, so this run's tarball is not that release; not publishing"
   else
     npm publish "$file" --ignore-scripts --provenance --access public || {
       echo "::error::$name@$version failed to publish"

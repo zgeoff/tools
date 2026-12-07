@@ -28,12 +28,21 @@ interface PackedTarball {
   readonly sha256: string;
 }
 
+interface TagNode {
+  readonly name: string;
+  readonly target: { readonly oid: string; readonly target?: { readonly oid: string } };
+}
+
 interface RunOptions {
   readonly paths?: string;
   readonly republish?: string;
 
   // What the tags query prints; unset: one plain tag at the run's commit.
   readonly tagsAnswer?: string;
+
+  // The pages the tags query returns, each a list of tags; unset: one page with a plain tag
+  // `<name>@<version>` at the run's commit for each tarball.
+  readonly tagPages?: readonly (readonly TagNode[])[];
 
   // The tags query fails.
   readonly tagsFail?: boolean;
@@ -80,10 +89,19 @@ cat "$dir/gh-answer"
   await writeFile(join(stubs, 'gh-calls.log'), '');
   await writeFile(join(stubs, 'gh-fails'), String(options.tagsFail === true));
 
+  const pages = options.tagPages ?? [
+    tarballs.map((tarball) => ({
+      name: `${tarball.name}@${tarball.version}`,
+      target: { oid: 'a'.repeat(40) },
+    })),
+  ];
+
   await writeFile(
     join(stubs, 'gh-answer'),
     options.tagsAnswer ??
-      '{"data":{"repository":{"refs":{"nodes":[{"target":{"oid":"cccccccccccccccccccccccccccccccccccccccc"}},{"target":{"oid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}]}}}}',
+      pages
+        .map((nodes) => JSON.stringify({ data: { repository: { refs: { nodes } } } }))
+        .join('\n'),
   );
 
   await writeFile(
@@ -272,9 +290,9 @@ test('it fails and publishes nothing when a listed folder was not packed', async
   expect(calls).toStrictEqual([]);
 });
 
-test('it publishes when a plain tag points at the run commit', async () => {
+test('it publishes when a tag named <name>@<version> points at the run commit', async () => {
   const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }], {
-    tagsAnswer: `{"data":{"repository":{"refs":{"nodes":[{"target":{"oid":"${'a'.repeat(40)}"}}]}}}}`,
+    tagPages: [[{ name: '@zgeoff/std@1.2.0', target: { oid: 'a'.repeat(40) } }]],
   });
 
   const result = await ctx.run();
@@ -291,9 +309,9 @@ test('it publishes when a plain tag points at the run commit', async () => {
   });
 });
 
-test('it publishes when an annotated tag points at the run commit', async () => {
+test('it publishes when a tag named v<version> points at the run commit', async () => {
   const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }], {
-    tagsAnswer: `{"data":{"repository":{"refs":{"nodes":[{"target":{"oid":"${'d'.repeat(40)}","target":{"oid":"${'a'.repeat(40)}"}}}]}}}}`,
+    tagPages: [[{ name: 'v1.2.0', target: { oid: 'a'.repeat(40) } }]],
   });
 
   const result = await ctx.run();
@@ -310,9 +328,71 @@ test('it publishes when an annotated tag points at the run commit', async () => 
   });
 });
 
-test('it warns, makes no npm call and exits 0 when no tag points at the run commit', async () => {
+test('it publishes when a tag named <package>-v<version> points at the run commit', async () => {
   const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }], {
-    tagsAnswer: `{"data":{"repository":{"refs":{"nodes":[{"target":{"oid":"${'c'.repeat(40)}"}}]}}}}`,
+    tagPages: [[{ name: 'std-v1.2.0', target: { oid: 'a'.repeat(40) } }]],
+  });
+
+  const result = await ctx.run();
+  const npmCalls = await ctx.readCalls();
+
+  expect({ ...result, npmCalls }).toStrictEqual({
+    exitCode: 0,
+    stdout: '',
+    stderr: '',
+    npmCalls: [
+      'npm view @zgeoff/std@1.2.0 version',
+      'npm publish <tarballs>/std/std.tgz --ignore-scripts --provenance --access public',
+    ],
+  });
+});
+
+test('it publishes when an annotated tag for the version points at the run commit', async () => {
+  const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }], {
+    tagPages: [
+      [{ name: 'v1.2.0', target: { oid: 'd'.repeat(40), target: { oid: 'a'.repeat(40) } } }],
+    ],
+  });
+
+  const result = await ctx.run();
+  const npmCalls = await ctx.readCalls();
+
+  expect({ ...result, npmCalls }).toStrictEqual({
+    exitCode: 0,
+    stdout: '',
+    stderr: '',
+    npmCalls: [
+      'npm view @zgeoff/std@1.2.0 version',
+      'npm publish <tarballs>/std/std.tgz --ignore-scripts --provenance --access public',
+    ],
+  });
+});
+
+test('it publishes when the tag for the version is on the second page', async () => {
+  const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }], {
+    tagPages: [
+      [{ name: 'sync-v33', target: { oid: 'a'.repeat(40) } }],
+      [{ name: 'v1.2.0', target: { oid: 'a'.repeat(40) } }],
+    ],
+  });
+
+  const result = await ctx.run();
+  const npmCalls = await ctx.readCalls();
+
+  expect({ ...result, npmCalls }).toStrictEqual({
+    exitCode: 0,
+    stdout: '',
+    stderr: '',
+    npmCalls: [
+      'npm view @zgeoff/std@1.2.0 version',
+      'npm publish <tarballs>/std/std.tgz --ignore-scripts --provenance --access public',
+    ],
+  });
+});
+
+test('it warns and does not publish when the tag at the commit names another version', async () => {
+  const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }], {
+    tagPages: [[{ name: 'v1.3.0', target: { oid: 'a'.repeat(40) } }]],
   });
 
   const result = await ctx.run();
@@ -321,15 +401,108 @@ test('it warns, makes no npm call and exits 0 when no tag points at the run comm
   expect({ ...result, npmCalls }).toStrictEqual({
     exitCode: 0,
     stdout:
-      "::warning::no release tag points at aaaaaaa, so this run's tarballs are not a release; publishing nothing\n",
+      "::warning::@zgeoff/std@1.2.0: no release tag for it points at aaaaaaa, so this run's tarball is not that release; not publishing\n",
     stderr: '',
-    npmCalls: [],
+    npmCalls: ['npm view @zgeoff/std@1.2.0 version'],
   });
 });
 
-test('it fails and makes no npm call when the tags query fails', async () => {
+test('it warns and does not publish when only a sync tag is at the commit', async () => {
   const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }], {
-    tagsFail: true,
+    tagPages: [[{ name: 'sync-v33', target: { oid: 'a'.repeat(40) } }]],
+  });
+
+  const result = await ctx.run();
+  const npmCalls = await ctx.readCalls();
+
+  expect({ ...result, npmCalls }).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      "::warning::@zgeoff/std@1.2.0: no release tag for it points at aaaaaaa, so this run's tarball is not that release; not publishing\n",
+    stderr: '',
+    npmCalls: ['npm view @zgeoff/std@1.2.0 version'],
+  });
+});
+
+test('it does not match v11.2.0 to version 1.2.0', async () => {
+  const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }], {
+    tagPages: [[{ name: 'v11.2.0', target: { oid: 'a'.repeat(40) } }]],
+  });
+
+  const result = await ctx.run();
+  const npmCalls = await ctx.readCalls();
+
+  expect({ ...result, npmCalls }).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      "::warning::@zgeoff/std@1.2.0: no release tag for it points at aaaaaaa, so this run's tarball is not that release; not publishing\n",
+    stderr: '',
+    npmCalls: ['npm view @zgeoff/std@1.2.0 version'],
+  });
+});
+
+test('it warns and does not publish when no tag is at the commit', async () => {
+  const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }], {
+    tagPages: [[{ name: 'v1.2.0', target: { oid: 'c'.repeat(40) } }]],
+  });
+
+  const result = await ctx.run();
+  const npmCalls = await ctx.readCalls();
+
+  expect({ ...result, npmCalls }).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      "::warning::@zgeoff/std@1.2.0: no release tag for it points at aaaaaaa, so this run's tarball is not that release; not publishing\n",
+    stderr: '',
+    npmCalls: ['npm view @zgeoff/std@1.2.0 version'],
+  });
+});
+
+test('it prints no warning when no tag is at the commit and npm holds every version', async () => {
+  const ctx = await setupTest(
+    [{ folder: 'std', name: '@zgeoff/std', version: '1.2.0', published: '1.2.0' }],
+    { tagPages: [[]] },
+  );
+
+  const result = await ctx.run();
+  const npmCalls = await ctx.readCalls();
+
+  expect({ ...result, npmCalls }).toStrictEqual({
+    exitCode: 0,
+    stdout: 'skipping @zgeoff/std@1.2.0: already published\n',
+    stderr: '',
+    npmCalls: ['npm view @zgeoff/std@1.2.0 version'],
+  });
+});
+
+test('it publishes the package that has a tag and warns for the one that has none', async () => {
+  const ctx = await setupTest(
+    [
+      { folder: 'std', name: '@zgeoff/std', version: '1.2.0' },
+      { folder: 'chex', name: '@zgeoff/chex', version: '2.0.0' },
+    ],
+    { tagPages: [[{ name: '@zgeoff/chex@2.0.0', target: { oid: 'a'.repeat(40) } }]] },
+  );
+
+  const result = await ctx.run();
+  const npmCalls = await ctx.readCalls();
+
+  expect({ ...result, npmCalls }).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      "::warning::@zgeoff/std@1.2.0: no release tag for it points at aaaaaaa, so this run's tarball is not that release; not publishing\n",
+    stderr: '',
+    npmCalls: [
+      'npm view @zgeoff/std@1.2.0 version',
+      'npm view @zgeoff/chex@2.0.0 version',
+      'npm publish <tarballs>/chex/chex.tgz --ignore-scripts --provenance --access public',
+    ],
+  });
+});
+
+test('it fails and makes no npm call when nodes is an object', async () => {
+  const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }], {
+    tagsAnswer: '{"data":{"repository":{"refs":{"nodes":{"name":"v1.2.0"}}}}}',
   });
 
   const result = await ctx.run();
@@ -343,9 +516,9 @@ test('it fails and makes no npm call when the tags query fails', async () => {
   });
 });
 
-test('it fails and makes no npm call when the tags query prints junk', async () => {
+test('it fails and makes no npm call when the tags query fails', async () => {
   const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }], {
-    tagsAnswer: 'not json',
+    tagsFail: true,
   });
 
   const result = await ctx.run();
