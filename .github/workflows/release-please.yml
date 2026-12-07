@@ -12,8 +12,10 @@ name: Release Please
 # The job runs in the caller's release environment, which admits main alone.
 # A caller whose App ID lives only in that environment leaves app-id empty,
 # and the job reads vars.RELEASE_APP_ID there: the caller's job can't see it.
-# The private key comes from the app-private-key secret that the caller
-# passes, or from the environment's RELEASE_APP_PRIVATE_KEY secret.
+# The private key comes from the app-private-key secret, which the caller
+# always passes: app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}.
+# GitHub fills that line from the release environment's secret, and gives
+# this job no environment secret that the caller does not pass by name.
 #
 # The App token exists because GITHUB_TOKEN events don't trigger workflows: a
 # GITHUB_TOKEN commit to the release PR would get no checks. With merge off
@@ -58,13 +60,14 @@ on:
         default: bun install && bun run format
     secrets:
       app-private-key:
-        description: The release App's private key
+        description:
+          The release App's private key; a caller that keeps the key in its release environment
+          still passes it here by name, as secrets.RELEASE_APP_PRIVATE_KEY
         required: false
       RELEASE_APP_PRIVATE_KEY:
         description:
-          The release App's private key, when the caller passes no app-private-key; a caller that
-          keeps the key in its release environment passes nothing, and the job reads the
-          environment's secret of this name
+          The release App's private key under its own name, for a caller that passes it that way or
+          inherits every secret
         required: false
     outputs:
       releases_created:
