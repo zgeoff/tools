@@ -346,6 +346,9 @@ type FlagInput =
   refusal the contract doesn't declare, such as `UNAUTHORIZED`, because a missing login is no bug.
 - **Commit a snapshot of each CLI,** so each change to it shows in review, and a later tool can walk
   it to judge a version bump.
+- **A rename replaces the generated words, and a command has no second name,** because a rename is a
+  break. To hand-write a command in place of a generated one, hide the procedure and give an extra
+  command its words.
 - **Support oRPC 2.0 only.** atc, impz and nixie move to the 2.0 beta before they adopt the package.
 - **Leave MCP tools to `@orpc/mcp`.**
 
