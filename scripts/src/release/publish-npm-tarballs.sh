@@ -8,6 +8,8 @@
 # at the end. A tarball whose digest differs is never published.
 # Usage: publish-npm-tarballs.sh
 # Env: PACKED, the JSON array that pack-npm-tarballs.sh wrote (folder, name, version, file, sha256);
+#      an entry may name versionFile and versionKey, the JSON file and top-level key that hold its
+#      version in the repo, when that is not <folder>/package.json's version;
 #      TARBALLS, the folder that holds the tarballs;
 #      PATHS, a JSON array of the package folders to publish, e.g. ["packages/std"]
 #      (empty: every packed package); a folder that was not packed fails the script;
@@ -50,15 +52,14 @@ fi
 gh_error=$(mktemp)
 trap 'rm -f "$gh_error"' EXIT
 
-# Reads the version that a package's package.json holds at the parent commit. Sets parent_state to
-# found, new (the file does not exist there, or there is no parent) or failed, and parent_version
-# when it is read.
+# Reads the version that a JSON file holds under a top-level key at the parent commit. Sets
+# parent_state to found, new (the file does not exist there, or there is no parent) or failed, and
+# parent_version when it is read.
 read_parent_version() {
-  local folder=${1#./} body
+  local file=${1#./} key=$2 body
 
   parent_version=""
   parent_state=found
-  folder=${folder%/}
   : > "$gh_error"
 
   if [ -z "$parent" ]; then
@@ -66,13 +67,7 @@ read_parent_version() {
     return 0
   fi
 
-  if [ "$folder" = . ] || [ -z "$folder" ]; then
-    folder=package.json
-  else
-    folder=$folder/package.json
-  fi
-
-  if ! body=$(gh api "repos/$REPOSITORY/contents/$folder?ref=$parent" \
+  if ! body=$(gh api "repos/$REPOSITORY/contents/$file?ref=$parent" \
     -H "Accept: application/vnd.github.raw+json" 2> "$gh_error"); then
     if tail -n 1 "$gh_error" | grep -q '(HTTP 404)$'; then
       parent_state=new
@@ -83,10 +78,10 @@ read_parent_version() {
     return 0
   fi
 
-  if ! parent_version=$(jq -er '.version | select(type == "string" and . != "")' <<< "$body" 2> /dev/null); then
+  if ! parent_version=$(jq -er --arg key "$key" '.[$key] | select(type == "string" and . != "")' <<< "$body" 2> /dev/null); then
     parent_version=""
     parent_state=failed
-    echo "its package.json holds no readable version" > "$gh_error"
+    echo "it holds no readable version under $key" > "$gh_error"
   fi
 }
 
@@ -99,6 +94,10 @@ while IFS= read -r entry; do
   name=$(jq -r .name <<< "$entry")
   version=$(jq -r .version <<< "$entry")
   folder=$(jq -r .folder <<< "$entry")
+  version_key=$(jq -r '.versionKey // "version"' <<< "$entry")
+  version_file=$(jq -r --arg default "${folder#./}" \
+    '.versionFile // (if $default == "." or $default == "" then "package.json" else $default + "/package.json" end)' \
+    <<< "$entry")
   file="$TARBALLS/$(jq -r .file <<< "$entry")"
   expected=$(jq -r .sha256 <<< "$entry")
 
@@ -108,11 +107,11 @@ while IFS= read -r entry; do
     echo "::error::$name@$version: the tarball is missing or its SHA-256 is not $expected"
     failed=1
   else
-    read_parent_version "$folder"
+    read_parent_version "$version_file" "$version_key"
     publish=false
 
     if [ "$parent_state" = failed ]; then
-      echo "::error::$name@$version: reading the version of $folder at $parent failed: $(head -n 1 "$gh_error")"
+      echo "::error::$name@$version: reading the version from $version_file at $parent failed: $(head -n 1 "$gh_error")"
       failed=1
     elif [ "$parent_state" = new ] || [ "$parent_version" != "$version" ]; then
       publish=true

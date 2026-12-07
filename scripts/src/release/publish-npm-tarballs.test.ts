@@ -23,7 +23,12 @@ interface MockTarball {
   // A name whose npm publish fails.
   readonly failsToPublish?: boolean;
 
-  // The text of the package's package.json at the parent commit; unset: the file does not exist
+  // The version file and key in the packing job's list; unset: `<folder>/package.json` and
+  // `version`.
+  readonly versionFile?: string;
+  readonly versionKey?: string;
+
+  // The text of the version file at the parent commit (the package's package.json by default); unset: the file does not exist
   // there, so GitHub answers 404.
   readonly manifestAtParent?: string;
 
@@ -32,6 +37,8 @@ interface MockTarball {
 }
 
 interface PackedTarball {
+  readonly versionFile?: string;
+  readonly versionKey?: string;
   readonly folder: string;
   readonly name: string;
   readonly version: string;
@@ -145,6 +152,8 @@ esac
     await writeFile(join(downloaded, file), content);
 
     packed.push({
+      ...(tarball.versionFile === undefined ? {} : { versionFile: tarball.versionFile }),
+      ...(tarball.versionKey === undefined ? {} : { versionKey: tarball.versionKey }),
       folder: packedFolder,
       name: tarball.name,
       version: tarball.version,
@@ -154,7 +163,10 @@ esac
   }
 
   for (const tarball of tarballs.filter((entry) => entry.manifestAtParent !== undefined)) {
-    const manifestPath = join(tarball.packedFolder ?? `packages/${tarball.folder}`, 'package.json');
+    const manifestPath = join(
+      tarball.versionFile ??
+        join(tarball.packedFolder ?? `packages/${tarball.folder}`, 'package.json'),
+    );
 
     await writeFile(
       join(stubs, 'manifests', manifestPath.replaceAll('/', '_')),
@@ -336,7 +348,7 @@ test('it fails a package whose version read fails with a server error, and does 
 
   expect(result).toStrictEqual({
     exitCode: 1,
-    stdout: `::error::@zgeoff/bad@1.0.0: reading the version of packages/bad at ${'c'.repeat(40)} failed: gh: Server Error (HTTP 500)\n`,
+    stdout: `::error::@zgeoff/bad@1.0.0: reading the version from packages/bad/package.json at ${'c'.repeat(40)} failed: gh: Server Error (HTTP 500)\n`,
     stderr: '',
     npmCalls: ['npm view @zgeoff/bad@1.0.0 version'],
   });
@@ -352,7 +364,7 @@ test('it publishes the other packages when one version read fails', async () => 
 
   expect(result).toStrictEqual({
     exitCode: 1,
-    stdout: `::error::@zgeoff/bad@1.0.0: reading the version of packages/bad at ${'c'.repeat(40)} failed: gh: Server Error (HTTP 500)\n`,
+    stdout: `::error::@zgeoff/bad@1.0.0: reading the version from packages/bad/package.json at ${'c'.repeat(40)} failed: gh: Server Error (HTTP 500)\n`,
     stderr: '',
     npmCalls: [
       'npm view @zgeoff/bad@1.0.0 version',
@@ -371,7 +383,7 @@ test('it fails a package whose parent package.json is not JSON, and does not pub
 
   expect(result).toStrictEqual({
     exitCode: 1,
-    stdout: `::error::@zgeoff/std@1.2.0: reading the version of packages/std at ${'c'.repeat(40)} failed: its package.json holds no readable version\n`,
+    stdout: `::error::@zgeoff/std@1.2.0: reading the version from packages/std/package.json at ${'c'.repeat(40)} failed: it holds no readable version under version\n`,
     stderr: '',
     npmCalls: ['npm view @zgeoff/std@1.2.0 version'],
   });
@@ -391,7 +403,7 @@ test('it fails a package whose parent package.json has no version, and does not 
 
   expect(result).toStrictEqual({
     exitCode: 1,
-    stdout: `::error::@zgeoff/std@1.2.0: reading the version of packages/std at ${'c'.repeat(40)} failed: its package.json holds no readable version\n`,
+    stdout: `::error::@zgeoff/std@1.2.0: reading the version from packages/std/package.json at ${'c'.repeat(40)} failed: it holds no readable version under version\n`,
     stderr: '',
     npmCalls: ['npm view @zgeoff/std@1.2.0 version'],
   });
@@ -465,6 +477,83 @@ test('it reads package.json at the root for a package in the root folder', async
       `gh api repos/zgeoff/example/commits/${'a'.repeat(40)} --jq .parents[0].sha // ""`,
       `gh api repos/zgeoff/example/contents/package.json?ref=${'c'.repeat(40)} -H Accept: application/vnd.github.raw+json`,
     ],
+  });
+});
+
+test('it publishes a version that differs from the one in the named version file and key', async () => {
+  const ctx = await setupTest([
+    {
+      folder: 'contract',
+      packedFolder: 'libs/contract',
+      name: '@zgeoff/contract',
+      version: '0.145.0',
+      versionFile: '.release-please-manifest.json',
+      versionKey: '.',
+      manifestAtParent: '{".":"0.144.0"}',
+    },
+  ]);
+
+  const result = await ctx.run();
+  const ghCalls = await ctx.readGHCalls();
+
+  expect({ ...result, ghCalls }).toStrictEqual({
+    exitCode: 0,
+    stdout: '',
+    stderr: '',
+    npmCalls: [
+      'npm view @zgeoff/contract@0.145.0 version',
+      'npm publish <tarballs>/contract/contract.tgz --ignore-scripts --provenance --access public',
+    ],
+    ghCalls: [
+      `gh api repos/zgeoff/example/commits/${'a'.repeat(40)} --jq .parents[0].sha // ""`,
+      `gh api repos/zgeoff/example/contents/.release-please-manifest.json?ref=${'c'.repeat(40)} -H Accept: application/vnd.github.raw+json`,
+    ],
+  });
+});
+
+test('it skips a version that equals the one in the named version file and key', async () => {
+  const ctx = await setupTest([
+    {
+      folder: 'contract',
+      packedFolder: 'libs/contract',
+      name: '@zgeoff/contract',
+      version: '0.145.0',
+      versionFile: './.release-please-manifest.json',
+      versionKey: '.',
+      manifestAtParent: '{".":"0.145.0"}',
+    },
+  ]);
+
+  const result = await ctx.run();
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      "::warning::@zgeoff/contract@0.145.0: this run's commit did not set this version, so its tarball holds commits past the release\n",
+    stderr: '',
+    npmCalls: ['npm view @zgeoff/contract@0.145.0 version'],
+  });
+});
+
+test('it reads the version key of a named version file when the entry names no key', async () => {
+  const ctx = await setupTest([
+    {
+      folder: 'std',
+      name: '@zgeoff/std',
+      version: '1.2.0',
+      versionFile: 'meta/version.json',
+      manifestAtParent: '{"version":"1.2.0"}',
+    },
+  ]);
+
+  const result = await ctx.run();
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      "::warning::@zgeoff/std@1.2.0: this run's commit did not set this version, so its tarball holds commits past the release\n",
+    stderr: '',
+    npmCalls: ['npm view @zgeoff/std@1.2.0 version'],
   });
 });
 
