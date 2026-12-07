@@ -1,7 +1,6 @@
 import type { ArgSchema } from 'gunshi';
 import { match } from 'ts-pattern';
-import type { FieldShape } from '../schema/pick-field-shape.ts';
-import type { FieldFlag, GunshiArgs } from '../types.ts';
+import type { FieldFlag, FieldShape, GunshiArgs } from '../types.ts';
 import { formatJSONDescription } from './format-json-description.ts';
 
 // gunshi only types each flag, and none is required to it: whoever validates the whole input

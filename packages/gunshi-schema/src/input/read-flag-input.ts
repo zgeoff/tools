@@ -3,7 +3,7 @@ import { buildFlagInput } from './build-flag-input.ts';
 import { buildRawArgs } from './build-raw-args.ts';
 import { findFlagProblem } from './find-flag-problem.ts';
 
-export interface FlagInputDependencies {
+interface FlagInputDependencies {
   readTextFile: (path: string) => Promise<string>;
 }
 

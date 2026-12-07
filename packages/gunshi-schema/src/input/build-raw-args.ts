@@ -6,13 +6,15 @@ export type RawArgs =
   | { kind: 'ok'; raw: Record<string, unknown> }
   | { kind: 'usage'; message: string };
 
-// The parser reads a word such as `-15` as short options, so it reaches a positional only after
-// `--`. A word no positional takes is a usage failure, so a stray word never passes unseen. Only
-// the caller's own values are kept, so a default never stands in for a missing argument.
+// A word such as `-15` reaches a positional only after `--`, and a word no positional takes is a
+// usage failure. Only the caller's own values are kept, so a default never stands in for a missing
+// argument. A flag whose value gunshi refused has none: gunshi's validation error reports it.
 export function buildRawArgs(args: GunshiArgs, parsed: ParsedFlags): RawArgs {
   const raw: Record<string, unknown> = Object.fromEntries(
     Object.keys(args).flatMap((name) =>
-      name !== extraWordsArg && parsed.explicit[name] === true ? [[name, parsed.values[name]]] : [],
+      name !== extraWordsArg && parsed.explicit[name] === true && Object.hasOwn(parsed.values, name)
+        ? [[name, parsed.values[name]]]
+        : [],
     ),
   );
 

@@ -1,9 +1,10 @@
-import { expect, test } from 'bun:test';
+import { expect, expectTypeOf, test } from 'bun:test';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { parseArgs, resolveArgs } from 'gunshi';
+import type { CommandContext } from 'gunshi';
 import { buildGunshiFlags } from '../flags/build-gunshi-flags.ts';
-import type { GunshiFlags } from '../types.ts';
+import type { GunshiFlags, ParsedFlags } from '../types.ts';
 import { readFlagInput } from './read-flag-input.ts';
 
 function setupTest() {
@@ -22,6 +23,12 @@ function setupTest() {
     },
   };
 }
+
+test('it takes the parsed parts of any gunshi command context', () => {
+  expectTypeOf<
+    Pick<CommandContext, 'tokens' | 'values' | 'explicit' | 'rest'>
+  >().toExtend<ParsedFlags>();
+});
 
 test('it reads the flags, words and negated flags that the caller gave as the input', async () => {
   const ctx = setupTest();

@@ -74,7 +74,7 @@ const command = define({
   text. The fields under `allOf`, `anyOf` and `oneOf` become flags too.
 - **Positionals:** a field you name takes a word in place of a flag.
 - **Files:** `fromFile` adds `--<flag>-file <path>` to a string or JSON-text flag.
-- **Usage results:** `readFlagInput` returns a `usage` result for a command line it can't take.
-- **Start-up checks:** `buildGunshiFlags` throws on options that give no usable command line.
+- **Failures:** `readFlagInput` returns a `usage` result, and `buildGunshiFlags` throws.
 
-The package checks no value against the schema. Validate the input where the command runs.
+The package checks no value against the schema. Handle gunshi's own validation error before you read
+the input, and validate the input where the command runs.

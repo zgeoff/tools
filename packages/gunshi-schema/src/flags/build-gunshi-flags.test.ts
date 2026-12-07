@@ -136,13 +136,14 @@ test('it maps the fields of an `allOf` to flags', () => {
 
 test.each([
   { name: 'an empty string flag', argv: ['--label', ''], values: { label: '' } },
+  { name: 'a value with spaces', argv: ['--label', ' shelf a '], values: { label: ' shelf a ' } },
   {
     name: 'an empty list item',
     argv: ['--tags', 'ripe', '--tags', ''],
     values: { tags: ['ripe', ''] },
   },
   { name: 'an empty enum choice', argv: ['--order', ''], values: { order: '' } },
-])('it keeps $name as an empty string when gunshi parses it', (row) => {
+])('it keeps $name as typed when gunshi parses it', (row) => {
   const flags = buildGunshiFlags({
     $schema: 'https://json-schema.org/draft/2020-12/schema',
     type: 'object',

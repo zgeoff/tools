@@ -59,6 +59,16 @@ export type FlagInput =
   | { kind: 'ok'; input: Record<string, unknown> }
   | { kind: 'usage'; message: string };
 
+export interface FieldShape {
+  type: FieldType;
+
+  // Whether the field takes a value per flag or per word, and gathers them in a list.
+  repeated: boolean;
+
+  // The enum values, when every one is a string, for gunshi to check.
+  textChoices?: readonly string[];
+}
+
 export interface SchemaProperty {
   // The field's JSON Schema, or an empty one when two branches type the field differently.
   schema: Readonly<Record<string, unknown>>;

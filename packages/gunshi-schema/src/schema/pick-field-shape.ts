@@ -1,15 +1,5 @@
 import { isOneOf, isRecord } from '@zgeoff/std';
-import type { FieldType, SchemaProperty } from '../types.ts';
-
-export interface FieldShape {
-  type: FieldType;
-
-  // Whether the field takes a value per flag or per word, and gathers them in a list.
-  repeated: boolean;
-
-  // The enum values, when every one is a string, for gunshi to check.
-  textChoices?: readonly string[];
-}
+import type { FieldShape, SchemaProperty } from '../types.ts';
 
 const scalarTypes = ['string', 'number', 'integer', 'boolean'] as const;
 

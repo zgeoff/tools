@@ -2,8 +2,14 @@ import { kebabnize } from 'gunshi/utils';
 import { extraWordsArg } from '../constants.ts';
 import { collectSchemaProperties } from '../schema/collect-schema-properties.ts';
 import { pickFieldShape } from '../schema/pick-field-shape.ts';
-import type { FieldShape } from '../schema/pick-field-shape.ts';
-import type { FieldFlag, FlagOptions, GunshiArgs, GunshiFlags, SchemaProperty } from '../types.ts';
+import type {
+  FieldFlag,
+  FieldShape,
+  FlagOptions,
+  GunshiArgs,
+  GunshiFlags,
+  SchemaProperty,
+} from '../types.ts';
 import { buildFlagArgs } from './build-flag-args.ts';
 import { buildPositionalArg } from './build-positional-arg.ts';
 

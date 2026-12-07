@@ -17,6 +17,14 @@ test('it passes only the arguments the caller gave, so the schema defaults fill 
   expect(result).toStrictEqual({ kind: 'ok', raw: { sku: 'mug' } });
 });
 
+test('it leaves out a flag whose value gunshi refused', () => {
+  const args = { count: { type: 'number' }, shelf: { type: 'string' } } as const;
+  const tokens = parseArgs(['--count', 'many', '--shelf', 'aisle-4']);
+  const result = buildRawArgs(args, { ...resolveArgs(args, tokens), tokens });
+
+  expect(result).toStrictEqual({ kind: 'ok', raw: { shelf: 'aisle-4' } });
+});
+
 test('it adds the words after `--` to the list positional', () => {
   const result = buildRawArgs(
     {
