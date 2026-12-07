@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.9.7](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.9.6...@zgeoff/chex@0.9.7) (2026-12-07)
+
+
+### Bug Fixes
+
+* **oxlint-config:** close three gaps in the architecture rules ([#900](https://github.com/zgeoff/tools/issues/900)) ([cdb89b6](https://github.com/zgeoff/tools/commit/cdb89b66db17eaf56fe6f82a20a481dc2e28065e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/oxlint-config bumped to 0.16.6
+
 ## [0.9.6](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.9.5...@zgeoff/chex@0.9.6) (2026-12-07)
 
 
