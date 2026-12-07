@@ -24,10 +24,8 @@ function setupTest() {
   };
 }
 
-test('it takes the parsed parts of any gunshi command context', () => {
-  expectTypeOf<
-    Pick<CommandContext, 'tokens' | 'values' | 'explicit' | 'rest'>
-  >().toExtend<ParsedFlags>();
+test('it takes the context of a command whose args are the built flags', () => {
+  expectTypeOf<CommandContext<{ args: GunshiFlags['args'] }>>().toExtend<ParsedFlags>();
 });
 
 test('it reads the flags, words and negated flags that the caller gave as the input', async () => {

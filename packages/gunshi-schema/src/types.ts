@@ -1,4 +1,4 @@
-import type { ArgSchema, ArgToken } from 'gunshi';
+import type { ArgSchema, CommandContext } from 'gunshi';
 
 export interface FlagOptions {
   // In order. A field that is no scalar takes JSON text, and only the last may be a list.
@@ -44,16 +44,8 @@ export interface FieldFlag {
   description?: string;
 }
 
-// The parts of gunshi's command context that the reader needs. Any `CommandContext` fits, whatever
-// its args: gunshi's own default context types no list value, so a `Pick` of it would refuse one.
-export interface ParsedFlags {
-  tokens: readonly ArgToken[];
-  values: Readonly<Record<string, unknown>>;
-  explicit: Readonly<Record<string, boolean>>;
-
-  // The words after `--`.
-  rest: readonly string[];
-}
+// The parts of gunshi's command context that the reader needs.
+export type ParsedFlags = Pick<CommandContext, 'tokens' | 'values' | 'explicit' | 'rest'>;
 
 export type FlagInput =
   | { kind: 'ok'; input: Record<string, unknown> }

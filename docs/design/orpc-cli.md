@@ -225,14 +225,8 @@ interface FieldFlag {
   description?: string;
 }
 
-// The parts of gunshi's command context that the reader needs. Any CommandContext fits. A Pick of
-// the default CommandContext would not: its values type no list.
-interface ParsedFlags {
-  tokens: readonly ArgToken[];
-  values: Readonly<Record<string, unknown>>;
-  explicit: Readonly<Record<string, boolean>>;
-  rest: readonly string[]; // the words after `--`
-}
+// The parts of gunshi's command context that the reader needs.
+type ParsedFlags = Pick<CommandContext, 'tokens' | 'values' | 'explicit' | 'rest'>;
 
 type FlagInput =
   | { kind: 'ok'; input: Record<string, unknown> }
