@@ -39,7 +39,7 @@ on:
         default: ''
       republish:
         description:
-          Publish a version even when the run's commit did not set it. Set it only on a dispatch a
+          Publish even when no release tag points at the run's commit. Set it only on a dispatch a
           person starts to recover a release.
         type: boolean
         required: false
