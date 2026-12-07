@@ -14,13 +14,12 @@ The shared files under `sync/` reach each repo on every green `main` instead. Se
 
 Read [CI](./docs/architecture/ci.md) for the rest of `main.yml`. A release has two parts: the
 `release` job keeps the release PR current and tags a merged one, and the `publish` job sends each
-package version that npm lacks and that the run's own commit set. The release PR's merge commit sets
-each version, and release-please tags that commit, so the run of the merge commit publishes what the
-tag names. When a newer push's run tags the release, its tarballs hold later commits, so the job
-warns and publishes nothing for that version: an npm version can't be replaced. Publish such a
-version with the dispatch in [Troubleshooting](#troubleshooting), or ship it in the next release.
-The job reads the version from the package's `package.json`, or from the file and key that a packed
-entry names with `versionFile` and `versionKey`.
+package version that npm lacks, and only when a release tag points at the run's own commit.
+release-please tags the release PR's merge commit, so the run of that commit publishes what the tag
+names. When a newer push's run tags the release, no tag points at its commit and its tarballs hold
+later commits, so the job warns and publishes nothing: an npm version can't be replaced. Publish
+such a version with the dispatch in [Troubleshooting](#troubleshooting), or ship it in the next
+release.
 
 1. A `feat:` or `fix:` PR that touches `packages/<pkg>` merges to `main`, and the push starts a
    `Main` run. The run packs each public package in the `pack` job, which holds no credential, and
@@ -58,10 +57,9 @@ entry names with `versionFile` and `versionKey`.
 7. The `publish` job calls `npm-publish.yml` after `release` succeeded on a push, or on a recovery
    dispatch on `main`, which runs no `release`, as [Troubleshooting](#troubleshooting) says. The job
    there sets `environment: release`, downloads the tarballs, installs nothing and runs no package
-   code. For each package,
-   [`publish-npm-tarballs.sh`](./scripts/src/release/publish-npm-tarballs.sh) skips a version npm
-   holds already or that the run's commit did not set, checks the tarball's SHA-256 against the list
-   from the `pack` job, and runs
+   code. [`publish-npm-tarballs.sh`](./scripts/src/release/publish-npm-tarballs.sh) publishes
+   nothing unless a release tag points at the run's commit. For each package, it skips a version npm
+   holds already, checks the tarball's SHA-256 against the list from the `pack` job, and runs
    `npm publish <tarball> --ignore-scripts --provenance --access public` under OIDC, from Node 26.
    The provenance names `main.yml` and the tested commit. A package that fails to publish does not
    keep the others from npm, and the job fails at the end. To publish what failed, rerun the failed
@@ -93,8 +91,8 @@ person tags it.
    `gh pr edit <number> --remove-label 'autorelease: pending' --add-label 'autorelease: tagged'`.
 4. Publish the version from `main`'s head:
    `gh workflow run main.yml --ref main -f republish_paths='["<path>"]'`. No later push run
-   publishes it, because an older commit set the version. Another repo runs its own ship step for
-   the tag.
+   publishes it, because the tag points at an older commit than the one that run builds. Another
+   repo runs its own ship step for the tag.
 
 ## One-time setup
 
@@ -152,8 +150,8 @@ From then on, CI publishes every version with no tokens.
   `pack` job packed. Rerun the whole run, never one job, so `pack` packs again.
 - Tagged and GitHub-released but the npm publish failed: rerun the failed jobs of that run, which
   publishes the tarballs it packed.
-- The `publish` job warns that the run's commit did not set a version: a newer push's run tagged the
-  release, and no later push run publishes it. To publish it from `main`'s head, which holds the
+- The `publish` job warns that no release tag points at the run's commit: a newer push's run tagged
+  the release, and no later push run publishes it. To publish it from `main`'s head, which holds the
   commits merged since the tag, run
 
   ```sh
@@ -161,7 +159,7 @@ From then on, CI publishes every version with no tokens.
   ```
 
   The run checks and packs `main`, then publishes the listed folders, and only on `main`. It warns
-  for each version that an older commit set, and publishes it. Versions already on the registry are
+  that it checks for no release tag, and publishes them. Versions already on the registry are
   skipped, so listing extra paths is safe.
 
 - Version bumps feel off pre-1.0: intentional — `feat:` bumps patch and breaking changes bump minor
