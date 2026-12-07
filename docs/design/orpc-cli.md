@@ -301,8 +301,8 @@ type FlagInput =
   read, it exits 2 and names the path.
 - A file read for `--<flag>-file` loses one trailing newline, and keeps the rest of its text.
 - `--help` and `--version` win over the rest of the command line: the usage or the version prints,
-  and the exit code is 0, whatever else the line holds. A value given to one of them, such as
-  `--help=false`, exits 2.
+  and the exit code is 0, whatever else the line holds, except a value given to one of them. A value
+  such as `--help=false` exits 2.
 
 ### Output
 
