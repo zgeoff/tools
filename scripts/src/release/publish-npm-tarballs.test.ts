@@ -6,9 +6,13 @@ import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { runBashScript } from '../test-utils/run-bash-script.ts';
 
 interface MockTarball {
+  // The tarball's folder under the download folder, and the last part of its package folder.
   readonly folder: string;
   readonly name: string;
   readonly version: string;
+
+  // The package folder in the packing job's list; unset: `packages/<folder>`.
+  readonly packedFolder?: string;
 
   // What the packing job listed as the digest; unset: the digest of the file.
   readonly listedSHA256?: string;
@@ -19,11 +23,12 @@ interface MockTarball {
   // A name whose npm publish fails.
   readonly failsToPublish?: boolean;
 
-  // The commit of each release tag that exists; unset: `<name>@<version>` is at the run's commit.
-  readonly tags?: Readonly<Record<string, string>>;
+  // The text of the package's package.json at the parent commit; unset: the file does not exist
+  // there, so GitHub answers 404.
+  readonly manifestAtParent?: string;
 
-  // The release tag read of this package fails with an error other than a missing tag.
-  readonly tagReadFails?: boolean;
+  // Reading the package's package.json at the parent fails with an error other than a 404.
+  readonly manifestReadFails?: boolean;
 }
 
 interface PackedTarball {
@@ -37,6 +42,13 @@ interface PackedTarball {
 interface RunOptions {
   readonly paths?: string;
   readonly republish?: string;
+
+  // What the parent read prints; unset: a commit SHA. An empty string stands for a root commit.
+  readonly parent?: string;
+
+  // The parent read fails.
+  readonly parentReadFails?: boolean;
+  readonly env?: Readonly<Record<string, string>>;
 }
 
 async function setupTest(tarballs: readonly MockTarball[], options: RunOptions = {}) {
@@ -50,21 +62,33 @@ case "$1" in
 esac
 `;
 
-  // The stand-in gh answers `api repos/<repo>/commits/<tag>` from the tags file, which holds one
-  // tag=commit line each, fails like the real one for an unknown tag, and fails with another error
-  // for a tag in the failing file.
+  // The stand-in gh answers the commit read with the parent file, and a contents read with the
+  // manifest file of that path, a 404 when there is none, and a server error for a failing path.
   const ghStub = `#!/usr/bin/env bash
 dir=$(dirname "$0")
 echo "gh $*" >> "$dir/gh-calls.log"
-tag=$(printf '%b' "$(sed 's/%/\\\\x/g' <<< "\${2##*/commits/}")")
-if grep -qxF "$tag" "$dir/failing-tags"; then
-  echo "gh: Server Error (HTTP 500)" >&2
-  exit 1
-fi
-if ! grep -F "$tag=" "$dir/tags" | cut -d= -f2 | grep .; then
-  echo "gh: No commit found for SHA: $tag (HTTP 422)" >&2
-  exit 1
-fi
+case "$2" in
+  */commits/*)
+    if [ "$(cat "$dir/parent-fails")" = true ]; then
+      echo "gh: Server Error (HTTP 500)" >&2
+      exit 1
+    fi
+    cat "$dir/parent"
+    ;;
+  */contents/*)
+    path=\${2#*/contents/}
+    path=\${path%%\\?*}
+    if grep -qxF "$path" "$dir/contents-failing"; then
+      echo "gh: Server Error (HTTP 500)" >&2
+      exit 1
+    fi
+    if [ ! -f "$dir/manifests/\${path//\\//_}" ]; then
+      echo "gh: Not Found (HTTP 404)" >&2
+      exit 1
+    fi
+    cat "$dir/manifests/\${path//\\//_}"
+    ;;
+esac
 `;
 
   const directory = await mkdtemp(
@@ -76,35 +100,15 @@ fi
   const stubs = join(directory, 'stubs');
   const downloaded = join(directory, 'tarballs');
 
-  await mkdir(stubs);
+  await mkdir(join(stubs, 'manifests'), { recursive: true });
   await writeFile(join(stubs, 'npm'), npmStub);
   await chmod(join(stubs, 'npm'), 0o755);
   await writeFile(join(stubs, 'calls.log'), '');
   await writeFile(join(stubs, 'gh'), ghStub);
   await chmod(join(stubs, 'gh'), 0o755);
   await writeFile(join(stubs, 'gh-calls.log'), '');
-
-  await writeFile(
-    join(stubs, 'tags'),
-    tarballs
-      .flatMap((tarball) =>
-        Object.entries(
-          tarball.tags ?? {
-            [`${tarball.name}@${tarball.version}`]: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-          },
-        ),
-      )
-      .map(([tag, sha]) => `${tag}=${sha}\n`)
-      .join(''),
-  );
-
-  await writeFile(
-    join(stubs, 'failing-tags'),
-    tarballs
-      .filter((tarball) => tarball.tagReadFails === true)
-      .map((tarball) => `${tarball.name}@${tarball.version}\n`)
-      .join(''),
-  );
+  await writeFile(join(stubs, 'parent'), options.parent ?? 'c'.repeat(40));
+  await writeFile(join(stubs, 'parent-fails'), String(options.parentReadFails === true));
 
   await writeFile(
     join(stubs, 'published'),
@@ -122,17 +126,26 @@ fi
       .join(''),
   );
 
+  await writeFile(
+    join(stubs, 'contents-failing'),
+    tarballs
+      .filter((tarball) => tarball.manifestReadFails === true)
+      .map((tarball) => `${tarball.packedFolder ?? `packages/${tarball.folder}`}/package.json\n`)
+      .join(''),
+  );
+
   const packed: PackedTarball[] = [];
 
   for (const tarball of tarballs) {
     const content = `content of ${tarball.folder}\n`;
     const file = `${tarball.folder}/${tarball.folder}.tgz`;
+    const packedFolder = tarball.packedFolder ?? `packages/${tarball.folder}`;
 
     await mkdir(join(downloaded, tarball.folder), { recursive: true });
     await writeFile(join(downloaded, file), content);
 
     packed.push({
-      folder: `packages/${tarball.folder}`,
+      folder: packedFolder,
       name: tarball.name,
       version: tarball.version,
       file,
@@ -140,11 +153,27 @@ fi
     });
   }
 
-  const run = (
-    packedList: string = JSON.stringify(packed),
-    envOverrides: Readonly<Record<string, string>> = {},
-  ) =>
-    runBashScript({
+  for (const tarball of tarballs.filter((entry) => entry.manifestAtParent !== undefined)) {
+    const manifestPath = join(tarball.packedFolder ?? `packages/${tarball.folder}`, 'package.json');
+
+    await writeFile(
+      join(stubs, 'manifests', manifestPath.replaceAll('/', '_')),
+      tarball.manifestAtParent ?? '',
+    );
+  }
+
+  const readCalls = async (log: string) => {
+    const calls = await readFile(join(stubs, log), 'utf8');
+
+    return calls
+      .split('\n')
+      .filter(Boolean)
+      .map((call) => call.replaceAll(downloaded, '<tarballs>'));
+  };
+
+  // The script's result with every npm call it made.
+  const run = async (packedList: string = JSON.stringify(packed)) => {
+    const result = await runBashScript({
       script: fileURLToPath(new URL('publish-npm-tarballs.sh', import.meta.url)),
       args: [],
       stubDirectory: stubs,
@@ -153,52 +182,43 @@ fi
         TARBALLS: downloaded,
         PATHS: options.paths ?? '',
         REPOSITORY: 'zgeoff/example',
-        SHA: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        SHA: 'a'.repeat(40),
         GH_TOKEN: 'token',
         REPUBLISH: options.republish ?? '',
-        ...envOverrides,
+        ...options.env,
       },
     });
 
-  const readCalls = async () => {
-    const log = await readFile(join(stubs, 'calls.log'), 'utf8');
-
-    return log
-      .split('\n')
-      .filter(Boolean)
-      .map((call) => call.replaceAll(downloaded, '<tarballs>'));
+    return { ...result, npmCalls: await readCalls('calls.log') };
   };
 
-  const readTagReads = async () => {
-    const log = await readFile(join(stubs, 'gh-calls.log'), 'utf8');
+  const readGHCalls = () => readCalls('gh-calls.log');
 
-    return log.split('\n').filter(Boolean);
-  };
-
-  return { run, readCalls, readTagReads };
+  return { run, readGHCalls };
 }
 
 test('it publishes a tarball with no scripts and with provenance', async () => {
   const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }]);
   const result = await ctx.run();
 
-  expect(result.exitCode).toBe(0);
-
-  const calls = await ctx.readCalls();
-
-  expect(calls).toStrictEqual([
-    'npm view @zgeoff/std@1.2.0 version',
-    'npm publish <tarballs>/std/std.tgz --ignore-scripts --provenance --access public',
-  ]);
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: '',
+    stderr: '',
+    npmCalls: [
+      'npm view @zgeoff/std@1.2.0 version',
+      'npm publish <tarballs>/std/std.tgz --ignore-scripts --provenance --access public',
+    ],
+  });
 });
 
-test('it does not publish a version whose release tag is at another commit', async () => {
+test('it publishes a version whose parent commit holds an older one', async () => {
   const ctx = await setupTest([
     {
       folder: 'std',
       name: '@zgeoff/std',
       version: '1.2.0',
-      tags: { '@zgeoff/std@1.2.0': 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' },
+      manifestAtParent: '{"name":"@zgeoff/std","version":"1.1.0"}',
     },
   ]);
 
@@ -206,98 +226,185 @@ test('it does not publish a version whose release tag is at another commit', asy
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: `::warning::@zgeoff/std@1.2.0: its release tag is at another commit (bbbbbbb), so this run's tarball is not that release\n`,
+    stdout: '',
     stderr: '',
+    npmCalls: [
+      'npm view @zgeoff/std@1.2.0 version',
+      'npm publish <tarballs>/std/std.tgz --ignore-scripts --provenance --access public',
+    ],
   });
-
-  const calls = await ctx.readCalls();
-
-  expect(calls).toStrictEqual(['npm view @zgeoff/std@1.2.0 version']);
 });
 
-test('it publishes a version tagged v<version> at the run commit when its name tag is missing', async () => {
+test('it skips a version whose parent commit holds the same one, and exits 0', async () => {
   const ctx = await setupTest([
     {
       folder: 'std',
-      name: 'std',
-      version: '8.25.0',
-      tags: { 'v8.25.0': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+      name: '@zgeoff/std',
+      version: '1.2.0',
+      manifestAtParent: '{"name":"@zgeoff/std","version":"1.2.0"}',
     },
   ]);
 
-  const result = await ctx.run();
-
-  expect(result.exitCode).toBe(0);
-
-  const calls = await ctx.readCalls();
-
-  expect(calls).toStrictEqual([
-    'npm view std@8.25.0 version',
-    'npm publish <tarballs>/std/std.tgz --ignore-scripts --provenance --access public',
-  ]);
-
-  const reads = await ctx.readTagReads();
-
-  expect(reads).toStrictEqual([
-    'gh api repos/zgeoff/example/commits/std%408.25.0 --jq .sha',
-    'gh api repos/zgeoff/example/commits/v8.25.0 --jq .sha',
-  ]);
-});
-
-test('it reads a scoped tag with its @ and / encoded', async () => {
-  const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }]);
-
-  await ctx.run();
-
-  const reads = await ctx.readTagReads();
-
-  expect(reads).toStrictEqual([
-    'gh api repos/zgeoff/example/commits/%40zgeoff%2Fstd%401.2.0 --jq .sha',
-  ]);
-});
-
-test('it skips with a warning and exits 0 when no release tag exists under either name', async () => {
-  const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0', tags: {} }]);
   const result = await ctx.run();
 
   expect(result).toStrictEqual({
     exitCode: 0,
     stdout:
-      "::warning::@zgeoff/std@1.2.0: has no release tag, so this run's tarball is not that release\n",
+      "::warning::@zgeoff/std@1.2.0: this run's commit did not set this version, so its tarball holds commits past the release\n",
     stderr: '',
+    npmCalls: ['npm view @zgeoff/std@1.2.0 version'],
   });
-
-  const calls = await ctx.readCalls();
-
-  expect(calls).toStrictEqual(['npm view @zgeoff/std@1.2.0 version']);
 });
 
-test('it fails a package whose tag read fails, and still publishes the others', async () => {
-  const ctx = await setupTest([
-    { folder: 'bad', name: '@zgeoff/bad', version: '1.0.0', tagReadFails: true },
-    { folder: 'good', name: '@zgeoff/good', version: '2.0.0' },
-  ]);
-
+test('it publishes a package that its parent commit does not hold', async () => {
+  const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }]);
   const result = await ctx.run();
 
-  expect(result.exitCode).toBe(1);
-  expect(result.stdout).toStartWith('::error::@zgeoff/bad@1.0.0: reading its release tag failed');
-
-  const calls = await ctx.readCalls();
-
-  expect(calls.filter((call) => call.startsWith('npm publish'))).toStrictEqual([
-    'npm publish <tarballs>/good/good.tgz --ignore-scripts --provenance --access public',
-  ]);
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: '',
+    stderr: '',
+    npmCalls: [
+      'npm view @zgeoff/std@1.2.0 version',
+      'npm publish <tarballs>/std/std.tgz --ignore-scripts --provenance --access public',
+    ],
+  });
 });
 
-test('it publishes despite a tag at another commit when REPUBLISH is true, and warns', async () => {
+test('it publishes every version when the run commit has no parent', async () => {
   const ctx = await setupTest(
     [
       {
         folder: 'std',
         name: '@zgeoff/std',
         version: '1.2.0',
-        tags: { '@zgeoff/std@1.2.0': 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' },
+        manifestAtParent: '{"version":"1.2.0"}',
+      },
+    ],
+    { parent: '' },
+  );
+
+  const result = await ctx.run();
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: '',
+    stderr: '',
+    npmCalls: [
+      'npm view @zgeoff/std@1.2.0 version',
+      'npm publish <tarballs>/std/std.tgz --ignore-scripts --provenance --access public',
+    ],
+  });
+});
+
+test('it fails and publishes nothing when the read of the parent commit fails', async () => {
+  const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }], {
+    parentReadFails: true,
+  });
+
+  const result = await ctx.run();
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: `::error::reading the first parent of ${'a'.repeat(40)} failed\n`,
+    stderr: 'gh: Server Error (HTTP 500)\n',
+    npmCalls: [],
+  });
+});
+
+test('it fails and publishes nothing when the parent read prints a value that is no SHA', async () => {
+  const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }], {
+    parent: 'not-a-sha',
+  });
+
+  const result = await ctx.run();
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: `::error::the first parent of ${'a'.repeat(40)} is not a commit SHA: not-a-sha\n`,
+    stderr: '',
+    npmCalls: [],
+  });
+});
+
+test('it fails a package whose version read fails with a server error, and does not publish it', async () => {
+  const ctx = await setupTest([
+    { folder: 'bad', name: '@zgeoff/bad', version: '1.0.0', manifestReadFails: true },
+  ]);
+
+  const result = await ctx.run();
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: `::error::@zgeoff/bad@1.0.0: reading the version of packages/bad at ${'c'.repeat(40)} failed: gh: Server Error (HTTP 500)\n`,
+    stderr: '',
+    npmCalls: ['npm view @zgeoff/bad@1.0.0 version'],
+  });
+});
+
+test('it publishes the other packages when one version read fails', async () => {
+  const ctx = await setupTest([
+    { folder: 'bad', name: '@zgeoff/bad', version: '1.0.0', manifestReadFails: true },
+    { folder: 'good', name: '@zgeoff/good', version: '2.0.0' },
+  ]);
+
+  const result = await ctx.run();
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: `::error::@zgeoff/bad@1.0.0: reading the version of packages/bad at ${'c'.repeat(40)} failed: gh: Server Error (HTTP 500)\n`,
+    stderr: '',
+    npmCalls: [
+      'npm view @zgeoff/bad@1.0.0 version',
+      'npm view @zgeoff/good@2.0.0 version',
+      'npm publish <tarballs>/good/good.tgz --ignore-scripts --provenance --access public',
+    ],
+  });
+});
+
+test('it fails a package whose parent package.json is not JSON, and does not publish it', async () => {
+  const ctx = await setupTest([
+    { folder: 'std', name: '@zgeoff/std', version: '1.2.0', manifestAtParent: '{not json' },
+  ]);
+
+  const result = await ctx.run();
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: `::error::@zgeoff/std@1.2.0: reading the version of packages/std at ${'c'.repeat(40)} failed: its package.json holds no readable version\n`,
+    stderr: '',
+    npmCalls: ['npm view @zgeoff/std@1.2.0 version'],
+  });
+});
+
+test('it fails a package whose parent package.json has no version, and does not publish it', async () => {
+  const ctx = await setupTest([
+    {
+      folder: 'std',
+      name: '@zgeoff/std',
+      version: '1.2.0',
+      manifestAtParent: '{"name":"@zgeoff/std"}',
+    },
+  ]);
+
+  const result = await ctx.run();
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: `::error::@zgeoff/std@1.2.0: reading the version of packages/std at ${'c'.repeat(40)} failed: its package.json holds no readable version\n`,
+    stderr: '',
+    npmCalls: ['npm view @zgeoff/std@1.2.0 version'],
+  });
+});
+
+test('it publishes a version its commit did not set when REPUBLISH is true, and warns', async () => {
+  const ctx = await setupTest(
+    [
+      {
+        folder: 'std',
+        name: '@zgeoff/std',
+        version: '1.2.0',
+        manifestAtParent: '{"version":"1.2.0"}',
       },
     ],
     { republish: 'true' },
@@ -307,69 +414,73 @@ test('it publishes despite a tag at another commit when REPUBLISH is true, and w
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: `::warning::@zgeoff/std@1.2.0: the tarball comes from aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, not from the commit of its release tag (bbbbbbb)\n`,
+    stdout:
+      '::warning::@zgeoff/std@1.2.0: publishing from aaaaaaa, which did not set this version\n',
     stderr: '',
+    npmCalls: [
+      'npm view @zgeoff/std@1.2.0 version',
+      'npm publish <tarballs>/std/std.tgz --ignore-scripts --provenance --access public',
+    ],
   });
-
-  const calls = await ctx.readCalls();
-
-  expect(calls).toStrictEqual([
-    'npm view @zgeoff/std@1.2.0 version',
-    'npm publish <tarballs>/std/std.tgz --ignore-scripts --provenance --access public',
-  ]);
 });
 
-test('it publishes a version with no release tag when REPUBLISH is true, and warns', async () => {
-  const ctx = await setupTest(
-    [{ folder: 'std', name: '@zgeoff/std', version: '1.2.0', tags: {} }],
-    { republish: 'true' },
-  );
-
-  const result = await ctx.run();
-
-  expect(result).toStrictEqual({
-    exitCode: 0,
-    stdout: `::warning::@zgeoff/std@1.2.0: has no release tag, and the tarball comes from aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n`,
-    stderr: '',
-  });
-
-  const calls = await ctx.readCalls();
-
-  expect(calls.filter((call) => call.startsWith('npm publish'))).toHaveLength(1);
-});
-
-test('it fails fast when REPOSITORY or SHA is unset', async () => {
-  const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }]);
-  const result = await ctx.run(undefined, { REPOSITORY: '' });
-
-  expect(result.exitCode).toBe(1);
-  expect(result.stdout).toBe('::error::REPOSITORY and SHA must be set\n');
-
-  const calls = await ctx.readCalls();
-
-  expect(calls).toStrictEqual([]);
-});
-
-test('it skips a version npm holds already', async () => {
+test('it skips a version npm holds already, and reads no package.json for it', async () => {
   const ctx = await setupTest([
     { folder: 'std', name: '@zgeoff/std', version: '1.2.0', published: '1.2.0' },
   ]);
 
   const result = await ctx.run();
+  const ghCalls = await ctx.readGHCalls();
 
-  expect(result).toStrictEqual({
+  expect({ ...result, ghCalls }).toStrictEqual({
     exitCode: 0,
     stdout: 'skipping @zgeoff/std@1.2.0: already published\n',
     stderr: '',
+    npmCalls: ['npm view @zgeoff/std@1.2.0 version'],
+    ghCalls: [`gh api repos/zgeoff/example/commits/${'a'.repeat(40)} --jq .parents[0].sha // ""`],
+  });
+});
+
+test('it reads package.json at the root for a package in the root folder', async () => {
+  const ctx = await setupTest([
+    {
+      folder: 'root',
+      packedFolder: '.',
+      name: 'std',
+      version: '8.25.0',
+      manifestAtParent: '{"version":"8.25.0"}',
+    },
+  ]);
+
+  const result = await ctx.run();
+  const ghCalls = await ctx.readGHCalls();
+
+  expect({ ...result, ghCalls }).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      "::warning::std@8.25.0: this run's commit did not set this version, so its tarball holds commits past the release\n",
+    stderr: '',
+    npmCalls: ['npm view std@8.25.0 version'],
+    ghCalls: [
+      `gh api repos/zgeoff/example/commits/${'a'.repeat(40)} --jq .parents[0].sha // ""`,
+      `gh api repos/zgeoff/example/contents/package.json?ref=${'c'.repeat(40)} -H Accept: application/vnd.github.raw+json`,
+    ],
+  });
+});
+
+test('it fails when REPOSITORY is unset, and publishes nothing', async () => {
+  const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }], {
+    env: { REPOSITORY: '' },
   });
 
-  const calls = await ctx.readCalls();
+  const result = await ctx.run();
 
-  expect(calls).toStrictEqual(['npm view @zgeoff/std@1.2.0 version']);
-
-  const reads = await ctx.readTagReads();
-
-  expect(reads).toStrictEqual([]);
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: '::error::REPOSITORY and SHA must be set\n',
+    stderr: '',
+    npmCalls: [],
+  });
 });
 
 test('it never publishes a tarball whose SHA-256 differs from the list', async () => {
@@ -380,14 +491,16 @@ test('it never publishes a tarball whose SHA-256 differs from the list', async (
 
   const result = await ctx.run();
 
-  expect(result.exitCode).toBe(1);
-  expect(result.stdout).toStartWith('::error::@zgeoff/std@1.2.0: the tarball is missing or');
-
-  const calls = await ctx.readCalls();
-
-  expect(calls.filter((call) => call.startsWith('npm publish'))).toStrictEqual([
-    'npm publish <tarballs>/chex/chex.tgz --ignore-scripts --provenance --access public',
-  ]);
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: `::error::@zgeoff/std@1.2.0: the tarball is missing or its SHA-256 is not ${'f'.repeat(64)}\n`,
+    stderr: '',
+    npmCalls: [
+      'npm view @zgeoff/std@1.2.0 version',
+      'npm view @zgeoff/chex@2.0.0 version',
+      'npm publish <tarballs>/chex/chex.tgz --ignore-scripts --provenance --access public',
+    ],
+  });
 });
 
 test('it publishes the rest after one package fails, then fails', async () => {
@@ -402,11 +515,13 @@ test('it publishes the rest after one package fails, then fails', async () => {
     exitCode: 1,
     stdout: '::error::@zgeoff/bad@1.0.0 failed to publish\n',
     stderr: '',
+    npmCalls: [
+      'npm view @zgeoff/bad@1.0.0 version',
+      'npm publish <tarballs>/bad/bad.tgz --ignore-scripts --provenance --access public',
+      'npm view @zgeoff/good@2.0.0 version',
+      'npm publish <tarballs>/good/good.tgz --ignore-scripts --provenance --access public',
+    ],
   });
-
-  const calls = await ctx.readCalls();
-
-  expect(calls.filter((call) => call.startsWith('npm publish'))).toHaveLength(2);
 });
 
 test('it publishes only the listed package folders', async () => {
@@ -418,14 +533,17 @@ test('it publishes only the listed package folders', async () => {
     { paths: '["packages/chex"]' },
   );
 
-  await ctx.run();
+  const result = await ctx.run();
 
-  const calls = await ctx.readCalls();
-
-  expect(calls).toStrictEqual([
-    'npm view @zgeoff/chex@2.0.0 version',
-    'npm publish <tarballs>/chex/chex.tgz --ignore-scripts --provenance --access public',
-  ]);
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: '',
+    stderr: '',
+    npmCalls: [
+      'npm view @zgeoff/chex@2.0.0 version',
+      'npm publish <tarballs>/chex/chex.tgz --ignore-scripts --provenance --access public',
+    ],
+  });
 });
 
 test('it fails and publishes nothing when the list is not JSON', async () => {
@@ -433,10 +551,7 @@ test('it fails and publishes nothing when the list is not JSON', async () => {
   const result = await ctx.run('not-json');
 
   expect(result.exitCode).not.toBe(0);
-
-  const calls = await ctx.readCalls();
-
-  expect(calls).toStrictEqual([]);
+  expect(result.npmCalls).toStrictEqual([]);
 });
 
 test('it fails and publishes nothing when a listed folder was not packed', async () => {
@@ -450,9 +565,6 @@ test('it fails and publishes nothing when a listed folder was not packed', async
     exitCode: 1,
     stdout: '::error::PATHS names no packed package: packages/missing\n',
     stderr: '',
+    npmCalls: [],
   });
-
-  const calls = await ctx.readCalls();
-
-  expect(calls).toStrictEqual([]);
 });

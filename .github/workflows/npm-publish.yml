@@ -36,8 +36,8 @@ on:
         default: ''
       republish:
         description:
-          Publish a version even when its release tag is at another commit. Set it only on a
-          dispatch a person starts to recover a release.
+          Publish a version even when the run's commit did not set it. Set it only on a dispatch a
+          person starts to recover a release.
         type: boolean
         required: false
         default: false
