@@ -157,8 +157,9 @@ test.each([
   });
 
   const parsed = resolveArgs(flags.args, parseArgs([...row.argv]));
+  const actual: unknown = [parsed.values, parsed.error];
 
-  expect<unknown>([parsed.values, parsed.error]).toStrictEqual([row.values, undefined]);
+  expect(actual).toStrictEqual([row.values, undefined]);
 });
 
 test.each([
@@ -199,11 +200,9 @@ test.each([
   });
 
   const parsed = resolveArgs(flags.args, parseArgs([`--${row.flag}`, row.text]));
+  const actual: unknown = [parsed.values, parsed.error];
 
-  expect<unknown>([parsed.values, parsed.error]).toStrictEqual([
-    { [row.flag]: row.value },
-    undefined,
-  ]);
+  expect(actual).toStrictEqual([{ [row.flag]: row.value }, undefined]);
 });
 
 test('it says in the help of a JSON-text flag and positional that each takes JSON text', () => {
@@ -371,9 +370,10 @@ test.each([
     { positionals: ['origin', 'points'] },
   );
 
-  expect<unknown>(resolveArgs(flags.args, parseArgs([...row.argv])).values).toStrictEqual(
-    row.values,
-  );
+  const parsed = resolveArgs(flags.args, parseArgs([...row.argv]));
+  const actual: unknown = parsed.values;
+
+  expect(actual).toStrictEqual(row.values);
 });
 
 test('it declares only the extra words for a schema with no fields', () => {

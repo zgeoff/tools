@@ -12,13 +12,13 @@ function setupTest() {
 
   return {
     folder,
-    readInput: async (flags: GunshiFlags, argv: readonly string[]) => {
+    readInput: (flags: GunshiFlags, argv: readonly string[]) => {
       const tokens = parseArgs([...argv]);
 
-      return await readFlagInput(
+      return readFlagInput(
         flags,
         { ...resolveArgs(flags.args, tokens), tokens },
-        { readTextFile: async (path) => await Bun.file(path).text() },
+        { readTextFile: (path) => Bun.file(path).text() },
       );
     },
   };

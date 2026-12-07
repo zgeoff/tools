@@ -120,14 +120,17 @@ function pickMergedSchema(
     return {};
   }
 
-  const seenChoices = seen['enum'];
-  const choices = schema['enum'];
+  const seenChoices: unknown = seen['enum'];
+  const choices: unknown = schema['enum'];
 
   if (!Array.isArray(seenChoices) || !Array.isArray(choices)) {
     return seenChoices === choices ? seen : {};
   }
 
-  return { ...seen, enum: [...new Set([...seenChoices, ...choices])] };
+  const seenList: unknown[] = seenChoices;
+  const list: unknown[] = choices;
+
+  return { ...seen, enum: [...new Set([...seenList, ...list])] };
 }
 
 function findItemType(schema: SchemaProperty['schema']): unknown {
