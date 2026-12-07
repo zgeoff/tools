@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.16](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.15...@zgeoff/rig@0.3.16) (2026-12-07)
+
+
+### Features
+
+* **gunshi-schema:** map a json schema to gunshi flags ([#894](https://github.com/zgeoff/tools/issues/894)) ([df7edbe](https://github.com/zgeoff/tools/commit/df7edbe2eec07d95503e859beecc85d799b43280))
+
 ## [0.3.15](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.14...@zgeoff/rig@0.3.15) (2026-12-05)
 
 

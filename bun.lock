@@ -31,7 +31,7 @@
     },
     "packages/agent-hooks": {
       "name": "@zgeoff/agent-hooks",
-      "version": "0.3.17",
+      "version": "0.3.18",
       "bin": {
         "agent-hooks": "./dist/cli.js",
       },
@@ -95,7 +95,7 @@
     },
     "packages/chex": {
       "name": "@zgeoff/chex",
-      "version": "0.9.5",
+      "version": "0.9.6",
       "bin": {
         "chex": "./src/cli.ts",
       },
@@ -167,7 +167,7 @@
     },
     "packages/gunshi-schema": {
       "name": "@zgeoff/gunshi-schema",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "@zgeoff/std": "workspace:*",
         "ts-pattern": "catalog:",
@@ -244,7 +244,7 @@
     },
     "packages/oxlint-config": {
       "name": "@zgeoff/oxlint-config",
-      "version": "0.16.4",
+      "version": "0.16.5",
       "dependencies": {
         "@stylistic/eslint-plugin": "catalog:",
         "oxc-parser": "catalog:",
@@ -273,7 +273,7 @@
     },
     "packages/rig": {
       "name": "@zgeoff/rig",
-      "version": "0.3.15",
+      "version": "0.3.16",
       "bin": {
         "rig": "./src/cli.ts",
       },
@@ -295,7 +295,7 @@
     },
     "packages/skill-gate": {
       "name": "@zgeoff/skill-gate",
-      "version": "0.2.51",
+      "version": "0.2.52",
       "dependencies": {
         "@zgeoff/agent-hooks": "workspace:*",
       },
@@ -318,7 +318,7 @@
     },
     "packages/storyboard": {
       "name": "@zgeoff/storyboard",
-      "version": "0.2.11",
+      "version": "0.2.12",
       "bin": {
         "storyboard": "./src/cli.ts",
       },
