@@ -79,12 +79,26 @@ export type ProcedureOutput<TContract, Path> =
     ? InferSchemaOutput<TOutputSchema>
     : never;
 
-export interface CommandOverride<TContract, Path> {
-  // In order.
-  positionals?: readonly InputField<TContract, Path>[];
-  flags?: FlagOverrides<InputField<TContract, Path>>;
-  human?: (output: ProcedureOutput<TContract, Path>) => string;
-}
+// A hidden procedure gets no command, so its override takes no other field.
+export type CommandOverride<TContract, Path> =
+  | {
+      hidden: true;
+      command?: never;
+      positionals?: never;
+      flags?: never;
+      human?: never;
+    }
+  | {
+      hidden?: never;
+
+      // The command's words, one kebab-case word per element, in place of the router path's.
+      command?: readonly string[];
+
+      // In order.
+      positionals?: readonly InputField<TContract, Path>[];
+      flags?: FlagOverrides<InputField<TContract, Path>>;
+      human?: (output: ProcedureOutput<TContract, Path>) => string;
+    };
 
 // A hand-written command, for work no procedure backs. It returns its result, and the CLI prints it.
 export interface ExtraCommand<TContract extends AnyContractRouter> {
@@ -124,6 +138,8 @@ export interface PlanConfig<TClient> {
 }
 
 export interface PlanOverride {
+  hidden?: unknown;
+  command?: readonly string[] | undefined;
   positionals?: readonly string[] | undefined;
   flags?: Readonly<Record<string, FlagOverride | undefined>> | undefined;
   human?: ((output: never) => string) | undefined;
@@ -173,7 +189,7 @@ export type PlannedCommand<TClient> = GeneratedCommand | PlannedExtraCommand<TCl
 
 export interface SkippedProcedure {
   path: string;
-  reason: 'event-iterator';
+  reason: 'event-iterator' | 'hidden';
 }
 
 export interface CLIPlan<TClient> {

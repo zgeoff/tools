@@ -24,7 +24,12 @@ function buildPlanSnapshot<TClient>(config: PlanConfig<TClient>): string {
         command.words.join(' '),
         command.kind === 'extra'
           ? { usage }
-          : { usage, flags: command.flags.fields, output: buildOutputSchema(command) },
+          : {
+              usage,
+              path: command.path.join('.'),
+              flags: command.flags.fields,
+              output: buildOutputSchema(command),
+            },
       ];
     }),
   );
