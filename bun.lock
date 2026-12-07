@@ -95,7 +95,7 @@
     },
     "packages/chex": {
       "name": "@zgeoff/chex",
-      "version": "0.9.6",
+      "version": "0.9.7",
       "bin": {
         "chex": "./src/cli.ts",
       },
@@ -274,7 +274,7 @@
     },
     "packages/oxlint-config": {
       "name": "@zgeoff/oxlint-config",
-      "version": "0.16.5",
+      "version": "0.16.6",
       "dependencies": {
         "@stylistic/eslint-plugin": "catalog:",
         "oxc-parser": "catalog:",
