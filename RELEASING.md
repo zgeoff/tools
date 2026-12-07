@@ -22,10 +22,12 @@ package version that npm lacks.
 2. After every other job of the run passed or was skipped, the `release` job runs. It sits in the
    `release` environment, which admits `main` alone, and a `release` queue keeps every waiting run.
    A schedule or a dispatch never reaches it.
-3. The shared job runs in the `release` environment, so a caller that passes no `app-id` gets
-   `vars.RELEASE_APP_ID` and `secrets.RELEASE_APP_PRIVATE_KEY` from it. The job mints the release
-   App's token, then runs release-please, which opens or updates the release PR: a version bump per
-   conventional-commit type, `CHANGELOG.md` and the manifest.
+3. The shared job runs in the `release` environment. A caller passes the App's client ID as
+   `app-id`, from the repository variable `RELEASE_APP_ID`, and the key as `app-private-key`, from
+   the environment's secret `RELEASE_APP_PRIVATE_KEY`. The job gets no environment secret that the
+   caller leaves out. The job mints the release App's token, then runs release-please, which opens
+   or updates the release PR: a version bump per conventional-commit type, `CHANGELOG.md` and the
+   manifest.
 4. When the call opened or updated the PR, the job syncs `bun.lock` on the PR branch with
    [`run-sync-release-pr.ts`](./scripts/src/release/run-sync-release-pr.ts), because the lockfile
    records versions too. Then [`merge-release-prs.sh`](./scripts/src/merge-release-prs.sh) waits up
@@ -101,13 +103,13 @@ would never start a `Main` run. The `release` job therefore uses a GitHub App to
    `zgeoff-release`), any homepage URL, uncheck "Active" under Webhook.
 2. Repository permissions: Contents → Read and write, Pull requests → Read and write. Save, then
    install the App on `zgeoff/tools`.
-3. Generate a private key (downloads a `.pem`). In the `release` environment, add:
-   - variable `RELEASE_APP_ID` = the App ID
+3. Add the repository variable `RELEASE_APP_ID`, set to the App's client ID.
+4. Generate a private key (downloads a `.pem`). In the `release` environment, add:
    - secret `RELEASE_APP_PRIVATE_KEY` = the `.pem` contents
    - secret `RENOVATE_DISPATCH_TOKEN` = a token that may send a `repository_dispatch` to
      `zgeoff/tools`, such as the App's installation token for that repo
-4. Repo Settings → Actions → General → check "Allow GitHub Actions to create and approve pull
-   requests".
+5. Leave Repo Settings → Actions → General → "Allow GitHub Actions to create and approve pull
+   requests" off. The App's token opens the release PR, so no job needs the setting.
 
 ### First publish of a new package (per package)
 
@@ -126,8 +128,9 @@ From then on, CI publishes every version with no tokens.
 
 ## Troubleshooting
 
-- Release job fails at `Mint GitHub App token`: the `release` environment lacks `RELEASE_APP_ID` or
-  `RELEASE_APP_PRIVATE_KEY`, or the key is wrong. Fix it, as
+- Release job fails at `Mint GitHub App token`: the `release` environment lacks
+  `RELEASE_APP_PRIVATE_KEY`, the key or the `RELEASE_APP_ID` variable is wrong, or a caller of the
+  shared job left out its `app-private-key` line. Fix it, as
   [The release environment and the GitHub App](#the-release-environment-and-the-github-app) says,
   then rerun the failed `Main` run, which tags and publishes.
 - release-please fails with `Resource not accessible by integration`: follow
