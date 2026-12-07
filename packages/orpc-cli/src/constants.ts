@@ -1,6 +1,6 @@
 // The flags every command takes, which no input field and no extra command may name.
 export const reservedFlags = ['help', 'version', 'human', 'input', 'input-file'];
-export const reservedShortFlag = 'h';
+export const reservedShortFlags = ['h', 'v'];
 
 // The codes Bun and Node give an error when no server answers.
 export const connectionErrorCodes = [

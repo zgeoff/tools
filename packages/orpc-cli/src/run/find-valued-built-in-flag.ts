@@ -1,4 +1,4 @@
-const builtInFlags = ['--help', '--version', '-h'];
+const builtInFlags = ['--help', '--version', '-h', '-v'];
 
 // gunshi reads `--help=false` as no call for help and runs the command, or prints the usage of a
 // group. The flag as typed, when a word before `--` gives one of gunshi's own flags a value.
