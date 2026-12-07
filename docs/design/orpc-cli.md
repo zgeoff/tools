@@ -270,8 +270,7 @@ type FlagInput =
 - The CLI combines each procedure's list of input schemas with `allOf`, as `@orpc/mcp` does.
 - The CLI never validates the input against the procedure's schema. gunshi-schema types each flag,
   and the server validates the whole input, so a bad value comes back as a `BAD_REQUEST`.
-- The CLI reserves the flags `--help`, `--version`, `--human`, `--input` and `--input-file`, and the
-  short flags `-h` and `-v`.
+- The CLI reserves `--help`, `--version`, `--human`, `--input`, `--input-file`, `-h` and `-v`.
 - `runContractCLI` and `buildCLISnapshot` throw at start-up when two flags of a command share a name
   or a short flag, when a flag takes a reserved name, when a flag is the `no-` form of a boolean
   flag of its command or of a reserved flag, when an extra command names a flag in camel case
@@ -281,8 +280,7 @@ type FlagInput =
 - They also throw when two commands share their words or one takes a group's word on its own,
   whether a router path, a `command` or an extra command gives the words, and the message names both
   commands. An extra command may sit inside a generated group, as `item watch` beside `item close`.
-- They also throw at start-up when a procedure's input has no JSON Schema form, such as a `Date`
-  field, and name the procedure.
+- They also throw, and name the procedure, when its input has no JSON Schema form, such as a `Date`.
 - The snapshot lists each procedure with no command under `skipped`, sorted by path, with the reason
   `hidden` or `event-iterator`, and `hidden` when both hold. Any other override of an event-iterator
   procedure throws at start-up. An extra command may take a hidden procedure's words, so a CLI app
@@ -300,9 +298,8 @@ type FlagInput =
 - When both `--<flag>` and `--<flag>-file` are given, the command exits 2. When the file can't be
   read, it exits 2 and names the path.
 - A file read for `--<flag>-file` loses one trailing newline, and keeps the rest of its text.
-- `--help` and `--version` win over the rest of the command line: the usage or the version prints,
-  and the exit code is 0, whatever else the line holds, except a value given to one of them. A value
-  such as `--help=false` exits 2.
+- `--help` and `--version` win over the rest of the line: the usage or the version prints, and the
+  exit code is 0, except that a value given to one of them, such as `--help=false`, exits 2.
 
 ### Output
 
