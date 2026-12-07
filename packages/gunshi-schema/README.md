@@ -54,7 +54,7 @@ const command = define({
   name: 'close',
   args: flags.args,
   run: async (ctx) => {
-    // ParsedFlags: the context's tokens, values, explicit and rest
+    // ParsedFlags: the context's tokens, values, explicit, rest and validationError
     const result = await readFlagInput(flags, ctx, {
       readTextFile: async (path) => await Bun.file(path).text(),
     });
@@ -76,5 +76,6 @@ const command = define({
 - **Files:** `fromFile` adds `--<flag>-file <path>` to a string or JSON-text flag.
 - **Failures:** `readFlagInput` returns a `usage` result, and `buildGunshiFlags` throws.
 
-The package checks no value against the schema. Handle gunshi's own validation error before you read
-the input, and validate the input where the command runs.
+`readFlagInput` returns a value that gunshi itself refused, such as text given to a number flag, as
+a `usage` result. The package checks no value against the schema, so validate the input where the
+command runs.

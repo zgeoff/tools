@@ -14,10 +14,17 @@ function setupTest() {
     folder,
     readInput: (flags: GunshiFlags, argv: readonly string[]) => {
       const tokens = parseArgs([...argv]);
+      const resolved = resolveArgs(flags.args, tokens);
 
       return readFlagInput(
         flags,
-        { ...resolveArgs(flags.args, tokens), tokens },
+        {
+          tokens,
+          values: resolved.values,
+          explicit: resolved.explicit,
+          rest: resolved.rest,
+          ...(resolved.error === undefined ? {} : { validationError: resolved.error }),
+        },
         { readTextFile: (path) => Bun.file(path).text() },
       );
     },
@@ -51,6 +58,25 @@ test('it reads the flags, words and negated flags that the caller gave as the in
   expect(input).toStrictEqual({
     kind: 'ok',
     input: { shelfName: 'aisle-4', dryRun: false, tags: ['ripe', ''] },
+  });
+});
+
+test('it returns a usage result for a value that gunshi refused', async () => {
+  const ctx = setupTest();
+
+  const flags = buildGunshiFlags({
+    type: 'object',
+    properties: {
+      maxCount: { type: 'integer' },
+      size: { type: 'string', enum: ['small', 'large'] },
+    },
+  });
+
+  const input = await ctx.readInput(flags, ['--max-count', 'many', '--size', 'huge']);
+
+  expect(input).toStrictEqual({
+    kind: 'usage',
+    message: `Invalid value for '--max-count': expected number. Invalid value for '--size': expected one of "small", "large".`,
   });
 });
 

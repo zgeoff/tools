@@ -36,7 +36,10 @@ export interface FieldFlag {
   description?: string;
 }
 
-export type ParsedFlags = Pick<CommandContext, 'tokens' | 'values' | 'explicit' | 'rest'>;
+export type ParsedFlags = Pick<
+  CommandContext,
+  'tokens' | 'values' | 'explicit' | 'rest' | 'validationError'
+>;
 
 export type FlagInput =
   | { kind: 'ok'; input: Record<string, unknown> }

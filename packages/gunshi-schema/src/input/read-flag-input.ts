@@ -18,6 +18,13 @@ export async function readFlagInput(
     return { kind: 'usage', message: problem };
   }
 
+  if (parsed.validationError !== undefined) {
+    return {
+      kind: 'usage',
+      message: parsed.validationError.errors.map((error: Error) => `${error.message}.`).join(' '),
+    };
+  }
+
   const rawArgs = buildRawArgs(flags.args, parsed);
 
   if (rawArgs.kind === 'usage') {

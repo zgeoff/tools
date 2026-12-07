@@ -228,7 +228,10 @@ interface FieldFlag {
 }
 
 // The parts of gunshi's command context that the reader needs.
-type ParsedFlags = Pick<CommandContext, 'tokens' | 'values' | 'explicit' | 'rest'>;
+type ParsedFlags = Pick<
+  CommandContext,
+  'tokens' | 'values' | 'explicit' | 'rest' | 'validationError'
+>;
 
 type FlagInput =
   | { kind: 'ok'; input: Record<string, unknown> }
@@ -274,8 +277,8 @@ type FlagInput =
 ### Parsing
 
 - These exit 2: an undeclared flag, a flag with no value, a missing positional, a word no positional
-  takes, a single-value flag given twice, and a value given to a boolean flag, such as
-  `--force=false`.
+  takes, a single-value flag given twice, a value gunshi refuses, such as text for a number flag,
+  and a value given to a boolean flag, such as `--force=false`.
 - A word that starts with `-` reaches a positional only after `--`.
 - When both `--<flag>` and `--<flag>-file` are given, the command exits 2. When the file can't be
   read, it exits 2 and names the path.
