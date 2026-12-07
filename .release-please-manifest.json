@@ -18,5 +18,5 @@
   "packages/testing": "0.5.5",
   "packages/storyboard": "0.2.12",
   "packages/gunshi-schema": "0.1.0",
-  "packages/orpc-cli": "0.1.0"
+  "packages/orpc-cli": "0.2.0"
 }
