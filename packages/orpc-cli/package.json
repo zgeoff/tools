@@ -1,6 +1,6 @@
 {
   "name": "@zgeoff/orpc-cli",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Build a gunshi CLI from an oRPC contract: one command per procedure, JSON on stdout, and one exit-code scheme",
   "license": "MIT",
   "repository": {
