@@ -254,10 +254,10 @@ jobs:
 
   # Sends each package version that npm lacks, from the tarballs that this run packed, when a
   # tag that names the version points at this run's commit. A version with no such tag gets a
-  # warning and no publish, because this run's tarballs hold commits merged since its release. A failed publish fails the
-  # run: rerun its failed jobs. A dispatch on main with republish_paths runs no release job and
-  # publishes only those packages, with no tag check. queue: max keeps every waiting run; the
-  # default replaces a waiting run.
+  # warning and no publish, because this run's tarballs hold commits merged since its release. A
+  # failed publish fails the run: rerun its failed jobs. A dispatch on main with republish_paths
+  # runs no release job and publishes only those packages, with no tag check. queue: max keeps
+  # every waiting run; the default replaces a waiting run.
   # chex-allow main-run-shape: a publish job, not a test, and it runs on the republish dispatch too
   publish: # chex-allow publish-outside-release: the republish dispatch runs no release job
     needs: [release, pack]

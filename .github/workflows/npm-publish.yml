@@ -83,9 +83,9 @@ jobs:
           curl -fsSL --retry 3 --retry-all-errors --create-dirs -o
           "$RUNNER_TEMP/tools/publish-npm-tarballs.sh"
           "$TOOLS_URL/scripts/src/release/publish-npm-tarballs.sh"
-      # A rerun skips the versions npm holds already. A run whose commit no release tag points at
-      # gets a warning and no publish. One failed package must not keep the rest from npm, so the script
-      # keeps going and fails at the end.
+      # A rerun skips the versions npm holds already. A version that no tag at the caller's commit
+      # names gets a warning and no publish. One failed package must not keep the rest from npm, so
+      # the script keeps going and fails at the end.
       - name: Publish each tarball npm lacks
         env:
           PACKED: ${{ inputs.packed }}
