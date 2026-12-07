@@ -42,14 +42,18 @@ export const cliConfig = {
   name: 'library',
   contract,
   // A CommandOverride per procedure path. A path or a field the contract lacks is a type error.
+  // `command` gives a command its words, and `hidden` drops the command.
   overrides: {
     'book.lendOut': {
       positionals: ['book'],
       flags: { note: { short: 'n', fromFile: true } },
       human: (output) => `Lent ${output.book} for ${output.days} days.`,
     },
+    'member.join': { command: ['members', 'add'] },
+    'book.remove': { hidden: true },
   },
-  // Keyed by command words. `book audit` would sit beside the generated `book` commands.
+  // Keyed by command words. `book audit` would sit beside the generated `book` commands, and
+  // `book remove` would take the hidden procedure's words.
   extra: { login },
 } satisfies CLIConfig<typeof contract>;
 ```
@@ -142,25 +146,31 @@ test('cli.json matches the contract and the CLI config', async () => {
 {
   "commands": {
     "book lend-out": {
+      "path": "book.lendOut",
       "usage": "library book lend-out <book> --member <string> [--days <integer>] [--note <string> | --note-file <path>]",
     },
     "login": { "usage": "library login <card>" },
   },
-  "skipped": [{ "path": "book.watch", "reason": "event-iterator" }],
+  "skipped": [
+    { "path": "book.remove", "reason": "hidden" },
+    { "path": "book.watch", "reason": "event-iterator" },
+  ],
 }
 ```
 
 ## Features
 
-- Each procedure gets a command named for its router path in kebab case, with the procedure's MCP
-  tool description, or its OpenAPI description or summary, as the help line.
+- Each procedure gets a command named for its router path in kebab case, or for the `command` of its
+  override, with the procedure's MCP tool description, or its OpenAPI description or summary, as the
+  help line.
 - [`@zgeoff/gunshi-schema`](../gunshi-schema) maps each input field to a typed flag, and every
   generated command takes its whole input from `--input <json>` or `--input-file <path>`.
 - A command prints one line of JSON on stdout, or readable text with `--human`. Every failure is one
   line of JSON on stderr.
 - `runContractCLI` and `buildCLISnapshot` throw at start-up on a config that gives no working CLI,
   such as two commands that share their words.
-- A procedure whose output is an event iterator gets no command, and the snapshot lists it.
+- A procedure that an override hides, or whose output is an event iterator, gets no command, and the
+  snapshot lists it.
 
 The CLI checks no input against the procedure's schema. The server validates it, and its refusal
 comes back as a `usage` result. The CLI counts as a connection error any error whose `code` or

@@ -1,13 +1,10 @@
 # CLI from an oRPC contract
 
-An agent drives each zgeoff service through its CLI, and each repo builds that CLI by hand, with its
-own JSON output, flags and exit codes. Two new packages replace that work. `@zgeoff/orpc-cli` builds
-a gunshi CLI from an oRPC 2.0 contract: one command per procedure, JSON on stdout, and one exit-code
+An agent drives each zgeoff service through its CLI. `@zgeoff/orpc-cli` builds that CLI on gunshi
+from the service's oRPC 2.0 contract: one command per procedure, JSON on stdout, and one exit-code
 scheme. `@zgeoff/gunshi-schema` turns a JSON Schema into gunshi flags, for orpc-cli now and for
 wringer once it switches. Each repo configures its CLI in its CLI app, never on the contract, and
 writes by hand only the commands no procedure backs.
-
-The builder of the two packages works from this design, and the owner reviews it.
 
 ## Shape
 
@@ -36,6 +33,8 @@ export const cliConfig = {
       flags: { reason: { short: 'r', fromFile: true } },
       human: (output) => `Closed ${output.item}.`,
     },
+    'auth.addClient': { command: ['auth', 'clients', 'add'] },
+    'attempt.bindSession': { hidden: true },
   },
   extra: { login: loginCommand },
 } satisfies CLIConfig<typeof contract>;
@@ -81,11 +80,14 @@ interface CLIIO {
 
 // ProcedurePath is a procedure's dotted router path, such as 'item.close'. InputField is a
 // top-level field of its input, which only an object input has, and ProcedureOutput its output type.
-interface CommandOverride<TContract, Path> {
-  positionals?: readonly InputField<TContract, Path>[]; // in order, as gunshi-schema's FlagOptions allows
-  flags?: { [Field in InputField<TContract, Path>]?: FlagOverride }; // takes no key when the input has no field
-  human?: (output: ProcedureOutput<TContract, Path>) => string;
-}
+type CommandOverride<TContract, Path> =
+  | { hidden: true } // the procedure gets no command; another field beside it is a type error
+  | {
+      command?: readonly string[]; // the command's words, one per element, in place of the router path's
+      positionals?: readonly InputField<TContract, Path>[]; // in order, as gunshi-schema's FlagOptions allows
+      flags?: { [Field in InputField<TContract, Path>]?: FlagOverride }; // takes no key when the input has no field
+      human?: (output: ProcedureOutput<TContract, Path>) => string;
+    };
 
 // A hand-written command, for work no procedure backs. It returns its result, and the CLI prints it.
 interface ExtraCommand<TContract> {
@@ -116,8 +118,7 @@ interface InputIssue {
 type ExitCode = 0 | 1 | 2 | 3 | 4;
 ```
 
-Each result maps to one exit code, and an agent takes one next step on each. The CLI checks the rows
-from top to bottom, and the first row that matches wins:
+The CLI checks the rows from top to bottom, and the first row that matches gives the exit code:
 
 | Result        | Exit | Comes from                                                                                                                                                                                                                  | The agent next       |
 | ------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
@@ -178,11 +179,12 @@ test('cli.json matches the contract and the CLI config', async () => {
         "properties": { "ended": { "items": { … }, "type": "array" }, "item": { "type": "string" } },
         "type": "object",
       },
+      "path": "item.close", // the procedure's router path, on every generated command
       "usage": "boxxy item close <item> (--reason <string> | --reason-file <path>) [--of <string>]",
     },
     "login": { "usage": "boxxy login" },
   },
-  "skipped": [{ "path": "item.watch", "reason": "event-iterator" }],
+  "skipped": [{ "path": "attempt.bindSession", "reason": "hidden" }],
 }
 ```
 
@@ -248,23 +250,24 @@ type FlagInput =
 
 ### Commands and flags
 
-- Each procedure gets one command, except one whose output is an event iterator. Its words are the
-  router path, each segment in kebab case, so `item.closeAll` becomes `item close-all`.
+- Each procedure gets one command, unless its override hides it or its output is an event iterator.
+  Its words are the override's `command` when it gives one, and otherwise the router path, each
+  segment in kebab case, so `item.closeAll` becomes `item close-all`.
+- Each word of a `command` is lower-case letters, digits and single hyphens, starting with a letter.
+  The router-path words name no command beside a `command`, and help shows only its words.
 - Each command's help line is its procedure's MCP tool description, read with `@orpc/mcp`'s
   `getMcpToolMeta`. Without one, it is the procedure's OpenAPI `description`, then its `summary`,
   the order `@orpc/mcp` falls back in for a tool. MCP and the CLI show the same text, and the CLI
   app writes none.
 - Each input field becomes a flag named in kebab case, with its type, description and enum choices
   taken from the input's JSON Schema (draft 2020-12). The mapping reads fields under `properties`,
-  `allOf`, `anyOf` and `oneOf`. A boolean field is negatable, and an array of scalars is a repeated
-  flag.
+  `allOf`, `anyOf` and `oneOf`. A boolean field is negatable, and an array of scalars repeats.
 - A field that is not a scalar or an array of scalars takes JSON text, and its help says so.
 - Every generated command also takes its whole input as JSON, from `--input <json>` or
   `--input-file <path>`, so an agent can send what flags can't, such as an empty list. `--input`
   with any field flag or positional exits 2, and with `--input` no positional is required. A
   procedure whose input is not an object takes it from `--input` or `--input-file` only.
-- oRPC 2.0 holds a list of input schemas on each procedure. The CLI combines them with `allOf`, as
-  `@orpc/mcp` does, to find the flags.
+- The CLI combines each procedure's list of input schemas with `allOf`, as `@orpc/mcp` does.
 - The CLI never validates the input against the procedure's schema. gunshi-schema types each flag,
   and the server validates the whole input, so a bad value comes back as a `BAD_REQUEST`.
 - The CLI reserves the flags `--help`, `--version`, `--human`, `--input` and `--input-file`, and the
@@ -272,13 +275,18 @@ type FlagInput =
 - `runContractCLI` and `buildCLISnapshot` throw at start-up when two flags of a command share a name
   or a short flag, when a flag takes a reserved name, when a flag is the `no-` form of a boolean
   flag of its command or of a reserved flag, when an extra command names a flag in camel case
-  without gunshi's `toKebab`, when two commands share their words, when an extra command takes a
-  group's word on its own, or when an override names a path or a field the contract lacks. An extra
-  command may sit inside a generated group, such as `item watch` beside `item close`.
+  without gunshi's `toKebab`, when a `command` has no word or a word not in kebab case, when
+  `hidden` is not `true` or sits beside another field, or when an override names a path or a field
+  the contract lacks.
+- They also throw when two commands share their words or one takes a group's word on its own,
+  whether a router path, a `command` or an extra command gives the words, and the message names both
+  commands. An extra command may sit inside a generated group, as `item watch` beside `item close`.
 - They also throw at start-up when a procedure's input has no JSON Schema form, such as a `Date`
   field, and name the procedure.
-- A procedure whose output is an event iterator gets no command, and the snapshot lists it under
-  `skipped`.
+- The snapshot lists each procedure with no command under `skipped`, sorted by path, with the reason
+  `hidden` or `event-iterator`, and `hidden` when both hold. Any other override of an event-iterator
+  procedure throws at start-up. An extra command may take a hidden procedure's words, so a CLI app
+  can hand-write a command in place of a generated one.
 - gunshi-schema keeps every behaviour that wringer's mapping has and tests, JSON-text positionals
   included, and wringer's mapping tests move with the code.
 
@@ -316,11 +324,11 @@ type FlagInput =
 
 ### Snapshot
 
-- `buildCLISnapshot` holds each generated command's usage line, each flag's `FieldFlag` and the full
-  output JSON Schema, or `null` for a procedure with no output schema, and each extra command's
-  usage line, with commands sorted by their words and keys sorted throughout. It holds no help text
-  that gunshi writes, so a gunshi upgrade that only rewords help leaves it unchanged. A flag's
-  `description` comes from the contract, and stays in its `FieldFlag`.
+- `buildCLISnapshot` holds each generated command's usage line, its procedure's path, each flag's
+  `FieldFlag` and the full output JSON Schema, or `null` for a procedure with no output schema, and
+  each extra command's usage line, with commands sorted by their words and keys sorted throughout.
+  It holds no help text that gunshi writes, so a gunshi upgrade that only rewords help leaves it
+  unchanged. A flag's `description` comes from the contract, and stays in its `FieldFlag`.
 - The same config gives the same snapshot on every build, and orpc-cli's own tests assert it.
 - `buildCLISnapshot` throws when a procedure's output has no JSON Schema form, and names the
   procedure. `runContractCLI` reads no output schema, so it runs that contract.
@@ -332,8 +340,7 @@ type FlagInput =
   put display choices in the shared contract.
 - **Build on gunshi.** atc, impz, nixie and the tools packages already use it.
 - **Move wringer's flag mapping into tools,** and have wringer depend on it, so one piece of code
-  turns a schema into gunshi flags. The mapping and its tests move into `@zgeoff/gunshi-schema`
-  first. wringer keeps its own copy until it moves to gunshi 1.0, then switches.
+  turns a schema into gunshi flags. wringer keeps its own copy until it moves to gunshi 1.0.
 - **Keep the flag mapping and the CLI in two packages.**
 - **Use one exit-code scheme in every CLI,** the one in the result table. Exit 1 covers a standard
   refusal the contract doesn't declare, such as `UNAUTHORIZED`, because a missing login is no bug.
@@ -351,9 +358,8 @@ type FlagInput =
   exit-code map serve both. An extra command that printed for itself could break the stdout rule, so
   it gets no writer.
 - **An extra command appears in the snapshot by its usage line only.** Its output has no schema to
-  read, and asking each one for a schema adds work to every hand-written command for little gain.
-  The `architecture` skill's rule of an output schema per command changes with this design to cover
-  generated commands only.
+  read, and asking for one adds work to every hand-written command for little gain. The
+  `architecture` skill's rule of an output schema per command covers generated commands only.
 - **The error JSON on stderr is `{"error": {kind, message, …}}`.** An agent reads one shape for
   every failure, and the validation issues as data, with no prose to parse.
 - **The server validates the input, and the CLI doesn't.** oRPC feeds each input schema's result
@@ -361,7 +367,7 @@ type FlagInput =
   accepts. The server's `BAD_REQUEST` already carries the issues.
 - **No `--json` flag.** JSON is the default, so the flag would do nothing.
 - **The snapshot holds no help prose.** It catches every change to a command's shape, and a gunshi
-  upgrade that rewords help never turns a Renovate PR red in every repo that uses the package.
+  upgrade that rewords help turns no Renovate PR red.
 - **The package reads each input's JSON Schema through Standard JSON Schema,** with
   `schema['~standard'].jsonSchema.input({ target: 'draft-2020-12' })`, as `@orpc/mcp` does. zod
   4.6.7 gives it, so the package needs no zod.
@@ -400,14 +406,8 @@ type FlagInput =
 ## Out of scope
 
 - MCP tools: `@orpc/mcp` builds them.
-- A check that reads a snapshot's diff and judges whether a change is a break. The snapshot's shape
-  lets a later tool walk it.
+- A check that reads a snapshot's diff and judges whether a change is a break.
 - Shell completion, interactive prompts and reading a flag from stdin. Agents use none of them.
-- Each repo's move to the packages, wringer's move to gunshi 1.0 and its switch to
-  `@zgeoff/gunshi-schema` included. Each repo's own work items cover it, with its render script and
-  snapshot test.
+- Each repo's move to the packages, with its render script and snapshot test, and wringer's move to
+  gunshi 1.0 and its switch to `@zgeoff/gunshi-schema`.
 - The first npm publish of each package, which the owner runs.
-
-## Open questions
-
-None.
