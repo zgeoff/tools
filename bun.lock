@@ -414,7 +414,7 @@
     "better-auth": "1.7.15",
     "bun-pty": "0.6.0",
     "elysia": "2.0.0-rc.3",
-    "gunshi": "1.0.0-rc.1",
+    "gunshi": "1.0.0-rc.13",
     "happy-dom": "21.0.4",
     "jest-extended": "7.0.0",
     "jest-matcher-utils": "30.5.2",
@@ -1075,7 +1075,7 @@
 
     "global-directory": ["global-directory@5.0.0", "", { "dependencies": { "ini": "6.0.0" } }, "sha512-1pgFdhK3J2LeM+dVf2Pd424yHx2ou338lC0ErNP2hPx4j8eW1Sp0XqSjNxtk6Tc4Kr5wlWtSvz8cn2yb7/SG/w=="],
 
-    "gunshi": ["gunshi@1.0.0-rc.1", "", {}, "sha512-/nSFKVrJHKg9O4ppBl+lOSLDQWmvJ5fG3ldVsdJX8KMtUV2uYwlx/a8OaOWuvniuV28bZDjsB8p6YFtDxSlMcw=="],
+    "gunshi": ["gunshi@1.0.0-rc.13", "", {}, "sha512-lwf4PoTV9eCEYOnZuL4YTG3gbmdA109u26TKNWOyRv5s/Db3vODZ7pfuxRPfRakHAzpm/eNYR7K1rUo9LCTCCw=="],
 
     "happy-dom": ["happy-dom@21.0.4", "", { "dependencies": { "@types/node": ">=20.0.0", "@types/whatwg-mimetype": "^3.0.2", "@types/ws": "^8.18.1", "buffer-image-size": "^0.6.4", "entities": "^7.0.1", "whatwg-mimetype": "^3.0.0", "ws": "^8.21.0" } }, "sha512-tFm+GaLBgo6o0awHnvHaNoraVo27qJ+2tZEtZ+cIa08hXbeitrxAJajLI05hsUy/2/YTKcUjQYzHe5mCcraLBw=="],
 

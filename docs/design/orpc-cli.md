@@ -54,7 +54,7 @@ process.exitCode = exitCode;
 
 ```ts
 // @zgeoff/orpc-cli. Peer dependencies: @orpc/contract, @orpc/client and @orpc/mcp 2.0.0-beta.52,
-// and gunshi 1.0.0-rc.1, each pinned exactly in the tools catalog, which gains the @orpc entries.
+// and gunshi 1.0.0-rc.13, each pinned exactly in the tools catalog, which gains the @orpc entries.
 interface CLIConfig<TContract extends AnyContractRouter> {
   name: string;
   contract: TContract;
@@ -196,7 +196,7 @@ const input = await readFlagInput(flags, parsed, { readTextFile });
 ```
 
 ```ts
-// @zgeoff/gunshi-schema. Peer dependency: gunshi 1.0.0-rc.1, pinned exactly in the tools catalog.
+// @zgeoff/gunshi-schema. Peer dependency: gunshi 1.0.0-rc.13, pinned exactly in the tools catalog.
 interface FlagOptions {
   positionals?: readonly string[]; // in order; a non-scalar field takes JSON text; only the last may be a list
   flags?: Readonly<Record<string, FlagOverride>>;
