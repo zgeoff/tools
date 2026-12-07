@@ -1,6 +1,6 @@
 {
   "name": "@zgeoff/gunshi-schema",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Turn a JSON Schema into gunshi flags and positionals, and read the parsed flags back as the input",
   "license": "MIT",
   "repository": {
