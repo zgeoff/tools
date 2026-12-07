@@ -89,7 +89,9 @@ query='query($owner: String!, $name: String!, $ref: String!) {
 # branch that is gone prints an empty head. An edit of the PR cancels the
 # push's run of a workflow and starts another on the same head, so a cancelled
 # check does not count when a later check suite of the same app holds a check
-# of the same name, which is the run GitHub itself reads for a required check.
+# of the same name. The script cannot tell two workflows apart, so a cancelled
+# check of one workflow is dropped too when a later run of another workflow
+# holds a check of that name.
 # The query reads no workflow run: the release App has no Actions permission.
 # shellcheck disable=SC2016 # jq variables, not shell ones
 filter='.data.repository.ref.target
@@ -99,8 +101,10 @@ filter='.data.repository.ref.target
           (.__typename == "CheckRun" and .conclusion == "CANCELLED"
             and (. as $run | any($nodes[];
               .__typename == "CheckRun" and .name == $run.name
+              and $run.checkSuite.app.slug != null
               and .checkSuite.app.slug == $run.checkSuite.app.slug
-              and (.checkSuite.databaseId // 0) > ($run.checkSuite.databaseId // 0))))
+              and $run.checkSuite.databaseId != null and .checkSuite.databaseId != null
+              and .checkSuite.databaseId > $run.checkSuite.databaseId)))
           | not)
       | if .__typename == "CheckRun" then
           (if .checkSuite.app.slug == "github-actions" then "actions" else empty end),
