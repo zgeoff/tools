@@ -77,6 +77,10 @@
     "packages/storyboard": {
       "component": "@zgeoff/storyboard",
       "initial-version": "0.1.0"
+    },
+    "packages/gunshi-schema": {
+      "component": "@zgeoff/gunshi-schema",
+      "initial-version": "0.1.0"
     }
   }
 }
