@@ -73,7 +73,10 @@ query='query($owner: String!, $name: String!, $ref: String!) {
             contexts(first: 100) {
               nodes {
                 __typename
-                ... on CheckRun { name status conclusion checkSuite { app { slug } } }
+                ... on CheckRun {
+                  name status conclusion startedAt
+                  checkSuite { app { slug } workflowRun { workflow { name } } }
+                }
                 ... on StatusContext { context state }
               }
             }
@@ -86,10 +89,17 @@ query='query($owner: String!, $name: String!, $ref: String!) {
 # Prints the head commit, then one line per check: pass:<name>,
 # pending:<name> or fail:<name>, plus an "actions" line per GitHub Actions
 # check. A head with no checks yet has a null rollup and prints no lines. A
-# branch that is gone prints an empty head.
+# branch that is gone prints an empty head. One head can hold several runs of
+# one check: an edit of the PR cancels the push's run and starts another. Only
+# the newest run of a check counts, and a run that has not started is newest.
 filter='.data.repository.ref.target
   | (.oid // ""),
-    (.statusCheckRollup.contexts.nodes // [] | .[]
+    (.statusCheckRollup.contexts.nodes // []
+      | (map(select(.__typename == "CheckRun"))
+          | group_by([.checkSuite.app.slug, .checkSuite.workflowRun.workflow.name, .name])
+          | map(max_by(.startedAt // "9999")))
+        + map(select(.__typename != "CheckRun"))
+      | .[]
       | if .__typename == "CheckRun" then
           (if .checkSuite.app.slug == "github-actions" then "actions" else empty end),
           if .status != "COMPLETED" then "pending:" + .name
