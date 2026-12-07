@@ -74,16 +74,16 @@ interface ContractCLIOptions<TContract> extends CLIConfig<TContract> {
 
 // Every outside effect comes through here, so tests pass fakes.
 interface CLIIO {
-  writeStdout(text: string): void;
-  writeStderr(text: string): void;
-  readTextFile(path: string): Promise<string>;
+  writeStdout: (text: string) => void;
+  writeStderr: (text: string) => void;
+  readTextFile: (path: string) => Promise<string>;
 }
 
 // ProcedurePath is a procedure's dotted router path, such as 'item.close'. InputField is a
-// top-level field of its input, and ProcedureOutput its output type.
+// top-level field of its input, which only an object input has, and ProcedureOutput its output type.
 interface CommandOverride<TContract, Path> {
   positionals?: readonly InputField<TContract, Path>[]; // in order, as gunshi-schema's FlagOptions allows
-  flags?: { [Field in InputField<TContract, Path>]?: FlagOverride };
+  flags?: { [Field in InputField<TContract, Path>]?: FlagOverride }; // takes no key when the input has no field
   human?: (output: ProcedureOutput<TContract, Path>) => string;
 }
 
@@ -91,7 +91,7 @@ interface CommandOverride<TContract, Path> {
 interface ExtraCommand<TContract> {
   description: string;
   args: Readonly<Record<string, ArgSchema>>; // gunshi's ArgSchema
-  run(context: ExtraCommandContext<TContract>): Promise<CommandResult>;
+  run: (context: ExtraCommandContext<TContract>) => Promise<CommandResult>;
 }
 
 interface ExtraCommandContext<TContract> {
@@ -139,7 +139,10 @@ stderr, on every other result
 
 ```ts
 // @zgeoff/orpc-cli: pure, no I/O
-export function buildCLISnapshot(config: CLIConfig<AnyContractRouter>): string; // sorted JSON, ends in "\n"
+// sorted JSON, ends in "\n"
+export function buildCLISnapshot<TContract extends AnyContractRouter>(
+  config: CLIConfig<TContract>,
+): string;
 ```
 
 ```ts
@@ -244,9 +247,10 @@ type FlagInput =
 
 - Each procedure gets one command. Its words are the router path, each segment in kebab case, so
   `item.closeAll` becomes `item close-all`.
-- Each command's help line is its procedure's description, read with `@orpc/mcp`'s `getMcpToolMeta`,
-  which falls back to the OpenAPI `description`, then `summary`. MCP and the CLI show the same text,
-  and the CLI app writes none.
+- Each command's help line is its procedure's MCP tool description, read with `@orpc/mcp`'s
+  `getMcpToolMeta`. Without one, it is the procedure's OpenAPI `description`, then its `summary`,
+  the order `@orpc/mcp` falls back in for a tool. MCP and the CLI show the same text, and the CLI
+  app writes none.
 - Each input field becomes a flag named in kebab case, with its type, description and enum choices
   taken from the input's JSON Schema (draft 2020-12). The mapping reads fields under `properties`,
   `allOf`, `anyOf` and `oneOf`. A boolean field is negatable, and an array of scalars is a repeated
@@ -263,10 +267,11 @@ type FlagInput =
 - The CLI reserves the flags `--help`, `--version`, `--human`, `--input` and `--input-file`, and the
   short flag `-h`.
 - `runContractCLI` and `buildCLISnapshot` throw at start-up when two flags of a command share a name
-  or a short flag, when a flag takes a reserved name, when two commands share their words, when an
-  extra command takes a group's word on its own, or when an override names a path or a field the
-  contract lacks. An extra command may sit inside a generated group, such as `item watch` beside
-  `item close`.
+  or a short flag, when a flag takes a reserved name, when a flag is the `no-` form of a boolean
+  flag of its command or of a reserved flag, when an extra command names a flag in camel case
+  without gunshi's `toKebab`, when two commands share their words, when an extra command takes a
+  group's word on its own, or when an override names a path or a field the contract lacks. An extra
+  command may sit inside a generated group, such as `item watch` beside `item close`.
 - They also throw at start-up when a procedure's input has no JSON Schema form, such as a `Date`
   field, and name the procedure.
 - A procedure whose output is an event iterator gets no command, and the snapshot lists it under
@@ -283,6 +288,9 @@ type FlagInput =
 - When both `--<flag>` and `--<flag>-file` are given, the command exits 2. When the file can't be
   read, it exits 2 and names the path.
 - A file read for `--<flag>-file` loses one trailing newline, and keeps the rest of its text.
+- `--help` and `--version` win over the rest of the command line: the usage or the version prints,
+  and the exit code is 0, whatever else the line holds. A value given to one of them, such as
+  `--help=false`, exits 2.
 
 ### Output
 
@@ -290,6 +298,8 @@ type FlagInput =
   returns nothing prints `null`.
 - `--human` with no formatter prints each top-level field as `key: value`, one per line, and prints
   any output that is not an object as JSON.
+- An output with no JSON form, such as a `BigInt`, is a `bug`. A refusal's `data` with no JSON form
+  is left out.
 - Every other result writes one line of JSON to stderr, and nothing to stdout. `code` and `data`
   appear on `refused` only, and `issues` on `usage` only. On a `BAD_REQUEST`, `issues` comes from
   the error's `data.issues`, and is left out when the server sent none.
@@ -304,9 +314,12 @@ type FlagInput =
 
 - `buildCLISnapshot` holds each generated command's usage line, each flag's `FieldFlag` and the full
   output JSON Schema, or `null` for a procedure with no output schema, and each extra command's
-  usage line, with commands sorted by their words and keys sorted throughout. It holds no help
-  prose, so a gunshi upgrade that only rewords help leaves it unchanged.
+  usage line, with commands sorted by their words and keys sorted throughout. It holds no help text
+  that gunshi writes, so a gunshi upgrade that only rewords help leaves it unchanged. A flag's
+  `description` comes from the contract, and stays in its `FieldFlag`.
 - The same config gives the same snapshot on every build, and orpc-cli's own tests assert it.
+- `buildCLISnapshot` throws when a procedure's output has no JSON Schema form, and names the
+  procedure. `runContractCLI` reads no output schema, so it runs that contract.
 
 ## Decisions
 
@@ -348,12 +361,19 @@ type FlagInput =
 - **The package reads each input's JSON Schema through Standard JSON Schema,** with
   `schema['~standard'].jsonSchema.input({ target: 'draft-2020-12' })`, as `@orpc/mcp` does. zod
   4.6.7 gives it, so the package needs no zod.
-- **Assumes Bun's `fetch` reports a refused connection with the code `ConnectionRefused`.** Before
-  building the default connection test, the builder points a client at a closed port and reads the
-  error. When the code differs, the builder adds the code Bun gives to the default list.
-- **Assumes the oRPC client puts the HTTP status on an error from a gateway that isn't oRPC.** The
-  installed 2.0 client throws a `MalformedResponseError` with `status: 503` for a plain 503. The
-  builder tests the 503 row through the real client.
+- **Bun's `fetch` reports a refused connection with the code `ECONNREFUSED`.** Under Bun 1.4.3, a
+  client pointed at a closed local port throws a `TypeError` whose `code` is `ECONNREFUSED`, which
+  the default list holds. A test of orpc-cli checks that a refused connection exits 3.
+- **The oRPC client puts the HTTP status of a gateway that isn't oRPC on `response.status`.** For a
+  plain 503, the 2.0 client throws a `MalformedResponseError` whose `response.status` is 503, and
+  which has no `status` of its own. The result table reads both, and a test of orpc-cli checks that
+  a plain 503 through the real client exits 3.
+- **A declared error is one the client marks `defined`.** The server sets that mark when the error
+  matches the procedure's error map. An extra command that lets a client error through gets the same
+  exit code as a generated command.
+- **The package reads the OpenAPI description from the procedure's `~openapi` metadata key,** so it
+  needs no `@orpc/openapi` at runtime. `getMcpToolMeta` returns only the MCP tool metadata, and the
+  fallback to OpenAPI sits in `@orpc/mcp`'s registrar, which the CLI doesn't run.
 - **Assumes wringer's mapping runs on the JSON Schema that `z.toJSONSchema` gives.** wringer
   converts its zod schemas that way today, before it maps them. Before moving the mapping, the
   builder runs it on the input JSON Schema of boxxy's `item.close`, `item.edit` and `item.note`.

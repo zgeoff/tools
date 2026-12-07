@@ -1,0 +1,60 @@
+{
+  "name": "@zgeoff/orpc-cli",
+  "version": "0.0.0",
+  "description": "Build a gunshi CLI from an oRPC contract: one command per procedure, JSON on stdout, and one exit-code scheme",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zgeoff/tools.git",
+    "directory": "packages/orpc-cli"
+  },
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "!src/test-utils",
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsrs --fast"
+  },
+  "dependencies": {
+    "@zgeoff/gunshi-schema": "workspace:*",
+    "@zgeoff/std": "workspace:*",
+    "ts-pattern": "catalog:"
+  },
+  "devDependencies": {
+    "@orpc/client": "catalog:",
+    "@orpc/contract": "catalog:",
+    "@orpc/mcp": "catalog:",
+    "@orpc/openapi": "catalog:",
+    "@orpc/server": "catalog:",
+    "@types/bun": "catalog:",
+    "@zgeoff/testing": "workspace:*",
+    "@zgeoff/tools-scripts": "workspace:*",
+    "gunshi": "catalog:",
+    "msw": "catalog:",
+    "tsrs": "catalog:",
+    "typescript": "catalog:",
+    "zod": "catalog:"
+  },
+  "peerDependencies": {
+    "@orpc/client": "catalog:",
+    "@orpc/contract": "catalog:",
+    "@orpc/mcp": "catalog:",
+    "gunshi": "catalog:"
+  },
+  "engines": {
+    "bun": ">=1.3"
+  }
+}

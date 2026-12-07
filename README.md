@@ -59,6 +59,8 @@ tooling, configuration, and utils monorepo.
 - [`@zgeoff/storyboard`](./packages/storyboard): animated README SVGs from one JSX scene.
 - [`@zgeoff/gunshi-schema`](./packages/gunshi-schema): gunshi flags from the JSON Schema of a
   command's input.
+- [`@zgeoff/orpc-cli`](./packages/orpc-cli): a gunshi CLI from an oRPC contract, with one command
+  per procedure.
 - [`@zgeoff/release-manifest`](./packages/release-manifest): the JSON Schema of a release's
   `release.json`.
 
