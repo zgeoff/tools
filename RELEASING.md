@@ -129,8 +129,8 @@ From then on, CI publishes every version with no tokens.
 ## Troubleshooting
 
 - Release job fails at `Mint GitHub App token`: the `release` environment lacks
-  `RELEASE_APP_PRIVATE_KEY`, the key is wrong, or a caller of the shared job left out its
-  `app-private-key` line. Fix it, as
+  `RELEASE_APP_PRIVATE_KEY`, the key or the `RELEASE_APP_ID` variable is wrong, or a caller of the
+  shared job left out its `app-private-key` line. Fix it, as
   [The release environment and the GitHub App](#the-release-environment-and-the-github-app) says,
   then rerun the failed `Main` run, which tags and publishes.
 - release-please fails with `Resource not accessible by integration`: follow
