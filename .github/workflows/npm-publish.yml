@@ -7,8 +7,8 @@ name: npm publish
 #
 # The job installs nothing and runs no package code while it holds id-token: write. It downloads
 # the tarballs and checks each one's SHA-256 against the list that the packing job output, then
-# runs `npm publish <tarball> --ignore-scripts`. It publishes only when a release tag points at the
-# caller's commit. An npm version can't be replaced, so a tarball built from a later commit never
+# runs `npm publish <tarball> --ignore-scripts`. It publishes a version only when a tag that
+# names it points at the caller's commit. An npm version can't be replaced, so a tarball built from a later commit never
 # goes out under a release's version, unless a person sets `republish`. Its one script comes from the commit that defines this workflow, as a
 # single file: a caller at a pinned ref runs that ref's script.
 #

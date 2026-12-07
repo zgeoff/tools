@@ -253,8 +253,8 @@ jobs:
           bash scripts/src/merge-release-prs.sh "$GITHUB_REPOSITORY" release-please--branches--main
 
   # Sends each package version that npm lacks, from the tarballs that this run packed, when a
-  # release tag points at this run's commit. With no tag there, the job warns and publishes nothing,
-  # because this run's tarballs hold commits merged since the release. A failed publish fails the
+  # tag that names the version points at this run's commit. A version with no such tag gets a
+  # warning and no publish, because this run's tarballs hold commits merged since its release. A failed publish fails the
   # run: rerun its failed jobs. A dispatch on main with republish_paths runs no release job and
   # publishes only those packages, with no tag check. queue: max keeps every waiting run; the
   # default replaces a waiting run.

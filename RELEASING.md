@@ -14,12 +14,12 @@ The shared files under `sync/` reach each repo on every green `main` instead. Se
 
 Read [CI](./docs/architecture/ci.md) for the rest of `main.yml`. A release has two parts: the
 `release` job keeps the release PR current and tags a merged one, and the `publish` job sends each
-package version that npm lacks, and only when a release tag points at the run's own commit.
-release-please tags the release PR's merge commit, so the run of that commit publishes what the tag
-names. When a newer push's run tags the release, no tag points at its commit and its tarballs hold
-later commits, so the job warns and publishes nothing: an npm version can't be replaced. Publish
-such a version with the dispatch in [Troubleshooting](#troubleshooting), or ship it in the next
-release.
+package version that npm lacks, and only when a tag that names that version points at the run's own
+commit. release-please tags the release PR's merge commit, so the run of that commit publishes what
+the tag names. When a newer push's run tags the release, no tag points at its commit and its
+tarballs hold later commits, so the job warns and publishes nothing for that version: an npm version
+can't be replaced. Publish such a version with the dispatch in [Troubleshooting](#troubleshooting),
+or ship it in the next release.
 
 1. A `feat:` or `fix:` PR that touches `packages/<pkg>` merges to `main`, and the push starts a
    `Main` run. The run packs each public package in the `pack` job, which holds no credential, and
@@ -57,9 +57,10 @@ release.
 7. The `publish` job calls `npm-publish.yml` after `release` succeeded on a push, or on a recovery
    dispatch on `main`, which runs no `release`, as [Troubleshooting](#troubleshooting) says. The job
    there sets `environment: release`, downloads the tarballs, installs nothing and runs no package
-   code. [`publish-npm-tarballs.sh`](./scripts/src/release/publish-npm-tarballs.sh) publishes
-   nothing unless a release tag points at the run's commit. For each package, it skips a version npm
-   holds already, checks the tarball's SHA-256 against the list from the `pack` job, and runs
+   code. [`publish-npm-tarballs.sh`](./scripts/src/release/publish-npm-tarballs.sh) reads the tags
+   that point at the run's commit. For each package, it skips a version npm holds already, checks
+   the tarball's SHA-256 against the list from the `pack` job, skips a version that none of those
+   tags names, such as `v1.4.0` or `@scope/pkg@1.4.0`, and runs
    `npm publish <tarball> --ignore-scripts --provenance --access public` under OIDC, from Node 26.
    The provenance names `main.yml` and the tested commit. A package that fails to publish does not
    keep the others from npm, and the job fails at the end. To publish what failed, rerun the failed
@@ -150,9 +151,9 @@ From then on, CI publishes every version with no tokens.
   `pack` job packed. Rerun the whole run, never one job, so `pack` packs again.
 - Tagged and GitHub-released but the npm publish failed: rerun the failed jobs of that run, which
   publishes the tarballs it packed.
-- The `publish` job warns that no release tag points at the run's commit: a newer push's run tagged
-  the release, and no later push run publishes it. To publish it from `main`'s head, which holds the
-  commits merged since the tag, run
+- The `publish` job warns that no release tag for a version points at the run's commit: a newer
+  push's run tagged the release, and no later push run publishes it. To publish it from `main`'s
+  head, which holds the commits merged since the tag, run
 
   ```sh
   gh workflow run main.yml --ref main -f republish_paths='["packages/<pkg>"]'
