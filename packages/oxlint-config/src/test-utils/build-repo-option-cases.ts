@@ -115,6 +115,15 @@ const repoOptions: readonly RepoOption[] = [
     reportsWithOption: false,
   },
   {
+    rule: 'zgeoff/no-unported-call',
+    option: { ignore: ['services/api/src/migrations/*.ts'] },
+    files: {
+      'services/api/src/migrations/brewed-at-ms.ts': 'export const brewedAtMs = Date.now();\n',
+    },
+    target: 'services/api/src/migrations/brewed-at-ms.ts',
+    reportsWithOption: false,
+  },
+  {
     rule: 'zgeoff/no-restricted-words',
     option: { words: ['kettle'] },
     files: { 'src/label.ts': "export const label = 'kettle lid';\n" },

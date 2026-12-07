@@ -113,6 +113,7 @@
     "to-table-name.js",
     "resolve-repo-path.js",
     "is-in-test-utils.js",
+    "is-test-path.js",
     "index.js"
   ],
   "type": "module",

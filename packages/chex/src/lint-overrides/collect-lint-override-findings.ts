@@ -103,6 +103,10 @@ const optionFixes = new Map([
     'zgeoff/no-domain-io',
     'add the name of a call that reaches nothing outside the module to the `allow` option of the rule',
   ],
+  [
+    'zgeoff/no-unported-call',
+    'add a released file that can never change, such as a shipped migration, to the `ignore` option of the rule',
+  ],
   ['zgeoff/function-verb', 'add the name to the `exemptNames` option of the rule'],
   ['zgeoff/verb-contract', 'add the name to the `exemptNames` option of the rule'],
 ]);
