@@ -5,7 +5,8 @@ import findStaticKey from './find-static-key.js';
 import findStaticText from './find-static-text.js';
 import getExportedLocalName from './get-exported-local-name.js';
 import getImportedName from './get-imported-name.js';
-import isInTestUtils from './is-in-test-utils.js';
+import isTestPath from './is-test-path.js';
+import makeGlobMatcher from './make-glob-matcher.js';
 import resolveRepoPath from './resolve-repo-path.js';
 import resolveRepoRoot from './resolve-repo-root.js';
 import resolveSuiteDirectory from './resolve-suite-directory.js';
@@ -29,13 +30,26 @@ const noUnportedCall = {
       spawn:
         'Run the subprocess through its port, such as `deps.git.runCommand(args)`, implemented by an adapter under `adapters/` that calls `Bun.spawn`. Only an adapter or the composition root starts a subprocess.',
     },
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: {
+          ignore: { type: 'array', items: { type: 'string', minLength: 1 } },
+        },
+        additionalProperties: false,
+      },
+    ],
   },
   create(context) {
     const filename = context.filename;
     const segments = resolveRepoPath(filename, context.cwd).split(sep);
+    const isIgnored = makeGlobMatcher(context.options[0]?.ignore ?? []);
 
-    if (!judgedFolders.has(segments[0]) || isExempt(context, segments)) {
+    if (
+      !judgedFolders.has(segments[0]) ||
+      isIgnored(segments.join('/')) ||
+      isExempt(context, segments)
+    ) {
       return {};
     }
 
@@ -86,13 +100,10 @@ export default noUnportedCall;
 
 const entryFileName = /^(?:main|start-[^.]+)\.tsx?$/u;
 
-// the test-file names that rig runs
-const testFileName = /[._](?:test|spec)\.[jt]sx?$/u;
-
 function isExempt(context, segments) {
   const name = basename(context.filename);
 
-  if (testFileName.test(name) || isInTestUtils(segments.join(sep))) {
+  if (isTestPath(segments.join(sep))) {
     return true;
   }
 

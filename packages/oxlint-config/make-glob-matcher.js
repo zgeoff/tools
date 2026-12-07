@@ -12,7 +12,7 @@ function toGlobRegExp(glob) {
     .map((part) => (braceGroup.test(part) ? toAlternativesSource(part) : toGlobSource(part)))
     .join('');
 
-  return new RegExp(`^${source}$`, 'u');
+  return new RegExp(`^${source}$`, 'su');
 }
 
 function toAlternativesSource(group) {
