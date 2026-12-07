@@ -658,6 +658,22 @@ test('it fails the step when the release branch is gone under an open release PR
   });
 });
 
+test("it fails the step when the read of the release PR's state fails after its branch is gone", async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145 }]]);
+  await ctx.writeResponses('heads', [{ data: { repository: { ref: null } } }]);
+  await ctx.writeResponses('mergeable', ['error']);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  }).toStrictEqual({ exitCode: 1, stdout: '', stderr: 'HTTP 502\n' });
+});
+
 test('it exits cleanly when no release PR is open', async () => {
   const ctx = await setupTest();
   const result = await ctx.runScript(['zgeoff/tools']);

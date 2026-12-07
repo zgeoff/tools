@@ -112,8 +112,7 @@ while :; do
   states=${head#"$sha"}
   states=${states#$'\n'}
   # A person can merge or close the release PR and delete its branch during
-  # the wait, which is no failure of this run. A branch that is gone under an
-  # open PR fails the step.
+  # the wait, which is no failure of this run.
   if [ -z "$sha" ]; then
     gone=$(gh pr view "$pr" --repo "$repo" --json state | jq -r .state)
     if [ "$gone" = MERGED ]; then
