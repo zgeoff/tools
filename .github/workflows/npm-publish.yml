@@ -7,7 +7,7 @@ name: npm publish
 #
 # The job installs nothing and runs no package code while it holds id-token: write. It downloads
 # the tarballs and checks each one's SHA-256 against the list that the packing job output, then
-# runs `npm publish <tarball> --ignore-scripts`. Its one script comes from the commit that defines
+# runs `npm publish <tarball> --ignore-scripts` for each version whose release tag is at the caller's commit. An npm version can't be replaced, so a tarball built from a later commit never goes out under that version, unless a person sets `republish`. Its one script comes from the commit that defines
 # this workflow, as a single file: a caller at a pinned ref runs that ref's script.
 #
 # npm publishes, not bun: bun publish cannot generate provenance statements (oven-sh/bun#15601,
@@ -80,9 +80,9 @@ jobs:
           curl -fsSL --retry 3 --retry-all-errors --create-dirs -o
           "$RUNNER_TEMP/tools/publish-npm-tarballs.sh"
           "$TOOLS_URL/scripts/src/release/publish-npm-tarballs.sh"
-      # A rerun skips the versions npm holds already. One failed package must not keep the rest
+      # A rerun skips the versions npm holds already. A version tagged at another commit gets a warning and no publish. One failed package must not keep the rest
       # from npm, so the script keeps going and fails at the end.
-      - name: Publish each tarball npm lacks
+      - name: Publish each tagged tarball npm lacks
         env:
           PACKED: ${{ inputs.packed }}
           PATHS: ${{ inputs.paths }}

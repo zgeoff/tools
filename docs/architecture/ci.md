@@ -38,6 +38,7 @@ dispatch get a group of their own, so none replaces a waiting push run.
 
 A dispatch can run `main.yml` on any branch, with `-f tests='test-e2e'` to name the tests. A
 dispatch with `republish_paths` set runs only the checks and `pack`, and publishes only from `main`.
+It publishes a listed version even when its tag is at an older commit, which a push run never does.
 
 Only a push run on `main` counts as a passed commit: repo sync, `pick-tests` and the release read
 it.

@@ -3,7 +3,7 @@ name: Main
 # Each merge, a daily run and a dispatch run the same checks and the slow tests. On a push, the
 # release job then ships the commit that the run tested, once every other job passed or was skipped:
 # release-please opens or updates the release PR and tags a merged one, and the publish job sends
-# each package version that npm lacks, from tarballs that a test-stage job packed. The sync
+# each package version that npm lacks and that is tagged at this run's commit, from tarballs that a test-stage job packed. The sync
 # dispatch and pick-tests count a commit as passed only when this run's push run succeeded.
 on:
   push:
@@ -19,7 +19,7 @@ on:
         required: false
         default: ''
       # The recovery path for a release that tagged but failed to publish, and only on main: it runs
-      # the checks, packs the packages and publishes the listed folders. Already-published versions
+      # the checks, packs the packages and publishes the listed folders from main's head, even when a version's tag is at an older commit. Already-published versions
       # are skipped, so listing extra paths is safe.
       republish_paths:
         description:
@@ -250,9 +250,9 @@ jobs:
         run:
           bash scripts/src/merge-release-prs.sh "$GITHUB_REPOSITORY" release-please--branches--main
 
-  # Sends each package version that npm lacks, from the tarballs that this run packed. A failed
-  # publish fails the run, and the next passed push run tries again. A dispatch on main with
-  # republish_paths runs no release job and publishes only those packages. queue: max keeps every
+  # Sends each package version that npm lacks and that is tagged at this run's commit, from the tarballs that this run packed. A version tagged at another commit gets a warning and no publish, because this run's tarball holds later commits. A failed
+  # publish fails the run: rerun its failed jobs. A dispatch on main with
+  # republish_paths runs no release job and publishes only those packages, whatever commit their tags are at. queue: max keeps every
   # waiting run; the default replaces a waiting run.
   # chex-allow main-run-shape: a publish job, not a test, and it runs on the republish dispatch too
   publish: # chex-allow publish-outside-release: the republish dispatch runs no release job
