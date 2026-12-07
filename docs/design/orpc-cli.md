@@ -3,9 +3,11 @@
 An agent drives each zgeoff service through its CLI, and each repo builds that CLI by hand, with its
 own JSON output, flags and exit codes. Two new packages replace that work. `@zgeoff/orpc-cli` builds
 a gunshi CLI from an oRPC 2.0 contract: one command per procedure, JSON on stdout, and one exit-code
-scheme. `@zgeoff/gunshi-schema` turns a JSON Schema into gunshi flags, for orpc-cli and for wringer.
-Each repo configures its CLI in its CLI app, never on the contract, and writes by hand only the
-commands no procedure backs.
+scheme. `@zgeoff/gunshi-schema` turns a JSON Schema into gunshi flags, for orpc-cli now and for
+wringer once it switches. Each repo configures its CLI in its CLI app, never on the contract, and
+writes by hand only the commands no procedure backs.
+
+The builder of the two packages works from this design, and the owner reviews it.
 
 ## Shape
 
@@ -13,7 +15,7 @@ commands no procedure backs.
 flowchart LR
   app["service CLI app (main.ts)"] -->|"runContractCLI"| cli["@zgeoff/orpc-cli"]
   cli -->|"input JSON Schema"| flags["@zgeoff/gunshi-schema"]
-  wringer["@wringer/core and @wringer/gunshi"] -->|"input JSON Schema"| flags
+  wringer["@wringer/core and @wringer/gunshi"] -.->|"after its switch"| flags
   flags -->|"gunshi args"| gunshi
   cli -->|"input"| client[oRPC client]
   cli -->|"result and exit code"| app
@@ -121,7 +123,7 @@ from top to bottom, and the first row that matches wins:
 | ------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
 | `ok`          | 0    | the procedure's output                                                                                                                                                                                                      | uses the output      |
 | `usage`       | 2    | a parse failure in the CLI, an unknown command, or an `ORPCError` with code `BAD_REQUEST`                                                                                                                                   | fixes the command    |
-| `refused`     | 1    | an `ORPCError` the procedure declares, whatever its code                                                                                                                                                                    | reads the error code |
+| `refused`     | 1    | an `ORPCError` the procedure declares, other than `BAD_REQUEST`                                                                                                                                                             | reads the error code |
 | `unavailable` | 3    | a connection error; an `ORPCError` with code `TIMEOUT`, `TOO_MANY_REQUESTS`, `BAD_GATEWAY`, `SERVICE_UNAVAILABLE` or `GATEWAY_TIMEOUT`; or any other error whose `status` or `response.status` is 408, 429, 502, 503 or 504 | retries later        |
 | `refused`     | 1    | any other `ORPCError` whose code `COMMON_ERROR_STATUS_MAP` maps to a 4xx status, such as `NOT_FOUND` or `UNAUTHORIZED`                                                                                                      | reads the error code |
 | `bug`         | 4    | any other error, `INTERNAL_SERVER_ERROR` included                                                                                                                                                                           | reports a bug        |
@@ -181,7 +183,7 @@ test('cli.json matches the contract and the CLI config', async () => {
 ### `@zgeoff/gunshi-schema`
 
 ```ts
-// orpc-cli and wringer both call it; it imports nothing from oRPC or zod
+// orpc-cli calls it, and wringer will after its switch; it imports nothing from oRPC or zod
 const flags = buildGunshiFlags(inputJSONSchema, {
   positionals: ['item'],
   flags: { reason: { short: 'r', fromFile: true } },
@@ -209,7 +211,7 @@ interface FlagOverride {
 
 interface GunshiFlags {
   args: Readonly<Record<string, ArgSchema>>; // what gunshi parses with
-  fields: readonly FieldFlag[]; // one per input field; wringer's lint reads these too
+  fields: readonly FieldFlag[]; // one per input field; wringer's lint will read these too
 }
 
 interface FieldFlag {
