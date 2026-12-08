@@ -57,7 +57,6 @@ function setupTest() {
         ASSETS: assets,
         SUMS_SHA256: sumsSHA256,
         TAG_MATCH: 'v*',
-        TAG: '',
         REPOSITORY: 'zgeoff/example',
         SHA: 'a'.repeat(40),
         GH_TOKEN: 'token',
@@ -124,11 +123,15 @@ test('it uploads from the assets folder and never replaces an asset', async () =
   const sums = ctx.writeAssets({ 'app-linux': 'linux build\n' });
 
   const gh = ctx.stubGH([
+    {
+      args: ['api', 'graphql'],
+      stdout: ctx.tagsOutput([[{ name: 'v1.4.0', target: { oid: 'a'.repeat(40) } }]]),
+    },
     { args: ['release', 'view'], stdout: ctx.releaseOutput([]) },
     { args: ['release', 'upload'] },
   ]);
 
-  await ctx.run(sums, { TAG: 'v1.4.0' });
+  await ctx.run(sums);
 
   const uploads = gh
     .readCalls()
@@ -283,11 +286,15 @@ test('it reads a last row that lacks its newline, as sha256sum does', async () =
   ctx.writeFile('app-linux', 'linux build\n');
 
   const gh = ctx.stubGH([
+    {
+      args: ['api', 'graphql'],
+      stdout: ctx.tagsOutput([[{ name: 'v1.4.0', target: { oid: 'a'.repeat(40) } }]]),
+    },
     { args: ['release', 'view'], stdout: ctx.releaseOutput([]) },
     { args: ['release', 'upload'] },
   ]);
 
-  const result = await ctx.run(sums, { TAG: 'v1.4.0' });
+  const result = await ctx.run(sums);
 
   expect({ exitCode: result.exitCode, uploads: ctx.readUploads(gh) }).toStrictEqual({
     exitCode: 0,
@@ -361,7 +368,7 @@ test('it fails when a required variable is unset', async () => {
   });
 });
 
-test('it warns, uploads nothing and outputs nothing when no matching tag is at the commit', async () => {
+test('it uploads nothing and outputs nothing when no matching tag is at the commit and the newest release holds its files', async () => {
   const ctx = setupTest();
   const sums = ctx.writeAssets({ 'app-linux': 'linux build\n' });
 
@@ -370,15 +377,155 @@ test('it warns, uploads nothing and outputs nothing when no matching tag is at t
       args: ['api', 'graphql'],
       stdout: ctx.tagsOutput([[{ name: 'v1.4.0', target: { oid: 'b'.repeat(40) } }]]),
     },
+    { args: ['release', 'list'], stdout: 'v1.4.0\nv1.3.0\n' },
+    { args: ['release', 'view'], stdout: 'true\n' },
+  ]);
+
+  const result = await ctx.run(sums);
+
+  expect({
+    ...result,
+    output: ctx.readOutput(),
+    uploads: ctx.readUploads(gh),
+    calls: gh.readCalls().map((call) => call.argv),
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout: 'no release tag matching v* points at aaaaaaa; nothing to attach\n',
+    stderr: '',
+    output: 'tag=\nversion=\n',
+    uploads: [],
+    calls: [
+      expect.arrayContaining(['api', 'graphql']),
+      [
+        'release',
+        'list',
+        '--repo',
+        'zgeoff/example',
+        '--limit',
+        '100',
+        '--exclude-drafts',
+        '--json',
+        'tagName',
+        '--jq',
+        '.[].tagName',
+      ],
+      [
+        'release',
+        'view',
+        'v1.4.0',
+        '--repo',
+        'zgeoff/example',
+        '--json',
+        'assets',
+        '--jq',
+        '[.assets[].name] | index("SHA256SUMS") != null',
+      ],
+    ],
+  });
+});
+
+test('it fails and uploads nothing when the newest matching release lacks SHA256SUMS', async () => {
+  const ctx = setupTest();
+  const sums = ctx.writeAssets({ 'app-linux': 'linux build\n' });
+
+  const gh = ctx.stubGH([
+    { args: ['api', 'graphql'], stdout: ctx.tagsOutput([[]]) },
+    { args: ['release', 'list'], stdout: 'v1.4.0\nv1.3.0\n' },
+    { args: ['release', 'view'], stdout: 'false\n' },
   ]);
 
   const result = await ctx.run(sums);
 
   expect({ ...result, output: ctx.readOutput(), uploads: ctx.readUploads(gh) }).toStrictEqual({
+    exitCode: 1,
+    stdout:
+      '::error::the newest release, v1.4.0, has no SHA256SUMS: a later run made its tag, so no run attached its files. Ship the next release to fix it.\n',
+    stderr: '',
+    output: '',
+    uploads: [],
+  });
+});
+
+test('it checks the newest release that matches the glob and skips a newer one that does not', async () => {
+  const ctx = setupTest();
+  const sums = ctx.writeAssets({ 'app-linux': 'linux build\n' });
+
+  const gh = ctx.stubGH([
+    { args: ['api', 'graphql'], stdout: ctx.tagsOutput([[]]) },
+    { args: ['release', 'list'], stdout: 'sync-v34\nv1.4.0\nv1.3.0\n' },
+    { args: ['release', 'view'], stdout: 'true\n' },
+  ]);
+
+  const result = await ctx.run(sums);
+
+  expect({
+    exitCode: result.exitCode,
+    viewed: gh
+      .readCalls()
+      .filter((call) => call.argv[1] === 'view')
+      .map((call) => call.argv[2]),
+  }).toStrictEqual({ exitCode: 0, viewed: ['v1.4.0'] });
+});
+
+test('it passes without reading a release when no release matches the glob', async () => {
+  const ctx = setupTest();
+  const sums = ctx.writeAssets({ 'app-linux': 'linux build\n' });
+
+  const gh = ctx.stubGH([
+    { args: ['api', 'graphql'], stdout: ctx.tagsOutput([[]]) },
+    { args: ['release', 'list'], stdout: 'sync-v34\nsync-v33\n' },
+  ]);
+
+  const result = await ctx.run(sums);
+
+  expect({
+    ...result,
+    output: ctx.readOutput(),
+    views: gh.readCalls().filter((call) => call.argv[1] === 'view'),
+  }).toStrictEqual({
     exitCode: 0,
-    stdout: `::warning::no release tag matching v* points at aaaaaaa, so this run's files are not that release; not attaching\n`,
+    stdout: 'no release tag matching v* points at aaaaaaa; nothing to attach\n',
     stderr: '',
     output: 'tag=\nversion=\n',
+    views: [],
+  });
+});
+
+test('it fails and uploads nothing when the releases cannot be listed', async () => {
+  const ctx = setupTest();
+  const sums = ctx.writeAssets({ 'app-linux': 'linux build\n' });
+
+  const gh = ctx.stubGH([
+    { args: ['api', 'graphql'], stdout: ctx.tagsOutput([[]]) },
+    { args: ['release', 'list'], exitCode: 1 },
+  ]);
+
+  const result = await ctx.run(sums);
+
+  expect({ ...result, uploads: ctx.readUploads(gh) }).toStrictEqual({
+    exitCode: 1,
+    stdout: '::error::listing the releases of zgeoff/example failed\n',
+    stderr: '',
+    uploads: [],
+  });
+});
+
+test('it fails and uploads nothing when the newest release cannot be read', async () => {
+  const ctx = setupTest();
+  const sums = ctx.writeAssets({ 'app-linux': 'linux build\n' });
+
+  const gh = ctx.stubGH([
+    { args: ['api', 'graphql'], stdout: ctx.tagsOutput([[]]) },
+    { args: ['release', 'list'], stdout: 'v1.4.0\n' },
+    { args: ['release', 'view'], exitCode: 1 },
+  ]);
+
+  const result = await ctx.run(sums);
+
+  expect({ ...result, uploads: ctx.readUploads(gh) }).toStrictEqual({
+    exitCode: 1,
+    stdout: '::error::reading the release v1.4.0 of zgeoff/example failed\n',
+    stderr: '',
     uploads: [],
   });
 });
@@ -390,15 +537,10 @@ test('it ignores a tag at the commit that does not match the glob', async () => 
   const gh = ctx.stubGH([
     {
       args: ['api', 'graphql'],
-      stdout: ctx.tagsOutput([
-        [
-          { name: 'sync-v33', target: { oid: 'a'.repeat(40) } },
-          { name: 'v1.4.0', target: { oid: 'a'.repeat(40) } },
-        ],
-      ]),
+      stdout: ctx.tagsOutput([[{ name: 'sync-v33', target: { oid: 'a'.repeat(40) } }]]),
     },
-    { args: ['release', 'view'], stdout: ctx.releaseOutput([]) },
-    { args: ['release', 'upload'] },
+    { args: ['release', 'list'], stdout: 'v1.4.0\n' },
+    { args: ['release', 'view'], stdout: 'true\n' },
   ]);
 
   const result = await ctx.run(sums);
@@ -407,10 +549,27 @@ test('it ignores a tag at the commit that does not match the glob', async () => 
     exitCode: result.exitCode,
     output: ctx.readOutput(),
     uploads: ctx.readUploads(gh),
-  }).toStrictEqual({
-    exitCode: 0,
-    output: 'tag=v1.4.0\nversion=1.4.0\n',
-    uploads: ['v1.4.0 app-linux', 'v1.4.0 SHA256SUMS'],
+  }).toStrictEqual({ exitCode: 0, output: 'tag=\nversion=\n', uploads: [] });
+});
+
+test('it fails before reading the release when the tag at the commit starts with a dash', async () => {
+  const ctx = setupTest();
+  const sums = ctx.writeAssets({ 'app-linux': 'linux build\n' });
+
+  const gh = ctx.stubGH([
+    {
+      args: ['api', 'graphql'],
+      stdout: ctx.tagsOutput([[{ name: '-v1.2.3', target: { oid: 'a'.repeat(40) } }]]),
+    },
+  ]);
+
+  const result = await ctx.run(sums, { TAG_MATCH: '*' });
+
+  expect({ ...result, uploads: ctx.readUploads(gh) }).toStrictEqual({
+    exitCode: 1,
+    stdout: '::error::the tag -v1.2.3 starts with "-", which gh reads as a flag\n',
+    stderr: '',
+    uploads: [],
   });
 });
 
@@ -503,57 +662,15 @@ test('it fails and uploads nothing when the tags cannot be read', async () => {
   });
 });
 
-test('it attaches to the named release with a warning, without reading the tags', async () => {
-  const ctx = setupTest();
-  const sums = ctx.writeAssets({ 'app-linux': 'linux build\n' });
-
-  const gh = ctx.stubGH([
-    { args: ['release', 'view'], stdout: ctx.releaseOutput([]) },
-    { args: ['release', 'upload'] },
-  ]);
-
-  const result = await ctx.run(sums, { TAG: 'v1.3.0' });
-
-  expect({
-    ...result,
-    calls: gh.readCalls().map((call) => call.argv),
-    output: ctx.readOutput(),
-  }).toStrictEqual({
-    exitCode: 0,
-    stdout: `::warning::attaching to v1.3.0 without checking that its tag points at aaaaaaa\n`,
-    stderr: '',
-    calls: [
-      ['release', 'view', 'v1.3.0', '--repo', 'zgeoff/example', '--json', 'assets'],
-      ['release', 'upload', 'v1.3.0', './app-linux', '--repo', 'zgeoff/example'],
-      ['release', 'upload', 'v1.3.0', './SHA256SUMS', '--repo', 'zgeoff/example'],
-    ],
-    output: 'tag=v1.3.0\nversion=1.3.0\n',
-  });
-});
-
-test.each(['-v1.2.3', '--repo=other'])(
-  'it fails before reading the release when the named tag is %p, which gh reads as a flag',
-  async (tag) => {
-    const ctx = setupTest();
-    const sums = ctx.writeAssets({ 'app-linux': 'linux build\n' });
-    const gh = ctx.stubGH([]);
-
-    const result = await ctx.run(sums, { TAG: tag });
-
-    expect({ ...result, calls: gh.readCalls() }).toStrictEqual({
-      exitCode: 1,
-      stdout: `::warning::attaching to ${tag} without checking that its tag points at aaaaaaa\n::error::the tag ${tag} starts with "-", which gh reads as a flag\n`,
-      stderr: '',
-      calls: [],
-    });
-  },
-);
-
 test('it uploads only the missing files, then SHA256SUMS last', async () => {
   const ctx = setupTest();
   const sums = ctx.writeAssets({ 'app-linux': 'linux build\n', 'app-macos': 'macos build\n' });
 
   const gh = ctx.stubGH([
+    {
+      args: ['api', 'graphql'],
+      stdout: ctx.tagsOutput([[{ name: 'v1.4.0', target: { oid: 'a'.repeat(40) } }]]),
+    },
     {
       args: ['release', 'view'],
       stdout: ctx.releaseOutput([
@@ -563,7 +680,7 @@ test('it uploads only the missing files, then SHA256SUMS last', async () => {
     { args: ['release', 'upload'] },
   ]);
 
-  const result = await ctx.run(sums, { TAG: 'v1.4.0' });
+  const result = await ctx.run(sums);
 
   expect({ exitCode: result.exitCode, uploads: ctx.readUploads(gh) }).toStrictEqual({
     exitCode: 0,
@@ -577,6 +694,10 @@ test('it skips an asset that the release holds with the same digest, and says so
 
   const gh = ctx.stubGH([
     {
+      args: ['api', 'graphql'],
+      stdout: ctx.tagsOutput([[{ name: 'v1.4.0', target: { oid: 'a'.repeat(40) } }]]),
+    },
+    {
       args: ['release', 'view'],
       stdout: ctx.releaseOutput([
         { name: 'app-linux', digest: `sha256:${ctx.sha256('linux build\n')}` },
@@ -585,11 +706,11 @@ test('it skips an asset that the release holds with the same digest, and says so
     },
   ]);
 
-  const result = await ctx.run(sums, { TAG: 'v1.4.0' });
+  const result = await ctx.run(sums);
 
   expect({ ...result, uploads: ctx.readUploads(gh) }).toStrictEqual({
     exitCode: 0,
-    stdout: `::warning::attaching to v1.4.0 without checking that its tag points at aaaaaaa\nskipping app-linux: the release holds it already\nskipping SHA256SUMS: the release holds it already\n`,
+    stdout: `skipping app-linux: the release holds it already\nskipping SHA256SUMS: the release holds it already\n`,
     stderr: '',
     uploads: [],
   });
@@ -601,18 +722,22 @@ test('it fails on an asset with another digest, uploads the other files, and nev
 
   const gh = ctx.stubGH([
     {
+      args: ['api', 'graphql'],
+      stdout: ctx.tagsOutput([[{ name: 'v1.4.0', target: { oid: 'a'.repeat(40) } }]]),
+    },
+    {
       args: ['release', 'view'],
       stdout: ctx.releaseOutput([{ name: 'app-linux', digest: `sha256:${'0'.repeat(64)}` }]),
     },
     { args: ['release', 'upload'] },
   ]);
 
-  const result = await ctx.run(sums, { TAG: 'v1.4.0' });
+  const result = await ctx.run(sums);
 
   expect({ ...result, uploads: ctx.readUploads(gh), output: ctx.readOutput() }).toStrictEqual({
     exitCode: 1,
     stdout:
-      '::warning::attaching to v1.4.0 without checking that its tag points at aaaaaaa\n::error::the release v1.4.0 already holds a different app-linux, and this job replaces none\n::error::not uploading SHA256SUMS, since the release lacks a file it lists\n',
+      '::error::the release v1.4.0 already holds a different app-linux, and this job replaces none\n::error::not uploading SHA256SUMS, since the release lacks a file it lists\n',
     stderr: '',
     uploads: ['v1.4.0 app-macos'],
     output: '',
@@ -624,11 +749,15 @@ test('it fails on an asset with no digest', async () => {
   const sums = ctx.writeAssets({ 'app-linux': 'linux build\n', 'app-macos': 'macos build\n' });
 
   const gh = ctx.stubGH([
+    {
+      args: ['api', 'graphql'],
+      stdout: ctx.tagsOutput([[{ name: 'v1.4.0', target: { oid: 'a'.repeat(40) } }]]),
+    },
     { args: ['release', 'view'], stdout: ctx.releaseOutput([{ name: 'app-macos', digest: '' }]) },
     { args: ['release', 'upload'] },
   ]);
 
-  const result = await ctx.run(sums, { TAG: 'v1.4.0' });
+  const result = await ctx.run(sums);
 
   expect({ exitCode: result.exitCode, uploads: ctx.readUploads(gh) }).toStrictEqual({
     exitCode: 1,
@@ -641,16 +770,20 @@ test('it fails and never uploads SHA256SUMS when an upload fails', async () => {
   const sums = ctx.writeAssets({ 'app-linux': 'linux build\n' });
 
   const gh = ctx.stubGH([
+    {
+      args: ['api', 'graphql'],
+      stdout: ctx.tagsOutput([[{ name: 'v1.4.0', target: { oid: 'a'.repeat(40) } }]]),
+    },
     { args: ['release', 'view'], stdout: ctx.releaseOutput([]) },
     { args: ['release', 'upload'], exitCode: 1 },
   ]);
 
-  const result = await ctx.run(sums, { TAG: 'v1.4.0' });
+  const result = await ctx.run(sums);
 
   expect({ ...result, uploads: ctx.readUploads(gh), output: ctx.readOutput() }).toStrictEqual({
     exitCode: 1,
     stdout:
-      '::warning::attaching to v1.4.0 without checking that its tag points at aaaaaaa\n::error::uploading app-linux to v1.4.0 failed\n::error::not uploading SHA256SUMS, since the release lacks a file it lists\n',
+      '::error::uploading app-linux to v1.4.0 failed\n::error::not uploading SHA256SUMS, since the release lacks a file it lists\n',
     stderr: '',
     uploads: ['v1.4.0 app-linux'],
     output: '',
