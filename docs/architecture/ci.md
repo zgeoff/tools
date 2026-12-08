@@ -51,4 +51,5 @@ that environment. `main-workflow.test.ts` fails when a job outside that environm
 App's secrets or the Renovate dispatch token. The `publish` job can't set an environment, because it
 calls a workflow. It passes the secrets on with `secrets: inherit`, and the jobs inside
 `npm-publish.yml` set `environment: release`, so they read them. The job in `release-assets.yml`
-reads no secret and sets `environment: release` too, so only `main` can attach files to a release.
+reads no secret, and sets `environment: release` only so that `main` alone can attach files to a
+release.
