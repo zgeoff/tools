@@ -39,23 +39,31 @@ if [ "$(sha256sum "$sums" | cut -d' ' -f1)" != "$SUMS_SHA256" ]; then
   exit 1
 fi
 
+# Bash drops a NUL byte as it reads a row, and sha256sum stops the name at one, but the attestation
+# keeps it in the subject's name, so a NUL would let the two disagree on the file a row names.
+if [ "$(tr -d '\000' < "$sums" | wc -c)" -ne "$(wc -c < "$sums")" ]; then
+  echo "::error::SHA256SUMS holds a NUL byte"
+  exit 1
+fi
+
 # The listed names, in list order. Each row is a SHA-256, two spaces and a name of letters, digits,
-# ".", "_" and "-": GitHub renames an asset whose name holds anything else, and then the release
-# would not hold the file that SHA256SUMS lists. The script reads the rows itself, so it checks the
-# files against the same names that it uploads.
-row_pattern='^[0-9a-f]{64}  ([A-Za-z0-9._-]+)$'
+# ".", "_" and "-" that starts and ends with a letter or a digit: GitHub renames an asset whose name
+# holds anything else, or starts or ends with a period, and then the release would not hold the file
+# that SHA256SUMS lists. The script reads the rows itself, so it checks the files against the same
+# names that it uploads.
+row_pattern='^[0-9a-f]{64}  ([A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?)$'
 names=()
 
 # The last row may lack its newline: sha256sum reads it, so this loop does too.
 while IFS= read -r line || [ -n "$line" ]; do
   if [[ ! $line =~ $row_pattern ]]; then
-    echo "::error::SHA256SUMS holds the row ${line@Q}, which is not a SHA-256, two spaces and a file name of letters, digits, \".\", \"_\" and \"-\""
+    echo "::error::SHA256SUMS holds the row ${line@Q}, which is not a SHA-256, two spaces and a file name of letters, digits, \".\", \"_\" and \"-\" that starts and ends with a letter or a digit"
     exit 1
   fi
 
   name=${BASH_REMATCH[1]}
 
-  if [ "$name" = SHA256SUMS ] || [ "$name" = . ] || [ "$name" = .. ]; then
+  if [ "$name" = SHA256SUMS ]; then
     echo "::error::SHA256SUMS lists \"$name\", which no release asset can be"
     exit 1
   fi

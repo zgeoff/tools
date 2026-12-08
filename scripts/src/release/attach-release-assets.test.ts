@@ -295,7 +295,25 @@ test('it reads a last row that lacks its newline, as sha256sum does', async () =
   });
 });
 
-test.each(['app linux.zip', 'app#preview.zip', 'app@linux', 'a:b'])(
+test('it fails and uploads nothing on a row that holds a NUL byte', async () => {
+  const ctx = setupTest();
+  const sums = ctx.writeSums(`${ctx.sha256('linux build\n')}  app-linux\0\n`);
+
+  ctx.writeFile('app-linux', 'linux build\n');
+
+  const gh = ctx.stubGH([]);
+
+  const result = await ctx.run(sums);
+
+  expect({ ...result, calls: gh.readCalls() }).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringContaining('::error::SHA256SUMS holds a NUL byte'),
+    stderr: '',
+    calls: [],
+  });
+});
+
+test.each(['app linux.zip', 'app#preview.zip', 'app@linux', 'a:b', '.app.zip', 'app.zip.'])(
   'it fails and uploads nothing when SHA256SUMS lists %p, which GitHub would rename',
   async (name) => {
     const ctx = setupTest();

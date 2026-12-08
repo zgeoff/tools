@@ -13,9 +13,10 @@ checks `SHA256SUMS` against that output, then every file against `SHA256SUMS`, b
 anything. It fails when the artifact holds a file that `SHA256SUMS` does not list.
 
 Each row of `SHA256SUMS` is the SHA-256, two spaces and a file name of letters, digits, `.`, `_` and
-`-`, as `sha256sum` writes it. GitHub renames an asset whose name holds anything else, such as a
-space, and the release would then lack the file that `SHA256SUMS` lists, so the job fails on such a
-name, on a malformed row and on a file listed twice.
+`-` that starts and ends with a letter or a digit, as `sha256sum` writes it. GitHub renames an asset
+whose name holds anything else, such as a space, or starts or ends with a period, and the release
+would then lack the file that `SHA256SUMS` lists, so the job fails on such a name, on a malformed
+row, on a NUL byte and on a file listed twice.
 
 ## The caller
 
