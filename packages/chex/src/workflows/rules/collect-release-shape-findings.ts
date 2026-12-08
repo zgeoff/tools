@@ -44,7 +44,7 @@ export function collectReleaseShapeFindings(
   const release = workflow.jobs.find((job) => job.id === 'release');
 
   if (release !== undefined) {
-    const releaseJobs = collectReleaseJobs(workflow.jobs, true);
+    const releaseJobs = collectReleaseJobs(workflow.jobs, true, repo.move);
     const needs = collectNeeds(release);
 
     const missing = workflow.jobs.filter(

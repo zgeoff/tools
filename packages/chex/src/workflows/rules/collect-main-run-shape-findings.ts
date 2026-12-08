@@ -79,7 +79,7 @@ export function collectMainRunShapeFindings(
     return faults;
   }
 
-  const releaseJobs = collectReleaseJobs(workflow.jobs, true);
+  const releaseJobs = collectReleaseJobs(workflow.jobs, true, repo.move);
   const gateIDs = [...checksJobs, ...pickJobs].map((job) => job.id);
 
   const gates = new Set(gateIDs);

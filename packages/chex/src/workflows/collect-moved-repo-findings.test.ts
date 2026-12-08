@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { createGitCommit, readGitEnv, runGit } from '@zgeoff/testing/git';
 import { runProgram } from '../program/run-program.ts';
+import { buildAssetsCallerFiles } from '../test-utils/build-assets-caller-files.ts';
 import { buildMovedRepoFiles } from '../test-utils/build-moved-repo-files.ts';
 import { buildPRWorkflow } from '../test-utils/build-pr-workflow.ts';
 import { runWorkflowsCheck } from './run-workflows-check.ts';
@@ -514,6 +515,45 @@ test('it fails release-shape for the release environment in a workflow other tha
       ),
     }),
   ]);
+});
+
+test.each([
+  [
+    'a dispatch arm',
+    `\${{ !cancelled() && needs.build-assets.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.release.result == 'success')) }}`,
+  ],
+  [
+    'only an and',
+    `\${{ !cancelled() && needs.build-assets.result == 'success' && needs.release.result == 'success' }}`,
+  ],
+])('it passes a caller of release-assets.yml with %s', async (_title, condition) => {
+  const ctx = await setupTest();
+
+  await ctx.commit(
+    buildAssetsCallerFiles(condition, 'zgeoff/tools/.github/workflows/release-assets.yml@3f2a9c1'),
+  );
+
+  expect(ctx.runCheck(undefined)).toStrictEqual([]);
+});
+
+test.each([
+  ['another workflow', 'zgeoff/tools/.github/workflows/other.yml@3f2a9c1'],
+  ['a local copy of release-assets.yml', './.github/workflows/release-assets.yml'],
+])('it fails main-run-shape for a dispatch arm that calls %s', async (_title, uses) => {
+  const ctx = await setupTest();
+
+  await ctx.commit(
+    buildAssetsCallerFiles(
+      `\${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.release.result == 'success') }}`,
+      uses,
+    ),
+  );
+
+  expect(ctx.runCheck(undefined)).toContainEqual(
+    expect.objectContaining({
+      message: expect.stringMatching(/^main-run-shape: slow test assets has no entry/u),
+    }),
+  );
 });
 
 test('it passes the shared release workflows of tools', async () => {

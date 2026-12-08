@@ -14,7 +14,11 @@ export function collectPublishFindings(workflow: WorkflowContext, repo: MovedRep
     return [];
   }
 
-  const releaseJobs = collectReleaseJobs(workflow.jobs, workflow.path.endsWith('/main.yml'));
+  const releaseJobs = collectReleaseJobs(
+    workflow.jobs,
+    workflow.path.endsWith('/main.yml'),
+    undefined,
+  );
 
   return workflow.jobs
     .filter((job) => !releaseJobs.has(job.id))
