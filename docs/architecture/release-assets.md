@@ -41,9 +41,17 @@ release-assets:
 
 Grant all three permissions: the job attests the files that `SHA256SUMS` lists on every run that
 attaches files to a release. Set `tag-match` to a glob that only the repo's release tags match, such
-as `v[0-9]*.[0-9]*.[0-9]*` or `@scope/cli@*`, so another tag on the same commit never matches. The
-job outputs `tag` and `version` of the release it attached to. The job fails on a tag that starts
-with `-`, because `gh` would read it as a flag.
+as `v[0-9]*.[0-9]*.[0-9]*` or `@scope/cli@[0-9]*.[0-9]*.[0-9]*`, so another tag on the same commit
+never matches. The job outputs `tag` and `version` of the release it attached to. The job fails on a
+tag that starts with `-`, because `gh` would read it as a flag.
+
+This workflow signs the attestations, so check a file's provenance against it, with the repo that
+released the file:
+
+```bash
+gh attestation verify <file> --repo <owner>/<repo> \
+  --signer-workflow zgeoff/tools/.github/workflows/release-assets.yml
+```
 
 ## Which release gets the files
 
@@ -66,6 +74,5 @@ other content, the job fails and uploads no `SHA256SUMS`.
 
 [GitHub documents](https://docs.github.com/en/rest/releases/assets#upload-a-release-asset) that a
 `502` on an upload can leave an empty placeholder asset of the file's name. The next run finds an
-asset with another digest, fails, and uploads no `SHA256SUMS`. Delete the placeholder from the
-release, then rerun the failed jobs of the run that attached the other files. When that run is gone,
-ship the next release.
+asset with another digest, fails, and uploads no `SHA256SUMS`. Ship the next release. Leave the
+broken release as it is.
