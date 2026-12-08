@@ -1,6 +1,5 @@
 import type { AnyContractRouter } from '@orpc/contract';
 import { readFlagInput } from '@zgeoff/gunshi-schema';
-import type { FieldFlag } from '@zgeoff/gunshi-schema';
 import { cli, isCommandNotFoundError } from 'gunshi';
 import type { CommandContext } from 'gunshi';
 import { match } from 'ts-pattern';
@@ -32,14 +31,9 @@ export async function runContractCLI<TContract extends AnyContractRouter>(
   return exitCode;
 }
 
-type UsageFields = readonly Pick<FieldFlag, 'flag' | 'positional'>[];
-
 interface Outcome {
   result: CommandResult;
   human: boolean;
-
-  // The command's fields, so a usage error printed for a person shows a positional as `<name>`.
-  fields: UsageFields;
 }
 
 // The flags gunshi adds to every command, which the checks of the typed flags must know too.
@@ -54,7 +48,7 @@ const reservedArgs = {
   human: { type: 'boolean', description: 'Print readable text in place of JSON' },
 } as const;
 
-const wholeInputFlags = ['input', 'input-file'];
+const wholeInputFlags = ['--input', '--input-file'];
 
 async function runPlannedCLI<TClient>(options: RunOptions<TClient>): Promise<ExitCode> {
   const plan = buildCLIPlan(options);
@@ -74,7 +68,7 @@ async function runPlannedCLI<TClient>(options: RunOptions<TClient>): Promise<Exi
       });
 
       if (problem.kind === 'usage') {
-        return buildUsageResult(problem.issues, toPositionalFields(args));
+        return buildUsageResult(problem.issues);
       }
 
       const extraResult = await command.command.run({
@@ -121,10 +115,9 @@ async function runPlannedCLI<TClient>(options: RunOptions<TClient>): Promise<Exi
       args,
       run: async (context) => {
         const human = context.values['human'] === true;
-        const fields = command.kind === 'extra' ? toPositionalFields(args) : command.flags.fields;
 
         try {
-          outcomes.push({ result: await runCommand(command, args, context), human, fields });
+          outcomes.push({ result: await runCommand(command, args, context), human });
         } catch (error) {
           const result = match(command)
             .with({ kind: 'generated' }, (generated) =>
@@ -132,13 +125,13 @@ async function runPlannedCLI<TClient>(options: RunOptions<TClient>): Promise<Exi
                 error,
                 isUnreachable,
                 generated.flags.fields,
-                wholeInputFlags.find((flag) => context.explicit[flag] === true),
+                wholeInputFlags.find((flag) => context.explicit[flag.slice(2)] === true),
               ),
             )
             .with({ kind: 'extra' }, () => buildErrorResult(error, isUnreachable, []))
             .exhaustive();
 
-          outcomes.push({ result, human, fields });
+          outcomes.push({ result, human });
         }
       },
     };
@@ -189,31 +182,21 @@ async function runPlannedCLI<TClient>(options: RunOptions<TClient>): Promise<Exi
       )
       .exhaustive();
 
-    const fields = match(command)
-      .returnType<UsageFields>()
-      .with({ kind: 'generated' }, (generated) => generated.flags.fields)
-      .with({ kind: 'extra' }, undefined, () => toPositionalFields(context.args))
-      .exhaustive();
-
     const result = match(input)
       .returnType<CommandResult>()
-      .with({ kind: 'usage' }, (usage) => buildUsageResult(usage.issues ?? [], fields))
+      .with({ kind: 'usage' }, (usage) => buildUsageResult(usage.issues ?? []))
       .with({ kind: 'ok' }, () => ({ kind: 'bug', message: error.message }))
       .exhaustive();
 
-    outcomes.push({ result, human, fields });
+    outcomes.push({ result, human });
   };
 
   const answer: string | CommandResult =
     valued === undefined
       ? await readOwnAnswer(options, argv, buildEntryCommand(options.name, leaves), readRefusal)
-      : buildUsageResult(
-          [{ flag: valued, message: 'It takes no value. Write the flag alone.' }],
-          [],
-        );
+      : buildUsageResult([{ flag: valued, message: 'It takes no value. Write the flag alone.' }]);
 
-  const [outcome = typeof answer === 'string' ? answer : { result: answer, human, fields: [] }] =
-    outcomes;
+  const [outcome = typeof answer === 'string' ? answer : { result: answer, human }] = outcomes;
 
   if (typeof outcome === 'string') {
     const text = outcome.endsWith('\n') ? outcome : `${outcome}\n`;
@@ -223,7 +206,7 @@ async function runPlannedCLI<TClient>(options: RunOptions<TClient>): Promise<Exi
     return 0;
   }
 
-  const formatted = formatResult(outcome.result, outcome.human, outcome.fields);
+  const formatted = formatResult(outcome.result, outcome.human);
 
   if (formatted.stdout !== '') {
     options.io.writeStdout(formatted.stdout);
@@ -234,13 +217,6 @@ async function runPlannedCLI<TClient>(options: RunOptions<TClient>): Promise<Exi
   }
 
   return formatted.exitCode;
-}
-
-// An extra command's positionals as fields: it has no field flags, only gunshi's args.
-function toPositionalFields(args: Readonly<Record<string, { type: string }>>): UsageFields {
-  return Object.entries(args)
-    .filter(([, schema]) => schema.type === 'positional')
-    .map(([flag]) => ({ flag, positional: true }));
 }
 
 function isFormatter(value: unknown): value is (output: unknown) => string {

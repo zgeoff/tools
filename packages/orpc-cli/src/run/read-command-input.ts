@@ -29,8 +29,8 @@ export async function readCommandInput(
       : fromFlags;
   }
 
-  const source = isGiven('input') ? 'input' : 'input-file';
-  const leaveOut = `Leave it out. --${source} holds the whole input.`;
+  const source = isGiven('input') ? '--input' : '--input-file';
+  const leaveOut = `Leave it out. ${source} holds the whole input.`;
 
   const flagProblems = await readFlagInput({ args: command.flags.args, fields: [] }, parsed, {
     readTextFile,
@@ -38,17 +38,17 @@ export async function readCommandInput(
 
   const issues: readonly FlagIssue[] = [
     ...(isGiven('input') && isGiven('input-file')
-      ? [{ flag: 'input', message: 'Give it or --input-file, not both.' }]
+      ? [{ flag: '--input', message: 'Give it or --input-file, not both.' }]
       : []),
     ...command.flags.fields
       .filter((field) => field.positional && isGiven(field.flag))
-      .map((field) => ({ flag: field.flag, message: leaveOut })),
+      .map((field) => ({ positional: field.flag, message: leaveOut })),
     ...collectTypedFieldFlags(command.flags.fields, parsed.tokens).map((flag) => ({
       flag,
       message: leaveOut,
     })),
     ...parsed.rest.map((word) => ({
-      message: `Leave out \`${word}\`. --${source} holds the whole input.`,
+      message: `Leave out \`${word}\`. ${source} holds the whole input.`,
     })),
     ...match(flagProblems)
       .with({ kind: 'usage' }, (usage) => usage.issues)
@@ -57,18 +57,15 @@ export async function readCommandInput(
   ];
 
   if (issues.length > 0) {
-    return buildUsageResult(issues, command.flags.fields);
+    return buildUsageResult(issues);
   }
 
-  const given = parsed.values[source];
+  const given = parsed.values[isGiven('input') ? 'input' : 'input-file'];
   const value = typeof given === 'string' ? given : '';
   const text = isGiven('input') ? value : await readOptionalFile(value, readTextFile);
 
   if (text === undefined) {
-    return buildUsageResult(
-      [{ flag: source, message: `Can't read the file ${value}.` }],
-      command.flags.fields,
-    );
+    return buildUsageResult([{ flag: source, message: `Can't read the file ${value}.` }]);
   }
 
   try {
@@ -78,14 +75,11 @@ export async function readCommandInput(
   } catch {
     const holder = isGiven('input') ? 'It' : 'The file';
 
-    return buildUsageResult(
-      [{ flag: source, message: `${holder} holds no JSON.` }],
-      command.flags.fields,
-    );
+    return buildUsageResult([{ flag: source, message: `${holder} holds no JSON.` }]);
   }
 }
 
-// Each use of a field's flag before `--`, as the caller typed it and without its dashes.
+// Each use of a field's flag before `--`, as the caller typed it.
 function collectTypedFieldFlags(
   fields: readonly FieldFlag[],
   tokens: ParsedFlags['tokens'],
@@ -109,7 +103,7 @@ function collectTypedFieldFlags(
 
   const given = typed.flatMap((token) =>
     token.kind === 'option' && token.rawName !== undefined && names.has(token.rawName)
-      ? [token.rawName.replace(/^-+/v, '')]
+      ? [token.rawName]
       : [],
   );
 

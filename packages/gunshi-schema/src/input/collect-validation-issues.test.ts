@@ -40,7 +40,7 @@ test('it keeps the text gunshi gives for a refusal it has no wording for, with i
   );
 
   expect(issues).toStrictEqual([
-    { flag: 'max-count', message: "Option '--max-count' is too large." },
+    { flag: '--max-count', message: "Option '--max-count' is too large." },
   ]);
 });
 
@@ -58,7 +58,7 @@ test('it names --json as a flag the command lacks when gunshi refuses to print J
     [],
   );
 
-  expect(issues).toStrictEqual([{ flag: 'json', message: 'The command takes no such flag.' }]);
+  expect(issues).toStrictEqual([{ flag: '--json', message: 'The command takes no such flag.' }]);
 });
 
 test.each([
@@ -66,7 +66,7 @@ test.each([
     code: 'err:arg:missing-value',
     values: { name: 'maxCount', expected: 'number' },
     given: [],
-    issue: { flag: 'max-count', message: 'Give it a number.' },
+    issue: { flag: '--max-count', message: 'Give it a number.' },
   },
   {
     code: 'err:arg:missing-value',
@@ -75,49 +75,52 @@ test.each([
       { name: 'maxCount', rawName: '-m', value: 'none' },
       { name: 'maxCount', rawName: '--max-count', value: 'next', text: '3' },
     ],
-    issue: { flag: 'm', message: 'Give it a number.' },
+    issue: { flag: '-m', message: 'Give it a number.' },
   },
   {
     code: 'err:arg:missing-value',
     values: { name: 'note', expected: 'string' },
     given: [],
-    issue: { flag: 'note', message: 'Give it a value.' },
+    issue: { flag: '--note', message: 'Give it a value.' },
   },
   {
     code: 'err:arg:required-option',
     values: { name: 'maxCount' },
     given: [],
-    issue: { flag: 'max-count', message: 'Give this flag. The command needs it.' },
+    issue: { flag: '--max-count', message: 'Give this flag. The command needs it.' },
   },
   {
     code: 'err:arg:required-positional',
     values: { name: 'shelf' },
     given: [],
-    issue: { flag: 'shelf', message: 'Give this positional argument, as a word with no flag.' },
+    issue: {
+      positional: 'shelf',
+      message: 'Give this positional argument, as a word with no flag.',
+    },
   },
   {
     code: 'err:arg:unknown-option',
     values: { name: 'binding', rawName: '--binding' },
     given: [],
-    issue: { flag: 'binding', message: 'The command takes no such flag.' },
+    issue: { flag: '--binding', message: 'The command takes no such flag.' },
   },
   {
     code: 'err:arg:unknown-option',
     values: { name: 'coverType', rawName: '--coverType' },
     given: [],
-    issue: { flag: 'coverType', message: 'The command takes no such flag.' },
+    issue: { flag: '--coverType', message: 'The command takes no such flag.' },
   },
   {
     code: 'err:arg:unknown-option',
     values: { name: 'b', rawName: '-b' },
     given: [],
-    issue: { flag: 'b', message: 'The command takes no such flag.' },
+    issue: { flag: '-b', message: 'The command takes no such flag.' },
   },
   {
     code: 'err:arg:invalid-type',
     values: { name: 'maxCount', expected: 'number', actual: 'many' },
     given: [],
-    issue: { flag: 'max-count', message: 'Give it a number, not `many`.' },
+    issue: { flag: '--max-count', message: 'Give it a number, not `many`.' },
   },
   {
     code: 'err:arg:invalid-type',
@@ -126,7 +129,7 @@ test.each([
       { name: 'maxCount', rawName: '-m', value: 'next', text: 'many' },
       { name: 'maxCount', rawName: '--max-count', value: 'next', text: '3' },
     ],
-    issue: { flag: 'm', message: 'Give it a number, not `many`.' },
+    issue: { flag: '-m', message: 'Give it a number, not `many`.' },
   },
   {
     code: 'err:arg:invalid-type',
@@ -135,14 +138,14 @@ test.each([
       { name: 'dryRun', rawName: '-d', value: 'joined', text: 'maybe' },
       { name: 'dryRun', rawName: '--dry-run', value: 'none' },
     ],
-    issue: { flag: 'd', message: 'It takes no value. Write `--dry-run` alone.' },
+    issue: { flag: '-d', message: 'It takes no value. Write `--dry-run` alone.' },
   },
   {
     code: 'err:arg:unexpected-value',
     values: { name: 'force', rawName: '--no-force', actual: 'true' },
     given: [],
     issue: {
-      flag: 'no-force',
+      flag: '--no-force',
       message: 'It takes no value. Write `--force` to turn it on, or `--no-force` to turn it off.',
     },
   },
@@ -150,7 +153,7 @@ test.each([
     code: 'err:arg:invalid-choice',
     values: { name: 'size', choices: '"small", "large"', actual: 'huge' },
     given: [],
-    issue: { flag: 'size', message: 'Give it one of `small`, `large`, not `huge`.' },
+    issue: { flag: '--size', message: 'Give it one of `small`, `large`, not `huge`.' },
   },
 ] as const)('it words a $code as the issue $issue', (row) => {
   const issues = collectValidationIssues(
@@ -204,8 +207,8 @@ test('it gives each refusal of one flag to the use that holds the refused value,
   );
 
   expect(issues).toStrictEqual([
-    { flag: 'm', message: 'Give it a number, not `many`.' },
-    { flag: 'max-count', message: 'Give it a number, not `lots`.' },
-    { flag: 'max-count', message: 'Give it a number, not `many`.' },
+    { flag: '-m', message: 'Give it a number, not `many`.' },
+    { flag: '--max-count', message: 'Give it a number, not `lots`.' },
+    { flag: '--max-count', message: 'Give it a number, not `many`.' },
   ]);
 });

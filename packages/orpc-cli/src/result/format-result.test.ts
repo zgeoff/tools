@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { formatResult } from './format-result.ts';
 
 test('it formats an output as one line of JSON on stdout', () => {
-  const formatted = formatResult({ kind: 'ok', output: { book: 'b-7' } }, false, []);
+  const formatted = formatResult({ kind: 'ok', output: { book: 'b-7' } }, false);
 
   expect(formatted).toStrictEqual({ exitCode: 0, stdout: '{"book":"b-7"}\n', stderr: '' });
 });
@@ -29,7 +29,7 @@ test.each([
     human: false,
   },
 ])('it formats a bug for an output that is $output', (row) => {
-  const formatted = formatResult({ kind: 'ok', output: row.build() }, row.human, []);
+  const formatted = formatResult({ kind: 'ok', output: row.build() }, row.human);
 
   expect(formatted).toStrictEqual({
     exitCode: 4,
@@ -39,7 +39,7 @@ test.each([
 });
 
 test('it prints the human text of a result whose output has no JSON form', () => {
-  const formatted = formatResult({ kind: 'ok', output: 42n, human: 'Counted 42 books.' }, true, []);
+  const formatted = formatResult({ kind: 'ok', output: 42n, human: 'Counted 42 books.' }, true);
 
   expect(formatted).toStrictEqual({ exitCode: 0, stdout: 'Counted 42 books.\n', stderr: '' });
 });
@@ -48,7 +48,6 @@ test('it leaves out the data of a refusal when the data has no JSON form', () =>
   const formatted = formatResult(
     { kind: 'refused', code: 'CARD_EXPIRED', message: 'Renew the card.', data: { daysLate: 42n } },
     false,
-    [],
   );
 
   expect(formatted).toStrictEqual({
@@ -67,7 +66,6 @@ test('it leaves out the data of a refusal whose data has a JSON form on its own 
       data: { toJSON: (key: string) => (key === '' ? 42 : 42n) },
     },
     false,
-    [],
   );
 
   expect(formatted).toStrictEqual({
@@ -81,7 +79,6 @@ test('it leaves out the data of a refusal when the data is a function', () => {
   const formatted = formatResult(
     { kind: 'refused', code: 'CARD_EXPIRED', message: 'Renew the card.', data: () => 42 },
     false,
-    [],
   );
 
   expect(formatted).toStrictEqual({
@@ -96,17 +93,16 @@ test('it formats a usage result with its issues as one line of JSON on stderr', 
     {
       kind: 'usage',
       message: 'Invalid input.',
-      issues: [{ flag: 'address', path: ['town'], message: 'Required' }],
+      issues: [{ flag: '--address', path: ['town'], message: 'Required' }],
     },
     false,
-    [],
   );
 
   expect(formatted).toStrictEqual({
     exitCode: 2,
     stdout: '',
     stderr:
-      '{"error":{"kind":"usage","message":"Invalid input.","issues":[{"flag":"address","path":["town"],"message":"Required"}]}}\n',
+      '{"error":{"kind":"usage","message":"Invalid input.","issues":[{"flag":"--address","path":["town"],"message":"Required"}]}}\n',
   });
 });
 
@@ -116,12 +112,11 @@ test('it formats a usage result as a line per issue on stderr for readable text'
       kind: 'usage',
       message: 'Invalid input.',
       issues: [
-        { flag: 'reason', message: 'Required' },
-        { flag: 'address', path: ['town'], message: 'Required' },
+        { flag: '--reason', message: 'Required' },
+        { flag: '--address', path: ['town'], message: 'Required' },
       ],
     },
     true,
-    [],
   );
 
   expect(formatted).toStrictEqual({
@@ -136,11 +131,7 @@ test.each([
   { name: 'a line separator', end: '\u2028', escape: String.raw`\u2028` },
   { name: 'a paragraph separator', end: '\u2029', escape: String.raw`\u2029` },
 ])('it escapes $name in the JSON of an output, so the output is one line', (row) => {
-  const formatted = formatResult(
-    { kind: 'ok', output: { note: `Mint.${row.end}Signed.` } },
-    false,
-    [],
-  );
+  const formatted = formatResult({ kind: 'ok', output: { note: `Mint.${row.end}Signed.` } }, false);
 
   expect(formatted).toStrictEqual({
     exitCode: 0,
@@ -158,15 +149,14 @@ test.each([
     {
       kind: 'usage',
       message: 'Invalid input.',
-      issues: [{ flag: 'note', message: `Too long.${row.end}Cut it.` }],
+      issues: [{ flag: '--note', message: `Too long.${row.end}Cut it.` }],
     },
     false,
-    [],
   );
 
   expect(formatted).toStrictEqual({
     exitCode: 2,
     stdout: '',
-    stderr: `{"error":{"kind":"usage","message":"Invalid input.","issues":[{"flag":"note","message":"Too long.${row.escape}Cut it."}]}}\n`,
+    stderr: `{"error":{"kind":"usage","message":"Invalid input.","issues":[{"flag":"--note","message":"Too long.${row.escape}Cut it."}]}}\n`,
   });
 });

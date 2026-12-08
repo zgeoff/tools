@@ -99,8 +99,8 @@ test('it gives usage for a declared BAD_REQUEST, with the flag of each issue who
     kind: 'usage',
     message: 'Invalid input.',
     issues: [
-      { flag: 'co-authors', path: [0, 'name'], message: 'Required' },
-      { flag: 'title', message: 'Too long' },
+      { flag: '--co-authors', path: [0, 'name'], message: 'Required' },
+      { flag: '--title', message: 'Too long' },
       { path: ['shelf', 'row'], message: 'No such field' },
       { message: 'Send an object' },
     ],
@@ -169,15 +169,15 @@ test('it gives usage with the flag that held the whole input and the whole path 
     },
   });
 
-  const result = buildErrorResult(error, isConnectionError, flags.fields, 'input-file');
+  const result = buildErrorResult(error, isConnectionError, flags.fields, '--input-file');
 
   expect(result).toStrictEqual({
     kind: 'usage',
     message: 'Invalid input.',
     issues: [
-      { flag: 'input-file', path: ['coAuthors', 0, 'name'], message: 'Required' },
-      { flag: 'input-file', path: ['title'], message: 'Too long' },
-      { flag: 'input-file', message: 'Send an object' },
+      { flag: '--input-file', path: ['coAuthors', 0, 'name'], message: 'Required' },
+      { flag: '--input-file', path: ['title'], message: 'Too long' },
+      { flag: '--input-file', message: 'Send an object' },
     ],
   });
 });

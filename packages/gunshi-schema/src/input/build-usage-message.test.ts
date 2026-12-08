@@ -4,22 +4,22 @@ import { buildUsageMessage } from './build-usage-message.ts';
 test.each([
   {
     name: 'the text of its one issue after the flag',
-    issues: [{ flag: 'input', message: 'It holds no JSON.' }],
+    issues: [{ flag: '--input', message: 'It holds no JSON.' }],
     message: '--input: It holds no JSON.',
   },
   {
-    name: 'the text of its one issue after a short flag with one dash',
-    issues: [{ flag: 'h', message: 'It takes no value.' }],
+    name: 'the text of its one issue after a short flag',
+    issues: [{ flag: '-h', message: 'It takes no value.' }],
     message: '-h: It takes no value.',
   },
   {
     name: 'the text of its one issue after a positional in angle brackets',
-    issues: [{ flag: 'reason', message: 'Give the argument.' }],
+    issues: [{ positional: 'reason', message: 'Give the argument.' }],
     message: '<reason>: Give the argument.',
   },
   {
     name: 'the text of its one issue after the flag and the place inside its value',
-    issues: [{ flag: 'input', path: ['lines', 0], message: 'Too long.' }],
+    issues: [{ flag: '--input', path: ['lines', 0], message: 'Too long.' }],
     message: '--input at lines.0: Too long.',
   },
   {
@@ -45,22 +45,11 @@ test.each([
   {
     name: 'a count of its issues, for more than one',
     issues: [
-      { flag: 'book', message: 'Leave it out.' },
-      { flag: 'days', message: 'Leave it out.' },
+      { flag: '--book', message: 'Leave it out.' },
+      { flag: '--days', message: 'Leave it out.' },
     ],
     message: 'The command line has 2 problems.',
   },
 ])('it gives $name', (row) => {
-  const fields = [
-    { flag: 'reason', positional: true },
-    { flag: 'input', positional: false },
-  ];
-
-  expect(buildUsageMessage(row.issues, fields)).toBe(row.message);
-});
-
-test('it prints a flag that shares its name with no positional with dashes', () => {
-  const message = buildUsageMessage([{ flag: 'reason', message: 'Give it once.' }], []);
-
-  expect(message).toBe('--reason: Give it once.');
+  expect(buildUsageMessage(row.issues)).toBe(row.message);
 });

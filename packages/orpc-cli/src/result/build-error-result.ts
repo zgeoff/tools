@@ -64,9 +64,9 @@ function isORPCError(error: unknown): boolean {
   return error instanceof ORPCError;
 }
 
-// A caller who gave the whole input in one flag changes that flag, wherever the issue sits. A
-// Standard Schema path segment is a key, or an object that holds one, and only a key that is text
-// names a field: the text form of any other key, such as `null`, can spell a field's name.
+// A caller who gave the whole input in one flag, such as `--input`, changes that flag. A Standard
+// Schema path segment is a key, or an object that holds one, and only a key that is text names a
+// field: the text form of any other key, such as `null`, can spell a field's name.
 function collectIssues(
   data: unknown,
   fields: readonly FieldFlag[],

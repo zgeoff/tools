@@ -6,17 +6,17 @@ test.each([
   {
     name: 'a top-level field as its flag, with no path',
     path: ['dueDate'],
-    issue: { flag: 'due-date', message: 'Too late' },
+    issue: { flag: '--due-date', message: 'Too late' },
   },
   {
     name: 'a path inside a field as its flag and the rest of the path',
     path: ['address', 'lines', 0],
-    issue: { flag: 'address', path: ['lines', 0], message: 'Too late' },
+    issue: { flag: '--address', path: ['lines', 0], message: 'Too late' },
   },
   {
     name: 'a positional field as its name in the usage line',
     path: ['shelf'],
-    issue: { flag: 'shelf', message: 'Too late' },
+    issue: { positional: 'shelf', message: 'Too late' },
   },
   {
     name: 'a path whose first key is no field as the whole path, with no flag',
@@ -31,12 +31,12 @@ test.each([
   {
     name: 'a path of Standard Schema segments by the key of each',
     path: [{ key: 'address' }, { key: 'town' }],
-    issue: { flag: 'address', path: ['town'], message: 'Too late' },
+    issue: { flag: '--address', path: ['town'], message: 'Too late' },
   },
   {
     name: 'a symbol key inside a field as its text',
     path: ['address', Symbol('town')],
-    issue: { flag: 'address', path: ['Symbol(town)'], message: 'Too late' },
+    issue: { flag: '--address', path: ['Symbol(town)'], message: 'Too late' },
   },
   {
     name: 'a symbol whose text spells a field as the whole path, with no flag',

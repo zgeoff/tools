@@ -16,7 +16,7 @@ export async function readFlagInput(
   const issues = collectFlagIssues(flags, parsed);
 
   if (issues.length > 0) {
-    return buildFlagUsage(issues, flags.fields);
+    return buildFlagUsage(issues);
   }
 
   const rawArgs = buildRawArgs(flags.args, parsed);
@@ -36,10 +36,9 @@ export async function readFlagInput(
 
         fileTexts.set(field.flag, text);
       } catch {
-        return buildFlagUsage(
-          [{ flag: `${field.flag}-file`, message: `Can't read the file ${path}.` }],
-          flags.fields,
-        );
+        return buildFlagUsage([
+          { flag: `--${field.flag}-file`, message: `Can't read the file ${path}.` },
+        ]);
       }
     }
   }

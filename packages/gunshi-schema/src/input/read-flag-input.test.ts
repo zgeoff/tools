@@ -78,8 +78,8 @@ test('it returns one issue per value that gunshi refused, each with its flag', a
     kind: 'usage',
     message: 'The command line has 2 problems.',
     issues: [
-      { flag: 'max-count', message: 'Give it a number, not `many`.' },
-      { flag: 'size', message: 'Give it one of `small`, `large`, not `huge`.' },
+      { flag: '--max-count', message: 'Give it a number, not `many`.' },
+      { flag: '--size', message: 'Give it one of `small`, `large`, not `huge`.' },
     ],
   });
 });
@@ -125,7 +125,7 @@ test('it returns a usage failure that names the path of a file it cannot read', 
   expect(input).toStrictEqual({
     kind: 'usage',
     message: `--reason-file: Can't read the file ${path}.`,
-    issues: [{ flag: 'reason-file', message: `Can't read the file ${path}.` }],
+    issues: [{ flag: '--reason-file', message: `Can't read the file ${path}.` }],
   });
 });
 
@@ -134,14 +134,14 @@ test.each([
     name: 'a flag and its file flag together',
     argv: ['aisle-4', '--reason', 'done', '--reason-file', 'reason.txt'],
     message: '--reason: Give it or --reason-file, not both.',
-    issues: [{ flag: 'reason', message: 'Give it or --reason-file, not both.' }],
+    issues: [{ flag: '--reason', message: 'Give it or --reason-file, not both.' }],
   },
   {
     name: 'a single-value flag given twice',
     argv: ['aisle-4', '--reason', 'stale', '--reason', 'done'],
     message: '--reason: Give it once. Only a flag that takes a list can repeat.',
     issues: [
-      { flag: 'reason', message: 'Give it once. Only a flag that takes a list can repeat.' },
+      { flag: '--reason', message: 'Give it once. Only a flag that takes a list can repeat.' },
     ],
   },
   {
@@ -151,7 +151,7 @@ test.each([
       '--force: It takes no value. Write `--force` to turn it on, or `--no-force` to turn it off.',
     issues: [
       {
-        flag: 'force',
+        flag: '--force',
         message:
           'It takes no value. Write `--force` to turn it on, or `--no-force` to turn it off.',
       },
@@ -162,9 +162,9 @@ test.each([
     argv: ['aisle-4', '--force=false', '--reason'],
     message: 'The command line has 2 problems.',
     issues: [
-      { flag: 'reason', message: "Give it a value. Write `''` after it to pass an empty value." },
+      { flag: '--reason', message: "Give it a value. Write `''` after it to pass an empty value." },
       {
-        flag: 'force',
+        flag: '--force',
         message:
           'It takes no value. Write `--force` to turn it on, or `--no-force` to turn it off.',
       },
@@ -175,8 +175,8 @@ test.each([
     argv: ['aisle-4', '-m', 'many', '--max-count', '3'],
     message: 'The command line has 2 problems.',
     issues: [
-      { flag: 'max-count', message: 'Give it once. Only a flag that takes a list can repeat.' },
-      { flag: 'm', message: 'Give it a number, not `many`.' },
+      { flag: '--max-count', message: 'Give it once. Only a flag that takes a list can repeat.' },
+      { flag: '-m', message: 'Give it a number, not `many`.' },
     ],
   },
   {
@@ -184,8 +184,8 @@ test.each([
     argv: ['aisle-4', '--max-count', '3', '-m=many'],
     message: 'The command line has 2 problems.',
     issues: [
-      { flag: 'm', message: 'Give it once. Only a flag that takes a list can repeat.' },
-      { flag: 'm', message: 'Give it a number, not `many`.' },
+      { flag: '-m', message: 'Give it once. Only a flag that takes a list can repeat.' },
+      { flag: '-m', message: 'Give it a number, not `many`.' },
     ],
   },
   {
@@ -193,9 +193,9 @@ test.each([
     argv: ['aisle-4', '-m', 'many', '--max-count', 'many'],
     message: 'The command line has 3 problems.',
     issues: [
-      { flag: 'max-count', message: 'Give it once. Only a flag that takes a list can repeat.' },
-      { flag: 'm', message: 'Give it a number, not `many`.' },
-      { flag: 'max-count', message: 'Give it a number, not `many`.' },
+      { flag: '--max-count', message: 'Give it once. Only a flag that takes a list can repeat.' },
+      { flag: '-m', message: 'Give it a number, not `many`.' },
+      { flag: '--max-count', message: 'Give it a number, not `many`.' },
     ],
   },
   {
@@ -203,22 +203,22 @@ test.each([
     argv: ['aisle-4', '-s', 'huge', '--size', 'large'],
     message: 'The command line has 2 problems.',
     issues: [
-      { flag: 'size', message: 'Give it once. Only a flag that takes a list can repeat.' },
-      { flag: 's', message: 'Give it one of `small`, `large`, not `huge`.' },
+      { flag: '--size', message: 'Give it once. Only a flag that takes a list can repeat.' },
+      { flag: '-s', message: 'Give it one of `small`, `large`, not `huge`.' },
     ],
   },
   {
     name: 'a flag of choices with no value',
     argv: ['aisle-4', '--size'],
     message: '--size: Give it one of `small`, `large`.',
-    issues: [{ flag: 'size', message: 'Give it one of `small`, `large`.' }],
+    issues: [{ flag: '--size', message: 'Give it one of `small`, `large`.' }],
   },
   {
     name: 'a flag given by its short name with no value',
     argv: ['aisle-4', '-r'],
     message: "-r: Give it a value. Write `''` after it to pass an empty value.",
     issues: [
-      { flag: 'r', message: "Give it a value. Write `''` after it to pass an empty value." },
+      { flag: '-r', message: "Give it a value. Write `''` after it to pass an empty value." },
     ],
   },
   {
@@ -226,7 +226,7 @@ test.each([
     argv: ['aisle-4', '--reason'],
     message: "--reason: Give it a value. Write `''` after it to pass an empty value.",
     issues: [
-      { flag: 'reason', message: "Give it a value. Write `''` after it to pass an empty value." },
+      { flag: '--reason', message: "Give it a value. Write `''` after it to pass an empty value." },
     ],
   },
   {
@@ -234,16 +234,18 @@ test.each([
     argv: ['aisle-4', '--reason-file', '--reason'],
     message: 'The command line has 3 problems.',
     issues: [
-      { flag: 'reason-file', message: 'Give it a value.' },
-      { flag: 'reason', message: "Give it a value. Write `''` after it to pass an empty value." },
-      { flag: 'reason', message: 'Give it or --reason-file, not both.' },
+      { flag: '--reason-file', message: 'Give it a value.' },
+      { flag: '--reason', message: "Give it a value. Write `''` after it to pass an empty value." },
+      { flag: '--reason', message: 'Give it or --reason-file, not both.' },
     ],
   },
   {
     name: 'a missing positional',
     argv: ['--force'],
     message: '<shelf>: Give this positional argument, as a word with no flag.',
-    issues: [{ flag: 'shelf', message: 'Give this positional argument, as a word with no flag.' }],
+    issues: [
+      { positional: 'shelf', message: 'Give this positional argument, as a word with no flag.' },
+    ],
   },
   {
     name: 'a word no positional takes',
@@ -309,7 +311,9 @@ test.each([
   expect(input).toStrictEqual({
     kind: 'usage',
     message: '--max-count: Give it a number, not `three or four`.',
-    issues: [{ flag: 'max-count', message: `Give it a number, not \`three${row.end}  or four\`.` }],
+    issues: [
+      { flag: '--max-count', message: `Give it a number, not \`three${row.end}  or four\`.` },
+    ],
   });
 });
 

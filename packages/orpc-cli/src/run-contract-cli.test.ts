@@ -16,7 +16,7 @@ import { runContractCLI } from './run-contract-cli.ts';
 import { createLibraryClient } from './test-utils/create-library-client.ts';
 import type { LibraryClient } from './test-utils/create-library-client.ts';
 import { libraryContract } from './test-utils/library-contract.ts';
-import type { CLIConfig, CommandOverride, ContractCLIOptions } from './types.ts';
+import type { CLIConfig, CommandOverride, CommandResult, ContractCLIOptions } from './types.ts';
 
 function setupTest() {
   const folder = createTempDir('orpc-cli').path;
@@ -323,7 +323,7 @@ test.each([
     argv: ['book', 'lend-out', 'b-7', 'm-2', '--binding', 'cloth'],
     error: {
       message: '--binding: The command takes no such flag.',
-      issues: [{ flag: 'binding', message: 'The command takes no such flag.' }],
+      issues: [{ flag: '--binding', message: 'The command takes no such flag.' }],
     },
   },
   {
@@ -331,7 +331,7 @@ test.each([
     argv: ['book', 'lend-out', 'b-7', 'm-2', '--days'],
     error: {
       message: '--days: Give it a number.',
-      issues: [{ flag: 'days', message: 'Give it a number.' }],
+      issues: [{ flag: '--days', message: 'Give it a number.' }],
     },
   },
   {
@@ -339,7 +339,7 @@ test.each([
     argv: ['book', 'lend-out', 'b-7', 'm-2', '-d'],
     error: {
       message: '-d: Give it a number.',
-      issues: [{ flag: 'd', message: 'Give it a number.' }],
+      issues: [{ flag: '-d', message: 'Give it a number.' }],
     },
   },
   {
@@ -347,7 +347,7 @@ test.each([
     argv: ['book', 'lend-out', 'b-7', 'm-2', '-d', 'many'],
     error: {
       message: '-d: Give it a number, not `many`.',
-      issues: [{ flag: 'd', message: 'Give it a number, not `many`.' }],
+      issues: [{ flag: '-d', message: 'Give it a number, not `many`.' }],
     },
   },
   {
@@ -356,7 +356,10 @@ test.each([
     error: {
       message: "--title: Give it a value. Write `''` after it to pass an empty value.",
       issues: [
-        { flag: 'title', message: "Give it a value. Write `''` after it to pass an empty value." },
+        {
+          flag: '--title',
+          message: "Give it a value. Write `''` after it to pass an empty value.",
+        },
       ],
     },
   },
@@ -365,7 +368,7 @@ test.each([
     argv: ['book', 'lend-out', 'b-7', 'm-2', '--note-file'],
     error: {
       message: '--note-file: Give it a value.',
-      issues: [{ flag: 'note-file', message: 'Give it a value.' }],
+      issues: [{ flag: '--note-file', message: 'Give it a value.' }],
     },
   },
   {
@@ -373,7 +376,7 @@ test.each([
     argv: ['book', 'lend-out', '--input'],
     error: {
       message: '--input: Give it a value.',
-      issues: [{ flag: 'input', message: 'Give it a value.' }],
+      issues: [{ flag: '--input', message: 'Give it a value.' }],
     },
   },
   {
@@ -382,7 +385,7 @@ test.each([
     error: {
       message: '<member>: Give this positional argument, as a word with no flag.',
       issues: [
-        { flag: 'member', message: 'Give this positional argument, as a word with no flag.' },
+        { positional: 'member', message: 'Give this positional argument, as a word with no flag.' },
       ],
     },
   },
@@ -400,7 +403,7 @@ test.each([
     error: {
       message: '--days: Give it once. Only a flag that takes a list can repeat.',
       issues: [
-        { flag: 'days', message: 'Give it once. Only a flag that takes a list can repeat.' },
+        { flag: '--days', message: 'Give it once. Only a flag that takes a list can repeat.' },
       ],
     },
   },
@@ -409,7 +412,7 @@ test.each([
     argv: ['book', 'lend-out', 'b-7', 'm-2', '--days', 'many'],
     error: {
       message: '--days: Give it a number, not `many`.',
-      issues: [{ flag: 'days', message: 'Give it a number, not `many`.' }],
+      issues: [{ flag: '--days', message: 'Give it a number, not `many`.' }],
     },
   },
   {
@@ -418,8 +421,8 @@ test.each([
     error: {
       message: 'The command line has 2 problems.',
       issues: [
-        { flag: 'days', message: 'Give it once. Only a flag that takes a list can repeat.' },
-        { flag: 'd', message: 'Give it a number, not `many`.' },
+        { flag: '--days', message: 'Give it once. Only a flag that takes a list can repeat.' },
+        { flag: '-d', message: 'Give it a number, not `many`.' },
       ],
     },
   },
@@ -429,9 +432,9 @@ test.each([
     error: {
       message: 'The command line has 3 problems.',
       issues: [
-        { flag: 'days', message: 'Give it once. Only a flag that takes a list can repeat.' },
-        { flag: 'd', message: 'Give it a number, not `many`.' },
-        { flag: 'days', message: 'Give it a number, not `many`.' },
+        { flag: '--days', message: 'Give it once. Only a flag that takes a list can repeat.' },
+        { flag: '-d', message: 'Give it a number, not `many`.' },
+        { flag: '--days', message: 'Give it a number, not `many`.' },
       ],
     },
   },
@@ -440,7 +443,7 @@ test.each([
     argv: ['book', 'add', '--title', 'Dune', '--format'],
     error: {
       message: '--format: Give it one of `hardback`, `paperback`.',
-      issues: [{ flag: 'format', message: 'Give it one of `hardback`, `paperback`.' }],
+      issues: [{ flag: '--format', message: 'Give it one of `hardback`, `paperback`.' }],
     },
   },
   {
@@ -449,7 +452,7 @@ test.each([
     error: {
       message: '--format: Give it one of `hardback`, `paperback`, not `scroll`.',
       issues: [
-        { flag: 'format', message: 'Give it one of `hardback`, `paperback`, not `scroll`.' },
+        { flag: '--format', message: 'Give it one of `hardback`, `paperback`, not `scroll`.' },
       ],
     },
   },
@@ -461,7 +464,7 @@ test.each([
         '--signed: It takes no value. Write `--signed` to turn it on, or `--no-signed` to turn it off.',
       issues: [
         {
-          flag: 'signed',
+          flag: '--signed',
           message:
             'It takes no value. Write `--signed` to turn it on, or `--no-signed` to turn it off.',
         },
@@ -476,7 +479,7 @@ test.each([
         '--signed: It takes no value. Write `--signed` to turn it on, or `--no-signed` to turn it off.',
       issues: [
         {
-          flag: 'signed',
+          flag: '--signed',
           message:
             'It takes no value. Write `--signed` to turn it on, or `--no-signed` to turn it off.',
         },
@@ -491,7 +494,7 @@ test.each([
         '--no-signed: It takes no value. Write `--signed` to turn it on, or `--no-signed` to turn it off.',
       issues: [
         {
-          flag: 'no-signed',
+          flag: '--no-signed',
           message:
             'It takes no value. Write `--signed` to turn it on, or `--no-signed` to turn it off.',
         },
@@ -504,9 +507,12 @@ test.each([
     error: {
       message: 'The command line has 2 problems.',
       issues: [
-        { flag: 'title', message: "Give it a value. Write `''` after it to pass an empty value." },
         {
-          flag: 'signed',
+          flag: '--title',
+          message: "Give it a value. Write `''` after it to pass an empty value.",
+        },
+        {
+          flag: '--signed',
           message:
             'It takes no value. Write `--signed` to turn it on, or `--no-signed` to turn it off.',
         },
@@ -520,11 +526,11 @@ test.each([
       message: 'The command line has 2 problems.',
       issues: [
         {
-          flag: 'signed',
+          flag: '--signed',
           message:
             'It takes no value. Write `--signed` to turn it on, or `--no-signed` to turn it off.',
         },
-        { flag: 'binding', message: 'The command takes no such flag.' },
+        { flag: '--binding', message: 'The command takes no such flag.' },
       ],
     },
   },
@@ -533,7 +539,7 @@ test.each([
     argv: ['book', 'add', '--title', 'Dune', '--help=false'],
     error: {
       message: '--help: It takes no value. Write the flag alone.',
-      issues: [{ flag: 'help', message: 'It takes no value. Write the flag alone.' }],
+      issues: [{ flag: '--help', message: 'It takes no value. Write the flag alone.' }],
     },
   },
   {
@@ -541,7 +547,7 @@ test.each([
     argv: ['book', 'add', '--title', 'Dune', '--version=false'],
     error: {
       message: '--version: It takes no value. Write the flag alone.',
-      issues: [{ flag: 'version', message: 'It takes no value. Write the flag alone.' }],
+      issues: [{ flag: '--version', message: 'It takes no value. Write the flag alone.' }],
     },
   },
   {
@@ -549,7 +555,7 @@ test.each([
     argv: ['--help=false'],
     error: {
       message: '--help: It takes no value. Write the flag alone.',
-      issues: [{ flag: 'help', message: 'It takes no value. Write the flag alone.' }],
+      issues: [{ flag: '--help', message: 'It takes no value. Write the flag alone.' }],
     },
   },
   {
@@ -557,7 +563,7 @@ test.each([
     argv: ['--version=false'],
     error: {
       message: '--version: It takes no value. Write the flag alone.',
-      issues: [{ flag: 'version', message: 'It takes no value. Write the flag alone.' }],
+      issues: [{ flag: '--version', message: 'It takes no value. Write the flag alone.' }],
     },
   },
   {
@@ -565,7 +571,7 @@ test.each([
     argv: ['book', '--help=false'],
     error: {
       message: '--help: It takes no value. Write the flag alone.',
-      issues: [{ flag: 'help', message: 'It takes no value. Write the flag alone.' }],
+      issues: [{ flag: '--help', message: 'It takes no value. Write the flag alone.' }],
     },
   },
   {
@@ -573,7 +579,7 @@ test.each([
     argv: ['book', 'add', '--title', 'Dune', '-h=false'],
     error: {
       message: '-h: It takes no value. Write the flag alone.',
-      issues: [{ flag: 'h', message: 'It takes no value. Write the flag alone.' }],
+      issues: [{ flag: '-h', message: 'It takes no value. Write the flag alone.' }],
     },
   },
   {
@@ -581,7 +587,7 @@ test.each([
     argv: ['book', 'lend-out', 'b-7', 'm-2', '--note', 'Soon', '--note-file', 'note.txt'],
     error: {
       message: '--note: Give it or --note-file, not both.',
-      issues: [{ flag: 'note', message: 'Give it or --note-file, not both.' }],
+      issues: [{ flag: '--note', message: 'Give it or --note-file, not both.' }],
     },
   },
   {
@@ -589,7 +595,7 @@ test.each([
     argv: ['book', 'lend-out', 'b-7', '--input', '{"book":"b-7","member":"m-2"}'],
     error: {
       message: '<book>: Leave it out. --input holds the whole input.',
-      issues: [{ flag: 'book', message: 'Leave it out. --input holds the whole input.' }],
+      issues: [{ positional: 'book', message: 'Leave it out. --input holds the whole input.' }],
     },
   },
   {
@@ -597,7 +603,7 @@ test.each([
     argv: ['book', 'lend-out', '--days', '3', '--input', '{"book":"b-7","member":"m-2"}'],
     error: {
       message: '--days: Leave it out. --input holds the whole input.',
-      issues: [{ flag: 'days', message: 'Leave it out. --input holds the whole input.' }],
+      issues: [{ flag: '--days', message: 'Leave it out. --input holds the whole input.' }],
     },
   },
   {
@@ -605,7 +611,7 @@ test.each([
     argv: ['book', 'lend-out', '--input', '{}', '--input-file', 'input.json'],
     error: {
       message: '--input: Give it or --input-file, not both.',
-      issues: [{ flag: 'input', message: 'Give it or --input-file, not both.' }],
+      issues: [{ flag: '--input', message: 'Give it or --input-file, not both.' }],
     },
   },
   {
@@ -613,7 +619,7 @@ test.each([
     argv: ['book', 'lend-out', '--input', '{book'],
     error: {
       message: '--input: It holds no JSON.',
-      issues: [{ flag: 'input', message: 'It holds no JSON.' }],
+      issues: [{ flag: '--input', message: 'It holds no JSON.' }],
     },
   },
   {
@@ -622,7 +628,7 @@ test.each([
     error: {
       message: '--input: Give it once. Only a flag that takes a list can repeat.',
       issues: [
-        { flag: 'input', message: 'Give it once. Only a flag that takes a list can repeat.' },
+        { flag: '--input', message: 'Give it once. Only a flag that takes a list can repeat.' },
       ],
     },
   },
@@ -632,8 +638,8 @@ test.each([
     error: {
       message: 'The command line has 2 problems.',
       issues: [
-        { flag: 'book', message: 'Leave it out. --input holds the whole input.' },
-        { flag: 'days', message: 'Leave it out. --input holds the whole input.' },
+        { positional: 'book', message: 'Leave it out. --input holds the whole input.' },
+        { flag: '--days', message: 'Leave it out. --input holds the whole input.' },
       ],
     },
   },
@@ -642,7 +648,7 @@ test.each([
     argv: ['book', 'lend-out', '-d', '3', '--input', '{"book":"b-7","member":"m-2"}'],
     error: {
       message: '-d: Leave it out. --input holds the whole input.',
-      issues: [{ flag: 'd', message: 'Leave it out. --input holds the whole input.' }],
+      issues: [{ flag: '-d', message: 'Leave it out. --input holds the whole input.' }],
     },
   },
   {
@@ -651,8 +657,8 @@ test.each([
     error: {
       message: 'The command line has 2 problems.',
       issues: [
-        { flag: 'input', message: 'Give it or --input-file, not both.' },
-        { flag: 'days', message: 'Leave it out. --input holds the whole input.' },
+        { flag: '--input', message: 'Give it or --input-file, not both.' },
+        { flag: '--days', message: 'Leave it out. --input holds the whole input.' },
       ],
     },
   },
@@ -662,8 +668,8 @@ test.each([
     error: {
       message: 'The command line has 2 problems.',
       issues: [
-        { flag: 'days', message: 'Leave it out. --input holds the whole input.' },
-        { flag: 'days', message: 'Give it a number, not `many`.' },
+        { flag: '--days', message: 'Leave it out. --input holds the whole input.' },
+        { flag: '--days', message: 'Give it a number, not `many`.' },
       ],
     },
   },
@@ -673,8 +679,8 @@ test.each([
     error: {
       message: 'The command line has 2 problems.',
       issues: [
-        { flag: 'days', message: 'Give it a number.' },
-        { flag: 'note', message: 'Give it or --note-file, not both.' },
+        { flag: '--days', message: 'Give it a number.' },
+        { flag: '--note', message: 'Give it or --note-file, not both.' },
       ],
     },
   },
@@ -683,7 +689,7 @@ test.each([
     argv: ['book', '--binding'],
     error: {
       message: '--binding: The command takes no such flag.',
-      issues: [{ flag: 'binding', message: 'The command takes no such flag.' }],
+      issues: [{ flag: '--binding', message: 'The command takes no such flag.' }],
     },
   },
   {
@@ -709,7 +715,7 @@ test.each([
     argv: ['shelf', 'list', '--json'],
     error: {
       message: '--json: The command takes no such flag.',
-      issues: [{ flag: 'json', message: 'The command takes no such flag.' }],
+      issues: [{ flag: '--json', message: 'The command takes no such flag.' }],
     },
   },
   {
@@ -718,8 +724,8 @@ test.each([
     error: {
       message: 'The command line has 2 problems.',
       issues: [
-        { flag: 'json', message: 'The command takes no such flag.' },
-        { flag: 'binding', message: 'The command takes no such flag.' },
+        { flag: '--json', message: 'The command takes no such flag.' },
+        { flag: '--binding', message: 'The command takes no such flag.' },
       ],
     },
   },
@@ -798,7 +804,7 @@ test('it exits 2 with an issue that names the flag of each field the server refu
     exitCode: 2,
     stdout: '',
     stderr:
-      '{"error":{"kind":"usage","message":"Input validation failed","issues":[{"flag":"days","message":"Invalid input: expected int, received number"}]}}\n',
+      '{"error":{"kind":"usage","message":"Input validation failed","issues":[{"flag":"--days","message":"Invalid input: expected int, received number"}]}}\n',
   });
 });
 
@@ -816,7 +822,7 @@ test('it exits 2 with --input as the flag, and the whole path, of a field the se
     exitCode: 2,
     stdout: '',
     stderr:
-      '{"error":{"kind":"usage","message":"Input validation failed","issues":[{"flag":"input","path":["book"],"message":"Invalid input: expected string, received number"}]}}\n',
+      '{"error":{"kind":"usage","message":"Input validation failed","issues":[{"flag":"--input","path":["book"],"message":"Invalid input: expected string, received number"}]}}\n',
   });
 });
 
@@ -837,7 +843,7 @@ test('it exits 2 with --input-file as the flag, and the whole path, of a field t
     exitCode: 2,
     stdout: '',
     stderr:
-      '{"error":{"kind":"usage","message":"Input validation failed","issues":[{"flag":"input-file","path":["authors",0,"name"],"message":"Invalid input: expected string, received number"}]}}\n',
+      '{"error":{"kind":"usage","message":"Input validation failed","issues":[{"flag":"--input-file","path":["authors",0,"name"],"message":"Invalid input: expected string, received number"}]}}\n',
   });
 });
 
@@ -855,7 +861,7 @@ test('it exits 2 with the flag and the place inside its JSON text that the serve
     exitCode: 2,
     stdout: '',
     stderr:
-      '{"error":{"kind":"usage","message":"Input validation failed","issues":[{"flag":"authors","path":[1,"name"],"message":"Invalid input: expected string, received number"}]}}\n',
+      '{"error":{"kind":"usage","message":"Input validation failed","issues":[{"flag":"--authors","path":[1,"name"],"message":"Invalid input: expected string, received number"}]}}\n',
   });
 });
 
@@ -1186,13 +1192,13 @@ test.each([
       kind: 'usage',
       message: 'The card has 2 problems.',
       issues: [
-        { flag: 'card', message: 'Give it 8 digits.' },
-        { flag: 'profile', path: ['branch', 0], message: 'Name a branch that is open.' },
+        { flag: '--card', message: 'Give it 8 digits.' },
+        { flag: '--profile', path: ['branch', 0], message: 'Name a branch that is open.' },
       ],
     },
     argv: ['login'],
     stderr:
-      '{"error":{"kind":"usage","message":"The card has 2 problems.","issues":[{"flag":"card","message":"Give it 8 digits."},{"flag":"profile","path":["branch",0],"message":"Name a branch that is open."}]}}\n',
+      '{"error":{"kind":"usage","message":"The card has 2 problems.","issues":[{"flag":"--card","message":"Give it 8 digits."},{"flag":"--profile","path":["branch",0],"message":"Name a branch that is open."}]}}\n',
   },
   {
     name: 'with its issues, as readable lines with --human',
@@ -1200,8 +1206,8 @@ test.each([
       kind: 'usage',
       message: 'The card has 2 problems.',
       issues: [
-        { flag: 'card', message: 'Give it 8 digits.' },
-        { flag: 'profile', path: ['branch', 0], message: 'Name a branch that is open.' },
+        { flag: '--card', message: 'Give it 8 digits.' },
+        { flag: '--profile', path: ['branch', 0], message: 'Name a branch that is open.' },
       ],
     },
     argv: ['login', '--human'],
@@ -1214,7 +1220,7 @@ test.each([
       message: 'The card has 1 problem.',
       issues: [
         {
-          flag: 'profile',
+          flag: '--profile',
           path: ['east\nwing'],
           message: 'Name a branch that is open.\nThe east wing is closed.',
         },
@@ -1369,7 +1375,7 @@ test.each([
       error: {
         kind: 'usage',
         message: `--${row.flag}: Can't read the file ${path}.`,
-        issues: [{ flag: row.flag, message: `Can't read the file ${path}.` }],
+        issues: [{ flag: `--${row.flag}`, message: `Can't read the file ${path}.` }],
       },
     })}\n`,
   });
@@ -1382,7 +1388,7 @@ test.each([
     error: {
       message: '--name: Give it once. Only a flag that takes a list can repeat.',
       issues: [
-        { flag: 'name', message: 'Give it once. Only a flag that takes a list can repeat.' },
+        { flag: '--name', message: 'Give it once. Only a flag that takes a list can repeat.' },
       ],
     },
   },
@@ -1391,7 +1397,7 @@ test.each([
     argv: ['login', '--force=false'],
     error: {
       message: '--force: It takes no value. Write `--force` alone.',
-      issues: [{ flag: 'force', message: 'It takes no value. Write `--force` alone.' }],
+      issues: [{ flag: '--force', message: 'It takes no value. Write `--force` alone.' }],
     },
   },
   {
@@ -1399,7 +1405,7 @@ test.each([
     argv: ['login', '--dry-run=false'],
     error: {
       message: '--dry-run: It takes no value. Write `--dry-run` alone.',
-      issues: [{ flag: 'dry-run', message: 'It takes no value. Write `--dry-run` alone.' }],
+      issues: [{ flag: '--dry-run', message: 'It takes no value. Write `--dry-run` alone.' }],
     },
   },
   {
@@ -1407,7 +1413,7 @@ test.each([
     argv: ['login', '--help=false'],
     error: {
       message: '--help: It takes no value. Write the flag alone.',
-      issues: [{ flag: 'help', message: 'It takes no value. Write the flag alone.' }],
+      issues: [{ flag: '--help', message: 'It takes no value. Write the flag alone.' }],
     },
   },
   {
@@ -1415,7 +1421,7 @@ test.each([
     argv: ['login', '--version=false'],
     error: {
       message: '--version: It takes no value. Write the flag alone.',
-      issues: [{ flag: 'version', message: 'It takes no value. Write the flag alone.' }],
+      issues: [{ flag: '--version', message: 'It takes no value. Write the flag alone.' }],
     },
   },
   {
@@ -1423,7 +1429,7 @@ test.each([
     argv: ['login', '--human=false'],
     error: {
       message: '--human: It takes no value. Write `--human` alone.',
-      issues: [{ flag: 'human', message: 'It takes no value. Write `--human` alone.' }],
+      issues: [{ flag: '--human', message: 'It takes no value. Write `--human` alone.' }],
     },
   },
   {
@@ -1464,14 +1470,104 @@ test.each([
 
 test.each([
   {
+    problem: 'a short flag with no value whose letter names a positional too',
+    argv: ['shelve', 'aisle-4', '-n'],
+    issue: { flag: '-n', message: 'Give it a value.' },
+    line: '-n: Give it a value.',
+  },
+  {
+    problem: 'an unknown flag that a positional shares its name with',
+    argv: ['shelve', 'aisle-4', '--shelf'],
+    issue: { flag: '--shelf', message: 'The command takes no such flag.' },
+    line: '--shelf: The command takes no such flag.',
+  },
+  {
+    problem: 'a long flag of one letter with no value',
+    argv: ['shelve', 'aisle-4', '--x'],
+    issue: { flag: '--x', message: 'Give it a value.' },
+    line: '--x: Give it a value.',
+  },
+  {
+    problem: 'a missing positional named in camel case',
+    argv: ['shelve'],
+    issue: {
+      positional: 'shelfName',
+      message: 'Give this positional argument, as a word with no flag.',
+    },
+    line: '<shelfName>: Give this positional argument, as a word with no flag.',
+  },
+])('it names the flag or the positional of $problem', async (row) => {
+  const ctx = setupTest();
+  const letter = 'n';
+  const longLetter = 'x';
+
+  const options = {
+    name: 'library',
+    contract: libraryContract,
+    extra: {
+      shelve: {
+        description: 'Puts a book on a shelf.',
+        args: {
+          shelfName: { type: 'positional' },
+          [letter]: { type: 'positional', required: false },
+          shelf: { type: 'positional', required: false },
+          note: { type: 'string', short: letter },
+          [longLetter]: { type: 'string' },
+        },
+        run: (): Promise<CommandResult> => Promise.resolve({ kind: 'ok', output: null }),
+      },
+    },
+    client: ctx.client,
+  } as const;
+
+  const json = await ctx.run({ ...options, argv: row.argv });
+  const human = await ctx.run({ ...options, argv: [...row.argv, '--human'] });
+
+  expect(json.stderr).toBe(
+    `${JSON.stringify({ error: { kind: 'usage', message: row.line, issues: [row.issue] } })}\n`,
+  );
+
+  expect(human.stderr).toBe(`${row.line}\n`);
+});
+
+test('it prints an issue that an extra command returns by the flag it names', async () => {
+  const ctx = setupTest();
+  const letter = 'n';
+
+  const run = await ctx.run({
+    name: 'library',
+    contract: libraryContract,
+    extra: {
+      shelve: {
+        description: 'Puts a book on a shelf.',
+        args: {
+          [letter]: { type: 'positional', required: false },
+          note: { type: 'string', short: letter },
+        },
+        run: (): Promise<CommandResult> =>
+          Promise.resolve({
+            kind: 'usage',
+            message: 'Check the note.',
+            issues: [{ flag: '-n', message: 'Use a longer note.' }],
+          }),
+      },
+    },
+    client: ctx.client,
+    argv: ['shelve', '--human'],
+  });
+
+  expect(run).toStrictEqual({ exitCode: 2, stdout: '', stderr: '-n: Use a longer note.\n' });
+});
+
+test.each([
+  {
     typed: '--help=false',
     shown: '--help',
-    flag: 'help',
     argv: ['book', 'add', '--help=false', '--title', 'Dune'],
   },
-  { typed: '-h=false', shown: '-h', flag: 'h', argv: ['book', '-h=false'] },
-  { typed: '-v=false', shown: '-v', flag: 'v', argv: ['-v=false'] },
-  { typed: '--version=false', shown: '--version', flag: 'version', argv: ['--version=false'] },
+  { typed: '-h=false', shown: '-h', argv: ['book', '-h=false'] },
+  { typed: '-v=false', shown: '-v', argv: ['-v=false'] },
+  { typed: '--version=false', shown: '--version', argv: ['--version=false'] },
 ])('it exits 2 and calls no procedure for $typed', async (row) => {
   const ctx = setupTest();
 
@@ -1489,7 +1585,7 @@ test.each([
       error: {
         kind: 'usage',
         message: `${row.shown}: It takes no value. Write the flag alone.`,
-        issues: [{ flag: row.flag, message: 'It takes no value. Write the flag alone.' }],
+        issues: [{ flag: row.shown, message: 'It takes no value. Write the flag alone.' }],
       },
     })}\n`,
   });

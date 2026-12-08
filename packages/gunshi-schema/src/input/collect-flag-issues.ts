@@ -7,7 +7,6 @@ import { collectRepeatedFlags } from './collect-repeated-flags.ts';
 import { collectValidationIssues } from './collect-validation-issues.ts';
 import { formatMissingValue } from './format-missing-value.ts';
 import { formatUnwantedValue } from './format-unwanted-value.ts';
-import { toFlagName } from './to-flag-name.ts';
 
 // gunshi reports some of the problems the tokens show, such as a flag with no value, so a problem
 // that both readers word alike counts once.
@@ -16,15 +15,15 @@ export function collectFlagIssues(flags: GunshiFlags, parsed: ParsedFlags): Flag
 
   const issues: FlagIssue[] = [
     ...collectFlagsWithoutValue(parsed.tokens, flags.args).map((flag) => ({
-      flag: toFlagName(flag.rawName),
+      flag: flag.rawName,
       message: formatMissingValue(flags, flag.name),
     })),
     ...collectBooleanFlagsWithValue(parsed.tokens, flags.args).map((flag) => ({
-      flag: toFlagName(flag.rawName),
+      flag: flag.rawName,
       message: formatUnwantedValue(flags.args, flag.name),
     })),
     ...collectRepeatedFlags(parsed.tokens, flags.args).map((flag) => ({
-      flag: toFlagName(flag.rawName),
+      flag: flag.rawName,
       message: 'Give it once. Only a flag that takes a list can repeat.',
     })),
     ...flags.fields.flatMap((field) => {
@@ -33,14 +32,14 @@ export function collectFlagIssues(flags: GunshiFlags, parsed: ParsedFlags): Flag
       return field.fromFile && flag !== undefined && parsed.explicit[`${field.flag}-file`] === true
         ? [
             {
-              flag: toFlagName(flag.rawName),
+              flag: flag.rawName,
               message: `Give it or --${field.flag}-file, not both.`,
             },
           ]
         : [];
     }),
     ...(hasUndeclaredJSONFlag(flags, parsed)
-      ? [{ flag: 'json', message: unknownFlagMessage }]
+      ? [{ flag: '--json', message: unknownFlagMessage }]
       : []),
     ...(parsed.validationError === undefined
       ? []
@@ -50,7 +49,10 @@ export function collectFlagIssues(flags: GunshiFlags, parsed: ParsedFlags): Flag
   return issues.filter(
     (issue, index) =>
       issues.findIndex(
-        (earlier) => earlier.flag === issue.flag && earlier.message === issue.message,
+        (earlier) =>
+          earlier.flag === issue.flag &&
+          earlier.positional === issue.positional &&
+          earlier.message === issue.message,
       ) === index,
   );
 }
