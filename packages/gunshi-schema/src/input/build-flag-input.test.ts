@@ -84,7 +84,8 @@ test('it returns a usage failure for a file that holds no JSON, given to a JSON-
 
   expect(input).toStrictEqual({
     kind: 'usage',
-    message: 'The file for --address-file holds no JSON.',
+    message: '--address-file: The file holds no JSON.',
+    issues: [{ flag: '--address-file', message: 'The file holds no JSON.' }],
   });
 });
 
@@ -93,15 +94,15 @@ test.each([
     name: 'a required positional',
     positionals: ['shelf'],
     raw: {},
-    message: 'Give the argument <shelf>.',
+    positional: 'shelf',
   },
   {
     name: 'a required list positional',
     positionals: ['shelf', 'sizes'],
     raw: { shelf: 'aisle-4' },
-    message: 'Give the argument <sizes>.',
+    positional: 'sizes',
   },
-] as const)('it returns a usage failure for $name with no word', (row) => {
+] as const)('it returns a usage failure that names $positional for $name with no word', (row) => {
   const flags = buildGunshiFlags(
     {
       $schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -117,7 +118,13 @@ test.each([
 
   expect(buildFlagInput(flags, row.raw, new Map())).toStrictEqual({
     kind: 'usage',
-    message: row.message,
+    message: `<${row.positional}>: Give this positional argument, as a word with no flag.`,
+    issues: [
+      {
+        positional: row.positional,
+        message: 'Give this positional argument, as a word with no flag.',
+      },
+    ],
   });
 });
 

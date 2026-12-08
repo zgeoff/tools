@@ -1,10 +1,9 @@
 import type { ArgSchema } from 'gunshi';
 import { extraWordsArg } from '../constants.ts';
-import type { GunshiArgs, ParsedFlags } from '../types.ts';
+import type { FlagUsage, GunshiArgs, ParsedFlags } from '../types.ts';
+import { buildFlagUsage } from './build-flag-usage.ts';
 
-export type RawArgs =
-  | { kind: 'ok'; raw: Record<string, unknown> }
-  | { kind: 'usage'; message: string };
+export type RawArgs = { kind: 'ok'; raw: Record<string, unknown> } | FlagUsage;
 
 export function buildRawArgs(args: GunshiArgs, parsed: ParsedFlags): RawArgs {
   const raw: Record<string, unknown> = Object.fromEntries(
@@ -47,10 +46,9 @@ export function buildRawArgs(args: GunshiArgs, parsed: ParsedFlags): RawArgs {
   const leftover = [...extra, ...restWords];
 
   if (leftover.length > 0) {
-    return {
-      kind: 'usage',
-      message: `The command takes no argument ${leftover.map((word) => `\`${String(word)}\``).join(', ')}.`,
-    };
+    const words = leftover.map((word) => `\`${String(word)}\``).join(', ');
+
+    return buildFlagUsage([{ message: `The command takes no argument ${words}.` }]);
   }
 
   return { kind: 'ok', raw };

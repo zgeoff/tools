@@ -12,6 +12,9 @@ export interface GivenFlag {
   // Where the flag's value sits: joined to it, as in `--shelf=a`, `-s=a` and `-sa`, in the next
   // word, or nowhere.
   value: 'joined' | 'next' | 'none';
+
+  // The value as typed, for a flag that has one.
+  text?: string;
 }
 
 // Each use of a declared flag before `--`, in the order typed. The parser splits `-sa` into one
@@ -41,7 +44,7 @@ export function collectGivenFlags(
 
   const valueIndexes = new Set<number>();
 
-  return beforeTerminator.flatMap((token, position) => {
+  return beforeTerminator.flatMap((token, position): GivenFlag[] => {
     const name = names.get(token.rawName ?? '');
 
     if (token.kind !== 'option' || name === undefined || valueIndexes.has(token.index)) {
@@ -61,8 +64,18 @@ export function collectGivenFlags(
       valueIndexes.add(token.index);
     }
 
-    const value = next?.kind === 'positional' ? 'next' : 'none';
+    if (isJoined) {
+      const sameWord = beforeTerminator
+        .slice(position + 1)
+        .filter((later) => later.index === token.index);
 
-    return [{ name, rawName: token.rawName ?? '', value: isJoined ? 'joined' : value }];
+      const text = token.value ?? sameWord.map((later) => later.value ?? later.name).join('');
+
+      return [{ name, rawName: token.rawName ?? '', value: 'joined', text }];
+    }
+
+    return next?.kind === 'positional'
+      ? [{ name, rawName: token.rawName ?? '', value: 'next', text: next.value ?? '' }]
+      : [{ name, rawName: token.rawName ?? '', value: 'none' }];
   });
 }

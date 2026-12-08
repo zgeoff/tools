@@ -1,4 +1,6 @@
+import { missingPositionalMessage } from '../constants.ts';
 import type { FlagInput, GunshiFlags } from '../types.ts';
+import { buildFlagUsage } from './build-flag-usage.ts';
 
 export function buildFlagInput(
   flags: GunshiFlags,
@@ -15,14 +17,16 @@ export function buildFlagInput(
       const parsed = field.type === 'json' ? findJSONValue(text) : { value: text };
 
       if (parsed === undefined) {
-        return { kind: 'usage', message: `The file for --${field.flag}-file holds no JSON.` };
+        return buildFlagUsage([
+          { flag: `--${field.flag}-file`, message: 'The file holds no JSON.' },
+        ]);
       }
 
       input[field.field] = parsed.value;
     } else if (Object.hasOwn(raw, field.flag)) {
       input[field.field] = raw[field.flag];
     } else if (field.positional && field.required) {
-      return { kind: 'usage', message: `Give the argument <${field.flag}>.` };
+      return buildFlagUsage([{ positional: field.flag, message: missingPositionalMessage }]);
     }
   }
 

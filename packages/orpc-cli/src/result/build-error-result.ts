@@ -1,18 +1,22 @@
 import { COMMON_ERROR_STATUS_MAP, ORPCError } from '@orpc/client';
+import { toFlagIssues } from '@zgeoff/gunshi-schema';
+import type { FieldFlag, FlagIssue } from '@zgeoff/gunshi-schema';
 import { isRecord } from '@zgeoff/std';
 import { unavailableErrorCodes, unavailableStatuses } from '../constants.ts';
-import type { CommandResult, InputIssue } from '../types.ts';
+import type { CommandResult } from '../types.ts';
 
 // The rows of the result table, from the top: the first that matches the error wins.
 export function buildErrorResult(
   error: unknown,
   isConnectionError: (error: unknown) => boolean,
+  fields: readonly FieldFlag[],
+  wholeInputFlag?: string,
 ): CommandResult {
   const coded = findCodedError(error);
   const message = error instanceof Error ? error.message : String(error);
 
   if (coded?.code === 'BAD_REQUEST') {
-    const issues = collectIssues(coded.data);
+    const issues = collectIssues(coded.data, fields, wholeInputFlag);
 
     return { kind: 'usage', message, ...(issues.length === 0 ? {} : { issues }) };
   }
@@ -60,23 +64,43 @@ function isORPCError(error: unknown): boolean {
   return error instanceof ORPCError;
 }
 
-function collectIssues(data: unknown): InputIssue[] {
-  const issues = isRecord(data) && Array.isArray(data['issues']) ? data['issues'] : [];
+// A caller who gave the whole input in one flag, such as `--input`, changes that flag. A Standard
+// Schema path segment is a key, or an object that holds one, and only a key that is text names a
+// field: the text form of any other key, such as `null`, can spell a field's name.
+function collectIssues(
+  data: unknown,
+  fields: readonly FieldFlag[],
+  wholeInputFlag: string | undefined,
+): FlagIssue[] {
+  const issues: readonly unknown[] =
+    isRecord(data) && Array.isArray(data['issues']) ? data['issues'] : [];
 
-  return issues.flatMap((issue: unknown): InputIssue[] => {
+  return issues.flatMap((issue) => {
     if (!isRecord(issue) || typeof issue['message'] !== 'string') {
       return [];
     }
 
     const segments: readonly unknown[] = Array.isArray(issue['path']) ? issue['path'] : [];
+    const keys = segments.map((segment) => (isRecord(segment) ? segment['key'] : segment));
+    const named = wholeInputFlag === undefined && typeof keys[0] === 'string' ? fields : [];
 
-    // A Standard Schema path segment is a key, or an object that holds one.
-    const path = segments
-      .map((segment) => (isRecord(segment) ? segment['key'] : segment))
-      .filter((key) => typeof key === 'string' || typeof key === 'number');
+    const flagIssues = toFlagIssues(named, [
+      { path: keys.map((key) => toKey(key)), message: issue['message'] },
+    ]);
 
-    return [{ path, message: issue['message'] }];
+    return wholeInputFlag === undefined
+      ? flagIssues
+      : flagIssues.map((flagIssue) =>
+          flagIssue.path === undefined
+            ? { flag: wholeInputFlag, message: flagIssue.message }
+            : { flag: wholeInputFlag, path: flagIssue.path, message: flagIssue.message },
+        );
   });
+}
+
+// Each key keeps its place, so a key that is no text never hands its place to the next one.
+function toKey(key: unknown): PropertyKey {
+  return typeof key === 'number' || typeof key === 'symbol' ? key : String(key);
 }
 
 function buildRefusal(error: CodedError, message: string): CommandResult {

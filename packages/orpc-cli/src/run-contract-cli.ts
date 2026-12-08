@@ -1,8 +1,11 @@
 import type { AnyContractRouter } from '@orpc/contract';
 import { readFlagInput } from '@zgeoff/gunshi-schema';
-import { cli } from 'gunshi';
+import { cli, isCommandNotFoundError } from 'gunshi';
+import type { CommandContext } from 'gunshi';
+import { match } from 'ts-pattern';
 import { buildCLIPlan } from './plan/build-cli-plan.ts';
 import { buildErrorResult } from './result/build-error-result.ts';
+import { buildUsageResult } from './result/build-usage-result.ts';
 import { formatResult } from './result/format-result.ts';
 import { isConnectionError } from './result/is-connection-error.ts';
 import { buildEntryCommand } from './run/build-entry-command.ts';
@@ -45,6 +48,8 @@ const reservedArgs = {
   human: { type: 'boolean', description: 'Print readable text in place of JSON' },
 } as const;
 
+const wholeInputFlags = ['--input', '--input-file'];
+
 async function runPlannedCLI<TClient>(options: RunOptions<TClient>): Promise<ExitCode> {
   const plan = buildCLIPlan(options);
   const isUnreachable = options.isConnectionError ?? isConnectionError;
@@ -63,7 +68,7 @@ async function runPlannedCLI<TClient>(options: RunOptions<TClient>): Promise<Exi
       });
 
       if (problem.kind === 'usage') {
-        return problem;
+        return buildUsageResult(problem.issues);
       }
 
       const extraResult = await command.command.run({
@@ -114,7 +119,19 @@ async function runPlannedCLI<TClient>(options: RunOptions<TClient>): Promise<Exi
         try {
           outcomes.push({ result: await runCommand(command, args, context), human });
         } catch (error) {
-          outcomes.push({ result: buildErrorResult(error, isUnreachable), human });
+          const result = match(command)
+            .with({ kind: 'generated' }, (generated) =>
+              buildErrorResult(
+                error,
+                isUnreachable,
+                generated.flags.fields,
+                wholeInputFlags.find((flag) => context.explicit[flag.slice(2)] === true),
+              ),
+            )
+            .with({ kind: 'extra' }, () => buildErrorResult(error, isUnreachable, []))
+            .exhaustive();
+
+          outcomes.push({ result, human });
         }
       },
     };
@@ -124,15 +141,62 @@ async function runPlannedCLI<TClient>(options: RunOptions<TClient>): Promise<Exi
   const argv = leaves.length === 0 && options.argv.length === 0 ? ['--help'] : options.argv;
   const valued = findValuedBuiltInFlag(argv);
 
-  const answer: string | Outcome =
-    valued === undefined
-      ? await readOwnAnswer(options, argv, buildEntryCommand(options.name, leaves))
-      : {
-          result: { kind: 'usage', message: `${valued} takes no value. Write the flag alone.` },
-          human: false,
-        };
+  // gunshi runs no command for these answers, and parses `--human` only for a command it found, so
+  // the flag is read from the words before `--`.
+  const terminator = argv.indexOf('--');
+  const human = (terminator === -1 ? argv : argv.slice(0, terminator)).includes('--human');
 
-  const [outcome = answer] = outcomes;
+  // gunshi runs no command whose line it refuses, and hands the refusal to this hook with the
+  // parsed line of the command it found. An unknown command has no flags to read.
+  const readRefusal = async (context: Readonly<CommandContext>, error: Error): Promise<void> => {
+    if (!(error instanceof AggregateError) || error.errors.some(isCommandNotFoundError)) {
+      return;
+    }
+
+    const words = context.commandPath.join(' ');
+    const command = plan.commands.find((candidate) => candidate.words.join(' ') === words);
+
+    const parsed = {
+      tokens: context.tokens,
+      values: context.values,
+      explicit: context.explicit,
+      rest: context.rest,
+      validationError: error,
+    };
+
+    const input = await match(command)
+      .with({ kind: 'generated' }, (generated) =>
+        readCommandInput(
+          {
+            inputKind: generated.inputKind,
+            flags: { args: context.args, fields: generated.flags.fields },
+          },
+          parsed,
+          options.io.readTextFile,
+        ),
+      )
+      .with({ kind: 'extra' }, undefined, () =>
+        readFlagInput({ args: context.args, fields: [] }, parsed, {
+          readTextFile: options.io.readTextFile,
+        }),
+      )
+      .exhaustive();
+
+    const result = match(input)
+      .returnType<CommandResult>()
+      .with({ kind: 'usage' }, (usage) => buildUsageResult(usage.issues ?? []))
+      .with({ kind: 'ok' }, () => ({ kind: 'bug', message: error.message }))
+      .exhaustive();
+
+    outcomes.push({ result, human });
+  };
+
+  const answer: string | CommandResult =
+    valued === undefined
+      ? await readOwnAnswer(options, argv, buildEntryCommand(options.name, leaves), readRefusal)
+      : buildUsageResult([{ flag: valued, message: 'It takes no value. Write the flag alone.' }]);
+
+  const [outcome = typeof answer === 'string' ? answer : { result: answer, human }] = outcomes;
 
   if (typeof outcome === 'string') {
     const text = outcome.endsWith('\n') ? outcome : `${outcome}\n`;
@@ -165,7 +229,8 @@ async function readOwnAnswer<TClient>(
   options: RunOptions<TClient>,
   argv: readonly string[],
   entry: Parameters<typeof cli>[1],
-): Promise<string | Outcome> {
+  onErrorCommand: (context: Readonly<CommandContext>, error: Error) => Promise<void>,
+): Promise<string | CommandResult> {
   try {
     const text = await cli([...argv], entry, {
       name: options.name,
@@ -173,13 +238,12 @@ async function readOwnAnswer<TClient>(
       usageSilent: true,
       renderHeader: null,
       strictPositionals: true,
+      onErrorCommand,
     });
 
-    return (
-      text ?? { result: { kind: 'bug', message: 'The command gave no result.' }, human: false }
-    );
+    return text ?? { kind: 'bug', message: 'The command gave no result.' };
   } catch (error) {
-    return { result: buildParseFailure(error), human: false };
+    return buildParseFailure(error);
   }
 }
 
