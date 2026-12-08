@@ -40,16 +40,18 @@ release-assets:
 ```
 
 Grant all three permissions: the job attests the files that `SHA256SUMS` lists on every run that
-finds a release. Set `tag-match` to a glob that only the repo's release tags match, such as
-`v[0-9]*.[0-9]*.[0-9]*` or `@scope/cli@*`, so another tag on the same commit never matches. The job
-outputs `tag` and `version` of the release it attached to. A tag that starts with `-` fails the job.
+attaches files to a release. Set `tag-match` to a glob that only the repo's release tags match, such
+as `v[0-9]*.[0-9]*.[0-9]*` or `@scope/cli@*`, so another tag on the same commit never matches. The
+job outputs `tag` and `version` of the release it attached to. A tag that starts with `-` fails the
+job, because `gh` would read it as a flag.
 
 ## Which release gets the files
 
 A run attaches only to a release whose tag matches `tag-match` and points at the run's commit, so a
 release never holds files built from commits its tag lacks.
 
-When a later push's run made the tag, no run attaches that release's files. A run with no release at
+When merges land close together, the release job of a later commit's run can tag the earlier merge
+commit. No run has that commit's files, so that release never gets them. A run with no release at
 its commit therefore checks the newest release that matches `tag-match`, and fails when it has no
 `SHA256SUMS`. Every run fails that way until the next release ships with its files, which is the
 fix.
@@ -65,4 +67,5 @@ other content, the job fails and uploads no `SHA256SUMS`.
 [GitHub documents](https://docs.github.com/en/rest/releases/assets#upload-a-release-asset) that a
 `502` on an upload can leave an empty placeholder asset of the file's name. The next run finds an
 asset with another digest, fails, and uploads no `SHA256SUMS`. Delete the placeholder from the
-release, then rerun the failed jobs of the run that made the release.
+release, then rerun the failed jobs of the run that attached the other files. When that run is gone,
+ship the next release.
