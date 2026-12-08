@@ -64,8 +64,8 @@ scripts/            a private workspace; its src/ holds the step scripts that th
                     chex subcommand from npm
 .github/workflows/  this repo's CI, release and sync dispatch, and the reusable workflows that other repos call:
                     bun-checks, checks, pr-gate and pick-tests, repo-sync and its guard,
-                    audit-fix, release-please, npm-publish, the paths-changed gate, and the
-                    PR-body and PR-title checks; pr.yml and main.yml run this repo's own CI, as
+                    audit-fix, release-please, npm-publish, release-assets, the paths-changed gate, and
+                    the PR-body and PR-title checks; pr.yml and main.yml run this repo's own CI, as
                     docs/architecture/ci.md describes
 ```
 

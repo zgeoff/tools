@@ -1,0 +1,102 @@
+name: release assets
+
+# Attaches the files that a test-stage job of the caller's main run built, with their SHA256SUMS, to
+# the GitHub release whose tag points at the caller's commit, and attests them. The building job
+# holds no credential: it stores the files and SHA256SUMS as one artifact, and outputs the SHA-256
+# of SHA256SUMS, which this job checks before it trusts the list.
+#
+# It attaches only to a release whose tag points at the caller's commit, the rule npm-publish.yml
+# keeps, so a release never holds files built from commits its tag lacks. When a later push's run
+# tagged the release, the job warns and attaches nothing; a person recovers with `tag`. It uploads
+# each file the release lacks, then SHA256SUMS last, and replaces none, so a rerun finishes what an
+# earlier attempt left and never changes a file someone may have pinned. Its one script comes from
+# the commit that defines this workflow, as a single file: a caller at a pinned ref runs that ref's
+# script.
+#
+# The caller grants contents: write, id-token: write and attestations: write. The job installs
+# nothing and runs no code from the caller's repository.
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        description: The name of the artifact that holds the files and their SHA256SUMS
+        type: string
+        required: true
+      sums-sha256:
+        description: The SHA-256 of the artifact's SHA256SUMS, as the building job output it
+        type: string
+        required: true
+      tag-match:
+        description:
+          'A shell glob that a release tag matches, such as "v*" or "@scope/cli@*"; a tag at the
+          commit that does not match is left alone'
+        type: string
+        required: false
+        default: 'v*'
+      tag:
+        description:
+          Attach to this release even when its tag does not point at the run's commit. Set it only
+          on a dispatch a person starts to recover a release.
+        type: string
+        required: false
+        default: ''
+    outputs:
+      tag:
+        description: The tag of the release the job attached to; empty when no release matched
+        value: ${{ jobs.attach.outputs.tag }}
+      version:
+        description: The version that tag names, such as 1.4.0; empty when no release matched
+        value: ${{ jobs.attach.outputs.version }}
+
+jobs:
+  attach:
+    name: Attach the release assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    # two runs never upload to one release at once; queue: max keeps every waiting run, where the
+    # default replaces a waiting run, whose release would then lack its files
+    concurrency:
+      group: release-assets
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    outputs:
+      tag: ${{ steps.attach.outputs.tag }}
+      version: ${{ steps.attach.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/release-assets
+      # actionlint does not know job.workflow_repository or job.workflow_sha, so the step reads
+      # them through toJSON.
+      - name: Download the attach script
+        env:
+          TOOLS_URL:
+            https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
+            fromJSON(toJSON(job)).workflow_sha }}
+        run:
+          curl -fsSL --retry 3 --retry-all-errors --create-dirs -o
+          "$RUNNER_TEMP/tools/attach-release-assets.sh"
+          "$TOOLS_URL/scripts/src/release/attach-release-assets.sh"
+      - name: Attach each file the release lacks
+        id: attach
+        env:
+          ASSETS: ${{ runner.temp }}/release-assets
+          SUMS_SHA256: ${{ inputs.sums-sha256 }}
+          TAG_MATCH: ${{ inputs.tag-match }}
+          TAG: ${{ inputs.tag }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash "$RUNNER_TEMP/tools/attach-release-assets.sh"
+      # an installer can check each file's provenance against the release's SHA256SUMS
+      - name: Attest the release assets
+        if: steps.attach.outputs.tag != ''
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/release-assets/SHA256SUMS

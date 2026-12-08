@@ -10,6 +10,10 @@ run passed. No npm tokens live in CI. Decision record:
 The shared files under `sync/` reach each repo on every green `main` instead. See
 [repo sync](./docs/architecture/repo-sync.md).
 
+tools attaches no files to its own releases. To attach built files to another repo's releases, call
+the reusable [`release-assets.yml`](./.github/workflows/release-assets.yml) from that repo, as
+[release assets](./docs/architecture/release-assets.md) says.
+
 ## Flow
 
 Read [CI](./docs/architecture/ci.md) for the rest of `main.yml`. A release has two parts: the
