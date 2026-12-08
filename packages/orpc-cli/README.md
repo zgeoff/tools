@@ -119,7 +119,10 @@ $ library book lend-out b-7 --member m-2 --days soon --human
 
 Each `issues` entry is a `FlagIssue`: the `flag` to change, the `path` inside its value when the
 problem sits there, and a `message`. The CLI names a flag it refuses as you typed it, such as `d`
-for `-d`, and a field the server refuses by its long flag. Every result has one exit code: 0 for
+for `-d`, and a field the server refuses by its long flag. When you give the whole input in
+`--input` or `--input-file`, the CLI gives each server issue that flag, with the whole path. The CLI
+leaves `flag` out of an issue about no flag, such as a word the command doesn't take, and out of a
+server issue whose path starts at no field of the command. Every result has one exit code: 0 for
 `ok`, 1 for `refused`, 2 for `usage`, 3 for `unavailable` and 4 for `bug`. See the
 [design](../../docs/design/orpc-cli.md#zgeofforpc-cli) for the table of which error gives which
 result.

@@ -123,7 +123,7 @@ The CLI checks the rows from top to bottom, and the first row that matches gives
 stdout, on ok
 {"item":"i-12","ended":[]}
 
-stderr, on every other result; a usage error with --human prints a line per issue in place of JSON
+stderr, on every other result; a usage error with --human prints a line per issue, or its message, in place of JSON
 {"error":{"kind":"refused","code":"NOT_FOUND","message":"No item i-12.","data":{"item":"i-12"}}}
 {"error":{"kind":"usage","message":"Invalid input.","issues":[{"flag":"reason","message":"Required"},{"flag":"address","path":["town"],"message":"Required"}]}}
 ```
@@ -288,10 +288,10 @@ interface FlagIssue {
   any output that is not an object as JSON.
 - An output with no JSON form, such as a `BigInt`, is a `bug`. A refusal's `data` with no JSON form
   is left out.
-- Every other result writes to stderr, and nothing to stdout. It writes one line of JSON, except a
-  usage error with `--human`, which writes one line per issue, as `--<flag>: <message>`, with
-  ` at <path>` after a flag whose issue has a path, and `-<flag>` for a short flag. `code` and
-  `data` appear on `refused` only, and `issues` on `usage` only.
+- Every other result writes nothing to stdout, and one line of JSON to stderr, except a usage error
+  with `--human`, which writes one line per issue, as `--<flag>: <message>`, with ` at <path>` after
+  the flag of an issue with a path, and `-<flag>` for a short flag. With no issues, it writes the
+  message. Only `refused` has `code` and `data`, and only `usage` has `issues`.
 - A usage error from gunshi-schema or the CLI carries one issue for each problem of the flags, all
   in one run, with `flag` when the problem is about a flag or a positional. Its `message` is one
   line: the one issue's text after its flag, or a count. An unknown command has no issues.

@@ -61,8 +61,8 @@ const command = define({
     // FlagInput, for `close aisle-4 -r "Sold out" --tags fruit --tags ripe`:
     // { kind: 'ok', input: { shelf: 'aisle-4', reason: 'Sold out', tags: ['fruit', 'ripe'] } }
     // and for `close aisle-4 -r "Sold out" --reason-file reason.txt`:
-    // { kind: 'usage', message: '--reason: Give it or --reason-file, not both.',
-    //   issues: [{ flag: 'reason', message: 'Give it or --reason-file, not both.' }] }
+    // { kind: 'usage', message: '-r: Give it or --reason-file, not both.',
+    //   issues: [{ flag: 'r', message: 'Give it or --reason-file, not both.' }] }
   },
 });
 ```
