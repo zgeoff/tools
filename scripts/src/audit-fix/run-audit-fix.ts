@@ -100,8 +100,9 @@ export async function runAuditFix(argv: readonly string[]): Promise<void> {
   const nextIDs = [...Object.keys(ignorePlan.ignores), ...unmanagedIDs];
   const isScriptChanged = !hasSameIDs(parsedScript.ignoreIDs, nextIDs);
   const nextScript = isScriptChanged ? buildAuditScript(script, nextIDs) : script;
+  const currentIgnores = existsSync(ignoresPath) ? ignores : undefined;
 
-  await writeAuditIgnores(ignorePlan.ignores);
+  await writeAuditIgnores(ignorePlan.ignores, currentIgnores);
 
   if (isScriptChanged) {
     await writeAuditScript(nextScript);
@@ -239,8 +240,11 @@ function hasSameIDs(left: readonly string[], right: readonly string[]): boolean 
   return leftSet.size === rightSet.size && [...leftSet].every((id) => rightSet.has(id));
 }
 
-async function writeAuditIgnores(ignores: AuditIgnores): Promise<void> {
-  const content = renderAuditIgnores(ignores, existsSync(ignoresPath));
+async function writeAuditIgnores(
+  ignores: AuditIgnores,
+  current: AuditIgnores | undefined,
+): Promise<void> {
+  const content = renderAuditIgnores(ignores, current);
 
   if (content !== undefined) {
     await writeFile(ignoresPath, content);
