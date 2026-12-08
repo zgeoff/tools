@@ -3,10 +3,10 @@ import { join } from 'node:path';
 import { createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 import { oc } from '@orpc/contract';
-import type { AnyContractRouter, ContractRouterClient } from '@orpc/contract';
+import type { AnyContractRouter, ContractRouterClient, SchemaIssue } from '@orpc/contract';
 import { implement } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
-import type { FlagOverride } from '@zgeoff/gunshi-schema';
+import type { FlagOverride, toFlagIssues } from '@zgeoff/gunshi-schema';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { network } from '@zgeoff/tools-scripts/test-utils/mocks/network';
 import type { ArgSchema } from 'gunshi';
@@ -71,6 +71,11 @@ test('it types the override fields as the fields of every input schema of the pr
   expectTypeOf<keyof NonNullable<LendOverride['flags']>>().toEqualTypeOf<
     'book' | 'member' | 'days' | 'note'
   >();
+});
+
+test('it types the issues of zod and of Standard Schema as issues that map to flags', () => {
+  expectTypeOf<z.core.$ZodIssue[]>().toExtend<Parameters<typeof toFlagIssues>[1]>();
+  expectTypeOf<readonly SchemaIssue[]>().toExtend<Parameters<typeof toFlagIssues>[1]>();
 });
 
 test('it types the output of a formatter as the output of the procedure', () => {
@@ -316,118 +321,216 @@ test.each([
   {
     problem: 'an undeclared flag',
     argv: ['book', 'lend-out', 'b-7', 'm-2', '--binding', 'cloth'],
-    message: 'Unknown option: --binding.',
+    error: {
+      message: '--binding: The command takes no such flag.',
+      issues: [{ flag: 'binding', message: 'The command takes no such flag.' }],
+    },
   },
   {
     problem: 'a flag with no value',
     argv: ['book', 'lend-out', 'b-7', 'm-2', '--days'],
-    message: "Option '--days' or '-d' requires a value.",
+    error: {
+      message: "--days: Give it a value. Write `''` after it to pass an empty value.",
+      issues: [
+        { flag: 'days', message: "Give it a value. Write `''` after it to pass an empty value." },
+      ],
+    },
   },
   {
     problem: 'a missing positional',
     argv: ['book', 'lend-out', 'b-7'],
-    message: 'Give the argument <member>.',
+    error: {
+      message: '--member: Give this positional argument, as a word with no flag.',
+      issues: [
+        { flag: 'member', message: 'Give this positional argument, as a word with no flag.' },
+      ],
+    },
   },
   {
     problem: 'a word no positional takes',
     argv: ['book', 'lend-out', 'b-7', 'm-2', 'm-3'],
-    message: 'The command takes no argument `m-3`.',
+    error: {
+      message: 'The command takes no argument `m-3`.',
+      issues: [{ message: 'The command takes no argument `m-3`.' }],
+    },
   },
   {
     problem: 'a single-value flag given twice',
     argv: ['book', 'lend-out', 'b-7', 'm-2', '--days', '3', '--days', '4'],
-    message: 'Give --days once. Only a flag that takes a list can repeat.',
+    error: {
+      message: '--days: Give it once. Only a flag that takes a list can repeat.',
+      issues: [
+        { flag: 'days', message: 'Give it once. Only a flag that takes a list can repeat.' },
+      ],
+    },
   },
   {
     problem: 'text for a number flag',
     argv: ['book', 'lend-out', 'b-7', 'm-2', '--days', 'many'],
-    message: "Invalid value for '--days' or '-d': expected number.",
+    error: {
+      message: '--days: Give it a number, not `many`.',
+      issues: [{ flag: 'days', message: 'Give it a number, not `many`.' }],
+    },
   },
   {
     problem: 'a value no enum choice matches',
     argv: ['book', 'add', '--title', 'Dune', '--format', 'scroll'],
-    message: `Invalid value for '--format': expected one of "hardback", "paperback".`,
+    error: {
+      message: '--format: Give it one of "hardback", "paperback", not `scroll`.',
+      issues: [
+        { flag: 'format', message: 'Give it one of "hardback", "paperback", not `scroll`.' },
+      ],
+    },
   },
   {
     problem: 'a value given to a boolean flag',
     argv: ['book', 'add', '--title', 'Dune', '--signed=false'],
-    message:
-      '--signed takes no value. Write the flag alone to turn it on, or `--no-<flag>` to turn it off.',
+    error: {
+      message:
+        '--signed: It takes no value. Write the flag alone to turn it on, or `--no-<flag>` to turn it off.',
+      issues: [
+        {
+          flag: 'signed',
+          message:
+            'It takes no value. Write the flag alone to turn it on, or `--no-<flag>` to turn it off.',
+        },
+      ],
+    },
   },
   {
     problem: 'a value given to --help',
     argv: ['book', 'add', '--title', 'Dune', '--help=false'],
-    message: '--help takes no value. Write the flag alone.',
+    error: {
+      message: '--help: It takes no value. Write the flag alone.',
+      issues: [{ flag: 'help', message: 'It takes no value. Write the flag alone.' }],
+    },
   },
   {
     problem: 'a value given to --version',
     argv: ['book', 'add', '--title', 'Dune', '--version=false'],
-    message: '--version takes no value. Write the flag alone.',
+    error: {
+      message: '--version: It takes no value. Write the flag alone.',
+      issues: [{ flag: 'version', message: 'It takes no value. Write the flag alone.' }],
+    },
   },
   {
     problem: 'a value given to --help with no command',
     argv: ['--help=false'],
-    message: '--help takes no value. Write the flag alone.',
+    error: {
+      message: '--help: It takes no value. Write the flag alone.',
+      issues: [{ flag: 'help', message: 'It takes no value. Write the flag alone.' }],
+    },
   },
   {
     problem: 'a value given to --version with no command',
     argv: ['--version=false'],
-    message: '--version takes no value. Write the flag alone.',
+    error: {
+      message: '--version: It takes no value. Write the flag alone.',
+      issues: [{ flag: 'version', message: 'It takes no value. Write the flag alone.' }],
+    },
   },
   {
     problem: 'a value given to --help after a group word',
     argv: ['book', '--help=false'],
-    message: '--help takes no value. Write the flag alone.',
+    error: {
+      message: '--help: It takes no value. Write the flag alone.',
+      issues: [{ flag: 'help', message: 'It takes no value. Write the flag alone.' }],
+    },
   },
   {
     problem: 'a value given to -h',
     argv: ['book', 'add', '--title', 'Dune', '-h=false'],
-    message: '-h takes no value. Write the flag alone.',
+    error: {
+      message: '--help: It takes no value. Write the flag alone.',
+      issues: [{ flag: 'help', message: 'It takes no value. Write the flag alone.' }],
+    },
   },
   {
     problem: 'a flag and its file flag together',
     argv: ['book', 'lend-out', 'b-7', 'm-2', '--note', 'Soon', '--note-file', 'note.txt'],
-    message: 'Give --note or --note-file, not both.',
+    error: {
+      message: '--note: Give it or --note-file, not both.',
+      issues: [{ flag: 'note', message: 'Give it or --note-file, not both.' }],
+    },
   },
   {
     problem: '--input with a positional',
     argv: ['book', 'lend-out', 'b-7', '--input', '{"book":"b-7","member":"m-2"}'],
-    message: '--input holds the whole input, so give it without <book>.',
+    error: {
+      message: '--book: Leave it out. --input holds the whole input.',
+      issues: [{ flag: 'book', message: 'Leave it out. --input holds the whole input.' }],
+    },
   },
   {
     problem: '--input with a field flag',
     argv: ['book', 'lend-out', '--days', '3', '--input', '{"book":"b-7","member":"m-2"}'],
-    message: '--input holds the whole input, so give it without --days.',
+    error: {
+      message: '--days: Leave it out. --input holds the whole input.',
+      issues: [{ flag: 'days', message: 'Leave it out. --input holds the whole input.' }],
+    },
   },
   {
     problem: '--input with --input-file',
     argv: ['book', 'lend-out', '--input', '{}', '--input-file', 'input.json'],
-    message: 'Give --input or --input-file, not both.',
+    error: {
+      message: '--input: Give it or --input-file, not both.',
+      issues: [{ flag: 'input', message: 'Give it or --input-file, not both.' }],
+    },
   },
   {
     problem: '--input that holds no JSON',
     argv: ['book', 'lend-out', '--input', '{book'],
-    message: '--input holds no JSON.',
+    error: {
+      message: '--input: It holds no JSON.',
+      issues: [{ flag: 'input', message: 'It holds no JSON.' }],
+    },
   },
   {
     problem: '--input given twice',
     argv: ['book', 'lend-out', '--input', '{}', '--input', '{}'],
-    message: 'Give --input once. Only a flag that takes a list can repeat.',
+    error: {
+      message: '--input: Give it once. Only a flag that takes a list can repeat.',
+      issues: [
+        { flag: 'input', message: 'Give it once. Only a flag that takes a list can repeat.' },
+      ],
+    },
+  },
+  {
+    problem: '--input with a positional and a field flag',
+    argv: ['book', 'lend-out', 'b-7', '--days', '3', '--input', '{"member":"m-2"}'],
+    error: {
+      message: 'The command line has 2 problems.',
+      issues: [
+        { flag: 'book', message: 'Leave it out. --input holds the whole input.' },
+        { flag: 'days', message: 'Leave it out. --input holds the whole input.' },
+      ],
+    },
+  },
+  {
+    problem: '--input-file with a word after --',
+    argv: ['book', 'lend-out', '--input-file', 'input.json', '--', 'b-7'],
+    error: {
+      message: 'Leave out `b-7`. --input-file holds the whole input.',
+      issues: [{ message: 'Leave out `b-7`. --input-file holds the whole input.' }],
+    },
   },
   {
     problem: 'an unknown command',
     argv: ['magazine', 'add'],
-    message: 'Command not found: magazine.',
+    error: { message: 'Command not found: magazine.' },
   },
   {
     problem: 'the command of a procedure whose output is an event iterator',
     argv: ['book', 'watch'],
-    message: 'Command not found: watch.',
+    error: { message: 'Command not found: watch.' },
   },
   {
     problem: 'the --json flag',
     argv: ['shelf', 'list', '--json'],
-    message: 'This command does not support --json.',
+    error: {
+      message: 'This command does not support --json.',
+      issues: [{ message: 'This command does not support --json.' }],
+    },
   },
 ])('it exits 2 with a usage error for $problem', async (row) => {
   const ctx = setupTest();
@@ -448,7 +551,7 @@ test.each([
   expect(run).toStrictEqual({
     exitCode: 2,
     stdout: '',
-    stderr: `${JSON.stringify({ error: { kind: 'usage', message: row.message } })}\n`,
+    stderr: `${JSON.stringify({ error: { kind: 'usage', ...row.error } })}\n`,
   });
 });
 
@@ -490,7 +593,7 @@ test.each([
   });
 });
 
-test('it exits 2 with the issues of an input the server refuses', async () => {
+test('it exits 2 with an issue that names the flag of each field the server refuses', async () => {
   const ctx = setupTest();
 
   const run = await ctx.run({
@@ -504,7 +607,76 @@ test('it exits 2 with the issues of an input the server refuses', async () => {
     exitCode: 2,
     stdout: '',
     stderr:
-      '{"error":{"kind":"usage","message":"Input validation failed","issues":[{"path":["book"],"message":"Invalid input: expected string, received number"}]}}\n',
+      '{"error":{"kind":"usage","message":"Input validation failed","issues":[{"flag":"book","message":"Invalid input: expected string, received number"}]}}\n',
+  });
+});
+
+test('it exits 2 with the flag and the place inside its JSON text that the server refuses', async () => {
+  const ctx = setupTest();
+
+  const run = await ctx.run({
+    name: 'library',
+    contract: libraryContract,
+    client: ctx.client,
+    argv: ['book', 'add', '--title', 'Dune', '--authors', '[{"name":"Frank"},{"name":3}]'],
+  });
+
+  expect(run).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr:
+      '{"error":{"kind":"usage","message":"Input validation failed","issues":[{"flag":"authors","path":[1,"name"],"message":"Invalid input: expected string, received number"}]}}\n',
+  });
+});
+
+test.each([
+  {
+    problem: 'a flag the reader of the flags refuses',
+    argv: ['book', 'add', '--title', 'Dune', '--title', 'Emma', '--human'],
+    stderr: '--title: Give it once. Only a flag that takes a list can repeat.\n',
+  },
+  {
+    problem: 'a flag gunshi refuses before the command runs',
+    argv: ['book', 'add', '--human', '--binding', 'cloth'],
+    stderr: '--binding: The command takes no such flag.\n',
+  },
+  {
+    problem: 'two fields the server refuses, one inside JSON text',
+    argv: ['book', 'add', '--authors', '[{"name":3}]', '--human'],
+    stderr:
+      '--title: Invalid input: expected string, received undefined\n--authors at 0.name: Invalid input: expected string, received number\n',
+  },
+])(
+  'it prints each issue of a usage error on a line of stderr with --human, for $problem',
+  async (row) => {
+    const ctx = setupTest();
+
+    const run = await ctx.run({
+      name: 'library',
+      contract: libraryContract,
+      client: ctx.client,
+      argv: row.argv,
+    });
+
+    expect(run).toStrictEqual({ exitCode: 2, stdout: '', stderr: row.stderr });
+  },
+);
+
+test('it prints a refusal as JSON with --human', async () => {
+  const ctx = setupTest();
+
+  const run = await ctx.run({
+    name: 'library',
+    contract: libraryContract,
+    client: ctx.client,
+    argv: ['book', 'lend-out', '--book', 'b-on-loan', '--member', 'm-2', '--human'],
+  });
+
+  expect(run).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr:
+      '{"error":{"kind":"refused","code":"ON_LOAN","message":"The book is on loan.","data":{"due":"2026-03-14"}}}\n',
   });
 });
 
@@ -757,6 +929,96 @@ test('it prints a refusal that an extra command returns on stderr and exits 1', 
   });
 });
 
+test.each([
+  {
+    name: 'with its issues',
+    result: {
+      kind: 'usage',
+      message: 'The card has 2 problems.',
+      issues: [
+        { flag: 'card', message: 'Give it 8 digits.' },
+        { flag: 'profile', path: ['branch', 0], message: 'Name a branch that is open.' },
+      ],
+    },
+    argv: ['login'],
+    stderr:
+      '{"error":{"kind":"usage","message":"The card has 2 problems.","issues":[{"flag":"card","message":"Give it 8 digits."},{"flag":"profile","path":["branch",0],"message":"Name a branch that is open."}]}}\n',
+  },
+  {
+    name: 'with its issues, as readable lines with --human',
+    result: {
+      kind: 'usage',
+      message: 'The card has 2 problems.',
+      issues: [
+        { flag: 'card', message: 'Give it 8 digits.' },
+        { flag: 'profile', path: ['branch', 0], message: 'Name a branch that is open.' },
+      ],
+    },
+    argv: ['login', '--human'],
+    stderr: '--card: Give it 8 digits.\n--profile at branch.0: Name a branch that is open.\n',
+  },
+  {
+    name: 'with no issues',
+    result: { kind: 'usage', message: 'Log out first.' },
+    argv: ['login'],
+    stderr: '{"error":{"kind":"usage","message":"Log out first."}}\n',
+  },
+  {
+    name: 'with no issues, as its message with --human',
+    result: { kind: 'usage', message: 'Log out first.' },
+    argv: ['login', '--human'],
+    stderr: 'Log out first.\n',
+  },
+] as const)(
+  'it prints a usage result that an extra command returns $name, and exits 2',
+  async (row) => {
+    const ctx = setupTest();
+
+    const run = await ctx.run({
+      name: 'library',
+      contract: libraryContract,
+      extra: {
+        login: {
+          description: 'Saves a library card.',
+          args: {},
+          run: () => Promise.resolve(row.result),
+        },
+      },
+      client: ctx.client,
+      argv: row.argv,
+    });
+
+    expect(run).toStrictEqual({ exitCode: 2, stdout: '', stderr: row.stderr });
+  },
+);
+
+test('it names no flag in the issues of an input that a client of an extra command has refused', async () => {
+  const ctx = setupTest();
+
+  const run = await ctx.run({
+    name: 'library',
+    contract: libraryContract,
+    extra: {
+      lend: {
+        description: 'Lends a book.',
+        args: {},
+        run: async (context) => ({
+          kind: 'ok',
+          output: await context.client.book.lendOut({ book: 'b-7', member: 'm-2', days: 1.5 }),
+        }),
+      },
+    },
+    client: ctx.client,
+    argv: ['lend'],
+  });
+
+  expect(run).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr: expect.stringContaining('"issues":[{"path":["days"],'),
+  });
+});
+
 test('it maps an error that an extra command throws as it maps a procedure error', async () => {
   const ctx = setupTest();
 
@@ -805,14 +1067,15 @@ test('it exits 2 for a word an extra command does not take', async () => {
   expect(run).toStrictEqual({
     exitCode: 2,
     stdout: '',
-    stderr: '{"error":{"kind":"usage","message":"Unexpected positional argument: again."}}\n',
+    stderr:
+      '{"error":{"kind":"usage","message":"Unexpected positional argument: again.","issues":[{"message":"Unexpected positional argument: again."}]}}\n',
   });
 });
 
 test.each([
-  { flag: '--note-file', words: ['b-7', 'm-2'], file: 'note.txt' },
-  { flag: '--input-file', words: [], file: 'input.json' },
-])('it exits 2 and names the path for a missing file given to $flag', async (row) => {
+  { flag: 'note-file', words: ['b-7', 'm-2'], file: 'note.txt' },
+  { flag: 'input-file', words: [], file: 'input.json' },
+])('it exits 2 and names the path for a missing file given to --$flag', async (row) => {
   const ctx = setupTest();
   const path = join(ctx.folder, row.file);
 
@@ -823,13 +1086,19 @@ test.each([
       'book.lendOut': { positionals: ['book', 'member'], flags: { note: { fromFile: true } } },
     },
     client: ctx.client,
-    argv: ['book', 'lend-out', ...row.words, row.flag, path],
+    argv: ['book', 'lend-out', ...row.words, `--${row.flag}`, path],
   });
 
   expect(run).toStrictEqual({
     exitCode: 2,
     stdout: '',
-    stderr: `${JSON.stringify({ error: { kind: 'usage', message: `Can't read the file ${path}, given to ${row.flag}.` } })}\n`,
+    stderr: `${JSON.stringify({
+      error: {
+        kind: 'usage',
+        message: `--${row.flag}: Can't read the file ${path}.`,
+        issues: [{ flag: row.flag, message: `Can't read the file ${path}.` }],
+      },
+    })}\n`,
   });
 });
 
@@ -837,40 +1106,81 @@ test.each([
   {
     problem: 'a single-value flag given twice',
     argv: ['login', '--name', 'ada', '--name', 'grace'],
-    message: 'Give --name once. Only a flag that takes a list can repeat.',
+    error: {
+      message: '--name: Give it once. Only a flag that takes a list can repeat.',
+      issues: [
+        { flag: 'name', message: 'Give it once. Only a flag that takes a list can repeat.' },
+      ],
+    },
   },
   {
     problem: 'a value given to a boolean flag',
     argv: ['login', '--force=false'],
-    message:
-      '--force takes no value. Write the flag alone to turn it on, or `--no-<flag>` to turn it off.',
+    error: {
+      message:
+        '--force: It takes no value. Write the flag alone to turn it on, or `--no-<flag>` to turn it off.',
+      issues: [
+        {
+          flag: 'force',
+          message:
+            'It takes no value. Write the flag alone to turn it on, or `--no-<flag>` to turn it off.',
+        },
+      ],
+    },
   },
   {
     problem: 'a value given to a boolean flag named in camel case',
     argv: ['login', '--dry-run=false'],
-    message:
-      '--dry-run takes no value. Write the flag alone to turn it on, or `--no-<flag>` to turn it off.',
+    error: {
+      message:
+        '--dry-run: It takes no value. Write the flag alone to turn it on, or `--no-<flag>` to turn it off.',
+      issues: [
+        {
+          flag: 'dry-run',
+          message:
+            'It takes no value. Write the flag alone to turn it on, or `--no-<flag>` to turn it off.',
+        },
+      ],
+    },
   },
   {
     problem: 'a value given to --help',
     argv: ['login', '--help=false'],
-    message: '--help takes no value. Write the flag alone.',
+    error: {
+      message: '--help: It takes no value. Write the flag alone.',
+      issues: [{ flag: 'help', message: 'It takes no value. Write the flag alone.' }],
+    },
   },
   {
     problem: 'a value given to --version',
     argv: ['login', '--version=false'],
-    message: '--version takes no value. Write the flag alone.',
+    error: {
+      message: '--version: It takes no value. Write the flag alone.',
+      issues: [{ flag: 'version', message: 'It takes no value. Write the flag alone.' }],
+    },
   },
   {
     problem: 'a value given to --human',
     argv: ['login', '--human=false'],
-    message:
-      '--human takes no value. Write the flag alone to turn it on, or `--no-<flag>` to turn it off.',
+    error: {
+      message:
+        '--human: It takes no value. Write the flag alone to turn it on, or `--no-<flag>` to turn it off.',
+      issues: [
+        {
+          flag: 'human',
+          message:
+            'It takes no value. Write the flag alone to turn it on, or `--no-<flag>` to turn it off.',
+        },
+      ],
+    },
   },
   {
     problem: 'a word after -- that no positional takes',
     argv: ['login', '--', 'again'],
-    message: 'The command takes no argument `again`.',
+    error: {
+      message: 'The command takes no argument `again`.',
+      issues: [{ message: 'The command takes no argument `again`.' }],
+    },
   },
 ])('it exits 2 and runs no extra command for $problem', async (row) => {
   const ctx = setupTest();
@@ -896,16 +1206,16 @@ test.each([
   expect(run).toStrictEqual({
     exitCode: 2,
     stdout: '',
-    stderr: `${JSON.stringify({ error: { kind: 'usage', message: row.message } })}\n`,
+    stderr: `${JSON.stringify({ error: { kind: 'usage', ...row.error } })}\n`,
   });
 });
 
 test.each([
-  { flag: '--help=false', argv: ['book', 'add', '--help=false', '--title', 'Dune'] },
-  { flag: '-h=false', argv: ['book', '-h=false'] },
-  { flag: '-v=false', argv: ['-v=false'] },
-  { flag: '--version=false', argv: ['--version=false'] },
-])('it exits 2 and calls no procedure for $flag', async (row) => {
+  { typed: '--help=false', flag: 'help', argv: ['book', 'add', '--help=false', '--title', 'Dune'] },
+  { typed: '-h=false', flag: 'help', argv: ['book', '-h=false'] },
+  { typed: '-v=false', flag: 'version', argv: ['-v=false'] },
+  { typed: '--version=false', flag: 'version', argv: ['--version=false'] },
+])('it exits 2 and calls no procedure for $typed', async (row) => {
   const ctx = setupTest();
 
   const run = await ctx.run({
@@ -915,12 +1225,16 @@ test.each([
     argv: row.argv,
   });
 
-  const flag = row.flag.slice(0, row.flag.indexOf('='));
-
   expect(run).toStrictEqual({
     exitCode: 2,
     stdout: '',
-    stderr: `${JSON.stringify({ error: { kind: 'usage', message: `${flag} takes no value. Write the flag alone.` } })}\n`,
+    stderr: `${JSON.stringify({
+      error: {
+        kind: 'usage',
+        message: `--${row.flag}: It takes no value. Write the flag alone.`,
+        issues: [{ flag: row.flag, message: 'It takes no value. Write the flag alone.' }],
+      },
+    })}\n`,
   });
 });
 

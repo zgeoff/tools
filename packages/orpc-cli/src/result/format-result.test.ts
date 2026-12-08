@@ -87,3 +87,41 @@ test('it leaves out the data of a refusal when the data is a function', () => {
     stderr: '{"error":{"kind":"refused","code":"CARD_EXPIRED","message":"Renew the card."}}\n',
   });
 });
+
+test('it formats a usage result with its issues as one line of JSON on stderr', () => {
+  const formatted = formatResult(
+    {
+      kind: 'usage',
+      message: 'Invalid input.',
+      issues: [{ flag: 'address', path: ['town'], message: 'Required' }],
+    },
+    false,
+  );
+
+  expect(formatted).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr:
+      '{"error":{"kind":"usage","message":"Invalid input.","issues":[{"flag":"address","path":["town"],"message":"Required"}]}}\n',
+  });
+});
+
+test('it formats a usage result as a line per issue on stderr for readable text', () => {
+  const formatted = formatResult(
+    {
+      kind: 'usage',
+      message: 'Invalid input.',
+      issues: [
+        { flag: 'reason', message: 'Required' },
+        { flag: 'address', path: ['town'], message: 'Required' },
+      ],
+    },
+    true,
+  );
+
+  expect(formatted).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr: '--reason: Required\n--address at town: Required\n',
+  });
+});

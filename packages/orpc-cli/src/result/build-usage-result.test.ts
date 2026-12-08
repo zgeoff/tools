@@ -1,0 +1,29 @@
+import { expect, test } from 'bun:test';
+import { buildUsageResult } from './build-usage-result.ts';
+
+test.each([
+  {
+    name: 'the text of its one issue after the flag',
+    issues: [{ flag: 'input', message: 'It holds no JSON.' }],
+    message: '--input: It holds no JSON.',
+  },
+  {
+    name: 'the text of its one issue alone, for an issue with no flag',
+    issues: [{ message: 'Leave out `b-7`.' }],
+    message: 'Leave out `b-7`.',
+  },
+  {
+    name: 'a count of its issues, for more than one',
+    issues: [
+      { flag: 'book', message: 'Leave it out.' },
+      { flag: 'days', message: 'Leave it out.' },
+    ],
+    message: 'The command line has 2 problems.',
+  },
+])('it gives a usage result $name as its message', (row) => {
+  expect(buildUsageResult(row.issues)).toStrictEqual({
+    kind: 'usage',
+    message: row.message,
+    issues: row.issues,
+  });
+});

@@ -1,3 +1,4 @@
+import { missingValueMessage } from '../constants.ts';
 import type { FlagIssue, GunshiFlags, ParsedFlags } from '../types.ts';
 import { collectBooleanFlagsWithValue } from './collect-boolean-flags-with-value.ts';
 import { collectFlagsWithoutValue } from './collect-flags-without-value.ts';
@@ -8,10 +9,7 @@ export function collectFlagIssues(flags: GunshiFlags, parsed: ParsedFlags): Flag
   const bareFlags = collectFlagsWithoutValue(parsed.tokens, flags.args);
 
   if (bareFlags.length > 0) {
-    return bareFlags.map((flag) => ({
-      flag,
-      message: "Give it a value. Write `''` after it to pass an empty value.",
-    }));
+    return bareFlags.map((flag) => ({ flag, message: missingValueMessage }));
   }
 
   const valuedBooleans = collectBooleanFlagsWithValue(parsed.tokens, flags.args);

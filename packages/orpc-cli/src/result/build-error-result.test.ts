@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
+import { buildGunshiFlags } from '@zgeoff/gunshi-schema';
 import { buildErrorResult } from './build-error-result.ts';
 import { isConnectionError } from './is-connection-error.ts';
 
@@ -13,6 +14,7 @@ test.each([
   const result = buildErrorResult(
     new ORPCError(code, { message: 'Try later.' }),
     isConnectionError,
+    [],
   );
 
   expect(result).toStrictEqual({ kind: 'unavailable', message: 'Try later.' });
@@ -22,7 +24,7 @@ test.each([408, 429, 502, 503, 504])(
   'it gives unavailable for an error whose status is %d',
   (status) => {
     const error = Object.assign(new Error('The gateway is down.'), { status });
-    const result = buildErrorResult(error, isConnectionError);
+    const result = buildErrorResult(error, isConnectionError, []);
 
     expect(result).toStrictEqual({ kind: 'unavailable', message: 'The gateway is down.' });
   },
@@ -30,7 +32,7 @@ test.each([408, 429, 502, 503, 504])(
 
 test('it gives unavailable for an error whose response has a gateway status', () => {
   const error = Object.assign(new Error('The gateway is down.'), { response: { status: 502 } });
-  const result = buildErrorResult(error, isConnectionError);
+  const result = buildErrorResult(error, isConnectionError, []);
 
   expect(result).toStrictEqual({ kind: 'unavailable', message: 'The gateway is down.' });
 });
@@ -39,7 +41,7 @@ test.each(['ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'ETIMEDOUT', 'ConnectionRe
   'it gives unavailable for an error with the code %s',
   (code) => {
     const error = Object.assign(new TypeError('Unable to connect.'), { code });
-    const result = buildErrorResult(error, isConnectionError);
+    const result = buildErrorResult(error, isConnectionError, []);
 
     expect(result).toStrictEqual({ kind: 'unavailable', message: 'Unable to connect.' });
   },
@@ -50,7 +52,7 @@ test('it gives unavailable for an error whose cause has a connection code', () =
 
   const error = new TypeError('fetch failed', { cause });
 
-  const result = buildErrorResult(error, isConnectionError);
+  const result = buildErrorResult(error, isConnectionError, []);
 
   expect(result).toStrictEqual({ kind: 'unavailable', message: 'fetch failed' });
 });
@@ -60,7 +62,7 @@ test('it gives refused for a declared error whose code is a gateway code', () =>
     defined: true,
   });
 
-  const result = buildErrorResult(error, isConnectionError);
+  const result = buildErrorResult(error, isConnectionError, []);
 
   expect(result).toStrictEqual({
     kind: 'refused',
@@ -69,14 +71,21 @@ test('it gives refused for a declared error whose code is a gateway code', () =>
   });
 });
 
-test('it gives usage for a declared BAD_REQUEST, with the path keys of its issues', () => {
+test('it gives usage for a declared BAD_REQUEST, with the flag of each issue whose first key is a field', () => {
+  const flags = buildGunshiFlags({
+    type: 'object',
+    properties: { title: { type: 'string' }, coAuthors: { type: 'array' } },
+  });
+
   const error = Object.assign(
     new ORPCError('BAD_REQUEST', {
       message: 'Invalid input.',
       data: {
         issues: [
-          { message: 'Required', path: ['authors', { key: 0 }, 'name'] },
-          { message: 'Too long' },
+          { message: 'Required', path: ['coAuthors', { key: 0 }, 'name'] },
+          { message: 'Too long', path: ['title'] },
+          { message: 'No such field', path: ['shelf', 'row'] },
+          { message: 'Send an object' },
           { path: ['title'] },
         ],
       },
@@ -84,16 +93,26 @@ test('it gives usage for a declared BAD_REQUEST, with the path keys of its issue
     { defined: true },
   );
 
-  const result = buildErrorResult(error, isConnectionError);
+  const result = buildErrorResult(error, isConnectionError, flags.fields);
 
   expect(result).toStrictEqual({
     kind: 'usage',
     message: 'Invalid input.',
     issues: [
-      { path: ['authors', 0, 'name'], message: 'Required' },
-      { path: [], message: 'Too long' },
+      { flag: 'co-authors', path: [0, 'name'], message: 'Required' },
+      { flag: 'title', message: 'Too long' },
+      { path: ['shelf', 'row'], message: 'No such field' },
+      { message: 'Send an object' },
     ],
   });
+});
+
+test('it gives usage with no issues for a BAD_REQUEST whose data holds none', () => {
+  const error = new ORPCError('BAD_REQUEST', { message: 'Invalid input.', data: { issues: [] } });
+
+  const result = buildErrorResult(error, isConnectionError, []);
+
+  expect(result).toStrictEqual({ kind: 'usage', message: 'Invalid input.' });
 });
 
 test.each(['FORBIDDEN', 'CONFLICT', 'UNPROCESSABLE_CONTENT'])(
@@ -102,6 +121,7 @@ test.each(['FORBIDDEN', 'CONFLICT', 'UNPROCESSABLE_CONTENT'])(
     const result = buildErrorResult(
       new ORPCError(code, { message: 'Not now.', data: { shelf: 'maps' } }),
       isConnectionError,
+      [],
     );
 
     expect(result).toStrictEqual({
@@ -116,14 +136,18 @@ test.each(['FORBIDDEN', 'CONFLICT', 'UNPROCESSABLE_CONTENT'])(
 test.each(['INTERNAL_SERVER_ERROR', 'NOT_IMPLEMENTED', 'SHELF_COLLAPSED'])(
   'it gives bug for an undeclared %s',
   (code) => {
-    const result = buildErrorResult(new ORPCError(code, { message: 'Broken.' }), isConnectionError);
+    const result = buildErrorResult(
+      new ORPCError(code, { message: 'Broken.' }),
+      isConnectionError,
+      [],
+    );
 
     expect(result).toStrictEqual({ kind: 'bug', message: 'Broken.' });
   },
 );
 
 test('it gives bug for a thrown value that is no error', () => {
-  const result = buildErrorResult('the shelf fell', isConnectionError);
+  const result = buildErrorResult('the shelf fell', isConnectionError, []);
 
   expect(result).toStrictEqual({ kind: 'bug', message: 'the shelf fell' });
 });

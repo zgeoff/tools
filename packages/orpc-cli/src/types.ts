@@ -8,7 +8,7 @@ import type {
   InferSchemaOutput,
   ProcedureContract,
 } from '@orpc/contract';
-import type { FlagOverride, GunshiFlags } from '@zgeoff/gunshi-schema';
+import type { FlagIssue, FlagOverride, GunshiFlags } from '@zgeoff/gunshi-schema';
 import type { ArgSchema } from 'gunshi';
 
 export interface CLIConfig<TContract extends AnyContractRouter> {
@@ -117,14 +117,16 @@ export interface ExtraCommandContext<TContract extends AnyContractRouter> {
 export type CommandResult =
   | { kind: 'ok'; output: unknown; human?: string }
   | { kind: 'refused'; code: string; message: string; data?: unknown }
-  | { kind: 'usage'; message: string; issues?: readonly InputIssue[] }
+  | UsageResult
   | { kind: 'unavailable'; message: string }
   | { kind: 'bug'; message: string };
 
-export interface InputIssue {
-  // The field's path in the input, such as `['reason']`.
-  path: readonly (string | number)[];
+export interface UsageResult {
+  kind: 'usage';
   message: string;
+
+  // One per problem, each with the flag to change when the problem has one.
+  issues?: readonly FlagIssue[];
 }
 
 export type ExitCode = 0 | 1 | 2 | 3 | 4;

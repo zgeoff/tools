@@ -1,8 +1,9 @@
 import { readFlagInput } from '@zgeoff/gunshi-schema';
 import type { GunshiFlags, ParsedFlags } from '@zgeoff/gunshi-schema';
-import type { CLIIO, InputKind } from '../types.ts';
+import { buildUsageResult } from '../result/build-usage-result.ts';
+import type { CLIIO, InputKind, UsageResult } from '../types.ts';
 
-export type CommandInput = { kind: 'ok'; input: unknown } | { kind: 'usage'; message: string };
+export type CommandInput = { kind: 'ok'; input: unknown } | UsageResult;
 
 export interface InputCommand {
   inputKind: InputKind;
@@ -28,21 +29,26 @@ export async function readCommandInput(
   }
 
   if (isGiven('input') && isGiven('input-file')) {
-    return { kind: 'usage', message: 'Give --input or --input-file, not both.' };
+    return buildUsageResult([{ flag: 'input', message: 'Give it or --input-file, not both.' }]);
   }
 
-  const source = isGiven('input') ? '--input' : '--input-file';
+  const source = isGiven('input') ? 'input' : 'input-file';
 
   const fields = command.flags.fields.flatMap((field) => [
-    ...(isGiven(field.flag) ? [field.positional ? `<${field.flag}>` : `--${field.flag}`] : []),
-    ...(field.fromFile && isGiven(`${field.flag}-file`) ? [`--${field.flag}-file`] : []),
+    ...(isGiven(field.flag) ? [field.flag] : []),
+    ...(field.fromFile && isGiven(`${field.flag}-file`) ? [`${field.flag}-file`] : []),
   ]);
 
   if (fields.length > 0 || parsed.rest.length > 0) {
-    return {
-      kind: 'usage',
-      message: `${source} holds the whole input, so give it without ${[...fields, ...parsed.rest.map((word) => `\`${word}\``)].join(', ')}.`,
-    };
+    return buildUsageResult([
+      ...fields.map((flag) => ({
+        flag,
+        message: `Leave it out. --${source} holds the whole input.`,
+      })),
+      ...parsed.rest.map((word) => ({
+        message: `Leave out \`${word}\`. --${source} holds the whole input.`,
+      })),
+    ]);
   }
 
   const problem = await readFlagInput({ args: command.flags.args, fields: [] }, parsed, {
@@ -53,12 +59,12 @@ export async function readCommandInput(
     return problem;
   }
 
-  const given = parsed.values[isGiven('input') ? 'input' : 'input-file'];
+  const given = parsed.values[source];
   const value = typeof given === 'string' ? given : '';
   const text = isGiven('input') ? value : await readOptionalFile(value, readTextFile);
 
   if (text === undefined) {
-    return { kind: 'usage', message: `Can't read the file ${value}, given to --input-file.` };
+    return buildUsageResult([{ flag: source, message: `Can't read the file ${value}.` }]);
   }
 
   try {
@@ -66,7 +72,9 @@ export async function readCommandInput(
 
     return { kind: 'ok', input };
   } catch {
-    return { kind: 'usage', message: `${source} holds no JSON.` };
+    const holder = isGiven('input') ? 'It' : 'The file';
+
+    return buildUsageResult([{ flag: source, message: `${holder} holds no JSON.` }]);
   }
 }
 

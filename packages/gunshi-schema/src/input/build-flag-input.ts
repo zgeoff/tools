@@ -1,3 +1,4 @@
+import { missingPositionalMessage } from '../constants.ts';
 import type { FlagInput, GunshiFlags } from '../types.ts';
 import { buildFlagUsage } from './build-flag-usage.ts';
 
@@ -23,9 +24,7 @@ export function buildFlagInput(
     } else if (Object.hasOwn(raw, field.flag)) {
       input[field.field] = raw[field.flag];
     } else if (field.positional && field.required) {
-      return buildFlagUsage([
-        { flag: field.flag, message: 'Give this positional argument, as a word with no flag.' },
-      ]);
+      return buildFlagUsage([{ flag: field.flag, message: missingPositionalMessage }]);
     }
   }
 

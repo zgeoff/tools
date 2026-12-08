@@ -1,5 +1,6 @@
 import { match } from 'ts-pattern';
 import type { CommandResult, ExitCode } from '../types.ts';
+import { formatHumanUsage } from './format-human-usage.ts';
 import { formatHuman } from './format-human.ts';
 
 export interface FormattedResult {
@@ -9,8 +10,13 @@ export interface FormattedResult {
 }
 
 // The one printer of every command: a line on stdout for `ok`, and a line of JSON on stderr for
-// every other result. An output with no JSON form, such as a `BigInt`, is a bug of the command.
+// every other result, or readable lines for a usage result with `--human`. An output with no JSON
+// form, such as a `BigInt`, is a bug of the command.
 export function formatResult(result: CommandResult, human: boolean): FormattedResult {
+  if (result.kind === 'usage' && human) {
+    return { exitCode: 2, stdout: '', stderr: `${formatHumanUsage(result)}\n` };
+  }
+
   if (result.kind !== 'ok') {
     return formatFailure(result);
   }

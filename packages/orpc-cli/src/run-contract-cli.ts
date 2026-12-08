@@ -1,8 +1,9 @@
 import type { AnyContractRouter } from '@orpc/contract';
 import { readFlagInput } from '@zgeoff/gunshi-schema';
-import { cli } from 'gunshi';
+import { cli, isCommandNotFoundError } from 'gunshi';
 import { buildCLIPlan } from './plan/build-cli-plan.ts';
 import { buildErrorResult } from './result/build-error-result.ts';
+import { buildUsageResult } from './result/build-usage-result.ts';
 import { formatResult } from './result/format-result.ts';
 import { isConnectionError } from './result/is-connection-error.ts';
 import { buildEntryCommand } from './run/build-entry-command.ts';
@@ -11,6 +12,7 @@ import { findValuedBuiltInFlag } from './run/find-valued-built-in-flag.ts';
 import { readCommandInput } from './run/read-command-input.ts';
 import { runProcedure } from './run/run-procedure.ts';
 import type {
+  CLIIO,
   CommandResult,
   ContractCLIOptions,
   ExitCode,
@@ -114,7 +116,9 @@ async function runPlannedCLI<TClient>(options: RunOptions<TClient>): Promise<Exi
         try {
           outcomes.push({ result: await runCommand(command, args, context), human });
         } catch (error) {
-          outcomes.push({ result: buildErrorResult(error, isUnreachable), human });
+          const fields = command.kind === 'generated' ? command.flags.fields : [];
+
+          outcomes.push({ result: buildErrorResult(error, isUnreachable, fields), human });
         }
       },
     };
@@ -124,15 +128,16 @@ async function runPlannedCLI<TClient>(options: RunOptions<TClient>): Promise<Exi
   const argv = leaves.length === 0 && options.argv.length === 0 ? ['--help'] : options.argv;
   const valued = findValuedBuiltInFlag(argv);
 
-  const answer: string | Outcome =
+  // No command ran for these answers, so `--human` is read from the words before `--`.
+  const terminator = argv.indexOf('--');
+  const human = (terminator === -1 ? argv : argv.slice(0, terminator)).includes('--human');
+
+  const answer: string | CommandResult =
     valued === undefined
       ? await readOwnAnswer(options, argv, buildEntryCommand(options.name, leaves))
-      : {
-          result: { kind: 'usage', message: `${valued} takes no value. Write the flag alone.` },
-          human: false,
-        };
+      : buildUsageResult([{ flag: valued, message: 'It takes no value. Write the flag alone.' }]);
 
-  const [outcome = answer] = outcomes;
+  const [outcome = typeof answer === 'string' ? answer : { result: answer, human }] = outcomes;
 
   if (typeof outcome === 'string') {
     const text = outcome.endsWith('\n') ? outcome : `${outcome}\n`;
@@ -165,7 +170,7 @@ async function readOwnAnswer<TClient>(
   options: RunOptions<TClient>,
   argv: readonly string[],
   entry: Parameters<typeof cli>[1],
-): Promise<string | Outcome> {
+): Promise<string | CommandResult> {
   try {
     const text = await cli([...argv], entry, {
       name: options.name,
@@ -175,21 +180,36 @@ async function readOwnAnswer<TClient>(
       strictPositionals: true,
     });
 
-    return (
-      text ?? { result: { kind: 'bug', message: 'The command gave no result.' }, human: false }
-    );
+    return text ?? { kind: 'bug', message: 'The command gave no result.' };
   } catch (error) {
-    return { result: buildParseFailure(error), human: false };
+    const failure = await readParseFailure(error, options.io.readTextFile);
+
+    return failure;
   }
 }
 
-// gunshi rejects with every problem of the command line in one AggregateError.
-function buildParseFailure(error: unknown): CommandResult {
+// gunshi rejects with every problem of the command line in one AggregateError. The flag reader
+// words each one as an issue, as it does for a command that ran. The flags after an unknown
+// command belong to no command, so that line stays one message.
+async function readParseFailure(
+  error: unknown,
+  readTextFile: CLIIO['readTextFile'],
+): Promise<CommandResult> {
   if (!(error instanceof AggregateError)) {
     return { kind: 'bug', message: error instanceof Error ? error.message : String(error) };
   }
 
   const problems: readonly unknown[] = error.errors;
+
+  if (!problems.some((problem) => isCommandNotFoundError(problem))) {
+    const usage = await readFlagInput(
+      { args: {}, fields: [] },
+      { tokens: [], values: {}, explicit: {}, rest: [], validationError: error },
+      { readTextFile },
+    );
+
+    return usage.kind === 'usage' ? usage : { kind: 'bug', message: error.message };
+  }
 
   const messages = problems.map((problem) =>
     problem instanceof Error ? problem.message : String(problem),

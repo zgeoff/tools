@@ -1,6 +1,7 @@
 import { isArgsValidationError } from 'gunshi';
 import { kebabnize } from 'gunshi/utils';
-import { extraWordsArg } from '../constants.ts';
+import { match } from 'ts-pattern';
+import { extraWordsArg, missingPositionalMessage, missingValueMessage } from '../constants.ts';
 import type { FlagIssue } from '../types.ts';
 
 // gunshi names the argument of each value it refused in the error's `values`. An error that names
@@ -37,13 +38,16 @@ function formatRefusal(
   const actual = values['actual'];
   const given = typeof actual === 'string' ? `, not \`${actual}\`` : '';
 
-  if (code === 'err:arg:invalid-type' && typeof expected === 'string') {
-    return `Give it a ${expected}${given}.`;
-  }
-
-  if (code === 'err:arg:invalid-choice' && typeof choices === 'string') {
-    return `Give it one of ${choices}${given}.`;
-  }
-
-  return toSentence(message);
+  return match(code)
+    .with('err:arg:invalid-type', () =>
+      typeof expected === 'string' ? `Give it a ${expected}${given}.` : toSentence(message),
+    )
+    .with('err:arg:invalid-choice', () =>
+      typeof choices === 'string' ? `Give it one of ${choices}${given}.` : toSentence(message),
+    )
+    .with('err:arg:missing-value', () => missingValueMessage)
+    .with('err:arg:required-positional', () => missingPositionalMessage)
+    .with('err:arg:required-option', () => 'Give this flag. The command needs it.')
+    .with('err:arg:unknown-option', () => 'The command takes no such flag.')
+    .otherwise(() => toSentence(message));
 }
