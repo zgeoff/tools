@@ -76,8 +76,10 @@ const command = define({
 - **Positionals:** a field you name takes a word in place of a flag.
 - **Files:** `fromFile` adds `--<flag>-file <path>` to a string or JSON-text flag.
 - **Failures:** `readFlagInput` returns a `usage` result with one `FlagIssue` per problem, with the
-  flag to change when the problem has one, and `buildGunshiFlags` throws. `toFlagIssues` gives each
-  issue of a schema validation, such as zod's, the flag of its field.
+  flag to change when the problem has one, and `buildGunshiFlags` throws. Its one-line `message`
+  names a flag as `--<flag>` and a positional as `<name>`, and `buildUsageMessage` builds the same
+  line for issues of your own. `toFlagIssues` gives each issue of a schema validation, such as
+  zod's, the flag of its field.
 
 `readFlagInput` returns a value that gunshi itself refused, such as text given to a number flag, as
 a `usage` result. The package checks no value against the schema, so validate the input where the

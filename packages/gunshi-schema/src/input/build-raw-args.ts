@@ -48,7 +48,7 @@ export function buildRawArgs(args: GunshiArgs, parsed: ParsedFlags): RawArgs {
   if (leftover.length > 0) {
     const words = leftover.map((word) => `\`${String(word)}\``).join(', ');
 
-    return buildFlagUsage([{ message: `The command takes no argument ${words}.` }]);
+    return buildFlagUsage([{ message: `The command takes no argument ${words}.` }], []);
   }
 
   return { kind: 'ok', raw };

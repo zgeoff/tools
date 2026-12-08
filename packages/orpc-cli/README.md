@@ -175,7 +175,8 @@ test('cli.json matches the contract and the CLI config', async () => {
 - [`@zgeoff/gunshi-schema`](../gunshi-schema) maps each input field to a typed flag, and every
   generated command takes its whole input from `--input <json>` or `--input-file <path>`.
 - A command prints one line of JSON on stdout, or readable text with `--human`. A failure is one
-  line of JSON on stderr, except a usage error with `--human`, which is one line per issue.
+  line of JSON on stderr, except a usage error with `--human`, which is one line per issue. A usage
+  error names a flag as `--<flag>` and a positional as `<name>`.
 - `runContractCLI` and `buildCLISnapshot` throw at start-up on a config that gives no working CLI,
   such as two commands that share their words.
 - A procedure that an override hides, or whose output is an event iterator, gets no command, and the

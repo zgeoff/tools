@@ -380,7 +380,7 @@ test.each([
     problem: 'a missing positional',
     argv: ['book', 'lend-out', 'b-7'],
     error: {
-      message: '--member: Give this positional argument, as a word with no flag.',
+      message: '<member>: Give this positional argument, as a word with no flag.',
       issues: [
         { flag: 'member', message: 'Give this positional argument, as a word with no flag.' },
       ],
@@ -588,7 +588,7 @@ test.each([
     problem: '--input with a positional',
     argv: ['book', 'lend-out', 'b-7', '--input', '{"book":"b-7","member":"m-2"}'],
     error: {
-      message: '--book: Leave it out. --input holds the whole input.',
+      message: '<book>: Leave it out. --input holds the whole input.',
       issues: [{ flag: 'book', message: 'Leave it out. --input holds the whole input.' }],
     },
   },

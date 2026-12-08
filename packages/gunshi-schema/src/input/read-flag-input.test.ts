@@ -242,7 +242,7 @@ test.each([
   {
     name: 'a missing positional',
     argv: ['--force'],
-    message: '--shelf: Give this positional argument, as a word with no flag.',
+    message: '<shelf>: Give this positional argument, as a word with no flag.',
     issues: [{ flag: 'shelf', message: 'Give this positional argument, as a word with no flag.' }],
   },
   {

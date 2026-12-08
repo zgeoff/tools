@@ -1,3 +1,4 @@
+import type { FieldFlag } from '@zgeoff/gunshi-schema';
 import { match } from 'ts-pattern';
 import type { CommandResult, ExitCode } from '../types.ts';
 import { formatHumanUsage } from './format-human-usage.ts';
@@ -9,7 +10,12 @@ export interface FormattedResult {
   stderr: string;
 }
 
-export function formatResult(result: CommandResult, human: boolean): FormattedResult {
+// `fields` tell a positional from a flag in a usage error printed for a person.
+export function formatResult(
+  result: CommandResult,
+  human: boolean,
+  fields: readonly Pick<FieldFlag, 'flag' | 'positional'>[],
+): FormattedResult {
   return match(result)
     .returnType<FormattedResult>()
     .with({ kind: 'ok' }, (ok) => {
@@ -21,7 +27,7 @@ export function formatResult(result: CommandResult, human: boolean): FormattedRe
     })
     .with({ kind: 'usage' }, (usage) =>
       human
-        ? { exitCode: 2, stdout: '', stderr: `${formatHumanUsage(usage)}\n` }
+        ? { exitCode: 2, stdout: '', stderr: `${formatHumanUsage(usage, fields)}\n` }
         : formatFailure(usage),
     )
     .with({ kind: 'refused' }, { kind: 'unavailable' }, { kind: 'bug' }, (failure) =>

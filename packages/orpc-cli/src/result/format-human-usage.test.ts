@@ -33,7 +33,10 @@ test.each([
     line: 'Send an object.',
   },
 ])('it prints an issue with $name as $line', (row) => {
-  const text = formatHumanUsage({ kind: 'usage', message: 'Invalid input.', issues: [row.issue] });
+  const text = formatHumanUsage(
+    { kind: 'usage', message: 'Invalid input.', issues: [row.issue] },
+    [],
+  );
 
   expect(text).toBe(row.line);
 });
@@ -47,30 +50,36 @@ test.each([
   { name: 'a line separator', end: '\u2028' },
   { name: 'a paragraph separator', end: '\u2029' },
 ])('it prints on one line an issue whose flag, path key and message each hold $name', (row) => {
-  const text = formatHumanUsage({
-    kind: 'usage',
-    message: 'Invalid input.',
-    issues: [
-      {
-        flag: `due${row.end}date`,
-        path: [`first${row.end}line`],
-        message: `Too late.${row.end}  Pick a day.`,
-      },
-    ],
-  });
+  const text = formatHumanUsage(
+    {
+      kind: 'usage',
+      message: 'Invalid input.',
+      issues: [
+        {
+          flag: `due${row.end}date`,
+          path: [`first${row.end}line`],
+          message: `Too late.${row.end}  Pick a day.`,
+        },
+      ],
+    },
+    [],
+  );
 
   expect(text).toBe('--due date at first line: Too late. Pick a day.');
 });
 
 test('it prints each issue on its own line, without the message', () => {
-  const text = formatHumanUsage({
-    kind: 'usage',
-    message: 'The command line has 2 problems.',
-    issues: [
-      { flag: 'days', message: 'Give it a number.' },
-      { flag: 'note', message: 'Give it once.' },
-    ],
-  });
+  const text = formatHumanUsage(
+    {
+      kind: 'usage',
+      message: 'The command line has 2 problems.',
+      issues: [
+        { flag: 'days', message: 'Give it a number.' },
+        { flag: 'note', message: 'Give it once.' },
+      ],
+    },
+    [],
+  );
 
   expect(text).toBe('--days: Give it a number.\n--note: Give it once.');
 });
@@ -82,7 +91,7 @@ test.each([
     usage: { kind: 'usage', message: 'Log out first.', issues: [] },
   },
 ] as const)('it prints the message of a result with $name', (row) => {
-  expect(formatHumanUsage(row.usage)).toBe('Log out first.');
+  expect(formatHumanUsage(row.usage, [])).toBe('Log out first.');
 });
 
 test.each([
@@ -90,10 +99,32 @@ test.each([
   { name: 'a line separator', end: '\u2028' },
   { name: 'a paragraph separator', end: '\u2029' },
 ])('it prints a message that holds $name on one line for a result with no issues', (row) => {
-  const text = formatHumanUsage({
-    kind: 'usage',
-    message: `Log out first.${row.end}Then log in again.`,
-  });
+  const text = formatHumanUsage(
+    {
+      kind: 'usage',
+      message: `Log out first.${row.end}Then log in again.`,
+    },
+    [],
+  );
 
   expect(text).toBe('Log out first. Then log in again.');
+});
+
+test('it prints a positional as its name in angle brackets, and a flag with dashes', () => {
+  const text = formatHumanUsage(
+    {
+      kind: 'usage',
+      message: 'The command line has 2 problems.',
+      issues: [
+        { flag: 'item', message: 'Give the argument.' },
+        { flag: 'note', message: 'Give it once.' },
+      ],
+    },
+    [
+      { flag: 'item', positional: true },
+      { flag: 'note', positional: false },
+    ],
+  );
+
+  expect(text).toBe('<item>: Give the argument.\n--note: Give it once.');
 });

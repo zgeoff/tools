@@ -17,14 +17,20 @@ export function buildFlagInput(
       const parsed = field.type === 'json' ? findJSONValue(text) : { value: text };
 
       if (parsed === undefined) {
-        return buildFlagUsage([{ flag: `${field.flag}-file`, message: 'The file holds no JSON.' }]);
+        return buildFlagUsage(
+          [{ flag: `${field.flag}-file`, message: 'The file holds no JSON.' }],
+          flags.fields,
+        );
       }
 
       input[field.field] = parsed.value;
     } else if (Object.hasOwn(raw, field.flag)) {
       input[field.field] = raw[field.flag];
     } else if (field.positional && field.required) {
-      return buildFlagUsage([{ flag: field.flag, message: missingPositionalMessage }]);
+      return buildFlagUsage(
+        [{ flag: field.flag, message: missingPositionalMessage }],
+        flags.fields,
+      );
     }
   }
 

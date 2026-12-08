@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildUsageResult } from './build-usage-result.ts';
+import { buildUsageMessage } from './build-usage-message.ts';
 
 test.each([
   {
@@ -11,6 +11,16 @@ test.each([
     name: 'the text of its one issue after a short flag with one dash',
     issues: [{ flag: 'h', message: 'It takes no value.' }],
     message: '-h: It takes no value.',
+  },
+  {
+    name: 'the text of its one issue after a positional in angle brackets',
+    issues: [{ flag: 'reason', message: 'Give the argument.' }],
+    message: '<reason>: Give the argument.',
+  },
+  {
+    name: 'the text of its one issue after the flag and the place inside its value',
+    issues: [{ flag: 'input', path: ['lines', 0], message: 'Too long.' }],
+    message: '--input at lines.0: Too long.',
   },
   {
     name: 'the text of its one issue on one line, for a word that holds a line break',
@@ -40,10 +50,17 @@ test.each([
     ],
     message: 'The command line has 2 problems.',
   },
-])('it gives a usage result $name as its message', (row) => {
-  expect(buildUsageResult(row.issues)).toStrictEqual({
-    kind: 'usage',
-    message: row.message,
-    issues: row.issues,
-  });
+])('it gives $name', (row) => {
+  const fields = [
+    { flag: 'reason', positional: true },
+    { flag: 'input', positional: false },
+  ];
+
+  expect(buildUsageMessage(row.issues, fields)).toBe(row.message);
+});
+
+test('it prints a flag that shares its name with no positional with dashes', () => {
+  const message = buildUsageMessage([{ flag: 'reason', message: 'Give it once.' }], []);
+
+  expect(message).toBe('--reason: Give it once.');
 });

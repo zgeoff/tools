@@ -118,7 +118,7 @@ test.each([
 
   expect(buildFlagInput(flags, row.raw, new Map())).toStrictEqual({
     kind: 'usage',
-    message: `--${row.flag}: Give this positional argument, as a word with no flag.`,
+    message: `<${row.flag}>: Give this positional argument, as a word with no flag.`,
     issues: [{ flag: row.flag, message: 'Give this positional argument, as a word with no flag.' }],
   });
 });

@@ -57,7 +57,7 @@ export async function readCommandInput(
   ];
 
   if (issues.length > 0) {
-    return buildUsageResult(issues);
+    return buildUsageResult(issues, command.flags.fields);
   }
 
   const given = parsed.values[source];
@@ -65,7 +65,10 @@ export async function readCommandInput(
   const text = isGiven('input') ? value : await readOptionalFile(value, readTextFile);
 
   if (text === undefined) {
-    return buildUsageResult([{ flag: source, message: `Can't read the file ${value}.` }]);
+    return buildUsageResult(
+      [{ flag: source, message: `Can't read the file ${value}.` }],
+      command.flags.fields,
+    );
   }
 
   try {
@@ -75,7 +78,10 @@ export async function readCommandInput(
   } catch {
     const holder = isGiven('input') ? 'It' : 'The file';
 
-    return buildUsageResult([{ flag: source, message: `${holder} holds no JSON.` }]);
+    return buildUsageResult(
+      [{ flag: source, message: `${holder} holds no JSON.` }],
+      command.flags.fields,
+    );
   }
 }
 
