@@ -14,7 +14,7 @@
   "packages/diet": "0.3.10",
   "packages/agent-hooks": "0.3.19",
   "packages/rig": "0.3.17",
-  "packages/chex": "0.9.8",
+  "packages/chex": "0.10.0",
   "packages/testing": "0.5.5",
   "packages/storyboard": "0.2.13",
   "packages/gunshi-schema": "0.1.0",

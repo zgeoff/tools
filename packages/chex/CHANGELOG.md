@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.10.0](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.9.8...@zgeoff/chex@0.10.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* **chex:** chex no longer has a vision check. Each repo keeps its vision in an AGENTS.md section, not in docs/vision.md, so drop vision from a check:docs script that names it.
+
+### Features
+
+* **chex:** remove the vision check ([#911](https://github.com/zgeoff/tools/issues/911)) ([81b9d74](https://github.com/zgeoff/tools/commit/81b9d74ac9af93bfa514096fd91c422fd9e158ec))
+
 ## [0.9.8](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.9.7...@zgeoff/chex@0.9.8) (2026-12-08)
 
 
