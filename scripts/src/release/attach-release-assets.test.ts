@@ -402,7 +402,7 @@ test('it uploads nothing and outputs nothing when no matching tag is at the comm
         '--repo',
         'zgeoff/example',
         '--limit',
-        '100',
+        '1000',
         '--exclude-drafts',
         '--json',
         'tagName',
@@ -418,7 +418,7 @@ test('it uploads nothing and outputs nothing when no matching tag is at the comm
         '--json',
         'assets',
         '--jq',
-        '[.assets[].name] | index("SHA256SUMS") != null',
+        'any(.assets[]; .name == "SHA256SUMS" and .state == "uploaded")',
       ],
     ],
   });
@@ -439,7 +439,7 @@ test('it fails and uploads nothing when the newest matching release lacks SHA256
   expect({ ...result, output: ctx.readOutput(), uploads: ctx.readUploads(gh) }).toStrictEqual({
     exitCode: 1,
     stdout:
-      '::error::the newest release, v1.4.0, has no SHA256SUMS: a later run made its tag, so no run attached its files. Ship the next release to fix it.\n',
+      '::error::the newest release, v1.4.0, has no SHA256SUMS, so its files never attached. Ship the next release to fix it.\n',
     stderr: '',
     output: '',
     uploads: [],
@@ -459,12 +459,39 @@ test('it checks the newest release that matches the glob and skips a newer one t
   const result = await ctx.run(sums);
 
   expect({
-    exitCode: result.exitCode,
+    ...result,
     viewed: gh
       .readCalls()
       .filter((call) => call.argv[1] === 'view')
       .map((call) => call.argv[2]),
-  }).toStrictEqual({ exitCode: 0, viewed: ['v1.4.0'] });
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout: 'no release tag matching v* points at aaaaaaa; nothing to attach\n',
+    stderr: '',
+    viewed: ['v1.4.0'],
+  });
+});
+
+test('it fails without reading the release when the newest matching tag starts with a dash', async () => {
+  const ctx = setupTest();
+  const sums = ctx.writeAssets({ 'app-linux': 'linux build\n' });
+
+  const gh = ctx.stubGH([
+    { args: ['api', 'graphql'], stdout: ctx.tagsOutput([[]]) },
+    { args: ['release', 'list'], stdout: '-v1.4.0\n' },
+  ]);
+
+  const result = await ctx.run(sums, { TAG_MATCH: '*' });
+
+  expect({
+    ...result,
+    views: gh.readCalls().filter((call) => call.argv[1] === 'view'),
+  }).toStrictEqual({
+    exitCode: 1,
+    stdout: '::error::the tag -v1.4.0 starts with "-", which gh reads as a flag\n',
+    stderr: '',
+    views: [],
+  });
 });
 
 test('it passes without reading a release when no release matches the glob', async () => {
@@ -546,10 +573,16 @@ test('it ignores a tag at the commit that does not match the glob', async () => 
   const result = await ctx.run(sums);
 
   expect({
-    exitCode: result.exitCode,
+    ...result,
     output: ctx.readOutput(),
     uploads: ctx.readUploads(gh),
-  }).toStrictEqual({ exitCode: 0, output: 'tag=\nversion=\n', uploads: [] });
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout: 'no release tag matching v* points at aaaaaaa; nothing to attach\n',
+    stderr: '',
+    output: 'tag=\nversion=\n',
+    uploads: [],
+  });
 });
 
 test('it fails before reading the release when the tag at the commit starts with a dash', async () => {

@@ -36,7 +36,7 @@ release-assets:
   with:
     artifact: release-assets-${{ github.sha }}
     sums-sha256: ${{ needs.build-assets.outputs.sums-sha256 }}
-    tag-match: 'v*'
+    tag-match: 'v[0-9]*.[0-9]*.[0-9]*'
 ```
 
 Grant all three permissions: the job attests the files that `SHA256SUMS` lists on every run that

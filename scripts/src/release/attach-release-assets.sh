@@ -135,8 +135,9 @@ done <<< "$tags"
 if [ "${#matching[@]}" -eq 0 ]; then
   # No release is at this commit, which is the common case. The newest release must still hold
   # its files: when a later run made its tag, no run ever attaches them, and that release fails
-  # every run until the next release ships.
-  newest=$(gh release list --repo "$REPOSITORY" --limit 100 --exclude-drafts --json tagName --jq '.[].tagName' 2> /dev/null) || {
+  # every run until the next release ships. Pushes queue whole main runs, so the run that made the
+  # newest release has finished its upload before this run starts.
+  newest=$(gh release list --repo "$REPOSITORY" --limit 1000 --exclude-drafts --json tagName --jq '.[].tagName' 2> /dev/null) || {
     echo "::error::listing the releases of $REPOSITORY failed"
     exit 1
   }
@@ -151,14 +152,20 @@ if [ "${#matching[@]}" -eq 0 ]; then
     fi
   done <<< "$newest"
 
-  if [ -n "$newest_tag" ] && [[ $newest_tag != -* ]]; then
-    held=$(gh release view "$newest_tag" --repo "$REPOSITORY" --json assets --jq '[.assets[].name] | index("SHA256SUMS") != null' 2> /dev/null) || {
+  if [[ $newest_tag == -* ]]; then
+    echo "::error::the tag $newest_tag starts with \"-\", which gh reads as a flag"
+    exit 1
+  fi
+
+  if [ -n "$newest_tag" ]; then
+    # An upload that GitHub cut off leaves an asset in the "starter" state, which holds no file.
+    held=$(gh release view "$newest_tag" --repo "$REPOSITORY" --json assets --jq 'any(.assets[]; .name == "SHA256SUMS" and .state == "uploaded")' 2> /dev/null) || {
       echo "::error::reading the release $newest_tag of $REPOSITORY failed"
       exit 1
     }
 
     if [ "$held" != true ]; then
-      echo "::error::the newest release, $newest_tag, has no SHA256SUMS: a later run made its tag, so no run attached its files. Ship the next release to fix it."
+      echo "::error::the newest release, $newest_tag, has no SHA256SUMS, so its files never attached. Ship the next release to fix it."
       exit 1
     fi
   fi
