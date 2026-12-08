@@ -42,8 +42,8 @@ release-assets:
 Grant all three permissions: the job attests the files that `SHA256SUMS` lists on every run that
 attaches files to a release. Set `tag-match` to a glob that only the repo's release tags match, such
 as `v[0-9]*.[0-9]*.[0-9]*` or `@scope/cli@*`, so another tag on the same commit never matches. The
-job outputs `tag` and `version` of the release it attached to. A tag that starts with `-` fails the
-job, because `gh` would read it as a flag.
+job outputs `tag` and `version` of the release it attached to. The job fails on a tag that starts
+with `-`, because `gh` would read it as a flag.
 
 ## Which release gets the files
 
@@ -51,10 +51,10 @@ A run attaches only to a release whose tag matches `tag-match` and points at the
 release never holds files built from commits its tag lacks.
 
 When merges land close together, the release job of a later commit's run can tag the earlier merge
-commit. No run has that commit's files, so that release never gets them. A run with no release at
-its commit therefore checks the newest release that matches `tag-match`, and fails when it has no
-`SHA256SUMS`. Every run fails that way until the next release ships with its files, which is the
-fix.
+commit. No run has that commit's files, so that release never gets them. To catch that, a run with
+no release at its commit checks the newest release that matches `tag-match`, and fails when that
+release has no `SHA256SUMS`. Every run fails that way until the next release ships with its files,
+so ship the next release to clear the failure.
 
 ## What it replaces
 
