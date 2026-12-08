@@ -165,7 +165,7 @@ if [ "${#matching[@]}" -eq 0 ]; then
     }
 
     if [ "$held" != true ]; then
-      echo "::error::the newest release, $newest_tag, has no SHA256SUMS, so its files never attached. Ship the next release to fix it."
+      echo "::error::the newest release, $newest_tag, has no SHA256SUMS, so no run finished attaching its files. Ship the next release to fix it."
       exit 1
     fi
   fi

@@ -439,7 +439,7 @@ test('it fails and uploads nothing when the newest matching release lacks SHA256
   expect({ ...result, output: ctx.readOutput(), uploads: ctx.readUploads(gh) }).toStrictEqual({
     exitCode: 1,
     stdout:
-      '::error::the newest release, v1.4.0, has no SHA256SUMS, so its files never attached. Ship the next release to fix it.\n',
+      '::error::the newest release, v1.4.0, has no SHA256SUMS, so no run finished attaching its files. Ship the next release to fix it.\n',
     stderr: '',
     output: '',
     uploads: [],
