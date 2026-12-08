@@ -38,9 +38,7 @@ export const cliConfig = {
   },
   extra: { login: loginCommand },
 } satisfies CLIConfig<typeof contract>;
-```
 
-```ts
 // main.ts
 const exitCode = await runContractCLI({
   ...cliConfig,
@@ -51,9 +49,7 @@ const exitCode = await runContractCLI({
 });
 process.exitCode = exitCode;
 // `boxxy item close i-12 -r "done"` prints {"item":"i-12","ended":[]} and returns 0
-```
 
-```ts
 // @zgeoff/orpc-cli. Peer dependencies: @orpc/contract, @orpc/client and @orpc/mcp 2.0.0-beta.52,
 // and gunshi 1.0.0-rc.13, each pinned exactly in the tools catalog, which gains the @orpc entries.
 interface CLIConfig<TContract extends AnyContractRouter> {
@@ -109,7 +105,6 @@ type CommandResult =
   | { kind: 'usage'; message: string; issues?: readonly FlagIssue[] } // gunshi-schema's FlagIssue, re-exported
   | { kind: 'unavailable'; message: string }
   | { kind: 'bug'; message: string };
-
 type ExitCode = 0 | 1 | 2 | 3 | 4;
 ```
 
@@ -128,28 +123,22 @@ The CLI checks the rows from top to bottom, and the first row that matches gives
 stdout, on ok
 {"item":"i-12","ended":[]}
 
-stderr, on every other result
+stderr, on every other result; a usage error with --human prints a line per issue in place of JSON
 {"error":{"kind":"refused","code":"NOT_FOUND","message":"No item i-12.","data":{"item":"i-12"}}}
 {"error":{"kind":"usage","message":"Invalid input.","issues":[{"flag":"reason","message":"Required"},{"flag":"address","path":["town"],"message":"Required"}]}}
 ```
 
 ```ts
-// @zgeoff/orpc-cli: pure, no I/O
-// sorted JSON, ends in "\n"
+// @zgeoff/orpc-cli: pure, no I/O; sorted JSON that ends in "\n"
 export function buildCLISnapshot<TContract extends AnyContractRouter>(
   config: CLIConfig<TContract>,
 ): string;
-```
 
-```ts
 // a service repo's scripts/render-cli.ts, run as `bun run render:cli`
 await Bun.write('apps/cli/cli.json', buildCLISnapshot(cliConfig));
 
-// the CLI app's cli-config.test.ts
-test('cli.json matches the contract and the CLI config', async () => {
-  const committed = await Bun.file(new URL('../cli.json', import.meta.url)).text();
-  expect(buildCLISnapshot(cliConfig), 'run `bun run render:cli`').toBe(committed);
-});
+// the CLI app's cli-config.test.ts reads the committed cli.json, and fails with `run bun run render:cli`
+expect(buildCLISnapshot(cliConfig), 'run `bun run render:cli`').toBe(committed);
 ```
 
 ```jsonc
@@ -159,21 +148,9 @@ test('cli.json matches the contract and the CLI config', async () => {
     "item close": {
       "flags": [
         // one FieldFlag per field, positionals included; `item` and `of` are left out here
-        {
-          "field": "reason",
-          "flag": "reason",
-          "fromFile": true,
-          "positional": false,
-          "repeated": false,
-          "required": true,
-          "short": "r",
-          "type": "string",
-        },
+        { "field": "reason", "flag": "reason", "fromFile": true, "short": "r", "type": "string", … },
       ],
-      "output": {
-        "properties": { "ended": { "items": { … }, "type": "array" }, "item": { "type": "string" } },
-        "type": "object",
-      },
+      "output": { "properties": { "ended": { … }, "item": { "type": "string" } }, "type": "object" },
       "path": "item.close", // the procedure's router path, on every generated command
       "usage": "boxxy item close <item> (--reason <string> | --reason-file <path>) [--of <string>]",
     },
@@ -201,9 +178,7 @@ const input = await readFlagInput(flags, parsed, { readTextFile });
 // pure; takes Standard Schema issues, so zod's and a server's fit; a path with no field keeps no flag
 toFlagIssues(flags.fields, [{ path: ['address', 'town'], message: 'Required' }]);
 // → [{ flag: 'address', path: ['town'], message: 'Required' }]
-```
 
-```ts
 // @zgeoff/gunshi-schema. Peer dependency: gunshi 1.0.0-rc.13, pinned exactly in the tools catalog.
 interface FlagOptions {
   positionals?: readonly string[]; // in order; a non-scalar field takes JSON text; only the last may be a list
@@ -241,11 +216,11 @@ type ParsedFlags = Pick<
 
 type FlagInput =
   | { kind: 'ok'; input: Record<string, unknown> }
-  | { kind: 'usage'; message: string; issues: readonly FlagIssue[] };
+  | { kind: 'usage'; message: string; issues: readonly FlagIssue[] }; // message is one line
 
 interface FlagIssue {
-  flag?: string; // as the user types it, without dashes: 'name', 'expect-data'; a positional's name in usage
-  path?: readonly (string | number)[]; // inside a JSON-text flag's value, or the whole input path when no flag matches
+  flag?: string; // as the user typed it, without dashes: 'name', 'expect-data', 'd'; a positional's name in usage
+  path?: readonly (string | number)[]; // inside the flag's value, or the whole input path when no flag matches
   message: string; // the problem and its fix: 'Give it once. Only a flag that takes a list can repeat.'
 }
 ```
@@ -313,15 +288,16 @@ interface FlagIssue {
   any output that is not an object as JSON.
 - An output with no JSON form, such as a `BigInt`, is a `bug`. A refusal's `data` with no JSON form
   is left out.
-- Every other result writes one line of JSON to stderr, and nothing to stdout. `code` and `data`
-  appear on `refused` only, and `issues` on `usage` only.
-- A usage error from gunshi-schema or the CLI carries one issue per problem, with `flag` when the
-  problem is about a flag or a positional, and a one-line `message`: the one issue's text after its
-  flag, or a count. An unknown command has a message and no issues.
+- Every other result writes to stderr, and nothing to stdout. It writes one line of JSON, except a
+  usage error with `--human`, which writes one line per issue, as `--<flag>: <message>`, with
+  ` at <path>` after a flag whose issue has a path, and `-<flag>` for a short flag. `code` and
+  `data` appear on `refused` only, and `issues` on `usage` only.
+- A usage error from gunshi-schema or the CLI carries one issue for each problem of the flags, all
+  in one run, with `flag` when the problem is about a flag or a positional. Its `message` is one
+  line: the one issue's text after its flag, or a count. An unknown command has no issues.
 - On a `BAD_REQUEST`, `toFlagIssues` maps `data.issues` through the command's fields: a path's first
-  key picks the flag, and the rest stays in `path`. Without `data.issues`, `issues` is left out.
-- With `--human`, a usage error prints one line per issue to stderr in place of the JSON, as
-  `--<flag>: <message>`, with ` at <path>` after a flag whose issue has a path.
+  key picks the flag, and the rest stays in `path`. For an input given whole, the flag is `input` or
+  `input-file`, with the whole path. Without `data.issues`, `issues` is left out.
 - `--help`, a bare `boxxy` and a group word, such as `boxxy item`, print usage to stdout and exit 0.
   `--version` prints the version to stdout and exits 0.
 - By default, a connection error is an error whose `code` or `cause.code` is `ECONNREFUSED`,
@@ -371,7 +347,8 @@ interface FlagIssue {
   read, and asking for one adds work to every hand-written command for little gain. The
   `architecture` skill's rule of an output schema per command covers generated commands only.
 - **The error JSON on stderr is `{"error": {kind, message, …}}`.** An agent reads one shape for
-  every failure, and reads which flag to change from `issues`, with no prose to parse.
+  every failure, and reads which flag to change from `issues`, with no prose to parse. Only a caller
+  who asks for `--human` gets a usage error as text.
 - **The server validates the input, and the CLI doesn't.** oRPC feeds each input schema's result
   into the next, so a check of the raw input against each schema can refuse input the server
   accepts. The server's `BAD_REQUEST` already carries the issues.
