@@ -244,6 +244,138 @@ test.each(['FAILURE', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAIL
   },
 );
 
+test('it merges when a later run of a check passed after an earlier run was cancelled', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145 }]]);
+
+  await ctx.writeResponses('heads', [
+    buildMockHeadResponse('abc123', [
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'SUCCESS', suite: 8 },
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'CANCELLED', suite: 7 },
+    ]),
+  ]);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout: 'merged release PR #145 at abc123\n',
+    stderr: '',
+  });
+});
+
+test('it leaves the release PR open when the latest run of a check was cancelled', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145 }]]);
+
+  await ctx.writeResponses('heads', [
+    buildMockHeadResponse('abc123', [
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'SUCCESS', suite: 7 },
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'CANCELLED', suite: 8 },
+    ]),
+  ]);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      '::warning::release PR #145: failing checks on abc123: verify / gate; leaving it open for the next push run\n',
+    stderr: '',
+  });
+});
+
+test('it leaves the release PR open when an earlier run of a check failed and a later run passed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145 }]]);
+
+  await ctx.writeResponses('heads', [
+    buildMockHeadResponse('abc123', [
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'FAILURE', suite: 7 },
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'SUCCESS', suite: 8 },
+    ]),
+  ]);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      '::warning::release PR #145: failing checks on abc123: verify / gate; leaving it open for the next push run\n',
+    stderr: '',
+  });
+});
+
+test('it leaves the release PR open when one run holds a cancelled and a passed check of one name', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145 }]]);
+
+  await ctx.writeResponses('heads', [
+    buildMockHeadResponse('abc123', [
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'CANCELLED', suite: 7 },
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'SUCCESS', suite: 7 },
+    ]),
+  ]);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      '::warning::release PR #145: failing checks on abc123: verify / gate; leaving it open for the next push run\n',
+    stderr: '',
+  });
+});
+
+test('it waits for a later run of a check that has not finished, then merges past the cancelled one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145 }]]);
+
+  await ctx.writeResponses('heads', [
+    buildMockHeadResponse('abc123', [
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'CANCELLED', suite: 7 },
+      { name: 'verify / gate', status: 'QUEUED', conclusion: null, suite: 8 },
+    ]),
+    buildMockHeadResponse('abc123', [
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'CANCELLED', suite: 7 },
+      { name: 'verify / gate', status: 'COMPLETED', conclusion: 'SUCCESS', suite: 8 },
+    ]),
+  ]);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout: 'merged release PR #145 at abc123\n',
+    stderr: '',
+  });
+});
+
 test('it leaves the release PR open with a warning when a commit status fails', async () => {
   const ctx = await setupTest();
 
@@ -600,6 +732,78 @@ test('it exits cleanly when the release PR merges while its own merge call fails
   const output = await ctx.readOutput();
 
   expect(output).toBe('');
+});
+
+test.each([
+  {
+    state: 'MERGED',
+    stdout: 'release PR #145 is already merged; the run of its merge commit tags it\n',
+  },
+  { state: 'CLOSED', stdout: 'release PR #145 was closed during the wait\n' },
+])('it exits cleanly when the release branch is deleted under a $state release PR', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145 }]]);
+
+  await ctx.writeResponses('heads', [
+    buildMockHeadResponse('abc123', [
+      { name: 'pr / checks', status: 'IN_PROGRESS', conclusion: null },
+    ]),
+    { data: { repository: { ref: null } } },
+  ]);
+
+  await ctx.writeResponses('mergeable', [{ state: row.state }]);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+  const calls = await ctx.readCalls();
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  }).toStrictEqual({ exitCode: 0, stdout: row.stdout, stderr: '' });
+
+  expect(calls.filter((call) => call.startsWith('pr merge'))).toBeEmpty();
+
+  const output = await ctx.readOutput();
+
+  expect(output).toBe('');
+});
+
+test('it fails the step when the release branch is gone under an open release PR', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145 }]]);
+  await ctx.writeResponses('heads', [{ data: { repository: { ref: null } } }]);
+  await ctx.writeResponses('mergeable', [{ state: 'OPEN' }]);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  }).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr: 'release PR #145: its branch release-please--branches--main is gone\n',
+  });
+});
+
+test("it fails the step when the read of the release PR's state fails after its branch is gone", async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeResponses('prs', [[{ number: 145 }]]);
+  await ctx.writeResponses('heads', [{ data: { repository: { ref: null } } }]);
+  await ctx.writeResponses('mergeable', ['error']);
+
+  const result = await ctx.runScript(['zgeoff/tools']);
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  }).toStrictEqual({ exitCode: 1, stdout: '', stderr: 'HTTP 502\n' });
 });
 
 test('it exits cleanly when no release PR is open', async () => {

@@ -73,7 +73,7 @@ query='query($owner: String!, $name: String!, $ref: String!) {
             contexts(first: 100) {
               nodes {
                 __typename
-                ... on CheckRun { name status conclusion checkSuite { app { slug } } }
+                ... on CheckRun { name status conclusion checkSuite { databaseId app { slug } } }
                 ... on StatusContext { context state }
               }
             }
@@ -85,10 +85,27 @@ query='query($owner: String!, $name: String!, $ref: String!) {
 }'
 # Prints the head commit, then one line per check: pass:<name>,
 # pending:<name> or fail:<name>, plus an "actions" line per GitHub Actions
-# check. A head with no checks yet has a null rollup and prints no lines.
+# check. A head with no checks yet has a null rollup and prints no lines. A
+# branch that is gone prints an empty head. An edit of the PR cancels the
+# push's run of a workflow and starts another on the same head, so a cancelled
+# check does not count when a later check suite of the same app holds a check
+# of the same name. The script cannot tell two workflows apart, so a cancelled
+# check of one workflow is dropped too when a later run of another workflow
+# holds a check of that name.
+# The query reads no workflow run: the release App has no Actions permission.
+# shellcheck disable=SC2016 # jq variables, not shell ones
 filter='.data.repository.ref.target
-  | (.oid // error("no release branch")),
-    (.statusCheckRollup.contexts.nodes // [] | .[]
+  | (.oid // ""),
+    ((.statusCheckRollup.contexts.nodes // []) as $nodes | $nodes[]
+      | select(
+          (.__typename == "CheckRun" and .conclusion == "CANCELLED"
+            and (. as $run | any($nodes[];
+              .__typename == "CheckRun" and .name == $run.name
+              and $run.checkSuite.app.slug != null
+              and .checkSuite.app.slug == $run.checkSuite.app.slug
+              and $run.checkSuite.databaseId != null and .checkSuite.databaseId != null
+              and .checkSuite.databaseId > $run.checkSuite.databaseId)))
+          | not)
       | if .__typename == "CheckRun" then
           (if .checkSuite.app.slug == "github-actions" then "actions" else empty end),
           if .status != "COMPLETED" then "pending:" + .name
@@ -110,6 +127,21 @@ while :; do
   sha=${head%%$'\n'*}
   states=${head#"$sha"}
   states=${states#$'\n'}
+  # A person can merge or close the release PR and delete its branch during
+  # the wait, which is no failure of this run.
+  if [ -z "$sha" ]; then
+    gone=$(gh pr view "$pr" --repo "$repo" --json state | jq -r .state)
+    if [ "$gone" = MERGED ]; then
+      echo "release PR #$pr is already merged; the run of its merge commit tags it"
+      exit 0
+    fi
+    if [ "$gone" = CLOSED ]; then
+      echo "release PR #$pr was closed during the wait"
+      exit 0
+    fi
+    echo "release PR #$pr: its branch $branch is gone" >&2
+    exit 1
+  fi
   failed=$(sed -n 's/^fail://p' <<< "$states" | awk 'NR > 1 { printf ", " } { printf "%s", $0 }')
   if [ -n "$failed" ]; then
     leave_open "failing checks on $sha: $failed"
