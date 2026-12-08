@@ -124,6 +124,34 @@ test('it gives usage with no flag and the whole path for an issue whose first ke
   });
 });
 
+test.each([
+  { name: 'a symbol', key: Symbol('section'), field: 'Symbol(section)' },
+  { name: 'a symbol in a segment', key: { key: Symbol('section') }, field: 'Symbol(section)' },
+  { name: 'null', key: null, field: 'null' },
+  { name: 'true', key: true, field: 'true' },
+])(
+  'it gives usage with no flag for an issue whose first key is $name and whose text spells a field',
+  (row) => {
+    const flags = buildGunshiFlags({
+      type: 'object',
+      properties: { [row.field]: { type: 'string' } },
+    });
+
+    const error = new ORPCError('BAD_REQUEST', {
+      message: 'Invalid input.',
+      data: { issues: [{ message: 'Too long', path: [row.key, 'title'] }] },
+    });
+
+    const result = buildErrorResult(error, isConnectionError, flags.fields);
+
+    expect(result).toStrictEqual({
+      kind: 'usage',
+      message: 'Invalid input.',
+      issues: [{ path: [row.field, 'title'], message: 'Too long' }],
+    });
+  },
+);
+
 test('it gives usage with the flag that held the whole input and the whole path of each issue', () => {
   const flags = buildGunshiFlags({
     type: 'object',

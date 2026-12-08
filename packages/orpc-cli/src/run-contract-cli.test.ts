@@ -413,12 +413,43 @@ test.each([
     },
   },
   {
+    problem: 'text for a number flag by its short name, beside a number by its long name',
+    argv: ['book', 'lend-out', 'b-7', 'm-2', '-d', 'many', '--days', '3'],
+    error: {
+      message: 'The command line has 2 problems.',
+      issues: [
+        { flag: 'days', message: 'Give it once. Only a flag that takes a list can repeat.' },
+        { flag: 'd', message: 'Give it a number, not `many`.' },
+      ],
+    },
+  },
+  {
+    problem: 'the same text for a number flag by its short name and by its long name',
+    argv: ['book', 'lend-out', 'b-7', 'm-2', '-d', 'many', '--days', 'many'],
+    error: {
+      message: 'The command line has 3 problems.',
+      issues: [
+        { flag: 'days', message: 'Give it once. Only a flag that takes a list can repeat.' },
+        { flag: 'd', message: 'Give it a number, not `many`.' },
+        { flag: 'days', message: 'Give it a number, not `many`.' },
+      ],
+    },
+  },
+  {
+    problem: 'an enum flag with no value',
+    argv: ['book', 'add', '--title', 'Dune', '--format'],
+    error: {
+      message: '--format: Give it one of `hardback`, `paperback`.',
+      issues: [{ flag: 'format', message: 'Give it one of `hardback`, `paperback`.' }],
+    },
+  },
+  {
     problem: 'a value no enum choice matches',
     argv: ['book', 'add', '--title', 'Dune', '--format', 'scroll'],
     error: {
-      message: '--format: Give it one of "hardback", "paperback", not `scroll`.',
+      message: '--format: Give it one of `hardback`, `paperback`, not `scroll`.',
       issues: [
-        { flag: 'format', message: 'Give it one of "hardback", "paperback", not `scroll`.' },
+        { flag: 'format', message: 'Give it one of `hardback`, `paperback`, not `scroll`.' },
       ],
     },
   },

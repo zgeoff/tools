@@ -18,11 +18,6 @@ test.each([
     line: '-d: Give it a number.',
   },
   {
-    name: 'a flag, a path key and a message that each hold a line break',
-    issue: { flag: 'due\ndate', path: ['first\r\nline'], message: 'Too late.\n  Pick a day.' },
-    line: '--due date at first line: Too late. Pick a day.',
-  },
-  {
     name: 'a flag and an empty path',
     issue: { flag: 'address', path: [], message: 'Too long.' },
     line: '--address: Too long.',
@@ -41,6 +36,30 @@ test.each([
   const text = formatHumanUsage({ kind: 'usage', message: 'Invalid input.', issues: [row.issue] });
 
   expect(text).toBe(row.line);
+});
+
+test.each([
+  { name: 'a line feed', end: '\n' },
+  { name: 'a carriage return and a line feed', end: '\r\n' },
+  { name: 'a vertical tab', end: '\v' },
+  { name: 'a form feed', end: '\f' },
+  { name: 'a next-line character', end: '\u0085' },
+  { name: 'a line separator', end: '\u2028' },
+  { name: 'a paragraph separator', end: '\u2029' },
+])('it prints on one line an issue whose flag, path key and message each hold $name', (row) => {
+  const text = formatHumanUsage({
+    kind: 'usage',
+    message: 'Invalid input.',
+    issues: [
+      {
+        flag: `due${row.end}date`,
+        path: [`first${row.end}line`],
+        message: `Too late.${row.end}  Pick a day.`,
+      },
+    ],
+  });
+
+  expect(text).toBe('--due date at first line: Too late. Pick a day.');
 });
 
 test('it prints each issue on its own line, without the message', () => {
@@ -66,8 +85,15 @@ test.each([
   expect(formatHumanUsage(row.usage)).toBe('Log out first.');
 });
 
-test('it prints a message of two lines on one line for a result with no issues', () => {
-  const text = formatHumanUsage({ kind: 'usage', message: 'Log out first.\nThen log in again.' });
+test.each([
+  { name: 'a line feed', end: '\n' },
+  { name: 'a line separator', end: '\u2028' },
+  { name: 'a paragraph separator', end: '\u2029' },
+])('it prints a message that holds $name on one line for a result with no issues', (row) => {
+  const text = formatHumanUsage({
+    kind: 'usage',
+    message: `Log out first.${row.end}Then log in again.`,
+  });
 
   expect(text).toBe('Log out first. Then log in again.');
 });

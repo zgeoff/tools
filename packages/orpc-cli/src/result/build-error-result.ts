@@ -64,38 +64,42 @@ function isORPCError(error: unknown): boolean {
   return error instanceof ORPCError;
 }
 
-// A caller who gave the whole input in one flag changes that flag, wherever the issue sits.
+// A caller who gave the whole input in one flag changes that flag, wherever the issue sits. A
+// Standard Schema path segment is a key, or an object that holds one, and only a key that is text
+// names a field: the text form of any other key, such as `null`, can spell a field's name.
 function collectIssues(
   data: unknown,
   fields: readonly FieldFlag[],
   wholeInputFlag: string | undefined,
 ): FlagIssue[] {
-  const issues = isRecord(data) && Array.isArray(data['issues']) ? data['issues'] : [];
+  const issues: readonly unknown[] =
+    isRecord(data) && Array.isArray(data['issues']) ? data['issues'] : [];
 
-  const schemaIssues = issues.flatMap((issue: unknown) => {
+  return issues.flatMap((issue) => {
     if (!isRecord(issue) || typeof issue['message'] !== 'string') {
       return [];
     }
 
     const segments: readonly unknown[] = Array.isArray(issue['path']) ? issue['path'] : [];
+    const keys = segments.map((segment) => (isRecord(segment) ? segment['key'] : segment));
+    const named = wholeInputFlag === undefined && typeof keys[0] === 'string' ? fields : [];
 
-    return [{ path: segments.map((segment) => toKey(segment)), message: issue['message'] }];
+    const flagIssues = toFlagIssues(named, [
+      { path: keys.map((key) => toKey(key)), message: issue['message'] },
+    ]);
+
+    return wholeInputFlag === undefined
+      ? flagIssues
+      : flagIssues.map((flagIssue) =>
+          flagIssue.path === undefined
+            ? { flag: wholeInputFlag, message: flagIssue.message }
+            : { flag: wholeInputFlag, path: flagIssue.path, message: flagIssue.message },
+        );
   });
-
-  return wholeInputFlag === undefined
-    ? toFlagIssues(fields, schemaIssues)
-    : toFlagIssues([], schemaIssues).map((issue) =>
-        issue.path === undefined
-          ? { flag: wholeInputFlag, message: issue.message }
-          : { flag: wholeInputFlag, path: issue.path, message: issue.message },
-      );
 }
 
-// A Standard Schema path segment is a key, or an object that holds one. Each segment keeps its
-// place, so a key that is no text never hands its place to the next one.
-function toKey(segment: unknown): PropertyKey {
-  const key = isRecord(segment) ? segment['key'] : segment;
-
+// Each key keeps its place, so a key that is no text never hands its place to the next one.
+function toKey(key: unknown): PropertyKey {
   return typeof key === 'number' || typeof key === 'symbol' ? key : String(key);
 }
 

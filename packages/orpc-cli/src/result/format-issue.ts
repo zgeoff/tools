@@ -1,11 +1,11 @@
 import type { FlagIssue } from '@zgeoff/gunshi-schema';
 
-// A flag, a path key and a message can each hold a line break, and an issue prints as one line.
+// A flag, a path key and a message can each hold any character that ends a line, and an issue prints as one line.
 export function formatIssue(issue: FlagIssue): string {
   const place = formatPlace(issue);
   const line = place === undefined ? issue.message : `${place}: ${issue.message}`;
 
-  return line.replaceAll(/\s*[\r\n]+\s*/gv, ' ');
+  return line.replaceAll(/\s*[\n\v\f\r\u0085\u2028\u2029]+\s*/gv, ' ');
 }
 
 function formatPlace(issue: FlagIssue): string | undefined {

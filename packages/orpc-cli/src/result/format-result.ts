@@ -41,7 +41,17 @@ function formatOutput(output: unknown, human: boolean): string | undefined {
 // `JSON.stringify` throws for a `BigInt` and for a value that holds itself, and gives no text for
 // a function or a symbol.
 function formatJSON(value: unknown): string | undefined {
-  return JSON.stringify(value);
+  const text: string | undefined = JSON.stringify(value);
+
+  return text === undefined ? undefined : toOneLine(text);
+}
+
+// `JSON.stringify` leaves three characters that end a line as they are, and each has an escape.
+function toOneLine(json: string): string {
+  return json
+    .replaceAll('\u0085', String.raw`\u0085`)
+    .replaceAll('\u2028', String.raw`\u2028`)
+    .replaceAll('\u2029', String.raw`\u2029`);
 }
 
 type Failure = Exclude<CommandResult, { kind: 'ok' }>;
@@ -87,10 +97,10 @@ function formatFailure(result: Failure): FormattedResult {
 // in the line that is written, and a line that fails is written without it.
 function formatError(error: Record<string, unknown>): string {
   try {
-    return JSON.stringify({ error });
+    return toOneLine(JSON.stringify({ error }));
   } catch {
     const { data: _, ...rest } = error;
 
-    return JSON.stringify({ error: rest });
+    return toOneLine(JSON.stringify({ error: rest }));
   }
 }

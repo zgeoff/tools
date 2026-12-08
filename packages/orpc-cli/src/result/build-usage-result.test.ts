@@ -18,6 +18,16 @@ test.each([
     message: 'Leave out `b-7 b-8`.',
   },
   {
+    name: 'the text of its one issue on one line, for a word that holds a line separator',
+    issues: [{ message: 'Leave out `b-7\u2028b-8`.' }],
+    message: 'Leave out `b-7 b-8`.',
+  },
+  {
+    name: 'the text of its one issue on one line, for a word that holds a paragraph separator',
+    issues: [{ message: 'Leave out `b-7\u2029b-8`.' }],
+    message: 'Leave out `b-7 b-8`.',
+  },
+  {
     name: 'the text of its one issue alone, for an issue with no flag',
     issues: [{ message: 'Leave out `b-7`.' }],
     message: 'Leave out `b-7`.',
