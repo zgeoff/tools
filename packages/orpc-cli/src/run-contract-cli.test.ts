@@ -1015,7 +1015,8 @@ test('it names no flag in the issues of an input that a client of an extra comma
   expect(run).toStrictEqual({
     exitCode: 2,
     stdout: '',
-    stderr: expect.stringContaining('"issues":[{"path":["days"],'),
+    stderr:
+      '{"error":{"kind":"usage","message":"Input validation failed","issues":[{"path":["days"],"message":"Invalid input: expected int, received number"}]}}\n',
   });
 });
 

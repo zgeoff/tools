@@ -13,6 +13,11 @@ test.each([
     line: '--address at lines.0: Too long.',
   },
   {
+    name: 'a flag and an empty path',
+    issue: { flag: 'address', path: [], message: 'Too long.' },
+    line: '--address: Too long.',
+  },
+  {
     name: 'a path with no flag',
     issue: { path: ['owner', 'name'], message: 'No such field.' },
     line: 'owner.name: No such field.',

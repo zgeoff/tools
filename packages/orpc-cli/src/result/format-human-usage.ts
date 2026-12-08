@@ -9,7 +9,9 @@ export function formatHumanUsage(usage: UsageResult): string {
 
   return usage.issues
     .map((issue) => {
-      const path = issue.path?.join('.');
+      const path =
+        issue.path === undefined || issue.path.length === 0 ? undefined : issue.path.join('.');
+
       const flag = issue.flag === undefined ? undefined : `--${issue.flag}`;
 
       const place =

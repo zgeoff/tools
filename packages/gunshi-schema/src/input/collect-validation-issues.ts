@@ -17,10 +17,19 @@ export function collectValidationIssues(validationError: AggregateError): FlagIs
     }
 
     const name = error.values['name'];
+    const rawName = error.values['rawName'];
 
-    return typeof name === 'string' && name !== extraWordsArg
-      ? { flag: kebabnize(name), message: formatRefusal(error.code, error.values, error.message) }
-      : { message: toSentence(error.message) };
+    if (typeof name !== 'string' || name === extraWordsArg) {
+      return { message: toSentence(error.message) };
+    }
+
+    // An undeclared flag has no schema to name it, so its name is the one the caller typed.
+    const flag =
+      error.code === 'err:arg:unknown-option' && typeof rawName === 'string'
+        ? rawName.replace(/^-+/v, '')
+        : kebabnize(name);
+
+    return { flag, message: formatRefusal(error.code, error.values, error.message) };
   });
 }
 
