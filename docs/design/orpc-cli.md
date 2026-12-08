@@ -106,14 +106,9 @@ interface ExtraCommandContext<TContract> {
 type CommandResult =
   | { kind: 'ok'; output: unknown; human?: string }
   | { kind: 'refused'; code: string; message: string; data?: unknown }
-  | { kind: 'usage'; message: string; issues?: readonly InputIssue[] }
+  | { kind: 'usage'; message: string; issues?: readonly FlagIssue[] } // gunshi-schema's FlagIssue, re-exported
   | { kind: 'unavailable'; message: string }
   | { kind: 'bug'; message: string };
-
-interface InputIssue {
-  path: readonly (string | number)[]; // the field's path in the input, such as ['reason']
-  message: string;
-}
 
 type ExitCode = 0 | 1 | 2 | 3 | 4;
 ```
@@ -135,7 +130,7 @@ stdout, on ok
 
 stderr, on every other result
 {"error":{"kind":"refused","code":"NOT_FOUND","message":"No item i-12.","data":{"item":"i-12"}}}
-{"error":{"kind":"usage","message":"Invalid input.","issues":[{"path":["reason"],"message":"Required"}]}}
+{"error":{"kind":"usage","message":"Invalid input.","issues":[{"flag":"reason","message":"Required"},{"flag":"address","path":["town"],"message":"Required"}]}}
 ```
 
 ```ts
@@ -202,7 +197,10 @@ const flags = buildGunshiFlags(inputJSONSchema, {
 
 const input = await readFlagInput(flags, parsed, { readTextFile });
 // → { kind: 'ok', input: { item: 'i-12', reason: 'done' } }
-//   or { kind: 'usage', message: 'Give --reason or --reason-file, not both.' }
+//   or { kind: 'usage', message: '--reason: Give it or …', issues: [{ flag: 'reason', message: 'Give it or --reason-file, not both.' }] }
+// pure; takes Standard Schema issues, so zod's and a server's fit; a path with no field keeps no flag
+toFlagIssues(flags.fields, [{ path: ['address', 'town'], message: 'Required' }]);
+// → [{ flag: 'address', path: ['town'], message: 'Required' }]
 ```
 
 ```ts
@@ -243,7 +241,13 @@ type ParsedFlags = Pick<
 
 type FlagInput =
   | { kind: 'ok'; input: Record<string, unknown> }
-  | { kind: 'usage'; message: string };
+  | { kind: 'usage'; message: string; issues: readonly FlagIssue[] };
+
+interface FlagIssue {
+  flag?: string; // as the user types it, without dashes: 'name', 'expect-data'; a positional's name in usage
+  path?: readonly (string | number)[]; // inside a JSON-text flag's value, or the whole input path when no flag matches
+  message: string; // the problem and its fix: 'Give it once. Only a flag that takes a list can repeat.'
+}
 ```
 
 ## Constraints
@@ -310,8 +314,14 @@ type FlagInput =
 - An output with no JSON form, such as a `BigInt`, is a `bug`. A refusal's `data` with no JSON form
   is left out.
 - Every other result writes one line of JSON to stderr, and nothing to stdout. `code` and `data`
-  appear on `refused` only, and `issues` on `usage` only. On a `BAD_REQUEST`, `issues` comes from
-  the error's `data.issues`, and is left out when the server sent none.
+  appear on `refused` only, and `issues` on `usage` only.
+- A usage error from gunshi-schema or the CLI carries one issue per problem, with `flag` when the
+  problem is about a flag or a positional, and a one-line `message`: the one issue's text after its
+  flag, or a count. An unknown command has a message and no issues.
+- On a `BAD_REQUEST`, `toFlagIssues` maps `data.issues` through the command's fields: a path's first
+  key picks the flag, and the rest stays in `path`. Without `data.issues`, `issues` is left out.
+- With `--human`, a usage error prints one line per issue to stderr in place of the JSON, as
+  `--<flag>: <message>`, with ` at <path>` after a flag whose issue has a path.
 - `--help`, a bare `boxxy` and a group word, such as `boxxy item`, print usage to stdout and exit 0.
   `--version` prints the version to stdout and exits 0.
 - By default, a connection error is an error whose `code` or `cause.code` is `ECONNREFUSED`,
@@ -361,7 +371,7 @@ type FlagInput =
   read, and asking for one adds work to every hand-written command for little gain. The
   `architecture` skill's rule of an output schema per command covers generated commands only.
 - **The error JSON on stderr is `{"error": {kind, message, …}}`.** An agent reads one shape for
-  every failure, and the validation issues as data, with no prose to parse.
+  every failure, and reads which flag to change from `issues`, with no prose to parse.
 - **The server validates the input, and the CLI doesn't.** oRPC feeds each input schema's result
   into the next, so a check of the raw input against each schema can refuse input the server
   accepts. The server's `BAD_REQUEST` already carries the issues.

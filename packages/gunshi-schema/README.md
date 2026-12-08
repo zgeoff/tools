@@ -61,7 +61,8 @@ const command = define({
     // FlagInput, for `close aisle-4 -r "Sold out" --tags fruit --tags ripe`:
     // { kind: 'ok', input: { shelf: 'aisle-4', reason: 'Sold out', tags: ['fruit', 'ripe'] } }
     // and for `close aisle-4 -r "Sold out" --reason-file reason.txt`:
-    // { kind: 'usage', message: 'Give --reason or --reason-file, not both.' }
+    // { kind: 'usage', message: '--reason: Give it or --reason-file, not both.',
+    //   issues: [{ flag: 'reason', message: 'Give it or --reason-file, not both.' }] }
   },
 });
 ```
@@ -74,7 +75,9 @@ const command = define({
   text. The fields under `allOf`, `anyOf` and `oneOf` become flags too.
 - **Positionals:** a field you name takes a word in place of a flag.
 - **Files:** `fromFile` adds `--<flag>-file <path>` to a string or JSON-text flag.
-- **Failures:** `readFlagInput` returns a `usage` result, and `buildGunshiFlags` throws.
+- **Failures:** `readFlagInput` returns a `usage` result with one `FlagIssue` per problem, each with
+  the flag to change, and `buildGunshiFlags` throws. `toFlagIssues` gives each issue of a schema
+  validation, such as zod's, the flag of its field.
 
 `readFlagInput` returns a value that gunshi itself refused, such as text given to a number flag, as
 a `usage` result. The package checks no value against the schema, so validate the input where the

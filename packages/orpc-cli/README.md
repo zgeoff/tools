@@ -108,13 +108,18 @@ $ library book lend-out b-on-loan --member m-2
 $ echo $?
 1
 $ library book lend-out --input '{"book":7,"member":"m-2"}'
-{"error":{"kind":"usage","message":"Input validation failed","issues":[{"path":["book"],"message":"Invalid input: expected string, received number"}]}}
+{"error":{"kind":"usage","message":"Input validation failed","issues":[{"flag":"book","message":"Invalid input: expected string, received number"}]}}
 $ echo $?
 2
+$ library book lend-out b-7 --member m-2 --days soon
+{"error":{"kind":"usage","message":"--days: Give it a number, not `soon`.","issues":[{"flag":"days","message":"Give it a number, not `soon`."}]}}
+$ library book lend-out b-7 --member m-2 --days soon --human
+--days: Give it a number, not `soon`.
 ```
 
-Each `issues` entry is an `InputIssue`. Every result has one exit code: 0 for `ok`, 1 for `refused`,
-2 for `usage`, 3 for `unavailable` and 4 for `bug`. See the
+Each `issues` entry is a `FlagIssue`: the `flag` to change, the `path` inside its value when the
+problem sits there, and a `message`. Every result has one exit code: 0 for `ok`, 1 for `refused`, 2
+for `usage`, 3 for `unavailable` and 4 for `bug`. See the
 [design](../../docs/design/orpc-cli.md#zgeofforpc-cli) for the table of which error gives which
 result.
 
@@ -166,7 +171,7 @@ test('cli.json matches the contract and the CLI config', async () => {
 - [`@zgeoff/gunshi-schema`](../gunshi-schema) maps each input field to a typed flag, and every
   generated command takes its whole input from `--input <json>` or `--input-file <path>`.
 - A command prints one line of JSON on stdout, or readable text with `--human`. Every failure is one
-  line of JSON on stderr.
+  line of JSON on stderr, and with `--human` a usage error is one line per issue.
 - `runContractCLI` and `buildCLISnapshot` throw at start-up on a config that gives no working CLI,
   such as two commands that share their words.
 - A procedure that an override hides, or whose output is an event iterator, gets no command, and the
