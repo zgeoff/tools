@@ -50,4 +50,5 @@ Every production credential lives in the `release` environment, and only a job t
 that environment. `main-workflow.test.ts` fails when a job outside that environment uses the release
 App's secrets or the Renovate dispatch token. The `publish` job can't set an environment, because it
 calls a workflow. It passes the secrets on with `secrets: inherit`, and the jobs inside
-`npm-publish.yml` set `environment: release`, so they read them.
+`npm-publish.yml` set `environment: release`, so they read them. The job in `release-assets.yml`
+sets it too.
