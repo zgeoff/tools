@@ -1,4 +1,5 @@
 import type { ArgToken } from 'gunshi';
+import { kebabnize } from 'gunshi/utils';
 import type { GunshiArgs } from '../types.ts';
 import { collectGivenFlags } from './collect-given-flags.ts';
 
@@ -9,7 +10,9 @@ export function collectBooleanFlagsWithValue(
   tokens: readonly ArgToken[],
   args: GunshiArgs,
 ): readonly string[] {
-  return collectGivenFlags(tokens, args)
+  const given = collectGivenFlags(tokens, args)
     .filter((flag) => args[flag.name]?.type === 'boolean' && flag.value === 'joined')
-    .map((flag) => flag.rawName);
+    .map((flag) => kebabnize(flag.name));
+
+  return [...new Set(given)];
 }

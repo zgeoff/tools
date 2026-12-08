@@ -187,5 +187,6 @@ test.each([
   expect(result).toStrictEqual({
     kind: 'usage',
     message: 'The command takes no argument `prod`.',
+    issues: [{ message: 'The command takes no argument `prod`.' }],
   });
 });

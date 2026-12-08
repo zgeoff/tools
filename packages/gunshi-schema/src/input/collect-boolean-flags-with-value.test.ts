@@ -3,10 +3,10 @@ import { parseArgs } from 'gunshi';
 import { collectBooleanFlagsWithValue } from './collect-boolean-flags-with-value.ts';
 
 test.each([
-  { argv: ['restock', '--dry-run=false'], flags: ['--dry-run'] },
-  { argv: ['restock', '--dry-run=maybe'], flags: ['--dry-run'] },
-  { argv: ['restock', '--no-dry-run=true'], flags: ['--no-dry-run'] },
-  { argv: ['restock', '-d=false'], flags: ['-d'] },
+  { argv: ['restock', '--dry-run=false'], flags: ['dry-run'] },
+  { argv: ['restock', '--dry-run=maybe'], flags: ['dry-run'] },
+  { argv: ['restock', '--no-dry-run=true'], flags: ['dry-run'] },
+  { argv: ['restock', '-d=false'], flags: ['dry-run'] },
   { argv: ['restock', '-d'], flags: [] },
   { argv: ['restock', '--dry-run'], flags: [] },
   { argv: ['restock', '--no-dry-run'], flags: [] },

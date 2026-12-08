@@ -1,7 +1,9 @@
 import type { FlagInput, GunshiFlags, ParsedFlags } from '../types.ts';
 import { buildFlagInput } from './build-flag-input.ts';
+import { buildFlagUsage } from './build-flag-usage.ts';
 import { buildRawArgs } from './build-raw-args.ts';
-import { findFlagProblem } from './find-flag-problem.ts';
+import { collectFlagIssues } from './collect-flag-issues.ts';
+import { collectValidationIssues } from './collect-validation-issues.ts';
 
 interface FlagInputDependencies {
   readTextFile: (path: string) => Promise<string>;
@@ -12,17 +14,14 @@ export async function readFlagInput(
   parsed: ParsedFlags,
   dependencies: FlagInputDependencies,
 ): Promise<FlagInput> {
-  const problem = findFlagProblem(flags, parsed);
+  const issues = collectFlagIssues(flags, parsed);
 
-  if (problem !== undefined) {
-    return { kind: 'usage', message: problem };
+  if (issues.length > 0) {
+    return buildFlagUsage(issues);
   }
 
   if (parsed.validationError !== undefined) {
-    return {
-      kind: 'usage',
-      message: parsed.validationError.errors.map((error: Error) => `${error.message}.`).join(' '),
-    };
+    return buildFlagUsage(collectValidationIssues(parsed.validationError));
   }
 
   const rawArgs = buildRawArgs(flags.args, parsed);
@@ -42,10 +41,9 @@ export async function readFlagInput(
 
         fileTexts.set(field.flag, text);
       } catch {
-        return {
-          kind: 'usage',
-          message: `Can't read the file ${path}, given to --${field.flag}-file.`,
-        };
+        return buildFlagUsage([
+          { flag: `${field.flag}-file`, message: `Can't read the file ${path}.` },
+        ]);
       }
     }
   }

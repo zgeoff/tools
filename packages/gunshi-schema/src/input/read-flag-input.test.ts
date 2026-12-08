@@ -61,7 +61,7 @@ test('it reads the flags, words and negated flags that the caller gave as the in
   });
 });
 
-test('it returns a usage result for a value that gunshi refused', async () => {
+test('it returns one issue per value that gunshi refused, each with its flag', async () => {
   const ctx = setupTest();
 
   const flags = buildGunshiFlags({
@@ -76,7 +76,11 @@ test('it returns a usage result for a value that gunshi refused', async () => {
 
   expect(input).toStrictEqual({
     kind: 'usage',
-    message: `Invalid value for '--max-count': expected number. Invalid value for '--size': expected one of "small", "large".`,
+    message: 'The command line has 2 problems.',
+    issues: [
+      { flag: 'max-count', message: 'Give it a number, not `many`.' },
+      { flag: 'size', message: 'Give it one of "small", "large", not `huge`.' },
+    ],
   });
 });
 
@@ -120,7 +124,8 @@ test('it returns a usage failure that names the path of a file it cannot read', 
 
   expect(input).toStrictEqual({
     kind: 'usage',
-    message: `Can't read the file ${path}, given to --reason-file.`,
+    message: `--reason-file: Can't read the file ${path}.`,
+    issues: [{ flag: 'reason-file', message: `Can't read the file ${path}.` }],
   });
 });
 
@@ -128,34 +133,67 @@ test.each([
   {
     name: 'a flag and its file flag together',
     argv: ['aisle-4', '--reason', 'done', '--reason-file', 'reason.txt'],
-    message: 'Give --reason or --reason-file, not both.',
+    message: '--reason: Give it or --reason-file, not both.',
+    issues: [{ flag: 'reason', message: 'Give it or --reason-file, not both.' }],
   },
   {
     name: 'a single-value flag given twice',
     argv: ['aisle-4', '--reason', 'stale', '--reason', 'done'],
-    message: 'Give --reason once. Only a flag that takes a list can repeat.',
+    message: '--reason: Give it once. Only a flag that takes a list can repeat.',
+    issues: [
+      { flag: 'reason', message: 'Give it once. Only a flag that takes a list can repeat.' },
+    ],
   },
   {
     name: 'a value given to a boolean flag',
     argv: ['aisle-4', '--force=false'],
     message:
-      '--force takes no value. Write the flag alone to turn it on, or `--no-<flag>` to turn it off.',
+      '--force: It takes no value. Write the flag alone to turn it on, or `--no-<flag>` to turn it off.',
+    issues: [
+      {
+        flag: 'force',
+        message:
+          'It takes no value. Write the flag alone to turn it on, or `--no-<flag>` to turn it off.',
+      },
+    ],
   },
   {
     name: 'a flag with no value',
     argv: ['aisle-4', '--reason'],
-    message: "Give a value after --reason. Write `''` after a flag to pass an empty value.",
+    message: "--reason: Give it a value. Write `''` after it to pass an empty value.",
+    issues: [
+      { flag: 'reason', message: "Give it a value. Write `''` after it to pass an empty value." },
+    ],
   },
-  { name: 'a missing positional', argv: ['--force'], message: 'Give the argument <shelf>.' },
+  {
+    name: 'two flags with no value',
+    argv: ['aisle-4', '--reason-file', '--reason'],
+    message: 'The command line has 2 problems.',
+    issues: [
+      {
+        flag: 'reason-file',
+        message: "Give it a value. Write `''` after it to pass an empty value.",
+      },
+      { flag: 'reason', message: "Give it a value. Write `''` after it to pass an empty value." },
+    ],
+  },
+  {
+    name: 'a missing positional',
+    argv: ['--force'],
+    message: '--shelf: Give this positional argument, as a word with no flag.',
+    issues: [{ flag: 'shelf', message: 'Give this positional argument, as a word with no flag.' }],
+  },
   {
     name: 'a word no positional takes',
     argv: ['aisle-4', 'aisle-5'],
     message: 'The command takes no argument `aisle-5`.',
+    issues: [{ message: 'The command takes no argument `aisle-5`.' }],
   },
   {
     name: 'a word after `--` that no positional takes',
     argv: ['aisle-4', '--', '-aisle-5'],
     message: 'The command takes no argument `-aisle-5`.',
+    issues: [{ message: 'The command takes no argument `-aisle-5`.' }],
   },
 ])('it returns a usage failure for $name', async (row) => {
   const ctx = setupTest();
@@ -176,7 +214,7 @@ test.each([
 
   const input = await ctx.readInput(flags, row.argv);
 
-  expect(input).toStrictEqual({ kind: 'usage', message: row.message });
+  expect(input).toStrictEqual({ kind: 'usage', message: row.message, issues: row.issues });
 });
 
 test('it gives a word that starts with `-` to a positional only after `--`', async () => {

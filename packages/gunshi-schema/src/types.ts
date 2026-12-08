@@ -41,9 +41,33 @@ export type ParsedFlags = Pick<
   'tokens' | 'values' | 'explicit' | 'rest' | 'validationError'
 >;
 
-export type FlagInput =
-  | { kind: 'ok'; input: Record<string, unknown> }
-  | { kind: 'usage'; message: string };
+export interface FlagIssue {
+  // The flag as the caller types it, without dashes, such as `expect-data`. A positional's name as
+  // the usage line shows it.
+  flag?: string;
+
+  // The place inside a JSON-text flag's value, or the whole input path when no flag matches.
+  path?: readonly (string | number)[];
+
+  // The problem and its fix.
+  message: string;
+}
+
+export interface FlagUsage {
+  kind: 'usage';
+
+  // One line for a person. The issues hold the detail.
+  message: string;
+  issues: readonly FlagIssue[];
+}
+
+export type FlagInput = { kind: 'ok'; input: Record<string, unknown> } | FlagUsage;
+
+// An issue of a Standard Schema validation, which zod's issues fit too.
+export interface SchemaIssue {
+  path?: readonly (PropertyKey | { readonly key: PropertyKey })[] | undefined;
+  message: string;
+}
 
 export interface FieldShape {
   type: FieldType;

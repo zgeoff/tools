@@ -3,11 +3,11 @@ import { parseArgs } from 'gunshi';
 import { collectFlagsWithoutValue } from './collect-flags-without-value.ts';
 
 test.each([
-  { argv: ['label', 'shelf-a', '--label'], flags: ['--label'] },
-  { argv: ['label', '--label', '--loud'], flags: ['--label'] },
-  { argv: ['label', '--label', '--', 'pear'], flags: ['--label'] },
-  { argv: ['label', '--timeout-ms'], flags: ['--timeout-ms'] },
-  { argv: ['label', '-l'], flags: ['-l'] },
+  { argv: ['label', 'shelf-a', '--label'], flags: ['label'] },
+  { argv: ['label', '--label', '--loud'], flags: ['label'] },
+  { argv: ['label', '--label', '--', 'pear'], flags: ['label'] },
+  { argv: ['label', '--timeout-ms'], flags: ['timeout-ms'] },
+  { argv: ['label', '-l'], flags: ['label'] },
   { argv: ['label', '-l', 'ripe'], flags: [] },
   { argv: ['label', '--label', ''], flags: [] },
   { argv: ['label', '--label='], flags: [] },
