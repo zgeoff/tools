@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.17](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.16...@zgeoff/rig@0.3.17) (2026-12-08)
+
+
+### Bug Fixes
+
+* **rig:** declare tiny-invariant as a runtime dependency ([#886](https://github.com/zgeoff/tools/issues/886)) ([7ae5e0c](https://github.com/zgeoff/tools/commit/7ae5e0c35a3e7f229d5f98bf13ccea7dc7dd6435))
+
 ## [0.3.16](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.15...@zgeoff/rig@0.3.16) (2026-12-07)
 
 
