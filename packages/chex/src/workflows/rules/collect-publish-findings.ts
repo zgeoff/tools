@@ -17,7 +17,7 @@ export function collectPublishFindings(workflow: WorkflowContext, repo: MovedRep
   const releaseJobs = collectReleaseJobs(
     workflow.jobs,
     workflow.path.endsWith('/main.yml'),
-    undefined,
+    repo.move,
   );
 
   return workflow.jobs

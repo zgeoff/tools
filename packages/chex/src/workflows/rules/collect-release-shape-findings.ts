@@ -1,10 +1,11 @@
 import { findMember } from '../find-member.ts';
-import type { MovedRepo, WorkflowContext } from '../types.ts';
+import type { Job, MovedRepo, WorkflowContext } from '../types.ts';
 import { buildRuleFinding } from './build-rule-finding.ts';
 import { collectNeeds } from './collect-needs.ts';
 import { collectReleaseJobs } from './collect-release-jobs.ts';
 import { findJobEnvironment } from './find-job-environment.ts';
 import { isReleaseCondition } from './is-release-condition.ts';
+import { isSharedReleaseCall } from './is-shared-release-call.ts';
 import { isSharedReleaseWorkflow } from './is-shared-release-workflow.ts';
 import type { RuleFinding } from './types.ts';
 
@@ -41,6 +42,19 @@ export function collectReleaseShapeFindings(
       ),
     );
 
+  findings.push(
+    ...workflow.jobs
+      .filter((job) => isSharedReleaseCall(job, repo.move) && hasTagOverride(job))
+      .map((job) =>
+        buildRuleFinding(
+          'release-shape',
+          job.line,
+          `job ${job.id} sets \`tag\` to more than \`\${{ inputs.tag }}\`; the shared release workflows skip their commit check for an explicit tag, so let only a person's dispatch set it`,
+          [job.line],
+        ),
+      ),
+  );
+
   const release = workflow.jobs.find((job) => job.id === 'release');
 
   if (release !== undefined) {
@@ -64,4 +78,14 @@ export function collectReleaseShapeFindings(
   }
 
   return findings;
+}
+
+const dispatchTagPattern = /^\$\{\{\s*(?:github\.event\.)?inputs\.tag\s*\}\}$/u;
+
+// A caller's `tag` skips the shared workflow's check that a release tag points at the run's commit.
+// Only a dispatch input is empty on every other run, so it is the one value that keeps the check.
+function hasTagOverride(job: Job): boolean {
+  const tag = findMember(findMember(job.definition, 'with'), 'tag');
+
+  return tag !== undefined && !(typeof tag === 'string' && dispatchTagPattern.test(tag.trim()));
 }

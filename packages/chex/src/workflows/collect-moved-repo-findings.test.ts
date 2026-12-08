@@ -539,22 +539,88 @@ test.each([
 test.each([
   ['another workflow', 'zgeoff/tools/.github/workflows/other.yml@3f2a9c1'],
   ['a local copy of release-assets.yml', './.github/workflows/release-assets.yml'],
-])('it fails main-run-shape for a dispatch arm that calls %s', async (_title, uses) => {
+])(
+  'it fails main-run-shape and release-shape for a dispatch arm that calls %s',
+  async (_title, uses) => {
+    const ctx = await setupTest();
+
+    await ctx.commit(
+      buildAssetsCallerFiles(
+        `\${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.release.result == 'success') }}`,
+        uses,
+      ),
+    );
+
+    expect(ctx.runCheck(undefined)).toStrictEqual([
+      expect.objectContaining({
+        message: expect.stringMatching(/^main-run-shape: slow test assets does not need checks/u),
+      }),
+      expect.objectContaining({
+        message: expect.stringMatching(/^main-run-shape: slow test assets has no entry/u),
+      }),
+      expect.objectContaining({
+        message: expect.stringMatching(/^release-shape: job release does not need assets/u),
+      }),
+    ]);
+  },
+);
+
+test('it passes a caller of npm-publish.yml that runs after a failed release', async () => {
   const ctx = await setupTest();
 
   await ctx.commit(
     buildAssetsCallerFiles(
-      `\${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.release.result == 'success') }}`,
-      uses,
+      `\${{ always() }}`,
+      'zgeoff/tools/.github/workflows/npm-publish.yml@3f2a9c1',
     ),
   );
 
+  expect(ctx.runCheck(undefined)).toStrictEqual([]);
+});
+
+test('it fails release-shape for a job that needs only a caller of release-assets.yml', async () => {
+  const ctx = await setupTest();
+
+  const files = buildAssetsCallerFiles(
+    `\${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.release.result == 'success') }}`,
+    'zgeoff/tools/.github/workflows/release-assets.yml@3f2a9c1',
+  );
+
+  await ctx.commit({
+    ...files,
+    '.github/workflows/main.yml': `${files['.github/workflows/main.yml']}  smoke:\n    needs: [assets]\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - run: bun run smoke\n`,
+  });
+
   expect(ctx.runCheck(undefined)).toContainEqual(
     expect.objectContaining({
-      message: expect.stringMatching(/^main-run-shape: slow test assets has no entry/u),
+      message: expect.stringMatching(/^release-shape: job release does not need smoke/u),
     }),
   );
 });
+
+test.each([
+  ['a fixed tag', 'v1.0.0'],
+  ['an expression of the push', `\${{ github.ref_name }}`],
+])(
+  'it fails release-shape for a caller of release-assets.yml with %s as its tag',
+  async (_title, tag) => {
+    const ctx = await setupTest();
+
+    await ctx.commit(
+      buildAssetsCallerFiles(
+        `\${{ always() }}`,
+        'zgeoff/tools/.github/workflows/release-assets.yml@3f2a9c1',
+        tag,
+      ),
+    );
+
+    expect(ctx.runCheck(undefined)).toStrictEqual([
+      expect.objectContaining({
+        message: expect.stringMatching(/^release-shape: job assets sets `tag` to more than/u),
+      }),
+    ]);
+  },
+);
 
 test('it passes the shared release workflows of tools', async () => {
   const ctx = await setupTest();
@@ -782,27 +848,8 @@ test('it fails publish-outside-release for a PR job that calls npm-publish.yml',
   ]);
 });
 
-test('it fails publish-outside-release for a job after release that runs on any outcome of release', async () => {
-  const ctx = await setupTest();
-
-  const files = buildMovedRepoFiles();
-
-  await ctx.commit({
-    ...files,
-    '.github/workflows/main.yml': `${files['.github/workflows/main.yml']}  publish:\n    needs: [release]\n    if: always()\n    uses: zgeoff/tools/.github/workflows/npm-publish.yml@3f2a9c1\n`,
-  });
-
-  expect(ctx.runCheck(undefined)).toContainEqual(
-    expect.objectContaining({
-      message: expect.stringMatching(
-        /^publish-outside-release: job publish publishes with npm-publish\.yml/u,
-      ),
-    }),
-  );
-});
-
-test.each([['Always()'], ["ALWAYS() && needs.release.result == 'Failure'"]])(
-  'it fails publish-outside-release for a job after release with the condition %s',
+test.each([['always()'], ['Always()'], ["ALWAYS() && needs.release.result == 'Failure'"]])(
+  'it passes a call to npm-publish.yml after release with the condition %s, since its job runs in the release environment',
   async (condition) => {
     const ctx = await setupTest();
 
@@ -813,13 +860,7 @@ test.each([['Always()'], ["ALWAYS() && needs.release.result == 'Failure'"]])(
       '.github/workflows/main.yml': `${files['.github/workflows/main.yml']}  publish:\n    needs: [release]\n    if: \${{ ${condition} }}\n    uses: zgeoff/tools/.github/workflows/npm-publish.yml@3f2a9c1\n`,
     });
 
-    expect(ctx.runCheck(undefined)).toContainEqual(
-      expect.objectContaining({
-        message: expect.stringMatching(
-          /^publish-outside-release: job publish publishes with npm-publish\.yml/u,
-        ),
-      }),
-    );
+    expect(ctx.runCheck(undefined)).toStrictEqual([]);
   },
 );
 

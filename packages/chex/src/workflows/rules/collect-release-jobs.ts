@@ -3,12 +3,11 @@ import type { Job, RepoMove } from '../types.ts';
 import { collectConditionTerms } from './collect-condition-terms.ts';
 import { collectNeeds } from './collect-needs.ts';
 import { findJobEnvironment } from './find-job-environment.ts';
-import { isWorkflowCall } from './is-workflow-call.ts';
-import { sharedReleaseWorkflowFiles } from './shared-release-workflow-files.ts';
+import { isSharedReleaseCall } from './is-shared-release-call.ts';
 
 // The jobs of a release: each job in the release environment, and each job that needs one and runs
 // only when the release succeeded. In main.yml `release` and each caller of a shared release
-// workflow count too, since a caller sets no environment. With no move, callers don't count.
+// workflow count too, but a job that needs only such a caller is no release job.
 export function collectReleaseJobs(
   jobs: readonly Job[],
   isMainRun: boolean,
@@ -16,11 +15,7 @@ export function collectReleaseJobs(
 ): Set<string> {
   const releaseJobs = new Set(
     jobs
-      .filter(
-        (job) =>
-          findJobEnvironment(job) === 'release' ||
-          (isMainRun && (job.id === 'release' || isSharedReleaseCall(job, move))),
-      )
+      .filter((job) => findJobEnvironment(job) === 'release' || (isMainRun && job.id === 'release'))
       .map((job) => job.id),
   );
 
@@ -38,17 +33,15 @@ export function collectReleaseJobs(
     }
   }
 
-  return releaseJobs;
-}
-
-function isSharedReleaseCall(job: Job, move: RepoMove | undefined): boolean {
-  if (move === undefined) {
-    return false;
+  if (isMainRun && move !== undefined) {
+    for (const job of jobs) {
+      if (isSharedReleaseCall(job, move)) {
+        releaseJobs.add(job.id);
+      }
+    }
   }
 
-  const uses = findMember(job.definition, 'uses');
-
-  return sharedReleaseWorkflowFiles.some((file) => isWorkflowCall(uses, file, move));
+  return releaseJobs;
 }
 
 const statusFunctionPattern = /\b(?:always|cancelled|failure)\s*\(/iu;
