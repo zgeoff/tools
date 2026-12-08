@@ -28,22 +28,15 @@ function setupTest() {
   return { argvs, printed, run };
 }
 
-test('it runs the docs checks', async () => {
-  const ctx = setupTest();
-
-  await ctx.run({ CHEX: '@zgeoff/chex@1.0.0' });
-
-  expect(ctx.argvs).toStrictEqual([
-    ['bun', 'x', '@zgeoff/chex@1.0.0', 'prose', 'length', 'links', 'readmes', 'skill'],
-  ]);
-});
-
-test("it returns chex's exit code", async () => {
+test("it runs the docs checks and returns chex's exit code", async () => {
   const ctx = setupTest();
 
   const exitCode = await ctx.run({ CHEX: '@zgeoff/chex@1.0.0' }, 3);
 
-  expect(exitCode).toBe(3);
+  expect({ exitCode, argvs: ctx.argvs }).toStrictEqual({
+    exitCode: 3,
+    argvs: [['bun', 'x', '@zgeoff/chex@1.0.0', 'prose', 'length', 'links', 'readmes', 'skill']],
+  });
 });
 
 test('it fails with an error and runs nothing when CHEX is empty', async () => {
