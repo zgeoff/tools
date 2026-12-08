@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { isRecord } from '../../../packages/std/src/guards/is-record.ts';
 import { buildAuditScript } from './build-audit-script.ts';
@@ -14,6 +14,7 @@ import { parseFixPlan } from './parse-fix-plan.ts';
 import { parseJSONLine } from './parse-json-line.ts';
 import { planAuditIgnores } from './plan-audit-ignores.ts';
 import { renderAuditFixSummary } from './render-audit-fix-summary.ts';
+import { renderAuditIgnores } from './render-audit-ignores.ts';
 import type { AuditIgnores, AuditReport, FixPlan } from './types.ts';
 
 const ignoresPath = 'audit-ignores.json';
@@ -239,13 +240,11 @@ function hasSameIDs(left: readonly string[], right: readonly string[]): boolean 
 }
 
 async function writeAuditIgnores(ignores: AuditIgnores): Promise<void> {
-  if (Object.keys(ignores).length === 0) {
-    await rm(ignoresPath, { force: true });
+  const content = renderAuditIgnores(ignores, existsSync(ignoresPath));
 
-    return;
+  if (content !== undefined) {
+    await writeFile(ignoresPath, content);
   }
-
-  await writeFile(ignoresPath, `${JSON.stringify(ignores, null, 2)}\n`);
 }
 
 async function writeAuditScript(script: string): Promise<void> {
