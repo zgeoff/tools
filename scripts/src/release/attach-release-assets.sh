@@ -9,7 +9,6 @@
 # Env: ASSETS, the folder that holds the files and their SHA256SUMS;
 #      SUMS_SHA256, the SHA-256 that the building job computed for SHA256SUMS;
 #      TAG_MATCH, a shell glob that a release tag must match (default v*);
-#      TAG, a release to attach to even when its tag is not at the run's commit (optional);
 #      REPOSITORY, the owner/name of the repository that holds the release;
 #      SHA, the commit this run built;
 #      GH_TOKEN, a token that reads the repository's tags and writes its releases;
@@ -111,53 +110,84 @@ shopt -u dotglob nullglob
 
 # An attached file must come from a commit that its release holds, and a later run's files hold
 # later commits, so a run attaches only to a release whose tag points at the run's commit.
-tag=${TAG:-}
+# shellcheck disable=SC2016 # the $owner, $name and $endCursor are GraphQL variables, not shell
+query='query($owner:String!,$name:String!,$endCursor:String){repository(owner:$owner,name:$name){refs(refPrefix:"refs/tags/",first:100,after:$endCursor){nodes{name target{oid ... on Tag{target{oid ... on Tag{target{oid ... on Tag{target{oid}}}}}}}} pageInfo{hasNextPage endCursor}}}}'
 
-if [ -n "$tag" ]; then
-  echo "::warning::attaching to $tag without checking that its tag points at ${SHA:0:7}"
-else
-  # shellcheck disable=SC2016 # the $owner, $name and $endCursor are GraphQL variables, not shell
-  query='query($owner:String!,$name:String!,$endCursor:String){repository(owner:$owner,name:$name){refs(refPrefix:"refs/tags/",first:100,after:$endCursor){nodes{name target{oid ... on Tag{target{oid ... on Tag{target{oid ... on Tag{target{oid}}}}}}}} pageInfo{hasNextPage endCursor}}}}'
+tags=$(gh api graphql --paginate -f owner="${REPOSITORY%%/*}" -f name="${REPOSITORY#*/}" -f query="$query" 2> /dev/null |
+  jq -r -s --arg sha "$SHA" \
+    '[.[].data.repository.refs.nodes | if type == "array" then .[] else error("nodes") end
+      | select(any([.target | recurse(.target?; . != null) | .oid][]; . == $sha)) | .name
+      | if type == "string" then . else error("name") end] | .[]' 2> /dev/null) || {
+  echo "::error::reading the tags of $REPOSITORY failed"
+  exit 1
+}
 
-  tags=$(gh api graphql --paginate -f owner="${REPOSITORY%%/*}" -f name="${REPOSITORY#*/}" -f query="$query" 2> /dev/null |
-    jq -r -s --arg sha "$SHA" \
-      '[.[].data.repository.refs.nodes | if type == "array" then .[] else error("nodes") end
-        | select(any([.target | recurse(.target?; . != null) | .oid][]; . == $sha)) | .name
-        | if type == "string" then . else error("name") end] | .[]' 2> /dev/null) || {
-    echo "::error::reading the tags of $REPOSITORY failed"
+pattern=${TAG_MATCH:-v*}
+matching=()
+
+while IFS= read -r candidate; do
+  # shellcheck disable=SC2053 # the unquoted pattern is the glob on purpose
+  if [ -n "$candidate" ] && [[ $candidate == $pattern ]]; then
+    matching+=("$candidate")
+  fi
+done <<< "$tags"
+
+if [ "${#matching[@]}" -eq 0 ]; then
+  # No release is at this commit, which is the common case. The newest release must still hold
+  # its files: when a later run made its tag, no run ever attaches them, and that release fails
+  # every run until the next release ships. Pushes queue whole main runs, so the run that made the
+  # newest release has finished its upload before this run starts.
+  newest=$(gh release list --repo "$REPOSITORY" --limit 1000 --exclude-drafts --json tagName --jq '.[].tagName' 2> /dev/null) || {
+    echo "::error::listing the releases of $REPOSITORY failed"
     exit 1
   }
 
-  pattern=${TAG_MATCH:-v*}
-  matching=()
+  newest_tag=""
 
   while IFS= read -r candidate; do
     # shellcheck disable=SC2053 # the unquoted pattern is the glob on purpose
     if [ -n "$candidate" ] && [[ $candidate == $pattern ]]; then
-      matching+=("$candidate")
+      newest_tag=$candidate
+      break
     fi
-  done <<< "$tags"
+  done <<< "$newest"
 
-  if [ "${#matching[@]}" -eq 0 ]; then
-    echo "::warning::no release tag matching $pattern points at ${SHA:0:7}, so this run's files are not that release; not attaching"
-
-    if [ -n "${GITHUB_OUTPUT:-}" ]; then
-      {
-        echo "tag="
-        echo "version="
-      } >> "$GITHUB_OUTPUT"
-    fi
-
-    exit 0
-  fi
-
-  if [ "${#matching[@]}" -gt 1 ]; then
-    echo "::error::more than one release tag matching $pattern points at ${SHA:0:7}: ${matching[*]}"
+  if [[ $newest_tag == -* ]]; then
+    echo "::error::the tag $newest_tag starts with \"-\", which gh reads as a flag"
     exit 1
   fi
 
-  tag=${matching[0]}
+  if [ -n "$newest_tag" ]; then
+    # An upload that GitHub cut off leaves an asset in the "starter" state, which holds no file.
+    held=$(gh release view "$newest_tag" --repo "$REPOSITORY" --json assets --jq 'any(.assets[]; .name == "SHA256SUMS" and .state == "uploaded")' 2> /dev/null) || {
+      echo "::error::reading the release $newest_tag of $REPOSITORY failed"
+      exit 1
+    }
+
+    if [ "$held" != true ]; then
+      echo "::error::the newest release, $newest_tag, has no SHA256SUMS, so no run finished attaching its files. Ship the next release to fix it."
+      exit 1
+    fi
+  fi
+
+  echo "no release tag matching $pattern points at ${SHA:0:7}; nothing to attach"
+
+  if [ -n "${GITHUB_OUTPUT:-}" ]; then
+    {
+      echo "tag="
+      echo "version="
+    } >> "$GITHUB_OUTPUT"
+  fi
+
+  exit 0
 fi
+
+if [ "${#matching[@]}" -gt 1 ]; then
+  echo "::error::more than one release tag matching $pattern points at ${SHA:0:7}: ${matching[*]}"
+  exit 1
+fi
+
+tag=${matching[0]}
 
 # A tag that starts with "-" would read as a flag of gh.
 if [[ $tag == -* ]]; then
