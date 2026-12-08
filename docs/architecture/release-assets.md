@@ -23,49 +23,36 @@ job also fails on a malformed row, a NUL byte and a file listed twice.
 ## The caller
 
 ```yaml
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: The release to attach this run's files to, for recovery
-        required: false
-
-jobs:
-  release-assets:
-    needs: [release, build-assets]
-    if:
-      ${{ !cancelled() && needs.build-assets.result == 'success' && (github.event_name ==
-      'workflow_dispatch' || (github.event_name == 'push' && needs.release.result == 'success')) }}
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
-    uses: zgeoff/tools/.github/workflows/release-assets.yml@<sha> # main
-    with:
-      artifact: release-assets-${{ github.sha }}
-      sums-sha256: ${{ needs.build-assets.outputs.sums-sha256 }}
-      tag-match: 'v*'
-      tag: ${{ inputs.tag }}
+release-assets:
+  needs: [release, build-assets]
+  if:
+    ${{ !cancelled() && github.event_name == 'push' && needs.release.result == 'success' &&
+    needs.build-assets.result == 'success' }}
+  permissions:
+    contents: write
+    id-token: write
+    attestations: write
+  uses: zgeoff/tools/.github/workflows/release-assets.yml@<sha> # main
+  with:
+    artifact: release-assets-${{ github.sha }}
+    sums-sha256: ${{ needs.build-assets.outputs.sums-sha256 }}
+    tag-match: 'v*'
 ```
 
 Grant all three permissions: the job attests the files that `SHA256SUMS` lists on every run that
-finds a release. Set `tag-match` to a glob such as `@scope/cli@*` when the repo's release tags have
-another shape. The job outputs `tag` and `version` of the release it attached to. Keep the
-`workflow_dispatch` trigger and the `tag` input: without them, nobody can start the recovery run
-below. A tag that starts with `-` fails the job.
+finds a release. Set `tag-match` to a glob that only the repo's release tags match, such as
+`v[0-9]*.[0-9]*.[0-9]*` or `@scope/cli@*`, so another tag on the same commit never matches. The job
+outputs `tag` and `version` of the release it attached to. A tag that starts with `-` fails the job.
 
 ## Which release gets the files
 
-A push run attaches only to a release whose tag matches `tag-match` and points at the run's commit,
-so a release never holds files built from commits its tag lacks. When a later push's run made the
-tag, this run attaches nothing and warns.
+A run attaches only to a release whose tag matches `tag-match` and points at the run's commit, so a
+release never holds files built from commits its tag lacks.
 
-A person's recovery dispatch is the one exception. With the `tag` input set, the run attaches to
-that release with a warning, and checks neither the tag's commit nor `tag-match`. The run attaches
-the files that `main`'s head built. Before you dispatch, check that no commit since the tag changed
-those files.
+When a later push's run made the tag, no run attaches that release's files. A run with no release at
+its commit therefore checks the newest release that matches `tag-match`, and fails when it has no
+`SHA256SUMS`. Every run fails that way until the next release ships with its files, which is the
+fix.
 
 ## What it replaces
 
@@ -78,4 +65,4 @@ other content, the job fails and uploads no `SHA256SUMS`.
 [GitHub documents](https://docs.github.com/en/rest/releases/assets#upload-a-release-asset) that a
 `502` on an upload can leave an empty placeholder asset of the file's name. The next run finds an
 asset with another digest, fails, and uploads no `SHA256SUMS`. Delete the placeholder from the
-release, then dispatch the caller's workflow with `tag` set to the release.
+release, then rerun the failed jobs of the run that made the release.

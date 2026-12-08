@@ -6,8 +6,9 @@ name: release assets
 # of SHA256SUMS, which this job checks before it trusts the list.
 #
 # It attaches only to a release whose tag points at the caller's commit, the rule npm-publish.yml
-# keeps, so a release never holds files built from commits its tag lacks. When a later push's run
-# tagged the release, the job warns and attaches nothing; a person recovers with `tag`. It uploads
+# keeps, so a release never holds files built from commits its tag lacks. On a run with no release
+# at its commit, it fails when the newest matching release has no SHA256SUMS, which happens when a
+# later push's run tagged that release; the next release fixes it. It uploads
 # each file the release lacks, then SHA256SUMS last, and replaces none, so a rerun finishes what an
 # earlier attempt left and never changes a file someone may have pinned. Its one script comes from
 # the commit that defines this workflow, as a single file: a caller at a pinned ref runs that ref's
@@ -33,13 +34,6 @@ on:
         type: string
         required: false
         default: 'v*'
-      tag:
-        description:
-          Attach to this release even when its tag does not point at the run's commit. Set it only
-          on a dispatch a person starts to recover a release.
-        type: string
-        required: false
-        default: ''
     outputs:
       tag:
         description: The tag of the release the job attached to; empty when no release matched
@@ -89,7 +83,6 @@ jobs:
           ASSETS: ${{ runner.temp }}/release-assets
           SUMS_SHA256: ${{ inputs.sums-sha256 }}
           TAG_MATCH: ${{ inputs.tag-match }}
-          TAG: ${{ inputs.tag }}
           REPOSITORY: ${{ github.repository }}
           SHA: ${{ github.sha }}
           GH_TOKEN: ${{ github.token }}
