@@ -126,7 +126,7 @@ stdout, on ok
 
 stderr, on every other result; with --human, a usage error prints one line per issue, or its message when it has no issues
 {"error":{"kind":"refused","code":"NOT_FOUND","message":"No item i-12.","data":{"item":"i-12"}}}
-{"error":{"kind":"usage","message":"Invalid input.","issues":[{"flag":"reason","message":"Required"},{"flag":"address","path":["town"],"message":"Required"}]}}
+{"error":{"kind":"usage","message":"Invalid input.","issues":[{"flag":"--reason","message":"Required"},{"flag":"--address","path":["town"],"message":"Required"}]}}
 ```
 
 ```ts
@@ -175,10 +175,10 @@ const flags = buildGunshiFlags(inputJSONSchema, {
 
 const input = await readFlagInput(flags, parsed, { readTextFile });
 // → { kind: 'ok', input: { item: 'i-12', reason: 'done' } }
-//   or { kind: 'usage', message: '--reason: Give it or …', issues: [{ flag: 'reason', message: 'Give it or --reason-file, not both.' }] }
-// pure; takes Standard Schema issues, such as zod's or a server's; an issue whose path starts at no field gets no flag
+//   or { kind: 'usage', message: '--reason: Give it or …', issues: [{ flag: '--reason', message: 'Give it or --reason-file, not both.' }] }
+// pure; takes Standard Schema issues, such as zod's or a server's; an issue whose path starts at no field names no flag
 toFlagIssues(flags.fields, [{ path: ['address', 'town'], message: 'Required' }]);
-// → [{ flag: 'address', path: ['town'], message: 'Required' }]; buildUsageMessage(issues, fields) → '<item>: …'
+// → [{ flag: '--address', path: ['town'], message: 'Required' }]; buildUsageMessage(issues) → '--address at town: Required'
 
 // @zgeoff/gunshi-schema. Peer dependency: gunshi 1.0.0-rc.13, pinned exactly in the tools catalog.
 interface FlagOptions {
@@ -220,7 +220,8 @@ type FlagInput =
   | { kind: 'usage'; message: string; issues: readonly FlagIssue[] }; // message is one line
 
 interface FlagIssue {
-  flag?: string; // the flag as typed, without dashes, such as 'expect-data' or 'd'; a positional's name; or, from toFlagIssues, the field's long flag
+  flag?: string; // the flag as typed, with its dashes, such as '--expect-data' or '-d'; from toFlagIssues, the field's long flag
+  positional?: string; // a positional's name as its usage line shows it, such as 'item'; an issue names a flag, a positional or neither
   path?: readonly (string | number)[]; // inside the flag's value, or the whole input path when no flag matches
   message: string; // the problem and its fix, such as 'Give it once. Only a flag that takes a list can repeat.'
 }
@@ -290,15 +291,14 @@ interface FlagIssue {
 - An output with no JSON form, such as a `BigInt`, is a `bug`. A refusal's `data` with no JSON form
   is left out.
 - On every other result, the CLI writes nothing to stdout and one line of JSON to stderr. With
-  `--human`, a usage error writes one line per issue instead, as `--<flag>: <message>`, with
-  `-<flag>` for a short flag, `<name>` for a positional and `--<flag> at <path>` for an issue with a
-  path. A usage error with no issues writes its message.
+  `--human`, a usage error writes its message, or one line per issue: its `flag` or `<positional>`,
+  `at <path>` when it has a path, then `: <message>`.
 - A usage error from gunshi-schema or the CLI carries one issue per problem, all from one run, with
-  its `flag`, or a positional's bare name, when the problem has one. An unknown command gives no
+  the `flag` as typed or the `positional` when the problem has one. An unknown command gives no
   issue. `buildUsageMessage` builds the one-line `message` from one issue, or counts them.
-- On a `BAD_REQUEST`, `toFlagIssues` gives each of `data.issues` the flag of the field its path
-  starts at, and keeps the rest of the path in `path`. For an input given whole, the flag is `input`
-  or `input-file`, with the whole path. With no `data.issues`, the usage error has no `issues`.
+- On a `BAD_REQUEST`, `toFlagIssues` gives each of `data.issues` the long flag or the positional of
+  the field its path starts at, and keeps the rest in `path`. An input given whole gets `--input` or
+  `--input-file`, with the whole path. With no `data.issues`, the usage error has no `issues`.
 - `--help`, a bare `boxxy` and a group word, such as `boxxy item`, print usage to stdout and exit 0.
   `--version` prints the version to stdout and exits 0.
 - By default, a connection error is an error whose `code` or `cause.code` is `ECONNREFUSED`,
