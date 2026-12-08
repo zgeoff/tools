@@ -4,7 +4,8 @@ An agent drives each zgeoff service through its CLI. `@zgeoff/orpc-cli` builds t
 from the service's oRPC 2.0 contract: one command per procedure, JSON on stdout, and one exit-code
 scheme. `@zgeoff/gunshi-schema` turns a JSON Schema into gunshi flags, for orpc-cli now and for
 wringer once it switches. Each repo configures its CLI in its CLI app, never on the contract, and
-writes by hand only the commands no procedure backs.
+writes by hand only a command no generated one fits. Build or change either package to the contracts
+and constraints below.
 
 ## Shape
 
@@ -85,7 +86,7 @@ type CommandOverride<TContract, Path> =
       human?: (output: ProcedureOutput<TContract, Path>) => string;
     };
 
-// A hand-written command, for work no procedure backs. It returns its result, and the CLI prints it.
+// A hand-written command, for work no procedure backs or in place of a hidden one. It returns its result.
 interface ExtraCommand<TContract> {
   description: string;
   args: Readonly<Record<string, ArgSchema>>; // gunshi's ArgSchema
@@ -310,8 +311,7 @@ interface FlagIssue {
 - `buildCLISnapshot` holds each generated command's usage line, its procedure's path, each flag's
   `FieldFlag` and the full output JSON Schema, or `null` for a procedure with no output schema, and
   each extra command's usage line, with commands sorted by their words and keys sorted throughout.
-  It holds no help text that gunshi writes, so a gunshi upgrade that only rewords help leaves it
-  unchanged. A flag's `description` comes from the contract, and stays in its `FieldFlag`.
+  It holds no help text that gunshi writes; a flag's `description` comes from the contract.
 - The same config gives the same snapshot on every build, and orpc-cli's own tests assert it.
 - `buildCLISnapshot` throws when a procedure's output has no JSON Schema form, and names the
   procedure. `runContractCLI` reads no output schema, so it runs that contract.
@@ -353,8 +353,8 @@ interface FlagIssue {
   into the next, so a check of the raw input against each schema can refuse input the server
   accepts. The server's `BAD_REQUEST` already carries the issues.
 - **No `--json` flag.** JSON is the default, so the flag would do nothing.
-- **The snapshot holds no help prose.** It catches every change to a command's shape, and a gunshi
-  upgrade that rewords help turns no Renovate PR red.
+- **The snapshot holds no help text that gunshi writes.** It catches every change to a command's
+  shape, and a gunshi upgrade that rewords help turns no Renovate PR red.
 - **The package reads each input's JSON Schema through Standard JSON Schema,** with
   `schema['~standard'].jsonSchema.input({ target: 'draft-2020-12' })`, as `@orpc/mcp` does. zod
   4.6.7 gives it, so the package needs no zod.
