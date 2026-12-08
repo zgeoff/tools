@@ -1,16 +1,18 @@
 # Release assets
 
 The reusable [`release-assets.yml`](../../.github/workflows/release-assets.yml) attaches the files
-that a caller's test-stage job built to the GitHub release of the same commit, and attests the files
-that `SHA256SUMS` lists. It does for release files what
+that a job of the caller's main run built to the GitHub release of the same commit, and attests the
+files that `SHA256SUMS` lists. It does for release files what
 [`npm-publish.yml`](../../.github/workflows/npm-publish.yml) does for npm packages.
 
 ## What the building job produces
 
-The building job holds no credential. It uploads one artifact that holds the files and a
-`SHA256SUMS` that lists each of them, and it outputs the SHA-256 of `SHA256SUMS`. The release job
-checks `SHA256SUMS` against that output, then every file against `SHA256SUMS`, before it uploads
-anything. It fails when the artifact holds a file that `SHA256SUMS` does not list.
+The caller's building job runs before its `release` job and holds no credential, so the build's code
+never shares a runner with a token that can write a release. It uploads one artifact that holds the
+files and a `SHA256SUMS` that lists each of them, and it outputs the SHA-256 of `SHA256SUMS`. The
+job in `release-assets.yml` checks `SHA256SUMS` against that output, then every file against
+`SHA256SUMS`, before it uploads anything. It fails when the artifact holds a file that `SHA256SUMS`
+does not list.
 
 Each row of `SHA256SUMS` is the SHA-256, two spaces and a file name of letters, digits, `.`, `_` and
 `-` that starts and ends with a letter or a digit, as `sha256sum` writes it. GitHub renames an asset
@@ -56,10 +58,13 @@ them a person cannot start a run that names a release. A tag that starts with `-
 
 ## Which release gets the files
 
-A run attaches only to a release whose tag matches `tag-match` and points at the run's commit, so a
-release never holds files built from commits its tag lacks. When a later push's run made the tag,
-this run attaches nothing and warns. To recover, a person dispatches the caller's workflow with the
-`tag` input set to the release, which attaches without checking the tag's commit.
+A push run attaches only to a release whose tag matches `tag-match` and points at the run's commit,
+so a release never holds files built from commits its tag lacks. When a later push's run made the
+tag, this run attaches nothing and warns.
+
+A person's recovery dispatch is the one exception. With the `tag` input set, the run attaches to
+that release with a warning, and checks neither the tag's commit nor `tag-match`. Dispatch it on
+`main` once `main` holds no change since the tag that the release's files should lack.
 
 ## What it replaces
 
@@ -69,7 +74,7 @@ other content, the job fails and uploads no `SHA256SUMS`.
 
 ## When an upload fails half way
 
-GitHub documents that a `502` on an upload can leave an empty placeholder asset of the file's name.
-The next run finds an asset with another digest, fails, and uploads no `SHA256SUMS`. A maintainer
-deletes the placeholder from the release, then dispatches the caller's workflow with `tag` set to
-the release.
+[GitHub documents](https://docs.github.com/en/rest/releases/assets#upload-a-release-asset) that a
+`502` on an upload can leave an empty placeholder asset of the file's name. The next run finds an
+asset with another digest, fails, and uploads no `SHA256SUMS`. A maintainer deletes the placeholder
+from the release, then dispatches the caller's workflow with `tag` set to the release.

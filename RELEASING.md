@@ -7,11 +7,12 @@ Releases run off `main` through [release-please](https://github.com/googleapis/r
 run passed. No npm tokens live in CI. Decision record:
 [#8](https://github.com/zgeoff/tools/issues/8).
 
-The reusable [`release-assets.yml`](./.github/workflows/release-assets.yml) attaches built files to
-the release for other repos; see [release assets](./docs/architecture/release-assets.md).
-
 The shared files under `sync/` reach each repo on every green `main` instead. See
 [repo sync](./docs/architecture/repo-sync.md).
+
+tools attaches no files to its own releases. Other repos attach built files to theirs through the
+reusable [`release-assets.yml`](./.github/workflows/release-assets.yml), as
+[release assets](./docs/architecture/release-assets.md) says.
 
 ## Flow
 
