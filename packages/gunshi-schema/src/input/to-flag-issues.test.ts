@@ -38,6 +38,16 @@ test.each([
     path: ['address', Symbol('town')],
     issue: { flag: 'address', path: ['Symbol(town)'], message: 'Too late' },
   },
+  {
+    name: 'a symbol whose text spells a field as the whole path, with no flag',
+    path: [Symbol('section'), 'title'],
+    issue: { path: ['Symbol(section)', 'title'], message: 'Too late' },
+  },
+  {
+    name: 'a symbol in a Standard Schema segment whose text spells a field as the whole path',
+    path: [{ key: Symbol('section') }, 'title'],
+    issue: { path: ['Symbol(section)', 'title'], message: 'Too late' },
+  },
   { name: 'an empty path with no flag and no path', path: [], issue: { message: 'Too late' } },
 ])('it gives $name', (row) => {
   const flags = buildGunshiFlags(
@@ -47,6 +57,7 @@ test.each([
         shelf: { type: 'string' },
         dueDate: { type: 'string' },
         address: { type: 'object' },
+        'Symbol(section)': { type: 'string' },
       },
     },
     { positionals: ['shelf'] },

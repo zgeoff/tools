@@ -73,7 +73,7 @@ test.each([
     values: { name: 'maxCount', expected: 'number' },
     given: [
       { name: 'maxCount', rawName: '-m', value: 'none' },
-      { name: 'maxCount', rawName: '--max-count', value: 'next' },
+      { name: 'maxCount', rawName: '--max-count', value: 'next', text: '3' },
     ],
     issue: { flag: 'm', message: 'Give it a number.' },
   },
@@ -123,8 +123,8 @@ test.each([
     code: 'err:arg:invalid-type',
     values: { name: 'maxCount', expected: 'number', actual: 'many' },
     given: [
-      { name: 'maxCount', rawName: '--max-count', value: 'next' },
-      { name: 'maxCount', rawName: '-m', value: 'next' },
+      { name: 'maxCount', rawName: '-m', value: 'next', text: 'many' },
+      { name: 'maxCount', rawName: '--max-count', value: 'next', text: '3' },
     ],
     issue: { flag: 'm', message: 'Give it a number, not `many`.' },
   },
@@ -132,7 +132,7 @@ test.each([
     code: 'err:arg:invalid-type',
     values: { name: 'dryRun', expected: 'boolean', actual: 'maybe' },
     given: [
-      { name: 'dryRun', rawName: '-d', value: 'joined' },
+      { name: 'dryRun', rawName: '-d', value: 'joined', text: 'maybe' },
       { name: 'dryRun', rawName: '--dry-run', value: 'none' },
     ],
     issue: { flag: 'd', message: 'It takes no value. Write `--dry-run` alone.' },
@@ -150,7 +150,7 @@ test.each([
     code: 'err:arg:invalid-choice',
     values: { name: 'size', choices: '"small", "large"', actual: 'huge' },
     given: [],
-    issue: { flag: 'size', message: 'Give it one of "small", "large", not `huge`.' },
+    issue: { flag: 'size', message: 'Give it one of `small`, `large`, not `huge`.' },
   },
 ] as const)('it words a $code as the issue $issue', (row) => {
   const issues = collectValidationIssues(
@@ -173,4 +173,39 @@ test.each([
   );
 
   expect(issues).toStrictEqual([row.issue]);
+});
+
+test('it gives each refusal of one flag to the use that holds the refused value, in the order typed', () => {
+  const issues = collectValidationIssues(
+    new AggregateError(
+      [
+        new ArgsValidationError('The value is wrong', {
+          code: 'err:arg:invalid-type',
+          values: { name: 'maxCount', expected: 'number', actual: 'many' },
+        }),
+        new ArgsValidationError('The value is wrong', {
+          code: 'err:arg:invalid-type',
+          values: { name: 'maxCount', expected: 'number', actual: 'lots' },
+        }),
+        new ArgsValidationError('The value is wrong', {
+          code: 'err:arg:invalid-type',
+          values: { name: 'maxCount', expected: 'number', actual: 'many' },
+        }),
+      ],
+      'The command line is wrong.',
+    ),
+    { args: { maxCount: { type: 'number', short: 'm' } }, fields: [] },
+    [
+      { name: 'maxCount', rawName: '-m', value: 'next', text: 'many' },
+      { name: 'maxCount', rawName: '--max-count', value: 'joined', text: 'lots' },
+      { name: 'maxCount', rawName: '--max-count', value: 'next', text: '3' },
+      { name: 'maxCount', rawName: '--max-count', value: 'next', text: 'many' },
+    ],
+  );
+
+  expect(issues).toStrictEqual([
+    { flag: 'm', message: 'Give it a number, not `many`.' },
+    { flag: 'max-count', message: 'Give it a number, not `lots`.' },
+    { flag: 'max-count', message: 'Give it a number, not `many`.' },
+  ]);
 });

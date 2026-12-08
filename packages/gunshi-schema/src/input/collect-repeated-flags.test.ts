@@ -5,22 +5,22 @@ import { collectRepeatedFlags } from './collect-repeated-flags.ts';
 test.each([
   {
     argv: ['restock', '--shelf', 'aisle-4', '--shelf', 'aisle-5'],
-    flags: [{ name: 'shelf', rawName: '--shelf', value: 'next' }],
+    flags: [{ name: 'shelf', rawName: '--shelf', value: 'next', text: 'aisle-5' }],
   },
   {
     argv: ['restock', '--shelf=aisle-4', '--shelf', 'aisle-5'],
-    flags: [{ name: 'shelf', rawName: '--shelf', value: 'next' }],
+    flags: [{ name: 'shelf', rawName: '--shelf', value: 'next', text: 'aisle-5' }],
   },
   {
     argv: ['restock', '--shelf', 'a', '--shelf', 'b', '--shelf', 'c'],
     flags: [
-      { name: 'shelf', rawName: '--shelf', value: 'next' },
-      { name: 'shelf', rawName: '--shelf', value: 'next' },
+      { name: 'shelf', rawName: '--shelf', value: 'next', text: 'b' },
+      { name: 'shelf', rawName: '--shelf', value: 'next', text: 'c' },
     ],
   },
   {
     argv: ['restock', '--max-count', '2', '--max-count', '3'],
-    flags: [{ name: 'maxCount', rawName: '--max-count', value: 'next' }],
+    flags: [{ name: 'maxCount', rawName: '--max-count', value: 'next', text: '3' }],
   },
   {
     argv: ['restock', '--dry-run', '--dry-run'],
@@ -33,17 +33,17 @@ test.each([
   {
     argv: ['restock', '--max-count', '2', '--shelf', 'a', '--shelf', 'b', '--max-count', '3'],
     flags: [
-      { name: 'shelf', rawName: '--shelf', value: 'next' },
-      { name: 'maxCount', rawName: '--max-count', value: 'next' },
+      { name: 'shelf', rawName: '--shelf', value: 'next', text: 'b' },
+      { name: 'maxCount', rawName: '--max-count', value: 'next', text: '3' },
     ],
   },
   {
     argv: ['restock', '--shelf', 'aisle-4', '-s', 'aisle-5'],
-    flags: [{ name: 'shelf', rawName: '-s', value: 'next' }],
+    flags: [{ name: 'shelf', rawName: '-s', value: 'next', text: 'aisle-5' }],
   },
   {
     argv: ['restock', '-s', 'aisle-4', '-s', 'aisle-5'],
-    flags: [{ name: 'shelf', rawName: '-s', value: 'next' }],
+    flags: [{ name: 'shelf', rawName: '-s', value: 'next', text: 'aisle-5' }],
   },
   { argv: ['restock', '-s', 'aisle-4'], flags: [] },
   { argv: ['restock', '--bin', 'a', '--bin', 'b'], flags: [] },

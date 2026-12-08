@@ -79,7 +79,7 @@ test('it returns one issue per value that gunshi refused, each with its flag', a
     message: 'The command line has 2 problems.',
     issues: [
       { flag: 'max-count', message: 'Give it a number, not `many`.' },
-      { flag: 'size', message: 'Give it one of "small", "large", not `huge`.' },
+      { flag: 'size', message: 'Give it one of `small`, `large`, not `huge`.' },
     ],
   });
 });
@@ -171,6 +171,49 @@ test.each([
     ],
   },
   {
+    name: 'a bad number given by the short name, and a good one by the long name',
+    argv: ['aisle-4', '-m', 'many', '--max-count', '3'],
+    message: 'The command line has 2 problems.',
+    issues: [
+      { flag: 'max-count', message: 'Give it once. Only a flag that takes a list can repeat.' },
+      { flag: 'm', message: 'Give it a number, not `many`.' },
+    ],
+  },
+  {
+    name: 'a good number given by the long name, and a bad one joined to the short name',
+    argv: ['aisle-4', '--max-count', '3', '-m=many'],
+    message: 'The command line has 2 problems.',
+    issues: [
+      { flag: 'm', message: 'Give it once. Only a flag that takes a list can repeat.' },
+      { flag: 'm', message: 'Give it a number, not `many`.' },
+    ],
+  },
+  {
+    name: 'the same bad number given by the short name and by the long name',
+    argv: ['aisle-4', '-m', 'many', '--max-count', 'many'],
+    message: 'The command line has 3 problems.',
+    issues: [
+      { flag: 'max-count', message: 'Give it once. Only a flag that takes a list can repeat.' },
+      { flag: 'm', message: 'Give it a number, not `many`.' },
+      { flag: 'max-count', message: 'Give it a number, not `many`.' },
+    ],
+  },
+  {
+    name: 'a bad choice given by the short name, and a good one by the long name',
+    argv: ['aisle-4', '-s', 'huge', '--size', 'large'],
+    message: 'The command line has 2 problems.',
+    issues: [
+      { flag: 'size', message: 'Give it once. Only a flag that takes a list can repeat.' },
+      { flag: 's', message: 'Give it one of `small`, `large`, not `huge`.' },
+    ],
+  },
+  {
+    name: 'a flag of choices with no value',
+    argv: ['aisle-4', '--size'],
+    message: '--size: Give it one of `small`, `large`.',
+    issues: [{ flag: 'size', message: 'Give it one of `small`, `large`.' }],
+  },
+  {
     name: 'a flag given by its short name with no value',
     argv: ['aisle-4', '-r'],
     message: "-r: Give it a value. Write `''` after it to pass an empty value.",
@@ -225,10 +268,19 @@ test.each([
         shelf: { type: 'string' },
         reason: { type: 'string' },
         force: { type: 'boolean' },
+        maxCount: { type: 'integer' },
+        size: { type: 'string', enum: ['small', 'large'] },
       },
       required: ['shelf'],
     },
-    { positionals: ['shelf'], flags: { reason: { short: 'r', fromFile: true } } },
+    {
+      positionals: ['shelf'],
+      flags: {
+        reason: { short: 'r', fromFile: true },
+        maxCount: { short: 'm' },
+        size: { short: 's' },
+      },
+    },
   );
 
   const input = await ctx.readInput(flags, row.argv);
@@ -236,7 +288,15 @@ test.each([
   expect(input).toStrictEqual({ kind: 'usage', message: row.message, issues: row.issues });
 });
 
-test('it returns a one-line message for a refused value that holds a line break', async () => {
+test.each([
+  { name: 'a line feed', end: '\n' },
+  { name: 'a carriage return and a line feed', end: '\r\n' },
+  { name: 'a vertical tab', end: '\v' },
+  { name: 'a form feed', end: '\f' },
+  { name: 'a next-line character', end: '\u0085' },
+  { name: 'a line separator', end: '\u2028' },
+  { name: 'a paragraph separator', end: '\u2029' },
+])('it returns a one-line message for a refused value that holds $name', async (row) => {
   const ctx = setupTest();
 
   const flags = buildGunshiFlags({
@@ -244,12 +304,12 @@ test('it returns a one-line message for a refused value that holds a line break'
     properties: { maxCount: { type: 'integer' } },
   });
 
-  const input = await ctx.readInput(flags, ['--max-count', 'three\nor four']);
+  const input = await ctx.readInput(flags, ['--max-count', `three${row.end}  or four`]);
 
   expect(input).toStrictEqual({
     kind: 'usage',
     message: '--max-count: Give it a number, not `three or four`.',
-    issues: [{ flag: 'max-count', message: 'Give it a number, not `three\nor four`.' }],
+    issues: [{ flag: 'max-count', message: `Give it a number, not \`three${row.end}  or four\`.` }],
   });
 });
 

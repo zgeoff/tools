@@ -5,19 +5,19 @@ import { collectBooleanFlagsWithValue } from './collect-boolean-flags-with-value
 test.each([
   {
     argv: ['restock', '--dry-run=false'],
-    flags: [{ name: 'dryRun', rawName: '--dry-run', value: 'joined' }],
+    flags: [{ name: 'dryRun', rawName: '--dry-run', value: 'joined', text: 'false' }],
   },
   {
     argv: ['restock', '--dry-run=maybe'],
-    flags: [{ name: 'dryRun', rawName: '--dry-run', value: 'joined' }],
+    flags: [{ name: 'dryRun', rawName: '--dry-run', value: 'joined', text: 'maybe' }],
   },
   {
     argv: ['restock', '--no-dry-run=true'],
-    flags: [{ name: 'dryRun', rawName: '--no-dry-run', value: 'joined' }],
+    flags: [{ name: 'dryRun', rawName: '--no-dry-run', value: 'joined', text: 'true' }],
   },
   {
     argv: ['restock', '-d=false'],
-    flags: [{ name: 'dryRun', rawName: '-d', value: 'joined' }],
+    flags: [{ name: 'dryRun', rawName: '-d', value: 'joined', text: 'false' }],
   },
   { argv: ['restock', '-d'], flags: [] },
   { argv: ['restock', '--dry-run'], flags: [] },

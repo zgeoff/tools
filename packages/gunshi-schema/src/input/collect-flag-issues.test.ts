@@ -38,7 +38,7 @@ test.each([
   {
     name: 'a flag of choices with no value',
     argv: ['--size'],
-    issues: [{ flag: 'size', message: 'Give it one of "small", "large".' }],
+    issues: [{ flag: 'size', message: 'Give it one of `small`, `large`.' }],
   },
   {
     name: 'a JSON-text flag with no value',
@@ -136,7 +136,7 @@ test.each([
     name: 'the --json flag that gunshi keeps for itself, beside a flag with no value',
     argv: ['--json', '--size'],
     issues: [
-      { flag: 'size', message: 'Give it one of "small", "large".' },
+      { flag: 'size', message: 'Give it one of `small`, `large`.' },
       { flag: 'json', message: 'The command takes no such flag.' },
     ],
   },

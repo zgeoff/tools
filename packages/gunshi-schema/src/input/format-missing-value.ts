@@ -1,5 +1,6 @@
 import { match } from 'ts-pattern';
 import type { GunshiFlags } from '../types.ts';
+import { formatChoices } from './format-choices.ts';
 
 // gunshi refuses an empty word for every flag but a plain string, and the flag of a file takes a
 // path, so only a string field's own flag gets the hint to pass an empty value.
@@ -9,11 +10,7 @@ export function formatMissingValue(flags: GunshiFlags, name: string): string {
 
   return match(schema?.type)
     .with('number', () => 'Give it a number.')
-    .with('enum', () => {
-      const choices = (schema?.choices ?? []).map((choice) => JSON.stringify(choice)).join(', ');
-
-      return `Give it one of ${choices}.`;
-    })
+    .with('enum', () => `Give it one of ${formatChoices(schema?.choices ?? [])}.`)
     .with('string', () =>
       takesEmpty
         ? "Give it a value. Write `''` after it to pass an empty value."
