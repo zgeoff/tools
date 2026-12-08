@@ -39,18 +39,33 @@ if [ "$(sha256sum "$sums" | cut -d' ' -f1)" != "$SUMS_SHA256" ]; then
   exit 1
 fi
 
-# The listed names, in list order. Each is a plain file name, since an asset takes its file's name.
+# The listed names, in list order. Each row is a SHA-256, two spaces and a name of letters, digits,
+# ".", "_" and "-": GitHub renames an asset whose name holds anything else, and then the release
+# would not hold the file that SHA256SUMS lists. The script reads the rows itself, so it checks the
+# files against the same names that it uploads.
+row_pattern='^[0-9a-f]{64}  ([A-Za-z0-9._-]+)$'
 names=()
 
-while IFS= read -r line; do
-  [ -n "$line" ] || continue
-  name=${line#* }
-  name=${name#[ *]}
-
-  if [ "$name" = SHA256SUMS ] || [[ $name == */* ]] || [ -z "$name" ]; then
-    echo "::error::SHA256SUMS lists \"$name\", which is not a plain file name other than SHA256SUMS"
+# The last row may lack its newline: sha256sum reads it, so this loop does too.
+while IFS= read -r line || [ -n "$line" ]; do
+  if [[ ! $line =~ $row_pattern ]]; then
+    echo "::error::SHA256SUMS holds the row ${line@Q}, which is not a SHA-256, two spaces and a file name of letters, digits, \".\", \"_\" and \"-\""
     exit 1
   fi
+
+  name=${BASH_REMATCH[1]}
+
+  if [ "$name" = SHA256SUMS ] || [ "$name" = . ] || [ "$name" = .. ]; then
+    echo "::error::SHA256SUMS lists \"$name\", which no release asset can be"
+    exit 1
+  fi
+
+  for listed in "${names[@]}"; do
+    if [ "$listed" = "$name" ]; then
+      echo "::error::SHA256SUMS lists $name twice"
+      exit 1
+    fi
+  done
 
   names+=("$name")
 done < "$sums"
@@ -60,13 +75,15 @@ if [ "${#names[@]}" -eq 0 ]; then
   exit 1
 fi
 
-if ! (cd "$ASSETS" && sha256sum --check --quiet SHA256SUMS > /dev/null 2>&1); then
+if ! (cd "$ASSETS" && sha256sum --check --strict --quiet SHA256SUMS > /dev/null 2>&1); then
   echo "::error::a file in $ASSETS is missing or fails its SHA-256 in SHA256SUMS"
   exit 1
 fi
 
-for file in "$ASSETS"/* "$ASSETS"/.[!.]*; do
-  [ -e "$file" ] || continue
+# dotglob makes the glob see names that start with a dot, such as "..hidden", and never "." or "..".
+shopt -s dotglob nullglob
+
+for file in "$ASSETS"/*; do
   base=$(basename "$file")
   [ "$base" != SHA256SUMS ] || continue
 
@@ -82,6 +99,8 @@ for file in "$ASSETS"/* "$ASSETS"/.[!.]*; do
   fi
 done
 
+shopt -u dotglob nullglob
+
 # An attached file must come from a commit that its release holds, and a later run's files hold
 # later commits, so a run attaches only to a release whose tag points at the run's commit.
 tag=${TAG:-}
@@ -90,12 +109,12 @@ if [ -n "$tag" ]; then
   echo "::warning::attaching to $tag without checking that its tag points at ${SHA:0:7}"
 else
   # shellcheck disable=SC2016 # the $owner, $name and $endCursor are GraphQL variables, not shell
-  query='query($owner:String!,$name:String!,$endCursor:String){repository(owner:$owner,name:$name){refs(refPrefix:"refs/tags/",first:100,after:$endCursor){nodes{name target{oid ... on Tag{target{oid}}}} pageInfo{hasNextPage endCursor}}}}'
+  query='query($owner:String!,$name:String!,$endCursor:String){repository(owner:$owner,name:$name){refs(refPrefix:"refs/tags/",first:100,after:$endCursor){nodes{name target{oid ... on Tag{target{oid ... on Tag{target{oid ... on Tag{target{oid}}}}}}}} pageInfo{hasNextPage endCursor}}}}'
 
   tags=$(gh api graphql --paginate -f owner="${REPOSITORY%%/*}" -f name="${REPOSITORY#*/}" -f query="$query" 2> /dev/null |
     jq -r -s --arg sha "$SHA" \
       '[.[].data.repository.refs.nodes | if type == "array" then .[] else error("nodes") end
-        | select(.target.oid == $sha or .target.target.oid == $sha) | .name
+        | select(any([.target | recurse(.target?; . != null) | .oid][]; . == $sha)) | .name
         | if type == "string" then . else error("name") end] | .[]' 2> /dev/null) || {
     echo "::error::reading the tags of $REPOSITORY failed"
     exit 1
@@ -132,6 +151,12 @@ else
   tag=${matching[0]}
 fi
 
+# A tag that starts with "-" would read as a flag of gh.
+if [[ $tag == -* ]]; then
+  echo "::error::the tag $tag starts with \"-\", which gh reads as a flag"
+  exit 1
+fi
+
 version_pattern='(^|[^0-9.])([0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?)$'
 
 if [[ ! $tag =~ $version_pattern ]]; then
@@ -147,7 +172,6 @@ release=$(gh release view "$tag" --repo "$REPOSITORY" --json assets 2> /dev/null
 }
 
 failed=0
-blocked=0
 
 # Uploads one file, unless the release holds it already; the release's copy is never replaced.
 attach() {
@@ -161,22 +185,19 @@ attach() {
     <<< "$release"); then
     echo "::error::the release $tag lists its assets in no form this script reads"
     failed=1
-    blocked=1
     return
   fi
 
   if [ "$held" = none ]; then
-    if ! gh release upload "$tag" "$ASSETS/$name" --repo "$REPOSITORY"; then
+    if ! (cd "$ASSETS" && gh release upload "$tag" "./$name" --repo "$REPOSITORY"); then
       echo "::error::uploading $name to $tag failed"
       failed=1
-      blocked=1
     fi
   elif [ "$held" = "sha256:$digest" ]; then
     echo "skipping $name: the release holds it already"
   else
     echo "::error::the release $tag already holds a different $name, and this job replaces none"
     failed=1
-    blocked=1
   fi
 }
 
@@ -184,7 +205,7 @@ for name in "${names[@]}"; do
   attach "$name"
 done
 
-if [ "$blocked" -eq 1 ]; then
+if [ "$failed" -eq 1 ]; then
   echo "::error::not uploading SHA256SUMS, since the release lacks a file it lists"
 else
   attach SHA256SUMS

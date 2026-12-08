@@ -1,9 +1,9 @@
 # Release assets
 
 The reusable [`release-assets.yml`](../../.github/workflows/release-assets.yml) attaches the files
-that a caller's test-stage job built to the GitHub release of the same commit, and attests them. It
-does for release files what [`npm-publish.yml`](../../.github/workflows/npm-publish.yml) does for
-npm packages.
+that a caller's test-stage job built to the GitHub release of the same commit, and attests the files
+that `SHA256SUMS` lists. It does for release files what
+[`npm-publish.yml`](../../.github/workflows/npm-publish.yml) does for npm packages.
 
 ## What the building job produces
 
@@ -12,28 +12,46 @@ The building job holds no credential. It uploads one artifact that holds the fil
 checks `SHA256SUMS` against that output, then every file against `SHA256SUMS`, before it uploads
 anything. It fails when the artifact holds a file that `SHA256SUMS` does not list.
 
+Each row of `SHA256SUMS` is the SHA-256, two spaces and a file name of letters, digits, `.`, `_` and
+`-`, as `sha256sum` writes it. GitHub renames an asset whose name holds anything else, such as a
+space, and the release would then lack the file that `SHA256SUMS` lists, so the job fails on such a
+name, on a malformed row and on a file listed twice.
+
 ## The caller
 
 ```yaml
-release-assets:
-  needs: [release, build-assets]
-  if:
-    ${{ !cancelled() && github.event_name == 'push' && needs.release.result == 'success' &&
-    needs.build-assets.result == 'success' }}
-  permissions:
-    contents: write
-    id-token: write
-    attestations: write
-  uses: zgeoff/tools/.github/workflows/release-assets.yml@<sha> # main
-  with:
-    artifact: release-assets-${{ github.sha }}
-    sums-sha256: ${{ needs.build-assets.outputs.sums-sha256 }}
-    tag-match: 'v*'
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release to attach this run's files to, for recovery
+        required: false
+
+jobs:
+  release-assets:
+    needs: [release, build-assets]
+    if:
+      ${{ !cancelled() && needs.build-assets.result == 'success' && (github.event_name ==
+      'workflow_dispatch' || (github.event_name == 'push' && needs.release.result == 'success')) }}
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: zgeoff/tools/.github/workflows/release-assets.yml@<sha> # main
+    with:
+      artifact: release-assets-${{ github.sha }}
+      sums-sha256: ${{ needs.build-assets.outputs.sums-sha256 }}
+      tag-match: 'v*'
+      tag: ${{ inputs.tag }}
 ```
 
-Grant all three permissions: the job attests `SHA256SUMS` on every run that finds a release. Set
-`tag-match` to a glob such as `@scope/cli@*` when the repo's release tags have another shape. The
-job outputs `tag` and `version` of the release it attached to.
+Grant all three permissions: the job attests the files that `SHA256SUMS` lists on every run that
+finds a release. Set `tag-match` to a glob such as `@scope/cli@*` when the repo's release tags have
+another shape. The job outputs `tag` and `version` of the release it attached to. The
+`workflow_dispatch` trigger and the `tag` input are what make the recovery below possible: without
+them a person cannot start a run that names a release. A tag that starts with `-` fails the job.
 
 ## Which release gets the files
 
@@ -47,3 +65,10 @@ this run attaches nothing and warns. To recover, a person dispatches the caller'
 The job replaces no asset. It uploads each file the release lacks, then `SHA256SUMS` last, so a
 rerun finishes what an earlier attempt left. When the release holds a file of the same name with
 other content, the job fails and uploads no `SHA256SUMS`.
+
+## When an upload fails half way
+
+GitHub documents that a `502` on an upload can leave an empty placeholder asset of the file's name.
+The next run finds an asset with another digest, fails, and uploads no `SHA256SUMS`. A maintainer
+deletes the placeholder from the release, then dispatches the caller's workflow with `tag` set to
+the release.
