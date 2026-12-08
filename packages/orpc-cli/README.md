@@ -29,8 +29,9 @@ Configure the CLI in one file, which the entry point, the snapshot script and it
 import { contract } from '@library/contract';
 import type { CLIConfig, ExtraCommand } from '@zgeoff/orpc-cli';
 
-// A hand-written command, for work no procedure backs or in place of a hidden one. Its ExtraCommandContext holds the parsed
-// `values` and `positionals`, the `client` and `readTextFile`, and it returns a CommandResult.
+// A hand-written command, for work no procedure backs or in place of a hidden one. Its run gets an
+// ExtraCommandContext, with the parsed `values` and `positionals`, the `client` and `readTextFile`,
+// and returns a CommandResult.
 const login: ExtraCommand<typeof contract> = {
   description: 'Saves a library card.',
   args: { card: { type: 'positional' } },
@@ -117,15 +118,14 @@ $ library book lend-out b-7 --member m-2 --days soon --human
 --days: Give it a number, not `soon`.
 ```
 
-Each `issues` entry is a `FlagIssue`: the `flag` to change, the `path` inside its value when the
-problem sits there, and a `message`. The CLI names a flag it refuses as you typed it, such as `d`
-for `-d`, and a field the server refuses by its long flag. When you give the whole input in
-`--input` or `--input-file`, the CLI gives each server issue that flag, with the whole path. The CLI
-leaves `flag` out of an issue about no flag, such as a word the command doesn't take, and out of a
-server issue whose path starts at no field of the command. Every result has one exit code: 0 for
-`ok`, 1 for `refused`, 2 for `usage`, 3 for `unavailable` and 4 for `bug`. See the
-[design](../../docs/design/orpc-cli.md#zgeofforpc-cli) for the table of which error gives which
-result.
+Each `issues` entry is a `FlagIssue`, with the `flag` to change, the `path` inside its value when
+the problem sits there, and a `message`. A flag the CLI refuses keeps the name you typed, such as
+`d` for `-d`, and a field the server refuses gets its long flag. When you give the whole input in
+`--input` or `--input-file`, each server issue gets that flag, with the whole path. An issue about
+no flag, such as a word the command doesn't take, has no `flag`, and neither does a server issue
+whose path starts at no field of the command. The CLI exits 0 on `ok`, 1 on `refused`, 2 on `usage`,
+3 on `unavailable` and 4 on `bug`. See the [design](../../docs/design/orpc-cli.md#zgeofforpc-cli)
+for the table of which error gives which result.
 
 Commit a snapshot of the CLI, and fail the tests when it is stale:
 
@@ -174,9 +174,9 @@ test('cli.json matches the contract and the CLI config', async () => {
   help line.
 - [`@zgeoff/gunshi-schema`](../gunshi-schema) maps each input field to a typed flag, and every
   generated command takes its whole input from `--input <json>` or `--input-file <path>`.
-- A command prints one line of JSON on stdout, or readable text with `--human`. A failure is one
-  line of JSON on stderr, except a usage error with `--human`, which is one line per issue. A usage
-  error names a flag as `--<flag>`, a short flag as `-<flag>` and a positional as `<name>`.
+- A command prints one line of JSON on stdout, or readable text with `--human`. A failure prints one
+  line of JSON on stderr, and with `--human`, a usage error prints one line per issue instead. In a
+  usage error's text, a flag reads `--<flag>`, a short flag `-<flag>` and a positional `<name>`.
 - `runContractCLI` and `buildCLISnapshot` throw at start-up on a config that gives no working CLI,
   such as two commands that share their words.
 - A procedure that an override hides, or whose output is an event iterator, gets no command, and the

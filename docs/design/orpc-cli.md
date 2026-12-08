@@ -1,11 +1,11 @@
 # CLI from an oRPC contract
 
 An agent drives each zgeoff service through its CLI. `@zgeoff/orpc-cli` builds that CLI on gunshi
-from the service's oRPC 2.0 contract: one command per procedure, JSON on stdout, and one exit-code
-scheme. `@zgeoff/gunshi-schema` turns a JSON Schema into gunshi flags, for orpc-cli now and for
-wringer once it switches. Each repo configures its CLI in its CLI app, never on the contract, and
-writes by hand only a command no generated one fits. Build or change either package to the contracts
-and constraints below.
+from the service's oRPC 2.0 contract, with one command per procedure, JSON on stdout and one
+exit-code scheme. `@zgeoff/gunshi-schema` turns a JSON Schema into gunshi flags, for orpc-cli now
+and for wringer once it switches. Each repo configures its CLI in its CLI app, never on the
+contract, and writes by hand only a command no generated one fits. Build or change either package to
+the contracts and constraints below.
 
 ## Shape
 
@@ -86,7 +86,7 @@ type CommandOverride<TContract, Path> =
       human?: (output: ProcedureOutput<TContract, Path>) => string;
     };
 
-// A hand-written command, for work no procedure backs or in place of a hidden one. It returns its result.
+// A hand-written command, for work no procedure backs or in place of a hidden one. Its run returns the result for the CLI to print.
 interface ExtraCommand<TContract> {
   description: string;
   args: Readonly<Record<string, ArgSchema>>; // gunshi's ArgSchema
@@ -124,7 +124,7 @@ The CLI checks the rows from top to bottom, and the first row that matches gives
 stdout, on ok
 {"item":"i-12","ended":[]}
 
-stderr, on every other result; a usage error with --human prints a line per issue, or its message, in place of JSON
+stderr, on every other result; with --human, a usage error prints one line per issue, or its message when it has no issues
 {"error":{"kind":"refused","code":"NOT_FOUND","message":"No item i-12.","data":{"item":"i-12"}}}
 {"error":{"kind":"usage","message":"Invalid input.","issues":[{"flag":"reason","message":"Required"},{"flag":"address","path":["town"],"message":"Required"}]}}
 ```
@@ -176,7 +176,7 @@ const flags = buildGunshiFlags(inputJSONSchema, {
 const input = await readFlagInput(flags, parsed, { readTextFile });
 // → { kind: 'ok', input: { item: 'i-12', reason: 'done' } }
 //   or { kind: 'usage', message: '--reason: Give it or …', issues: [{ flag: 'reason', message: 'Give it or --reason-file, not both.' }] }
-// pure; takes Standard Schema issues, so zod's and a server's fit; a path with no field keeps no flag
+// pure; takes Standard Schema issues, such as zod's or a server's; an issue whose path starts at no field gets no flag
 toFlagIssues(flags.fields, [{ path: ['address', 'town'], message: 'Required' }]);
 // → [{ flag: 'address', path: ['town'], message: 'Required' }]; buildUsageMessage(issues, fields) → '<item>: …'
 
@@ -220,9 +220,9 @@ type FlagInput =
   | { kind: 'usage'; message: string; issues: readonly FlagIssue[] }; // message is one line
 
 interface FlagIssue {
-  flag?: string; // as typed, without dashes: 'expect-data', 'd'; a positional's name; from toFlagIssues, the field's long flag
+  flag?: string; // the flag as typed, without dashes, such as 'expect-data' or 'd'; a positional's name; or, from toFlagIssues, the field's long flag
   path?: readonly (string | number)[]; // inside the flag's value, or the whole input path when no flag matches
-  message: string; // the problem and its fix: 'Give it once. Only a flag that takes a list can repeat.'
+  message: string; // the problem and its fix, such as 'Give it once. Only a flag that takes a list can repeat.'
 }
 ```
 
@@ -289,16 +289,16 @@ interface FlagIssue {
   any output that is not an object as JSON.
 - An output with no JSON form, such as a `BigInt`, is a `bug`. A refusal's `data` with no JSON form
   is left out.
-- Every other result writes nothing to stdout, and one line of JSON to stderr, except a usage error
-  with `--human`, which writes one line per issue, as `--<flag>: <message>`, `-<flag>` for a short
-  flag or `<name>` for a positional, with ` at <path>` after it for an issue with a path. With no
-  issues, it writes the message.
-- A usage error from gunshi-schema or the CLI carries one issue for each problem of the flags, all
-  in one run, with `flag` (a positional's bare name) when it has one, and no issue for an unknown
-  command. `buildUsageMessage` gives its one-line `message`: one issue after its flag, or a count.
-- On a `BAD_REQUEST`, `toFlagIssues` maps `data.issues` through the command's fields: a path's first
-  key picks the flag, and the rest stays in `path`. For an input given whole, the flag is `input` or
-  `input-file`, with the whole path. Without `data.issues`, `issues` is left out.
+- On every other result, the CLI writes nothing to stdout and one line of JSON to stderr. With
+  `--human`, a usage error writes one line per issue instead, as `--<flag>: <message>`, with
+  `-<flag>` for a short flag, `<name>` for a positional and `--<flag> at <path>` for an issue with a
+  path. A usage error with no issues writes its message.
+- A usage error from gunshi-schema or the CLI carries one issue per problem, all from one run, with
+  its `flag`, or a positional's bare name, when the problem has one. An unknown command gives no
+  issue. `buildUsageMessage` builds the one-line `message` from one issue, or counts them.
+- On a `BAD_REQUEST`, `toFlagIssues` gives each of `data.issues` the flag of the field its path
+  starts at, and keeps the rest of the path in `path`. For an input given whole, the flag is `input`
+  or `input-file`, with the whole path. With no `data.issues`, the usage error has no `issues`.
 - `--help`, a bare `boxxy` and a group word, such as `boxxy item`, print usage to stdout and exit 0.
   `--version` prints the version to stdout and exits 0.
 - By default, a connection error is an error whose `code` or `cause.code` is `ECONNREFUSED`,
@@ -308,7 +308,7 @@ interface FlagIssue {
 
 ### Snapshot
 
-- `buildCLISnapshot` holds each generated command's usage line, its procedure's path, each flag's
+- The snapshot holds each generated command's usage line, its procedure's path, each flag's
   `FieldFlag` and the full output JSON Schema, or `null` for a procedure with no output schema, and
   each extra command's usage line, with commands sorted by their words and keys sorted throughout.
   It holds no help text that gunshi writes; a flag's `description` comes from the contract.
@@ -347,8 +347,8 @@ interface FlagIssue {
   read, and asking for one adds work to every hand-written command for little gain. The
   `architecture` skill's rule of an output schema per command covers generated commands only.
 - **The error JSON on stderr is `{"error": {kind, message, …}}`.** An agent reads one shape for
-  every failure, and reads which flag to change from `issues`, with no prose to parse. Only a caller
-  who asks for `--human` gets a usage error as text.
+  every failure, and finds the flag to change in `issues` without parsing prose. Only a caller who
+  asks for `--human` gets a usage error as text.
 - **The server validates the input, and the CLI doesn't.** oRPC feeds each input schema's result
   into the next, so a check of the raw input against each schema can refuse input the server
   accepts. The server's `BAD_REQUEST` already carries the issues.

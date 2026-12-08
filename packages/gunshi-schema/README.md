@@ -54,13 +54,13 @@ const command = define({
   name: 'close',
   args: flags.args,
   run: async (ctx) => {
-    // ParsedFlags: the context's tokens, values, explicit, rest and validationError
+    // readFlagInput reads the ParsedFlags of ctx: its tokens, values, explicit, rest and validationError
     const result = await readFlagInput(flags, ctx, {
       readTextFile: async (path) => await Bun.file(path).text(),
     });
-    // FlagInput, for `close aisle-4 -r "Sold out" --tags fruit --tags ripe`:
+    // For `close aisle-4 -r "Sold out" --tags fruit --tags ripe`, the FlagInput is
     // { kind: 'ok', input: { shelf: 'aisle-4', reason: 'Sold out', tags: ['fruit', 'ripe'] } }
-    // and for `close aisle-4 -r "Sold out" --reason-file reason.txt`:
+    // and for `close aisle-4 -r "Sold out" --reason-file reason.txt`, it is
     // { kind: 'usage', message: '-r: Give it or --reason-file, not both.',
     //   issues: [{ flag: 'r', message: 'Give it or --reason-file, not both.' }] }
   },
@@ -75,11 +75,12 @@ const command = define({
   text. The fields under `allOf`, `anyOf` and `oneOf` become flags too.
 - **Positionals:** a field you name takes a word in place of a flag.
 - **Files:** `fromFile` adds `--<flag>-file <path>` to a string or JSON-text flag.
-- **Failures:** `readFlagInput` returns a `usage` result with one `FlagIssue` per problem, with the
-  flag to change when the problem has one, and `buildGunshiFlags` throws. Its one-line `message`
-  names a flag as `--<flag>`, a short flag as `-<flag>` and a positional as `<name>`, and
-  `buildUsageMessage` builds the same line for issues of your own. `toFlagIssues` gives each issue
-  of a schema validation, such as zod's, the flag of its field.
+- **Failures:** `buildGunshiFlags` throws when it can't map the schema and options to flags.
+  `readFlagInput` returns a `usage` result with one `FlagIssue` per problem, with the flag to change
+  when the problem has one. In the result's one-line `message`, a flag reads `--<flag>`, a short
+  flag `-<flag>` and a positional `<name>`. Call `buildUsageMessage` to build the same line for
+  issues of your own, and `toFlagIssues` to give each issue of a schema validation, such as zod's,
+  the flag of its field.
 
 `readFlagInput` returns a value that gunshi itself refused, such as text given to a number flag, as
 a `usage` result. The package checks no value against the schema, so validate the input where the
