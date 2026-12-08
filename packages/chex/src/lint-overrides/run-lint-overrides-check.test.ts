@@ -169,6 +169,24 @@ test('it names the allow option when a config turns zgeoff/no-domain-io off', as
   ]);
 });
 
+test('it names the ignore option when a config turns zgeoff/no-unported-call off', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commitFiles({
+    '.oxlintrc.json': '{ "rules": { "zgeoff/no-unported-call": "off" } }\n',
+  });
+
+  const findings = ctx.runCheck();
+
+  expect(findings).toStrictEqual([
+    {
+      path: '.oxlintrc.json',
+      message:
+        'line 1 sets zgeoff/no-unported-call to off; fix the code, or add a released file that can never change, such as a shipped migration, to the `ignore` option of the rule; delete the setting',
+    },
+  ]);
+});
+
 test('it leaves alone a rule whose name only ends in a house rule name, and an error with options', async () => {
   const ctx = await setupTest();
 

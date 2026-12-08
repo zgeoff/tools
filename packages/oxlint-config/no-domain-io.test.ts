@@ -57,11 +57,23 @@ test.each([
     '`process.env` reads the process',
   ],
   ['Date.now()', 'export const brewedAtMs = Date.now();\n', 'such as `deps.clock.now()`'],
+  ['new Date()', 'export const brewedAt = new Date();\n', '`Date` can read the system clock'],
   [
-    'new Date with an argument',
-    "export const brewedAt = new Date('2026-01-01');\n",
-    'such as `deps.clock.now()`',
+    'new Date with no parentheses',
+    'export const brewedAt = new Date;\n',
+    '`Date` can read the system clock',
   ],
+  [
+    'new globalThis.Date()',
+    'export const brewedAt = new globalThis.Date();\n',
+    '`Date` can read the system clock',
+  ],
+  [
+    'a Date() call',
+    "export const brewedAt = Date('2026-01-01');\n",
+    '`Date` can read the system clock',
+  ],
+  ['Date passed as a value', 'export const clock = Date;\n', '`Date` can read the system clock'],
   [
     'a node:v8 import',
     "import { writeHeapSnapshot } from 'node:v8';\n\nexport const write = writeHeapSnapshot;\n",
@@ -92,11 +104,6 @@ test.each([
     'process.exit',
     'export function stop() {\n  process.exit(1);\n}\n',
     '`process.exit` reads the process',
-  ],
-  [
-    'new Date with a time the module holds',
-    'export const year = new Date(0).getUTCFullYear();\n',
-    '`Date` can read the system clock',
   ],
   ['Bun.spawn', "export const child = Bun.spawn(['git']);\n", '`Bun.spawn` does I/O'],
   [
@@ -217,18 +224,43 @@ test('it reports a Date read in a lib', async () => {
   });
 });
 
-test('it reports a Date read in a module test file', async () => {
-  const result = await runLintTree(
-    {
-      'modules/tea/src/brew.ts': 'export const brew = 1;\n',
-      'modules/tea/src/brew.test.ts':
-        "import { expect, test } from 'bun:test';\n\ntest('it brews', () => {\n  expect(Date.now()).toBePositive();\n});\n",
-    },
-    'modules/tea/src/brew.test.ts',
-    { 'zgeoff/no-domain-io': 'error' },
-  );
+test.each([
+  'modules/tea/src/brew.test.ts',
+  'modules/tea/src/brew.test.tsx',
+  'modules/tea/src/brew.test.js',
+  'modules/tea/src/brew.test.jsx',
+  'modules/tea/src/brew.browser.test.ts',
+  'modules/tea/src/test-utils/build-stub-kettle.ts',
+  'modules/tea/src/test-utils/kettles/build-stub-kettle.ts',
+  'libs/steep/src/steep.test.ts',
+  'libs/steep/src/test-utils/start-kettle-server.ts',
+])('it accepts I/O in the test code %s', async (path) => {
+  const source =
+    "import { readFile } from 'node:fs/promises';\n\nexport const read = readFile;\nexport const nowMs = Date.now() + process.pid;\n";
 
-  expect(result.exitCode).toBe(1);
+  const result = await runLintTree({ [path]: source }, path, { 'zgeoff/no-domain-io': 'error' });
+
+  expect(result.exitCode).toBe(0);
+});
+
+test.each([
+  ['modules/tea/src/brew.test.ts', 'modules/tea/src/brew.ts'],
+  ['modules/tea/src/test-utils/build-stub-kettle.ts', 'modules/tea/src/build-kettle.ts'],
+  ['libs/steep/src/steep.test.ts', 'libs/steep/src/steep.ts'],
+  ['libs/steep/src/test-utils/start-kettle-server.ts', 'libs/steep/src/start-kettle.ts'],
+  ['modules/tea/src/brew.test.ts', 'modules/tea/src/latest.ts'],
+  ['modules/tea/src/brew.test.ts', 'modules/tea/src/test.ts'],
+])('it reports I/O in the production file beside %s: %s', async (testPath, path) => {
+  const source = 'export const brewedAtMs = Date.now();\n';
+
+  const result = await runLintTree({ [testPath]: source, [path]: source }, path, {
+    'zgeoff/no-domain-io': 'error',
+  });
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringContaining('zgeoff(no-domain-io)'),
+  });
 });
 
 test.each([
@@ -255,6 +287,22 @@ test.each([
     'export function brew(fetch: () => number): number {\n  return fetch();\n}\n',
   ],
   ['a property named Date', 'export const kettle = { Date: 1 };\n'],
+  ['new Date with a string argument', "export const brewedAt = new Date('2026-01-01');\n"],
+  [
+    'new Date with a number the module holds',
+    'export const year = new Date(0).getUTCFullYear();\n',
+  ],
+  [
+    'new Date with a variable argument',
+    'export function toDate(brewedAtMs: number): Date {\n  return new Date(brewedAtMs);\n}\n',
+  ],
+  ['new Date with several arguments', 'export const brewedAt = new Date(2026, 0, 1);\n'],
+  [
+    'new Date with a spread argument',
+    'export function toDate(parts: [number]): Date {\n  return new Date(...parts);\n}\n',
+  ],
+  ['new globalThis.Date with an argument', 'export const brewedAt = new globalThis.Date(0);\n'],
+  ['new Date! with an argument', 'export const brewedAt = new Date!(0);\n'],
   ['a type-only re-export specifier', "export { type Stats } from 'node:fs';\n"],
   [
     'an import of the sqlite npm package',

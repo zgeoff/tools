@@ -85,14 +85,16 @@ The rule reads a directive the way oxlint does: the rule names end at the first 
 without a space before it, and at the first word that starts with `-`. A directive that names only
 other rules passes. The report sits at the first line of the file, because oxlint hides a report
 that sits on the lines a block-comment disable covers, and the message gives the line of the
-comment. The message tells the agent to fix the code. For a rule with an exemption option, it names
-the option: `allowedKeys` of `zgeoff/no-abbreviated-names`, `loaderFiles` of
-`zgeoff/file-named-for-export`, `allow` of `zgeoff/no-domain-io`, and `exemptNames` of
-`zgeoff/function-verb` and `zgeoff/verb-contract`. For `zgeoff/max-test-timeout`, it names the
-causes in the "Slow tests" section of the testing skill, and a rewrite or split of the test. For
-`zgeoff/import-zones`, it names the `ignore` option of the entry that reports. For every other rule,
-it names no exemption, since none exists. No `zgeoff/*` rule message suggests an override or any
-other way to switch the rule off.
+comment.
+
+The message tells the agent to fix the code. For a rule with an exemption option, it names the
+option: `allowedKeys` of `zgeoff/no-abbreviated-names`, `loaderFiles` of
+`zgeoff/file-named-for-export`, `allow` of `zgeoff/no-domain-io`, `ignore` of
+`zgeoff/no-unported-call`, and `exemptNames` of `zgeoff/function-verb` and `zgeoff/verb-contract`.
+For `zgeoff/max-test-timeout`, it names the causes in the "Slow tests" section of the testing skill,
+and a rewrite or split of the test. For `zgeoff/import-zones`, it names the `ignore` option of the
+entry that reports. For every other rule, it names no exemption, since none exists. No `zgeoff/*`
+rule message suggests an override or any other way to switch the rule off.
 
 oxlint has no built-in for the disable half: it has no `eslint-comments` plugin and no
 `no-restricted-disable` rule, and its `options` take no `noInlineConfig`. The built-in
@@ -169,8 +171,11 @@ repo that restricts its own imports would drop the shared ban without a warning.
 Put every outside system, the clock included, behind a port, and build each real adapter only in the
 composition root of an app or a service, as the architecture skill says. Two rules enforce that
 layout, and both judge a file by its path below the repo root, the nearest folder that holds `.git`.
+Neither rule judges test code: a test file by the name that rig runs, `.test.` or `.spec.` before a
+`.ts`, `.tsx`, `.js` or `.jsx` extension, after a `.` or a `_`, lane suites included, or a file in a
+`test-utils/` folder at any depth.
 
-`zgeoff/no-domain-io` keeps `modules/` and `libs/`, their tests included, free of I/O. It skips a
+`zgeoff/no-domain-io` keeps the production code of `modules/` and `libs/` free of I/O. It skips a
 `.d.ts` file, which runs no code. It reports:
 
 - a value import, a re-export, an `import x = require()` or a static `import()` of a `node:` I/O
@@ -179,8 +184,9 @@ layout, and both judge a file by its path below the repo root, the nearest folde
   `trace_events`, `v8`, `wasi` and `worker_threads`, their `/promises` subpaths, and `node:sqlite`;
 - a value import of `bun:sqlite` or `bun:ffi`. `bun:test` passes;
 - every value read of `fetch`, `process` and `Date`, bare, or read or destructured off `globalThis`,
-  `global`, `self` or `window`, so `new Date(value)` reports too. An assignment to the global is no
-  read;
+  `global`, `self` or `window`. `new Date(value)` with one argument or more passes. `new Date()`
+  with none reports, as does every other read of `Date`, such as `Date.parse`. An assignment to the
+  global is no read;
 - a member of `Bun` or an export of `bun` that does I/O, acts on the whole process, uses the system
   clock or draws on system randomness, read off the `Bun` global, imported, re-exported, or read off
   a namespace, default, `import x = require()` or `await import()` of `bun`. The list of these
@@ -212,10 +218,9 @@ The rule leaves these files alone:
   `start-<name>.tsx` file, with no dot in `<name>`, directly in `apps/<app>/src/` or
   `services/<service>/src/`. `main.ts` reads the environment and calls `start<Name>(deps)`, and the
   start file is the composition root that builds the adapters;
-- a test file by the name that rig runs, `.test.` or `.spec.` before a `.ts`, `.tsx`, `.js` or
-  `.jsx` extension, after a `.` or a `_`, lane suites included, a file in a `test-utils/` folder,
-  and a file in the `e2e/` or `evals/` folder of an app or in a `-e2e` package, as
-  [`zgeoff/test-beside-module`](./oxlint-config-tests.md#zgeofftest-beside-module) finds them.
+- a file in the `e2e/` or `evals/` folder of an app or in a `-e2e` package, as
+  [`zgeoff/test-beside-module`](./oxlint-config-tests.md#zgeofftest-beside-module) finds them;
+- a file that a glob in the rule's `ignore` option matches.
 
 Neither rule reads the top-level `adapters/` folder, which is the home of these calls, or a file
 outside the five layout folders `apps/`, `services/`, `modules/`, `adapters/` and `libs/`, such as
@@ -235,8 +240,24 @@ option in `.oxlintrc.json`, with a comment that gives the reason:
 }
 ```
 
-A name matches whole, so `Date.parse` leaves `Date.now` reported. `zgeoff/no-unported-call` has no
-option: move the call behind a port, or into an adapter or the entry point.
+A name matches whole, so `Date.parse` leaves `Date.now` reported.
+
+`zgeoff/no-unported-call` exempts no call by name. Move the call behind a port, or into an adapter
+or the entry point. For a released file that can never change, such as a shipped database migration,
+add a glob for the file to the rule's `ignore` option, with a comment that gives the reason:
+
+```jsonc
+{
+  "rules": {
+    // a released migration never changes
+    "zgeoff/no-unported-call": ["error", { "ignore": ["services/api/src/migrations/013-*.ts"] }],
+  },
+}
+```
+
+The rule matches each glob against the file's path below the repo root, with `/` between folders.
+`*` matches within one folder name or file name, and `**` matches across folders.
+`zgeoff/no-domain-io` has no such option.
 
 **Why:** both rules are plugin rules, though `no-restricted-imports`, `no-restricted-globals` and
 `no-restricted-properties` could list the same names. oxlint replaces a rule's options when a repo

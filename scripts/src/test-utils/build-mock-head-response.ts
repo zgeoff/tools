@@ -3,6 +3,7 @@ export interface MockCheck {
   status: string;
   conclusion: string | null;
   app?: string;
+  suite?: number;
 }
 
 export interface MockStatus {
@@ -22,7 +23,7 @@ export function buildMockHeadResponse(
       name: check.name,
       status: check.status,
       conclusion: check.conclusion,
-      checkSuite: { app: { slug: check.app ?? 'github-actions' } },
+      checkSuite: { databaseId: check.suite ?? 1, app: { slug: check.app ?? 'github-actions' } },
     })),
     ...statuses.map((status) => ({ __typename: 'StatusContext', ...status })),
   ];

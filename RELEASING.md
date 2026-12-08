@@ -14,7 +14,12 @@ The shared files under `sync/` reach each repo on every green `main` instead. Se
 
 Read [CI](./docs/architecture/ci.md) for the rest of `main.yml`. A release has two parts: the
 `release` job keeps the release PR current and tags a merged one, and the `publish` job sends each
-package version that npm lacks.
+package version that npm lacks, and only when a tag that names that version points at the run's own
+commit. release-please tags the release PR's merge commit, so the run of that commit publishes what
+the tag names. When a newer push's run tags the release, no tag points at its commit and its
+tarballs hold later commits, so the job warns and publishes nothing for that version: an npm version
+can't be replaced. Publish such a version with the dispatch in [Troubleshooting](#troubleshooting),
+or ship it in the next release.
 
 1. A `feat:` or `fix:` PR that touches `packages/<pkg>` merges to `main`, and the push starts a
    `Main` run. The run packs each public package in the `pack` job, which holds no credential, and
@@ -22,10 +27,12 @@ package version that npm lacks.
 2. After every other job of the run passed or was skipped, the `release` job runs. It sits in the
    `release` environment, which admits `main` alone, and a `release` queue keeps every waiting run.
    A schedule or a dispatch never reaches it.
-3. The shared job runs in the `release` environment, so a caller that passes no `app-id` gets
-   `vars.RELEASE_APP_ID` and `secrets.RELEASE_APP_PRIVATE_KEY` from it. The job mints the release
-   App's token, then runs release-please, which opens or updates the release PR: a version bump per
-   conventional-commit type, `CHANGELOG.md` and the manifest.
+3. The shared job runs in the `release` environment. A caller passes the App's client ID as
+   `app-id`, from the repository variable `RELEASE_APP_ID`, and the key as `app-private-key`, from
+   the environment's secret `RELEASE_APP_PRIVATE_KEY`. The job gets no environment secret that the
+   caller leaves out. The job mints the release App's token, then runs release-please, which opens
+   or updates the release PR: a version bump per conventional-commit type, `CHANGELOG.md` and the
+   manifest.
 4. When the call opened or updated the PR, the job syncs `bun.lock` on the PR branch with
    [`run-sync-release-pr.ts`](./scripts/src/release/run-sync-release-pr.ts), because the lockfile
    records versions too. Then [`merge-release-prs.sh`](./scripts/src/merge-release-prs.sh) waits up
@@ -50,13 +57,14 @@ package version that npm lacks.
 7. The `publish` job calls `npm-publish.yml` after `release` succeeded on a push, or on a recovery
    dispatch on `main`, which runs no `release`, as [Troubleshooting](#troubleshooting) says. The job
    there sets `environment: release`, downloads the tarballs, installs nothing and runs no package
-   code. For each package,
-   [`publish-npm-tarballs.sh`](./scripts/src/release/publish-npm-tarballs.sh) skips a version npm
-   holds already, checks the tarball's SHA-256 against the list from the `pack` job, and runs
+   code. [`publish-npm-tarballs.sh`](./scripts/src/release/publish-npm-tarballs.sh) reads the tags
+   that point at the run's commit. For each package, it skips a version npm holds already, checks
+   the tarball's SHA-256 against the list from the `pack` job, skips a version that none of those
+   tags names, such as `v1.4.0` or `@scope/pkg@1.4.0`, and runs
    `npm publish <tarball> --ignore-scripts --provenance --access public` under OIDC, from Node 26.
    The provenance names `main.yml` and the tested commit. A package that fails to publish does not
-   keep the others from npm, and the job fails at the end. The next passed push run publishes
-   whatever npm still lacks.
+   keep the others from npm, and the job fails at the end. To publish what failed, rerun the failed
+   jobs of the run.
 8. When a package publishes, a second job in `npm-publish.yml` tells Renovate through a
    `repository_dispatch` of type `first-party-published`, which `renovate.yml` runs on, with the
    token in the `RENOVATE_DISPATCH_TOKEN` secret of the `release` environment. Without the secret,
@@ -82,9 +90,10 @@ person tags it.
    notes: `gh release create '<tag>' --target <merge commit> --title '<tag>' --notes-file <notes>`.
 3. Mark the PR tagged, so release-please stops retrying it:
    `gh pr edit <number> --remove-label 'autorelease: pending' --add-label 'autorelease: tagged'`.
-4. The next `Main` push run publishes the versions npm lacks. To publish at once, run
-   `gh workflow run main.yml --ref main -f republish_paths='["<path>"]'`. Another repo runs its own
-   ship step for the tag.
+4. Publish the version from `main`'s head:
+   `gh workflow run main.yml --ref main -f republish_paths='["<path>"]'`. No later push run
+   publishes it, because the tag points at an older commit than the one that run builds. Another
+   repo runs its own ship step for the tag.
 
 ## One-time setup
 
@@ -101,13 +110,13 @@ would never start a `Main` run. The `release` job therefore uses a GitHub App to
    `zgeoff-release`), any homepage URL, uncheck "Active" under Webhook.
 2. Repository permissions: Contents → Read and write, Pull requests → Read and write. Save, then
    install the App on `zgeoff/tools`.
-3. Generate a private key (downloads a `.pem`). In the `release` environment, add:
-   - variable `RELEASE_APP_ID` = the App ID
+3. Add the repository variable `RELEASE_APP_ID`, set to the App's client ID.
+4. Generate a private key (downloads a `.pem`). In the `release` environment, add:
    - secret `RELEASE_APP_PRIVATE_KEY` = the `.pem` contents
    - secret `RENOVATE_DISPATCH_TOKEN` = a token that may send a `repository_dispatch` to
      `zgeoff/tools`, such as the App's installation token for that repo
-4. Repo Settings → Actions → General → check "Allow GitHub Actions to create and approve pull
-   requests".
+5. Leave Repo Settings → Actions → General → "Allow GitHub Actions to create and approve pull
+   requests" off. The App's token opens the release PR, so no job needs the setting.
 
 ### First publish of a new package (per package)
 
@@ -126,8 +135,9 @@ From then on, CI publishes every version with no tokens.
 
 ## Troubleshooting
 
-- Release job fails at `Mint GitHub App token`: the `release` environment lacks `RELEASE_APP_ID` or
-  `RELEASE_APP_PRIVATE_KEY`, or the key is wrong. Fix it, as
+- Release job fails at `Mint GitHub App token`: the `release` environment lacks
+  `RELEASE_APP_PRIVATE_KEY`, the key or the `RELEASE_APP_ID` variable is wrong, or a caller of the
+  shared job left out its `app-private-key` line. Fix it, as
   [The release environment and the GitHub App](#the-release-environment-and-the-github-app) says,
   then rerun the failed `Main` run, which tags and publishes.
 - release-please fails with `Resource not accessible by integration`: follow
@@ -139,15 +149,19 @@ From then on, CI publishes every version with no tokens.
   that no public package has. Fix the path.
 - The `publish` job fails with a SHA-256 mismatch: the downloaded tarball differs from the one the
   `pack` job packed. Rerun the whole run, never one job, so `pack` packs again.
-- Tagged and GitHub-released but the npm publish failed: the next `Main` push run publishes it. To
-  publish at once, run
+- Tagged and GitHub-released but the npm publish failed: rerun the failed jobs of that run, which
+  publishes the tarballs it packed.
+- The `publish` job warns that no release tag for a version points at the run's commit: a newer
+  push's run tagged the release, and no later push run publishes it. To publish it from `main`'s
+  head, which holds the commits merged since the tag, run
 
   ```sh
   gh workflow run main.yml --ref main -f republish_paths='["packages/<pkg>"]'
   ```
 
-  The run checks and packs `main`, then publishes the listed folders, and only on `main`. Versions
-  already on the registry are skipped, so listing extra paths is safe.
+  The run checks and packs `main`, then publishes the listed folders, and only on `main`. It warns
+  that it checks for no release tag, and publishes them. Versions already on the registry are
+  skipped, so listing extra paths is safe.
 
 - Version bumps feel off pre-1.0: intentional — `feat:` bumps patch and breaking changes bump minor
   until 1.0 (`bump-patch-for-minor-pre-major`, `bump-minor-pre-major`).

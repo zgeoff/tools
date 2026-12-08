@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.16.6](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.5...@zgeoff/oxlint-config@0.16.6) (2026-12-07)
+
+
+### Bug Fixes
+
+* **oxlint-config:** close three gaps in the architecture rules ([#900](https://github.com/zgeoff/tools/issues/900)) ([cdb89b6](https://github.com/zgeoff/tools/commit/cdb89b66db17eaf56fe6f82a20a481dc2e28065e))
+
+## [0.16.5](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.4...@zgeoff/oxlint-config@0.16.5) (2026-12-07)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/rig bumped to 0.3.16
+
 ## [0.16.4](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.3...@zgeoff/oxlint-config@0.16.4) (2026-12-05)
 
 

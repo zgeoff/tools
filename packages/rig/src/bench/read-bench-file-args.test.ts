@@ -12,11 +12,11 @@ test('it reads the bench file and the report path', () => {
 });
 
 test.each([
-  ['no report', ['/kettle/bench/boil.bench.ts'], "Optional argument '--report' is required"],
+  ['no report', ['/kettle/bench/boil.bench.ts'], "Option '--report' is required"],
   [
     'a report with no path',
     ['/kettle/bench/boil.bench.ts', '--report'],
-    "Optional argument '--report' requires a value",
+    "Option '--report' requires a value",
   ],
   [
     'an unknown option',

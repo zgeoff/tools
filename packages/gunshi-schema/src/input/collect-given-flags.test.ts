@@ -1,0 +1,49 @@
+import { expect, test } from 'bun:test';
+import { parseArgs } from 'gunshi';
+import { collectGivenFlags } from './collect-given-flags.ts';
+
+test.each([
+  {
+    argv: ['--shelf', 'aisle-4', '--dry-run'],
+    given: [
+      { name: 'shelf', rawName: '--shelf', value: 'next' },
+      { name: 'dryRun', rawName: '--dry-run', value: 'none' },
+    ],
+  },
+  {
+    argv: ['--shelf=aisle-4', '--no-dry-run'],
+    given: [
+      { name: 'shelf', rawName: '--shelf', value: 'joined' },
+      { name: 'dryRun', rawName: '--no-dry-run', value: 'none' },
+    ],
+  },
+  { argv: ['--shelf='], given: [{ name: 'shelf', rawName: '--shelf', value: 'joined' }] },
+  { argv: ['--shelf', ''], given: [{ name: 'shelf', rawName: '--shelf', value: 'next' }] },
+  { argv: ['--shelf'], given: [{ name: 'shelf', rawName: '--shelf', value: 'none' }] },
+  { argv: ['-s', 'aisle-4'], given: [{ name: 'shelf', rawName: '-s', value: 'next' }] },
+  { argv: ['-s=aisle-4'], given: [{ name: 'shelf', rawName: '-s', value: 'joined' }] },
+  { argv: ['-sdd'], given: [{ name: 'shelf', rawName: '-s', value: 'joined' }] },
+  { argv: ['-s'], given: [{ name: 'shelf', rawName: '-s', value: 'none' }] },
+  { argv: ['-d=false'], given: [{ name: 'dryRun', rawName: '-d', value: 'joined' }] },
+  {
+    argv: ['-ds', 'aisle-4'],
+    given: [
+      { name: 'dryRun', rawName: '-d', value: 'none' },
+      { name: 'shelf', rawName: '-s', value: 'next' },
+    ],
+  },
+  {
+    argv: ['--dry-run', 'false'],
+    given: [{ name: 'dryRun', rawName: '--dry-run', value: 'next' }],
+  },
+  { argv: ['--unknown', '-x', 'word'], given: [] },
+  { argv: ['--', '--shelf', 'aisle-4', '-d'], given: [] },
+])('it collects $given as the flags given in $argv', (row) => {
+  const given = collectGivenFlags(parseArgs([...row.argv]), {
+    dryRun: { type: 'boolean', negatable: true, short: 'd' },
+    shelf: { type: 'string', short: 's' },
+    word: { type: 'positional' },
+  });
+
+  expect(given).toStrictEqual(row.given);
+});

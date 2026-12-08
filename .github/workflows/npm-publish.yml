@@ -7,8 +7,11 @@ name: npm publish
 #
 # The job installs nothing and runs no package code while it holds id-token: write. It downloads
 # the tarballs and checks each one's SHA-256 against the list that the packing job output, then
-# runs `npm publish <tarball> --ignore-scripts`. Its one script comes from the commit that defines
-# this workflow, as a single file: a caller at a pinned ref runs that ref's script.
+# runs `npm publish <tarball> --ignore-scripts`. It publishes a version only when a tag that names
+# it points at the caller's commit. An npm version can't be replaced, so a tarball built from a
+# later commit never goes out under a release's version, unless a person sets `republish`. Its one
+# script comes from the commit that defines this workflow, as a single file: a caller at a pinned
+# ref runs that ref's script.
 #
 # npm publishes, not bun: bun publish cannot generate provenance statements (oven-sh/bun#15601,
 # open; bun 1.4.4 refuses the flags). bun packed the tarballs, because it turns catalog: and
@@ -34,6 +37,13 @@ on:
         type: string
         required: false
         default: ''
+      republish:
+        description:
+          Publish even when no release tag points at the run's commit. Set it only on a dispatch a
+          person starts to recover a release.
+        type: boolean
+        required: false
+        default: false
     secrets:
       # A token that may send a repository_dispatch to zgeoff/tools, such as the
       # release App's installation token for that repo. A caller that passes
@@ -73,13 +83,18 @@ jobs:
           curl -fsSL --retry 3 --retry-all-errors --create-dirs -o
           "$RUNNER_TEMP/tools/publish-npm-tarballs.sh"
           "$TOOLS_URL/scripts/src/release/publish-npm-tarballs.sh"
-      # A rerun skips the versions npm holds already. One failed package must not keep the rest
-      # from npm, so the script keeps going and fails at the end.
+      # A rerun skips the versions npm holds already. A version that no tag at the caller's commit
+      # names gets a warning and no publish. One failed package must not keep the rest from npm, so
+      # the script keeps going and fails at the end.
       - name: Publish each tarball npm lacks
         env:
           PACKED: ${{ inputs.packed }}
           PATHS: ${{ inputs.paths }}
           TARBALLS: ${{ runner.temp }}/tarballs
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPUBLISH: ${{ inputs.republish }}
         run: bash "$RUNNER_TEMP/tools/publish-npm-tarballs.sh"
 
   # Renovate runs once a day. This job dispatches a run now, so each repo gets the new first-party

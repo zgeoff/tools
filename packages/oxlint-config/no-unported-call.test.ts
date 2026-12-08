@@ -186,9 +186,16 @@ test.each([
   ['a JavaScript test file', 'apps/cli/src/brew.test.js'],
   ['a spec file', 'apps/cli/src/brew.spec.ts'],
   ['a test-utils folder', 'apps/cli/src/test-utils/build-stub-clock.ts'],
+  ['a test file of a service', 'services/api/src/brew.test.tsx'],
+  ['a JSX test file', 'services/api/src/brew.test.jsx'],
+  ['a nested test-utils folder of a service', 'services/api/src/test-utils/clocks/build-clock.ts'],
   ['an e2e folder of an app', 'apps/cli/e2e/brew.ts'],
   ['a module, which zgeoff/no-domain-io judges', 'modules/tea/src/brew.ts'],
   ['a lib, which zgeoff/no-domain-io judges', 'libs/steep/src/steep.ts'],
+  ['a test file of a module', 'modules/tea/src/brew.test.ts'],
+  ['a test-utils folder of a module', 'modules/tea/src/test-utils/build-stub-kettle.ts'],
+  ['a test file of a lib', 'libs/steep/src/steep.test.ts'],
+  ['a test-utils folder of a lib', 'libs/steep/src/test-utils/start-kettle-server.ts'],
   ['a file outside the layout folders', 'packages/tea/src/brew.ts'],
   ['a script', 'scripts/brew.ts'],
 ])('it accepts outside calls in %s', async (_, path) => {
@@ -202,4 +209,73 @@ test.each([
   );
 
   expect(result.exitCode).toBe(0);
+});
+
+test.each([
+  ['apps/cli/src/brew.test.ts', 'apps/cli/src/brew.ts'],
+  ['apps/cli/src/test-utils/build-stub-clock.ts', 'apps/cli/src/build-clock.ts'],
+  ['services/api/src/brew.test.ts', 'services/api/src/brew.ts'],
+  ['services/api/src/test-utils/build-stub-clock.ts', 'services/api/src/build-clock.ts'],
+  ['apps/cli/src/brew.test.ts', 'apps/cli/src/latest.ts'],
+  ['apps/cli/src/brew.test.ts', 'apps/cli/src/test.ts'],
+])('it reports an outside call in the production file beside %s: %s', async (testPath, path) => {
+  const source = 'export const brewedAtMs = Date.now();\n';
+
+  const result = await runLintTree({ [testPath]: source, [path]: source }, path, {
+    'zgeoff/no-unported-call': 'error',
+  });
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringContaining('zgeoff(no-unported-call)'),
+  });
+});
+
+test.each([
+  ['its whole path', 'services/api/src/migrations/013-add-brews.ts'],
+  ['a * within a folder', 'services/api/src/migrations/013-*.ts'],
+  ['a ** across folders', 'services/**/013-add-brews.ts'],
+])('it accepts a file that the ignore option names by %s', async (_, glob) => {
+  const result = await runLintTree(
+    { 'services/api/src/migrations/013-add-brews.ts': 'export const brewedAtMs = Date.now();\n' },
+    'services/api/src/migrations/013-add-brews.ts',
+    { 'zgeoff/no-unported-call': ['error', { ignore: [glob] }] },
+  );
+
+  expect(result.exitCode).toBe(0);
+});
+
+test.each([
+  ['another file in the folder', 'services/api/src/migrations/013-*.ts'],
+  ['a * that would cross a folder', 'services/*/014-add-cups.ts'],
+  ['a path below the package folder', 'src/migrations/014-add-cups.ts'],
+])('it reports a file when the ignore option names %s', async (_, glob) => {
+  const result = await runLintTree(
+    { 'services/api/src/migrations/014-add-cups.ts': 'export const brewedAtMs = Date.now();\n' },
+    'services/api/src/migrations/014-add-cups.ts',
+    { 'zgeoff/no-unported-call': ['error', { ignore: [glob] }] },
+  );
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringContaining('zgeoff(no-unported-call)'),
+  });
+});
+
+test.each([
+  ['an unknown key', { ignored: ['services/api/src/migrations/013-add-brews.ts'] }],
+  ['an entry that is no string', { ignore: [13] }],
+  ['an empty entry', { ignore: [''] }],
+  ['a string in place of the list', { ignore: 'services/api/src/migrations/013-add-brews.ts' }],
+])('it refuses an ignore option with %s', async (_, option) => {
+  const result = await runLintTree(
+    { 'services/api/src/migrations/013-add-brews.ts': 'export const brewedAt = 1;\n' },
+    'services/api/src/migrations/013-add-brews.ts',
+    { 'zgeoff/no-unported-call': ['error', option] },
+  );
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringContaining("Options validation failed for rule 'zgeoff/no-unported-call'"),
+  });
 });

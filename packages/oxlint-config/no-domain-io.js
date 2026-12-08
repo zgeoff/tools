@@ -5,6 +5,7 @@ import findStaticText from './find-static-text.js';
 import getExportedLocalName from './get-exported-local-name.js';
 import getImportedName from './get-imported-name.js';
 import isInTypeQuery from './is-in-type-query.js';
+import isTestPath from './is-test-path.js';
 import pickBunCategory from './pick-bun-category.js';
 import resolveRepoPath from './resolve-repo-path.js';
 import skipTypeWrappers from './skip-type-wrappers.js';
@@ -43,9 +44,14 @@ const noDomainIO = {
     ],
   },
   create(context) {
-    const [folder] = resolveRepoPath(context.filename, context.cwd).split(sep);
+    const repoPath = resolveRepoPath(context.filename, context.cwd);
+    const [folder] = repoPath.split(sep);
 
-    if (!domainFolders.has(folder) || declarationFileName.test(context.filename)) {
+    if (
+      !domainFolders.has(folder) ||
+      declarationFileName.test(context.filename) ||
+      isTestPath(repoPath)
+    ) {
       return {};
     }
 
@@ -279,6 +285,10 @@ function emitGlobalReport(emit, read) {
     return;
   }
 
+  if (read.name === 'Date' && isDateBuiltFromValue(read.node)) {
+    return;
+  }
+
   const messageID = read.name === 'Date' ? 'date' : 'process';
 
   for (const keyRead of collectKeyReads(read.node)) {
@@ -286,4 +296,11 @@ function emitGlobalReport(emit, read) {
 
     emit(keyRead.node, messageID, name);
   }
+}
+
+function isDateBuiltFromValue(node) {
+  const callee = skipTypeWrappers(node);
+  const parent = callee.parent;
+
+  return parent.type === 'NewExpression' && parent.callee === callee && parent.arguments.length > 0;
 }

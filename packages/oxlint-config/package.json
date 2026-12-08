@@ -1,6 +1,6 @@
 {
   "name": "@zgeoff/oxlint-config",
-  "version": "0.16.4",
+  "version": "0.16.6",
   "description": "Shareable oxlint config: strict categories, house-style rules, and a custom JS plugin",
   "license": "MIT",
   "repository": {
@@ -113,6 +113,7 @@
     "to-table-name.js",
     "resolve-repo-path.js",
     "is-in-test-utils.js",
+    "is-test-path.js",
     "index.js"
   ],
   "type": "module",
