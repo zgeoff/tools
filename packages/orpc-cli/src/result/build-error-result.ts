@@ -5,18 +5,18 @@ import { isRecord } from '@zgeoff/std';
 import { unavailableErrorCodes, unavailableStatuses } from '../constants.ts';
 import type { CommandResult } from '../types.ts';
 
-// The rows of the result table, from the top: the first that matches the error wins. The fields are
-// those of the command that failed, so each issue of a refused input names its flag.
+// The rows of the result table, from the top: the first that matches the error wins.
 export function buildErrorResult(
   error: unknown,
   isConnectionError: (error: unknown) => boolean,
   fields: readonly FieldFlag[],
+  wholeInputFlag?: string,
 ): CommandResult {
   const coded = findCodedError(error);
   const message = error instanceof Error ? error.message : String(error);
 
   if (coded?.code === 'BAD_REQUEST') {
-    const issues = collectIssues(coded.data, fields);
+    const issues = collectIssues(coded.data, fields, wholeInputFlag);
 
     return { kind: 'usage', message, ...(issues.length === 0 ? {} : { issues }) };
   }
@@ -64,26 +64,39 @@ function isORPCError(error: unknown): boolean {
   return error instanceof ORPCError;
 }
 
-function collectIssues(data: unknown, fields: readonly FieldFlag[]): FlagIssue[] {
+// A caller who gave the whole input in one flag changes that flag, wherever the issue sits.
+function collectIssues(
+  data: unknown,
+  fields: readonly FieldFlag[],
+  wholeInputFlag: string | undefined,
+): FlagIssue[] {
   const issues = isRecord(data) && Array.isArray(data['issues']) ? data['issues'] : [];
 
-  return toFlagIssues(
-    fields,
-    issues.flatMap((issue: unknown) => {
-      if (!isRecord(issue) || typeof issue['message'] !== 'string') {
-        return [];
-      }
+  const schemaIssues = issues.flatMap((issue: unknown) => {
+    if (!isRecord(issue) || typeof issue['message'] !== 'string') {
+      return [];
+    }
 
-      const segments: readonly unknown[] = Array.isArray(issue['path']) ? issue['path'] : [];
+    const segments: readonly unknown[] = Array.isArray(issue['path']) ? issue['path'] : [];
 
-      // A Standard Schema path segment is a key, or an object that holds one.
-      const path = segments
-        .map((segment) => (isRecord(segment) ? segment['key'] : segment))
-        .filter((key) => typeof key === 'string' || typeof key === 'number');
+    return [{ path: segments.map((segment) => toKey(segment)), message: issue['message'] }];
+  });
 
-      return [{ path, message: issue['message'] }];
-    }),
-  );
+  return wholeInputFlag === undefined
+    ? toFlagIssues(fields, schemaIssues)
+    : toFlagIssues([], schemaIssues).map((issue) =>
+        issue.path === undefined
+          ? { flag: wholeInputFlag, message: issue.message }
+          : { flag: wholeInputFlag, path: issue.path, message: issue.message },
+      );
+}
+
+// A Standard Schema path segment is a key, or an object that holds one. Each segment keeps its
+// place, so a key that is no text never hands its place to the next one.
+function toKey(segment: unknown): PropertyKey {
+  const key = isRecord(segment) ? segment['key'] : segment;
+
+  return typeof key === 'number' || typeof key === 'symbol' ? key : String(key);
 }
 
 function buildRefusal(error: CodedError, message: string): CommandResult {

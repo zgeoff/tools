@@ -8,6 +8,16 @@ test.each([
     message: '--input: It holds no JSON.',
   },
   {
+    name: 'the text of its one issue after a short flag with one dash',
+    issues: [{ flag: 'h', message: 'It takes no value.' }],
+    message: '-h: It takes no value.',
+  },
+  {
+    name: 'the text of its one issue on one line, for a word that holds a line break',
+    issues: [{ message: 'Leave out `b-7\nb-8`.' }],
+    message: 'Leave out `b-7 b-8`.',
+  },
+  {
     name: 'the text of its one issue alone, for an issue with no flag',
     issues: [{ message: 'Leave out `b-7`.' }],
     message: 'Leave out `b-7`.',

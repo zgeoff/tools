@@ -107,6 +107,53 @@ test('it gives usage for a declared BAD_REQUEST, with the flag of each issue who
   });
 });
 
+test('it gives usage with no flag and the whole path for an issue whose first key is a symbol', () => {
+  const flags = buildGunshiFlags({ type: 'object', properties: { title: { type: 'string' } } });
+
+  const error = new ORPCError('BAD_REQUEST', {
+    message: 'Invalid input.',
+    data: { issues: [{ message: 'Too long', path: [{ key: Symbol('section') }, 'title'] }] },
+  });
+
+  const result = buildErrorResult(error, isConnectionError, flags.fields);
+
+  expect(result).toStrictEqual({
+    kind: 'usage',
+    message: 'Invalid input.',
+    issues: [{ path: ['Symbol(section)', 'title'], message: 'Too long' }],
+  });
+});
+
+test('it gives usage with the flag that held the whole input and the whole path of each issue', () => {
+  const flags = buildGunshiFlags({
+    type: 'object',
+    properties: { title: { type: 'string' }, coAuthors: { type: 'array' } },
+  });
+
+  const error = new ORPCError('BAD_REQUEST', {
+    message: 'Invalid input.',
+    data: {
+      issues: [
+        { message: 'Required', path: ['coAuthors', { key: 0 }, 'name'] },
+        { message: 'Too long', path: ['title'] },
+        { message: 'Send an object' },
+      ],
+    },
+  });
+
+  const result = buildErrorResult(error, isConnectionError, flags.fields, 'input-file');
+
+  expect(result).toStrictEqual({
+    kind: 'usage',
+    message: 'Invalid input.',
+    issues: [
+      { flag: 'input-file', path: ['coAuthors', 0, 'name'], message: 'Required' },
+      { flag: 'input-file', path: ['title'], message: 'Too long' },
+      { flag: 'input-file', message: 'Send an object' },
+    ],
+  });
+});
+
 test('it gives usage with no issues for a BAD_REQUEST whose data holds none', () => {
   const error = new ORPCError('BAD_REQUEST', { message: 'Invalid input.', data: { issues: [] } });
 

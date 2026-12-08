@@ -4,8 +4,8 @@ import { findValuedBuiltInFlag } from './find-valued-built-in-flag.ts';
 test.each([
   { argv: ['--help=false'], flag: 'help' },
   { argv: ['book', '--version=false'], flag: 'version' },
-  { argv: ['book', 'add', '-h=false', '--title', 'Dune'], flag: 'help' },
-  { argv: ['-v=false'], flag: 'version' },
+  { argv: ['book', 'add', '-h=false', '--title', 'Dune'], flag: 'h' },
+  { argv: ['-v=false'], flag: 'v' },
 ])('it finds the flag $flag in the words $argv', (row) => {
   expect(findValuedBuiltInFlag(row.argv)).toBe(row.flag);
 });

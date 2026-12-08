@@ -9,24 +9,39 @@ export interface FormattedResult {
   stderr: string;
 }
 
-// The one printer of every command: a line on stdout for `ok`, and a line of JSON on stderr for
-// every other result, or readable lines for a usage result with `--human`. An output with no JSON
-// form, such as a `BigInt`, is a bug of the command.
 export function formatResult(result: CommandResult, human: boolean): FormattedResult {
-  if (result.kind === 'usage' && human) {
-    return { exitCode: 2, stdout: '', stderr: `${formatHumanUsage(result)}\n` };
+  return match(result)
+    .returnType<FormattedResult>()
+    .with({ kind: 'ok' }, (ok) => {
+      const text = human && ok.human !== undefined ? ok.human : formatOutput(ok.output, human);
+
+      return text === undefined
+        ? formatFailure({ kind: 'bug', message: 'The output of the command has no JSON form.' })
+        : { exitCode: 0, stdout: text.endsWith('\n') ? text : `${text}\n`, stderr: '' };
+    })
+    .with({ kind: 'usage' }, (usage) =>
+      human
+        ? { exitCode: 2, stdout: '', stderr: `${formatHumanUsage(usage)}\n` }
+        : formatFailure(usage),
+    )
+    .with({ kind: 'refused' }, { kind: 'unavailable' }, { kind: 'bug' }, (failure) =>
+      formatFailure(failure),
+    )
+    .exhaustive();
+}
+
+function formatOutput(output: unknown, human: boolean): string | undefined {
+  try {
+    return human ? formatHuman(output) : formatJSON(output ?? null);
+  } catch {
+    return undefined;
   }
+}
 
-  if (result.kind !== 'ok') {
-    return formatFailure(result);
-  }
-
-  const text =
-    human && result.human !== undefined ? result.human : formatOutput(result.output, human);
-
-  return text === undefined
-    ? formatFailure({ kind: 'bug', message: 'The output of the command has no JSON form.' })
-    : { exitCode: 0, stdout: text.endsWith('\n') ? text : `${text}\n`, stderr: '' };
+// `JSON.stringify` throws for a `BigInt` and for a value that holds itself, and gives no text for
+// a function or a symbol.
+function formatJSON(value: unknown): string | undefined {
+  return JSON.stringify(value);
 }
 
 type Failure = Exclude<CommandResult, { kind: 'ok' }>;
@@ -78,18 +93,4 @@ function formatError(error: Record<string, unknown>): string {
 
     return JSON.stringify({ error: rest });
   }
-}
-
-function formatOutput(output: unknown, human: boolean): string | undefined {
-  try {
-    return human ? formatHuman(output) : formatJSON(output ?? null);
-  } catch {
-    return undefined;
-  }
-}
-
-// `JSON.stringify` throws for a `BigInt` and for a value that holds itself, and gives no text for
-// a function or a symbol.
-function formatJSON(value: unknown): string | undefined {
-  return JSON.stringify(value);
 }

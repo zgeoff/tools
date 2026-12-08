@@ -13,6 +13,16 @@ test.each([
     line: '--address at lines.0: Too long.',
   },
   {
+    name: 'a flag of one letter',
+    issue: { flag: 'd', message: 'Give it a number.' },
+    line: '-d: Give it a number.',
+  },
+  {
+    name: 'a flag, a path key and a message that each hold a line break',
+    issue: { flag: 'due\ndate', path: ['first\r\nline'], message: 'Too late.\n  Pick a day.' },
+    line: '--due date at first line: Too late. Pick a day.',
+  },
+  {
     name: 'a flag and an empty path',
     issue: { flag: 'address', path: [], message: 'Too long.' },
     line: '--address: Too long.',
@@ -54,4 +64,10 @@ test.each([
   },
 ] as const)('it prints the message of a result with $name', (row) => {
   expect(formatHumanUsage(row.usage)).toBe('Log out first.');
+});
+
+test('it prints a message of two lines on one line for a result with no issues', () => {
+  const text = formatHumanUsage({ kind: 'usage', message: 'Log out first.\nThen log in again.' });
+
+  expect(text).toBe('Log out first. Then log in again.');
 });

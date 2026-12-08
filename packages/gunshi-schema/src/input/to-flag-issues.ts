@@ -1,7 +1,5 @@
 import type { FieldFlag, FlagIssue, SchemaIssue } from '../types.ts';
 
-// The first key of an issue's path picks the field, and so its flag. The rest of the path stays,
-// and an issue whose first key is no field keeps its whole path.
 export function toFlagIssues(
   fields: readonly FieldFlag[],
   issues: readonly SchemaIssue[],

@@ -148,13 +148,34 @@ test.each([
     name: 'a value given to a boolean flag',
     argv: ['aisle-4', '--force=false'],
     message:
-      '--force: It takes no value. Write the flag alone to turn it on, or `--no-<flag>` to turn it off.',
+      '--force: It takes no value. Write `--force` to turn it on, or `--no-force` to turn it off.',
     issues: [
       {
         flag: 'force',
         message:
-          'It takes no value. Write the flag alone to turn it on, or `--no-<flag>` to turn it off.',
+          'It takes no value. Write `--force` to turn it on, or `--no-force` to turn it off.',
       },
+    ],
+  },
+  {
+    name: 'a value given to a boolean flag, and a later flag with no value',
+    argv: ['aisle-4', '--force=false', '--reason'],
+    message: 'The command line has 2 problems.',
+    issues: [
+      { flag: 'reason', message: "Give it a value. Write `''` after it to pass an empty value." },
+      {
+        flag: 'force',
+        message:
+          'It takes no value. Write `--force` to turn it on, or `--no-force` to turn it off.',
+      },
+    ],
+  },
+  {
+    name: 'a flag given by its short name with no value',
+    argv: ['aisle-4', '-r'],
+    message: "-r: Give it a value. Write `''` after it to pass an empty value.",
+    issues: [
+      { flag: 'r', message: "Give it a value. Write `''` after it to pass an empty value." },
     ],
   },
   {
@@ -166,15 +187,13 @@ test.each([
     ],
   },
   {
-    name: 'two flags with no value',
+    name: 'a flag and its file flag together, both with no value',
     argv: ['aisle-4', '--reason-file', '--reason'],
-    message: 'The command line has 2 problems.',
+    message: 'The command line has 3 problems.',
     issues: [
-      {
-        flag: 'reason-file',
-        message: "Give it a value. Write `''` after it to pass an empty value.",
-      },
+      { flag: 'reason-file', message: 'Give it a value.' },
       { flag: 'reason', message: "Give it a value. Write `''` after it to pass an empty value." },
+      { flag: 'reason', message: 'Give it or --reason-file, not both.' },
     ],
   },
   {
@@ -209,12 +228,29 @@ test.each([
       },
       required: ['shelf'],
     },
-    { positionals: ['shelf'], flags: { reason: { fromFile: true } } },
+    { positionals: ['shelf'], flags: { reason: { short: 'r', fromFile: true } } },
   );
 
   const input = await ctx.readInput(flags, row.argv);
 
   expect(input).toStrictEqual({ kind: 'usage', message: row.message, issues: row.issues });
+});
+
+test('it returns a one-line message for a refused value that holds a line break', async () => {
+  const ctx = setupTest();
+
+  const flags = buildGunshiFlags({
+    type: 'object',
+    properties: { maxCount: { type: 'integer' } },
+  });
+
+  const input = await ctx.readInput(flags, ['--max-count', 'three\nor four']);
+
+  expect(input).toStrictEqual({
+    kind: 'usage',
+    message: '--max-count: Give it a number, not `three or four`.',
+    issues: [{ flag: 'max-count', message: 'Give it a number, not `three\nor four`.' }],
+  });
 });
 
 test('it gives a word that starts with `-` to a positional only after `--`', async () => {
