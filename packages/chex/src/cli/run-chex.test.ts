@@ -39,16 +39,16 @@ test('it prints cleared with the name of each check that passes', async () => {
 
 test('it prints bounced for a failed check, runs the checks after it, and exits 1', async () => {
   const ctx = setupTest();
-  const stub = buildStubCheckRunner({ prose: 1, vision: 0 });
+  const stub = buildStubCheckRunner({ prose: 1, skill: 0 });
 
-  const exitCode = await runChex(['prose', 'vision'], { ...ctx, runCheck: stub.runCheck });
+  const exitCode = await runChex(['prose', 'skill'], { ...ctx, runCheck: stub.runCheck });
 
   expect({ exitCode, lines: ctx.lines }).toStrictEqual({
     exitCode: 1,
-    lines: ['out bounced: prose\n', 'out cleared: vision\n'],
+    lines: ['out bounced: prose\n', 'out cleared: skill\n'],
   });
 
-  expect(stub.calls).toStrictEqual(['prose', 'vision']);
+  expect(stub.calls).toStrictEqual(['prose', 'skill']);
 });
 
 test('it prints no verdict line for pr-body tick-chex, whose output is the body', async () => {
@@ -184,7 +184,7 @@ test('it exits 2 with the usage and runs nothing for an unknown check', async ()
       'err chex: unknown check "spelling"\n' +
         'usage: chex <check>... | chex <check> [args...] | chex init | chex ci-plan [--json]\n' +
         '       | chex ci-only <lint|typecheck> -- command...\n' +
-        'checks: prose, length, links, readmes, vision, skill, commits, local-paths, test-timeouts, lint-overrides, test-layout, name-leaks, workflows, dependency-gates, uncommitted, typecheck, pr-body\n',
+        'checks: prose, length, links, readmes, skill, commits, local-paths, test-timeouts, lint-overrides, test-layout, name-leaks, workflows, dependency-gates, uncommitted, typecheck, pr-body\n',
     ],
   });
 
