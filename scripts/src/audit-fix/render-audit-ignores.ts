@@ -12,10 +12,19 @@ export function renderAuditIgnores(
   if (
     current === undefined
       ? Object.keys(ignores).length === 0
-      : JSON.stringify(current, null, 2) === next
+      : formatCanonical(current) === formatCanonical(ignores)
   ) {
     return undefined;
   }
 
   return `${next}\n`;
+}
+
+// Key order is format alone, so two lists that differ only in order count as the same.
+function formatCanonical(ignores: AuditIgnores): string {
+  return JSON.stringify(
+    Object.keys(ignores)
+      .toSorted()
+      .map((id) => [id, JSON.stringify(ignores[id], Object.keys(ignores[id] ?? {}).toSorted())]),
+  );
 }

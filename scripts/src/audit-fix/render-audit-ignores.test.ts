@@ -33,6 +33,18 @@ test('it leaves the file as it is when its ignores are unchanged', () => {
   expect(renderAuditIgnores(ignores, { ...ignores })).toBeUndefined();
 });
 
+test('it leaves the file as it is when its ignores differ only in order', () => {
+  const first = { package: 'left-pad', reason: 'no fixed version yet', expires: '2027-01-15' };
+  const second = { expires: '2027-02-01', package: 'is-odd', reason: 'waiting for a release' };
+
+  expect(
+    renderAuditIgnores(
+      { 'GHSA-aaaa-aaaa-aaaa': first, 'GHSA-bbbb-bbbb-bbbb': second },
+      { 'GHSA-bbbb-bbbb-bbbb': second, 'GHSA-aaaa-aaaa-aaaa': first },
+    ),
+  ).toBeUndefined();
+});
+
 test('it writes new ignores as indented JSON when no file exists', () => {
   const ignores = {
     'GHSA-aaaa-bbbb-cccc': {
