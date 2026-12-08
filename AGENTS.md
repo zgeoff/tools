@@ -3,6 +3,16 @@
 This repo is tools, the shared tooling for every zgeoff repo. It publishes the `@zgeoff/*` packages
 to npm, and it holds the files that repo-sync copies into each other repo.
 
+## Vision
+
+Aim every design, build and review decision at these goals:
+
+- tools makes every zgeoff repo work the same way, so an agent that knows one repo knows them all.
+- A fix to the shared tooling reaches every repo from one pull request here.
+- When agents keep making a mistake, it becomes a check here, and the check's error says how to fix
+  it.
+- Each package stands on its own: anyone can install it from npm and use it outside these repos.
+
 ## Required reading
 
 The rules a task needs are not repeated here. Load the skill for the work before starting it.
