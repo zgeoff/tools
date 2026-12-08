@@ -43,7 +43,7 @@ test('it plans the extends line and the check:docs script for a repo that has ne
 test('it plans no write for a repo that already takes the baseline, and keeps its check:docs', () => {
   const packageText = JSON.stringify({
     name: 'kettle',
-    scripts: { 'check:docs': 'chex length links vision' },
+    scripts: { 'check:docs': 'chex length links skill' },
     devDependencies: { '@zgeoff/chex': '0.1.0', '@zgeoff/diet': '0.1.2', '@zgeoff/rig': '0.0.2' },
   });
 

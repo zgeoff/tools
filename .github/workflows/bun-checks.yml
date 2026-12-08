@@ -282,13 +282,6 @@ jobs:
           contains(steps.plan.outputs.docs, ' readmes ') }}
         run: bun x "$CHEX" readmes
 
-      - &check-vision
-        name: Check vision
-        if:
-          ${{ !cancelled() && steps.setup-actionlint.outcome == 'success' &&
-          contains(steps.plan.outputs.docs, ' vision ') }}
-        run: bun x "$CHEX" vision
-
       - &check-skill
         name: Check skill
         if:
@@ -506,7 +499,6 @@ jobs:
       - *check-length
       - *check-links
       - *check-readmes
-      - *check-vision
       - *check-skill
       - *check-workflows
       - *lint-workflows

@@ -3,7 +3,7 @@ import type { CheckName } from './check-names.ts';
 
 export type CheckRunner = (args: readonly string[]) => Promise<number> | number;
 
-type DocsCheckName = 'prose' | 'length' | 'links' | 'readmes' | 'vision' | 'skill';
+type DocsCheckName = 'prose' | 'length' | 'links' | 'readmes' | 'skill';
 
 export type RepoCheckName = Exclude<CheckName, DocsCheckName>;
 
@@ -31,7 +31,6 @@ export function makeCheckRunner(
     length: makeDocsCheckRunner('check-length.sh'),
     links: makeDocsCheckRunner('check-links.sh'),
     readmes: makeDocsCheckRunner('check-readmes.sh'),
-    vision: makeDocsCheckRunner('check-vision.sh'),
     skill: makeDocsCheckRunner('check-skill.sh'),
     ...deps.repoChecks,
   };

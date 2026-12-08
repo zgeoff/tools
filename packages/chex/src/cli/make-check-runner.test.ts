@@ -6,7 +6,6 @@ test.each([
   ['length', 'check-length.sh'],
   ['links', 'check-links.sh'],
   ['readmes', 'check-readmes.sh'],
-  ['vision', 'check-vision.sh'],
   ['skill', 'check-skill.sh'],
 ] as const)('it runs the %s check as its shell script with its arguments', async (name, script) => {
   const runScript = mock<(argv: readonly string[]) => Promise<number>>(() => Promise.resolve(3));

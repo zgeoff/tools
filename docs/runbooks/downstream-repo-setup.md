@@ -155,8 +155,8 @@ its jobs one at a time, so a push fits a 2 GiB host:
    such as `extends: local.yml`, and a bracket list across lines; for these, add the chex baseline
    to the list by hand. It also refuses a `pre-commit` or `pre-push` hook whose jobs are not a block
    list; for these, write the jobs as a block list, then run `chex init` again.
-3. Edit `check:docs` to name the docs checks the repo takes, such as
-   `chex prose length links vision`. CI runs each check that it names as its own step.
+3. Edit `check:docs` to name the docs checks the repo takes, such as `chex prose length links`. CI
+   runs each check that it names as its own step.
 4. In `lefthook.yml`, delete `parallel` and the baseline's jobs from `pre-push`, because lefthook
    refuses to run a hook that sets both `parallel` and the baseline's `piped`. In `pre-commit`, the
    baseline file adds no job, `chex init` adds only the `chex-baseline` guard, and neither sets

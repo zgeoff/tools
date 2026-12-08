@@ -32,9 +32,9 @@ test('it refuses no words at all', () => {
 });
 
 test('it reads several check names as several checks with no arguments, each once', () => {
-  expect(parseChexArgs(['length', 'links', 'vision', 'links'])).toStrictEqual({
+  expect(parseChexArgs(['length', 'links', 'skill', 'links'])).toStrictEqual({
     kind: 'checks',
-    names: ['length', 'links', 'vision'],
+    names: ['length', 'links', 'skill'],
     args: [],
   });
 });

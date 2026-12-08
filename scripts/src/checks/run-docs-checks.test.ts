@@ -4,7 +4,7 @@ import type { RunCommand } from '../ci/run-command.ts';
 import { createScriptRun } from '../test-utils/create-script-run.ts';
 import { runDocsChecks } from './run-docs-checks.ts';
 
-function setupTest(hasVision: boolean) {
+function setupTest() {
   const argvs: (readonly string[])[] = [];
   const printed: string[] = [];
 
@@ -19,7 +19,6 @@ function setupTest(hasVision: boolean) {
       cwd: '/repo',
       env,
       runLoggedCommand,
-      probeFile: (path) => Promise.resolve(hasVision && path === '/repo/docs/vision.md'),
       writeOutput: (text) => {
         printed.push(text);
       },
@@ -29,18 +28,8 @@ function setupTest(hasVision: boolean) {
   return { argvs, printed, run };
 }
 
-test('it runs the docs checks with the vision check when the repo has docs/vision.md', async () => {
-  const ctx = setupTest(true);
-
-  await ctx.run({ CHEX: '@zgeoff/chex@1.0.0' });
-
-  expect(ctx.argvs).toStrictEqual([
-    ['bun', 'x', '@zgeoff/chex@1.0.0', 'prose', 'length', 'links', 'readmes', 'skill', 'vision'],
-  ]);
-});
-
-test('it runs the docs checks without the vision check when the repo has no docs/vision.md', async () => {
-  const ctx = setupTest(false);
+test('it runs the docs checks', async () => {
+  const ctx = setupTest();
 
   await ctx.run({ CHEX: '@zgeoff/chex@1.0.0' });
 
@@ -50,7 +39,7 @@ test('it runs the docs checks without the vision check when the repo has no docs
 });
 
 test("it returns chex's exit code", async () => {
-  const ctx = setupTest(false);
+  const ctx = setupTest();
 
   const exitCode = await ctx.run({ CHEX: '@zgeoff/chex@1.0.0' }, 3);
 
@@ -58,7 +47,7 @@ test("it returns chex's exit code", async () => {
 });
 
 test('it fails with an error and runs nothing when CHEX is empty', async () => {
-  const ctx = setupTest(false);
+  const ctx = setupTest();
 
   const exitCode = await ctx.run({});
 

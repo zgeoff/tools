@@ -8,7 +8,6 @@ test('it reads each docs check and each repo check as a check name', () => {
       'length',
       'links',
       'readmes',
-      'vision',
       'skill',
       'commits',
       'local-paths',

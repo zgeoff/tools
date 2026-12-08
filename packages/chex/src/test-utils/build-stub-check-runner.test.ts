@@ -22,7 +22,5 @@ test('it rejects with the error a check is given, as a check that cannot start t
 test('it fails on a check the test gave no answer for', () => {
   const stub = buildStubCheckRunner({});
 
-  expect(() => stub.runCheck('vision', [])).toThrow(
-    'the stub check runner has no answer for vision',
-  );
+  expect(() => stub.runCheck('skill', [])).toThrow('the stub check runner has no answer for skill');
 });
