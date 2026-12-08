@@ -117,9 +117,10 @@ $ library book lend-out b-7 --member m-2 --days soon --human
 --days: Give it a number, not `soon`.
 ```
 
-Each `issues` entry is a `FlagIssue`: the `flag` to change, as you typed it, the `path` inside its
-value when the problem sits there, and a `message`. Every result has one exit code: 0 for `ok`, 1
-for `refused`, 2 for `usage`, 3 for `unavailable` and 4 for `bug`. See the
+Each `issues` entry is a `FlagIssue`: the `flag` to change, the `path` inside its value when the
+problem sits there, and a `message`. The CLI names a flag it refuses as you typed it, such as `d`
+for `-d`, and a field the server refuses by its long flag. Every result has one exit code: 0 for
+`ok`, 1 for `refused`, 2 for `usage`, 3 for `unavailable` and 4 for `bug`. See the
 [design](../../docs/design/orpc-cli.md#zgeofforpc-cli) for the table of which error gives which
 result.
 

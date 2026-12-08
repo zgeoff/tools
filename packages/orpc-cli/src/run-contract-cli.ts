@@ -156,22 +156,31 @@ async function runPlannedCLI<TClient>(options: RunOptions<TClient>): Promise<Exi
     const words = context.commandPath.join(' ');
     const command = plan.commands.find((candidate) => candidate.words.join(' ') === words);
 
-    const fields = match(command)
-      .with({ kind: 'generated' }, (generated) => generated.flags.fields)
-      .with({ kind: 'extra' }, undefined, () => [])
-      .exhaustive();
+    const parsed = {
+      tokens: context.tokens,
+      values: context.values,
+      explicit: context.explicit,
+      rest: context.rest,
+      validationError: error,
+    };
 
-    const input = await readFlagInput(
-      { args: context.args, fields },
-      {
-        tokens: context.tokens,
-        values: context.values,
-        explicit: context.explicit,
-        rest: context.rest,
-        validationError: error,
-      },
-      { readTextFile: options.io.readTextFile },
-    );
+    const input = await match(command)
+      .with({ kind: 'generated' }, (generated) =>
+        readCommandInput(
+          {
+            inputKind: generated.inputKind,
+            flags: { args: context.args, fields: generated.flags.fields },
+          },
+          parsed,
+          options.io.readTextFile,
+        ),
+      )
+      .with({ kind: 'extra' }, undefined, () =>
+        readFlagInput({ args: context.args, fields: [] }, parsed, {
+          readTextFile: options.io.readTextFile,
+        }),
+      )
+      .exhaustive();
 
     const result = match(input)
       .returnType<CommandResult>()

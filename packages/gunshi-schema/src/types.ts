@@ -43,7 +43,8 @@ export type ParsedFlags = Pick<
 
 export interface FlagIssue {
   // The flag as the caller typed it, without dashes, such as `expect-data`, or `d` for `-d`. A
-  // positional's name as the usage line shows it.
+  // positional's name as the usage line shows it. An issue of a schema validation has the long flag
+  // of its field.
   flag?: string;
 
   // The place inside a JSON-text flag's value, or the whole input path when no flag matches.

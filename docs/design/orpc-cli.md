@@ -137,7 +137,7 @@ export function buildCLISnapshot<TContract extends AnyContractRouter>(
 // a service repo's scripts/render-cli.ts, run as `bun run render:cli`
 await Bun.write('apps/cli/cli.json', buildCLISnapshot(cliConfig));
 
-// the CLI app's cli-config.test.ts reads the committed cli.json, and fails with `run bun run render:cli`
+// the CLI app's cli-config.test.ts, where `committed` is the text of the committed cli.json
 expect(buildCLISnapshot(cliConfig), 'run `bun run render:cli`').toBe(committed);
 ```
 
@@ -219,7 +219,7 @@ type FlagInput =
   | { kind: 'usage'; message: string; issues: readonly FlagIssue[] }; // message is one line
 
 interface FlagIssue {
-  flag?: string; // as the user typed it, without dashes: 'name', 'expect-data', 'd'; a positional's name in usage
+  flag?: string; // as typed, without dashes: 'expect-data', 'd'; a positional's name; from toFlagIssues, the field's long flag
   path?: readonly (string | number)[]; // inside the flag's value, or the whole input path when no flag matches
   message: string; // the problem and its fix: 'Give it once. Only a flag that takes a list can repeat.'
 }

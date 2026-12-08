@@ -607,6 +607,55 @@ test.each([
     },
   },
   {
+    problem: '--input with a field flag given by its short name',
+    argv: ['book', 'lend-out', '-d', '3', '--input', '{"book":"b-7","member":"m-2"}'],
+    error: {
+      message: '-d: Leave it out. --input holds the whole input.',
+      issues: [{ flag: 'd', message: 'Leave it out. --input holds the whole input.' }],
+    },
+  },
+  {
+    problem: '--input with --input-file and a field flag',
+    argv: ['book', 'lend-out', '--input', '{}', '--input-file', 'input.json', '--days', '3'],
+    error: {
+      message: 'The command line has 2 problems.',
+      issues: [
+        { flag: 'input', message: 'Give it or --input-file, not both.' },
+        { flag: 'days', message: 'Leave it out. --input holds the whole input.' },
+      ],
+    },
+  },
+  {
+    problem: '--input with a field flag whose value gunshi refuses',
+    argv: ['book', 'lend-out', '--input', '{}', '--days', 'many'],
+    error: {
+      message: 'The command line has 2 problems.',
+      issues: [
+        { flag: 'days', message: 'Leave it out. --input holds the whole input.' },
+        { flag: 'days', message: 'Give it a number, not `many`.' },
+      ],
+    },
+  },
+  {
+    problem: 'a flag with no value beside a flag and its file flag together',
+    argv: ['book', 'lend-out', 'b-7', 'm-2', '--note', 'Soon', '--note-file', 'note.txt', '--days'],
+    error: {
+      message: 'The command line has 2 problems.',
+      issues: [
+        { flag: 'days', message: 'Give it a number.' },
+        { flag: 'note', message: 'Give it or --note-file, not both.' },
+      ],
+    },
+  },
+  {
+    problem: 'an undeclared flag after a group word',
+    argv: ['book', '--binding'],
+    error: {
+      message: '--binding: The command takes no such flag.',
+      issues: [{ flag: 'binding', message: 'The command takes no such flag.' }],
+    },
+  },
+  {
     problem: '--input-file with a word after --',
     argv: ['book', 'lend-out', '--input-file', 'input.json', '--', 'b-7'],
     error: {
