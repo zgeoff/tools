@@ -177,7 +177,7 @@ const input = await readFlagInput(flags, parsed, { readTextFile });
 //   or { kind: 'usage', message: '--reason: Give it or …', issues: [{ flag: 'reason', message: 'Give it or --reason-file, not both.' }] }
 // pure; takes Standard Schema issues, so zod's and a server's fit; a path with no field keeps no flag
 toFlagIssues(flags.fields, [{ path: ['address', 'town'], message: 'Required' }]);
-// → [{ flag: 'address', path: ['town'], message: 'Required' }]
+// → [{ flag: 'address', path: ['town'], message: 'Required' }]; buildUsageMessage(issues, fields) → '<item>: …'
 
 // @zgeoff/gunshi-schema. Peer dependency: gunshi 1.0.0-rc.13, pinned exactly in the tools catalog.
 interface FlagOptions {
@@ -289,12 +289,12 @@ interface FlagIssue {
 - An output with no JSON form, such as a `BigInt`, is a `bug`. A refusal's `data` with no JSON form
   is left out.
 - Every other result writes nothing to stdout, and one line of JSON to stderr, except a usage error
-  with `--human`, which writes one line per issue, as `--<flag>: <message>`, with ` at <path>` after
-  the flag of an issue with a path, and `-<flag>` for a short flag. With no issues, it writes the
-  message. Only `refused` has `code` and `data`, and only `usage` has `issues`.
+  with `--human`, which writes one line per issue, as `--<flag>: <message>`, `-<flag>` for a short
+  flag or `<name>` for a positional, with ` at <path>` after it for an issue with a path. With no
+  issues, it writes the message.
 - A usage error from gunshi-schema or the CLI carries one issue for each problem of the flags, all
-  in one run, with `flag` when the problem is about a flag or a positional. Its `message` is one
-  line: the one issue's text after its flag, or a count. An unknown command has no issues.
+  in one run, with `flag` (a positional's bare name) when it has one, and no issue for an unknown
+  command. `buildUsageMessage` gives its one-line `message`: one issue after its flag, or a count.
 - On a `BAD_REQUEST`, `toFlagIssues` maps `data.issues` through the command's fields: a path's first
   key picks the flag, and the rest stays in `path`. For an input given whole, the flag is `input` or
   `input-file`, with the whole path. Without `data.issues`, `issues` is left out.
