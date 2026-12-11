@@ -9,7 +9,10 @@ name: npm publish
 # the tarballs and checks each one's SHA-256 against the list that the packing job output, then
 # runs `npm publish <tarball> --ignore-scripts`. It publishes a version only when a tag that names
 # it points at the caller's commit. An npm version can't be replaced, so a tarball built from a
-# later commit never goes out under a release's version, unless a person sets `republish`. Its one
+# later commit never goes out under a release's version, unless a person sets `republish`. With
+# `dist-tag: next`, it publishes only `-next.` versions, under the `next` dist-tag, and checks no
+# tag, because each such version names the main run that packed it; docs/architecture/next-builds.md
+# describes that path. Its one
 # script comes from the commit that defines this workflow, as a single file: a caller at a pinned
 # ref runs that ref's script.
 #
@@ -44,6 +47,14 @@ on:
         type: boolean
         required: false
         default: false
+      dist-tag:
+        description:
+          The npm dist-tag, latest or next. next publishes only the -next versions that `stork
+          next-versions` wrote, under that tag, with no release tag check; latest refuses a
+          prerelease
+        type: string
+        required: false
+        default: latest
     secrets:
       # A token that may send a repository_dispatch to zgeoff/tools, such as the
       # release App's installation token for that repo. A caller that passes
@@ -95,6 +106,7 @@ jobs:
           SHA: ${{ github.sha }}
           GH_TOKEN: ${{ github.token }}
           REPUBLISH: ${{ inputs.republish }}
+          DIST_TAG: ${{ inputs.dist-tag }}
         run: bash "$RUNNER_TEMP/tools/publish-npm-tarballs.sh"
 
   # Renovate runs once a day. This job dispatches a run now, so each repo gets the new first-party
