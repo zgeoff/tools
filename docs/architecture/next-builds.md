@@ -54,8 +54,8 @@ version. Publish every sibling that a next build names, or its install fails.
 The caller packs the plain release tarballs first, then runs `stork next-versions` and packs again
 into a second folder, with a second `packed` list. The release tarballs stay as they are, so a run
 whose commit has a release tag still publishes that release. Both packs come from the one build that
-the run tested. Only the `version`, the sibling ranges and `publishConfig.tag` in `package.json`
-differ. stork sets `publishConfig.tag` to `next` and drops a top-level `tag`, because npm takes
+the run tested. Only the `version`, the sibling ranges and the dist-tag fields of `package.json`
+differ: stork sets `publishConfig.tag` to `next` and drops a top-level `tag`, because npm takes
 either over `--tag`.
 
 The caller then calls [`npm-publish.yml`](../../.github/workflows/npm-publish.yml) a second time,
@@ -65,10 +65,10 @@ script skips each version that isn't `<x.y.z>-next.<run>`, and publishes each ot
 run that built it. When any package's `next` tag holds a later run, the script publishes none of the
 run, so a rerun of an older run never moves `next` back, and never pairs a package with a sibling
 build that npm lacks. When npm can't read a package's dist-tags, the script publishes nothing and
-fails. When a tarball's `package.json` sets a dist-tag other than `next`, it skips that package and
-fails. A latest publish refuses any version but a plain `x.y.z`, so a next build can never move
-`latest`. Both calls run in the same caller workflow file and `release` environment, so the
-package's trusted publisher on npm covers both.
+fails. When a tarball's `package.json` sets a dist-tag other than `next`, it skips that package,
+publishes the rest, and fails. A latest publish refuses any version but a plain `x.y.z`, so a next
+build can never move `latest`. Both calls run in the same caller workflow file and `release`
+environment, so the package's trusted publisher on npm covers both.
 
 ```yaml
 npm-publish-next:
