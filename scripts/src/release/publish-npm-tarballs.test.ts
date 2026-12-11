@@ -617,7 +617,6 @@ test('it publishes a -next version under the next tag with no gh call when DIST_
     npmCalls: [
       'npm view @zgeoff/client dist-tags --json',
       'npm view @zgeoff/client@9.0.0-next.1234 version',
-      'npm view @zgeoff/client dist-tags --json',
       'npm publish <tarballs>/client/client.tgz --ignore-scripts --provenance --access public --tag next',
     ],
     ghCalls: [],
@@ -734,7 +733,6 @@ test('it publishes the rest of the run that the next tag names on a rerun', asyn
       'npm view @kite/testing dist-tags --json',
       'npm view @kite/client@9.0.0-next.11 version',
       'npm view @kite/testing@9.0.0-next.11 version',
-      'npm view @kite/testing dist-tags --json',
       'npm publish <tarballs>/testing/testing.tgz --ignore-scripts --provenance --access public --tag next',
     ],
   });
@@ -763,7 +761,6 @@ test('it publishes a next build when the next tag holds an earlier run', async (
     npmCalls: [
       'npm view @zgeoff/client dist-tags --json',
       'npm view @zgeoff/client@9.0.0-next.1234 version',
-      'npm view @zgeoff/client dist-tags --json',
       'npm publish <tarballs>/client/client.tgz --ignore-scripts --provenance --access public --tag next',
     ],
   });

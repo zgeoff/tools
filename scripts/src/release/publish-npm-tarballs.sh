@@ -84,12 +84,10 @@ failed=0
 next_version='^[0-9]+\.[0-9]+\.[0-9]+-next\.([0-9]+)$'
 release_version='^[0-9]+\.[0-9]+\.[0-9]+$'
 
-# Prints publish, tagged, unreadable or older for a next build. npm takes a `tag` or
-# `publishConfig.tag` in the tarball's package.json over `--tag`, so any tag but next there could
-# move another dist-tag. A build goes out only when its run number is above the one the next tag
-# holds.
+# Prints publish or tagged for a next build. npm takes a `tag` or `publishConfig.tag` in the
+# tarball's package.json over `--tag`, so any tag but next there could move another dist-tag.
 pick_next_gate() {
-  local file=$1 name=$2 version=$3 manifest_tags tags current run
+  local file=$1 manifest_tags
   manifest_tags=$(tar -xzOf "$file" package/package.json 2> /dev/null |
     jq -c '[.tag, .publishConfig.tag] | map(select(. != null and . != "next"))' 2> /dev/null) ||
     manifest_tags=""
@@ -97,23 +95,13 @@ pick_next_gate() {
     echo tagged
     return
   fi
-  tags=$(npm view "$name" dist-tags --json 2> /dev/null) || tags=""
-  current=$(jq -er 'if type == "object" then .next // "" else error("tags") end' <<< "$tags" 2> /dev/null) || {
-    echo unreadable
-    return
-  }
-  [[ $version =~ $next_version ]]
-  run=${BASH_REMATCH[1]}
-  if [[ $current =~ $next_version ]] && [ "$run" -le "${BASH_REMATCH[1]}" ]; then
-    echo older
-    return
-  fi
   echo publish
 }
 
 # A run publishes its next builds together or not at all: when one package's next tag holds a later
 # run, an older run that published the rest would pin them to a sibling build that npm lacks. A
-# rerun of the run that next names still publishes the packages that its first try missed.
+# rerun of the run that next names still publishes the packages that its first try missed. The
+# script reads each next tag once, here, so every package goes by the same reading.
 later_run=""
 if [ "$dist_tag" = next ]; then
   while IFS= read -r entry; do
@@ -156,17 +144,10 @@ while IFS= read -r entry; do
   elif [ "$dist_tag" = latest ] && [ "${REPUBLISH:-}" != true ] && [ "$(names_version "$version")" != true ]; then
     echo "::warning::$name@$version: no release tag for it points at ${SHA:0:7}, so this run's tarball is not that release; not publishing"
   elif [ "$dist_tag" = next ]; then
-    case $(pick_next_gate "$file" "$name" "$version") in
+    case $(pick_next_gate "$file") in
       tagged)
         echo "::error::$name@$version: the tarball's package.json sets a dist-tag other than next; pack it after stork next-versions"
         failed=1
-        ;;
-      unreadable)
-        echo "::error::$name@$version: reading the dist-tags of $name failed, so the next tag could move back; rerun the job"
-        failed=1
-        ;;
-      older)
-        echo "skipping $name@$version: next already points at a later run's build"
         ;;
       *)
         npm publish "$file" --ignore-scripts --provenance --access public --tag next || {
