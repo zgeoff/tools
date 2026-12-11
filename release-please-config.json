@@ -85,6 +85,10 @@
     "packages/orpc-cli": {
       "component": "@zgeoff/orpc-cli",
       "initial-version": "0.1.0"
+    },
+    "packages/stork": {
+      "component": "@zgeoff/stork",
+      "initial-version": "0.1.0"
     }
   }
 }

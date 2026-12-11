@@ -1,0 +1,43 @@
+{
+  "name": "@zgeoff/stork",
+  "version": "0.0.0",
+  "description": "Release steps for a release-please repo, run inside its own CI jobs: next-versions turns a workspace into a -next prerelease build of the pending release",
+  "keywords": [
+    "prerelease",
+    "release",
+    "release-please"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zgeoff/tools.git",
+    "directory": "packages/stork"
+  },
+  "bin": {
+    "stork": "./src/cli.ts"
+  },
+  "files": [
+    "src",
+    "!src/**/*.test.ts"
+  ],
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast"
+  },
+  "dependencies": {
+    "@zgeoff/std": "workspace:*",
+    "gunshi": "catalog:"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "@zgeoff/testing": "workspace:*",
+    "tsrs": "catalog:",
+    "typescript": "catalog:"
+  },
+  "engines": {
+    "bun": ">=1.3"
+  }
+}
