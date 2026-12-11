@@ -8,8 +8,8 @@ The docs of tools: how its shared files and packages work, and the steps a contr
   entries, each kind of entry, retired files, and the sync branch.
 - [CI of this repo](./architecture/ci.md): the pull-request run, the main run, and where the release
   credentials live.
-- [Next builds](./architecture/next-builds.md): `@zgeoff/stork` and the `next` dist-tag, which
-  publish each main run's packages as a prerelease of the pending release.
+- [Prereleases](./architecture/prereleases.md): cutting release candidates of a coming release, and
+  how npm, GitHub and consumers keep them off `latest`.
 - [chex](./architecture/chex.md): `@zgeoff/chex`, every check it runs and its arguments.
 - [The pre-push baseline](./architecture/pre-push-baseline.md): what the baseline runs.
 - [Memory caps](./architecture/memory-caps.md): `@zgeoff/diet`, which runs a command inside a cgroup

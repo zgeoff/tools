@@ -3,6 +3,7 @@ import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
+import invariant from 'tiny-invariant';
 import { runBashScript } from '../test-utils/run-bash-script.ts';
 
 interface MockTarball {
@@ -18,9 +19,6 @@ interface MockTarball {
 
   // A name whose npm publish fails.
   readonly failsToPublish?: boolean;
-
-  // The version the package's next dist-tag points at; unset: the package has no next tag.
-  readonly nextTag?: string;
 
   // Fields the tarball's package.json holds beside its name and version.
   readonly manifestFields?: Readonly<Record<string, unknown>>;
@@ -52,26 +50,17 @@ interface RunOptions {
 
   // The tags query fails.
   readonly tagsFail?: boolean;
-
-  // npm fails to read a package's dist-tags.
-  readonly distTagsFail?: boolean;
   readonly env?: Readonly<Record<string, string>>;
 }
 
 async function setupTest(tarballs: readonly MockTarball[], options: RunOptions = {}) {
-  // The stand-in npm answers `view` from the published list or the next tags, and fails `publish`
-  // for a failing file.
+  // The stand-in npm answers `view` from the published list and fails `publish` for a failing file.
   const npmStub = `#!/usr/bin/env bash
 dir=$(dirname "$0")
 echo "npm $*" >> "$dir/calls.log"
-case "$1 $3" in
-  "view dist-tags")
-    [ "$(cat "$dir/dist-tags-fail")" != true ] || exit 1
-    next=$(grep -F "$2=" "$dir/next-tags" | cut -d= -f2)
-    if [ -n "$next" ]; then echo "{\\"next\\":\\"$next\\"}"; else echo '{}'; fi
-    ;;
-  view*) grep -F "$2=" "$dir/published" | cut -d= -f2 ;;
-  publish*) ! grep -qxF "$(basename "$2")" "$dir/failing" ;;
+case "$1" in
+  view) grep -F "$2=" "$dir/published" | cut -d= -f2 ;;
+  publish) ! grep -qxF "$(basename "$2")" "$dir/failing" ;;
 esac
 `;
 
@@ -103,7 +92,6 @@ cat "$dir/gh-answer"
   await chmod(join(stubs, 'gh'), 0o755);
   await writeFile(join(stubs, 'gh-calls.log'), '');
   await writeFile(join(stubs, 'gh-fails'), String(options.tagsFail === true));
-  await writeFile(join(stubs, 'dist-tags-fail'), String(options.distTagsFail === true));
 
   const pages = options.tagPages ?? [
     tarballs.map((tarball) => ({
@@ -129,14 +117,6 @@ cat "$dir/gh-answer"
   );
 
   await writeFile(
-    join(stubs, 'next-tags'),
-    tarballs
-      .filter((tarball) => tarball.nextTag !== undefined)
-      .map((tarball) => `${tarball.name}=${tarball.nextTag}\n`)
-      .join(''),
-  );
-
-  await writeFile(
     join(stubs, 'failing'),
     tarballs
       .filter((tarball) => tarball.failsToPublish === true)
@@ -155,7 +135,16 @@ cat "$dir/gh-answer"
     await writeFile(join(source, 'package', 'package.json'), JSON.stringify(manifest));
     await mkdir(join(downloaded, tarball.folder), { recursive: true });
 
-    await Bun.spawn(['tar', '-czf', join(downloaded, file), '-C', source, 'package']).exited;
+    const tarExit = await Bun.spawn([
+      'tar',
+      '-czf',
+      join(downloaded, file),
+      '-C',
+      source,
+      'package',
+    ]).exited;
+
+    invariant(tarExit === 0, `tar exited ${String(tarExit)}`);
 
     const content = await readFile(join(downloaded, file));
 
@@ -216,6 +205,90 @@ test('it publishes a tarball with no scripts and with provenance', async () => {
     'npm publish <tarballs>/std/std.tgz --ignore-scripts --provenance --access public',
   ]);
 });
+
+test.each(['9.0.0-rc.1', '9.0.0-beta.2', '1.0.0-alpha', '1.0.0-0.3.x-7'])(
+  'it publishes the prerelease %s under the next tag',
+  async (version) => {
+    const ctx = await setupTest([{ folder: 'client', name: '@kite/client', version }]);
+    const result = await ctx.run();
+    const npmCalls = await ctx.readCalls();
+
+    expect({ ...result, npmCalls }).toStrictEqual({
+      exitCode: 0,
+      stdout: '',
+      stderr: '',
+      npmCalls: [
+        `npm view @kite/client@${version} version`,
+        'npm publish <tarballs>/client/client.tgz --ignore-scripts --provenance --access public --tag next',
+      ],
+    });
+  },
+);
+
+test.each([
+  '9.0.0+build.7',
+  'v9.0.0',
+  '9.0',
+  '09.0.0',
+  '9.0.0-rc.01',
+  '9.0.0-',
+  '9.0.0-rc..1',
+  '9.0.0-rc\n',
+])('it fails and never publishes the version %s', async (version) => {
+  const ctx = await setupTest([{ folder: 'client', name: '@kite/client', version }]);
+  const result = await ctx.run();
+  const npmCalls = await ctx.readCalls();
+
+  expect({ ...result, npmCalls }).toStrictEqual({
+    exitCode: 1,
+    stdout: `::error::@kite/client@${version.trimEnd()}: only an x.y.z or x.y.z-<prerelease> SemVer version goes to npm\n`,
+    stderr: '',
+    npmCalls: [],
+  });
+});
+
+test.each([
+  ['tag', { tag: 'latest' }],
+  ['publishConfig.tag', { publishConfig: { access: 'public', tag: 'beta' } }],
+])(
+  'it fails and never publishes a tarball whose package.json sets %s',
+  async (_field, manifestFields) => {
+    const ctx = await setupTest([
+      { folder: 'client', name: '@kite/client', version: '9.0.0-rc.1', manifestFields },
+    ]);
+
+    const result = await ctx.run();
+    const npmCalls = await ctx.readCalls();
+
+    expect({ ...result, npmCalls }).toStrictEqual({
+      exitCode: 1,
+      stdout:
+        '::error::@kite/client@9.0.0-rc.1: its package.json sets tag or publishConfig.tag, which npm takes over --tag; remove it\n',
+      stderr: '',
+      npmCalls: ['npm view @kite/client@9.0.0-rc.1 version'],
+    });
+  },
+);
+
+test.each(['v9.0.0-rc-1.2.0', 'v11.2.0', 'v1.2.0.1', '1.2.0'])(
+  'it never publishes 1.2.0 when the only tag at the run commit is %s',
+  async (tag) => {
+    const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }], {
+      tagPages: [[{ name: tag, target: { oid: 'a'.repeat(40) } }]],
+    });
+
+    const result = await ctx.run();
+    const npmCalls = await ctx.readCalls();
+
+    expect({ ...result, npmCalls }).toStrictEqual({
+      exitCode: 0,
+      stdout:
+        "::warning::@zgeoff/std@1.2.0: no release tag for it points at aaaaaaa, so this run's tarball is not that release; not publishing\n",
+      stderr: '',
+      npmCalls: ['npm view @zgeoff/std@1.2.0 version'],
+    });
+  },
+);
 
 test('it skips a version npm holds already', async () => {
   const ctx = await setupTest([
@@ -595,184 +668,6 @@ test('it fails fast when REPOSITORY is unset', async () => {
   expect({ ...result, npmCalls }).toStrictEqual({
     exitCode: 1,
     stdout: '::error::REPOSITORY and SHA must be set\n',
-    stderr: '',
-    npmCalls: [],
-  });
-});
-
-test('it publishes a -next version under the next tag with no gh call when DIST_TAG is next', async () => {
-  const ctx = await setupTest(
-    [{ folder: 'client', name: '@zgeoff/client', version: '9.0.0-next.1234' }],
-    { env: { DIST_TAG: 'next' }, tagPages: [[]] },
-  );
-
-  const result = await ctx.run();
-  const npmCalls = await ctx.readCalls();
-  const ghCalls = await ctx.readGHCalls();
-
-  expect({ ...result, npmCalls, ghCalls }).toStrictEqual({
-    exitCode: 0,
-    stdout: '',
-    stderr: '',
-    npmCalls: [
-      'npm view @zgeoff/client@9.0.0-next.1234 version',
-      'npm view @zgeoff/client dist-tags --json',
-      'npm publish <tarballs>/client/client.tgz --ignore-scripts --provenance --access public --tag next',
-    ],
-    ghCalls: [],
-  });
-});
-
-test.each(['7.14.0', '7.14.0+build-next.7', '7.14.0-next.7.1'])(
-  'it skips %s, which is not a -next version, when DIST_TAG is next',
-  async (version) => {
-    const ctx = await setupTest([{ folder: 'gateway', name: '@zgeoff/gateway', version }], {
-      env: { DIST_TAG: 'next' },
-    });
-
-    const result = await ctx.run();
-    const npmCalls = await ctx.readCalls();
-
-    expect({ ...result, npmCalls }).toStrictEqual({
-      exitCode: 0,
-      stdout: `skipping @zgeoff/gateway@${version}: not a -next version\n`,
-      stderr: '',
-      npmCalls: [],
-    });
-  },
-);
-
-test('it skips a next build when the next tag holds a later run, even under a lower version', async () => {
-  const ctx = await setupTest(
-    [
-      {
-        folder: 'client',
-        name: '@zgeoff/client',
-        version: '9.0.0-next.1234',
-        nextTag: '8.26.0-next.1300',
-      },
-    ],
-    { env: { DIST_TAG: 'next' } },
-  );
-
-  const result = await ctx.run();
-  const npmCalls = await ctx.readCalls();
-
-  expect({ ...result, npmCalls }).toStrictEqual({
-    exitCode: 0,
-    stdout: "skipping @zgeoff/client@9.0.0-next.1234: next already points at a later run's build\n",
-    stderr: '',
-    npmCalls: [
-      'npm view @zgeoff/client@9.0.0-next.1234 version',
-      'npm view @zgeoff/client dist-tags --json',
-    ],
-  });
-});
-
-test('it publishes a next build when the next tag holds an earlier run', async () => {
-  const ctx = await setupTest(
-    [
-      {
-        folder: 'client',
-        name: '@zgeoff/client',
-        version: '9.0.0-next.1234',
-        nextTag: '9.0.0-next.999',
-      },
-    ],
-    { env: { DIST_TAG: 'next' } },
-  );
-
-  const result = await ctx.run();
-  const npmCalls = await ctx.readCalls();
-
-  expect({ ...result, npmCalls }).toStrictEqual({
-    exitCode: 0,
-    stdout: '',
-    stderr: '',
-    npmCalls: [
-      'npm view @zgeoff/client@9.0.0-next.1234 version',
-      'npm view @zgeoff/client dist-tags --json',
-      'npm publish <tarballs>/client/client.tgz --ignore-scripts --provenance --access public --tag next',
-    ],
-  });
-});
-
-test.each(['9.0.0-next.1234', 'v2.0.0', '2.0.0+build.7'])(
-  'it fails and never publishes %s under latest',
-  async (version) => {
-    const ctx = await setupTest([{ folder: 'client', name: '@zgeoff/client', version }]);
-    const result = await ctx.run();
-    const npmCalls = await ctx.readCalls();
-
-    expect({ ...result, npmCalls }).toStrictEqual({
-      exitCode: 1,
-      stdout: `::error::@zgeoff/client@${version}: only a plain x.y.z version goes out under latest; publish a -next build with DIST_TAG=next\n`,
-      stderr: '',
-      npmCalls: [],
-    });
-  },
-);
-
-test.each([{ tag: 'latest' }, { publishConfig: { tag: 'latest' } }])(
-  'it fails and never publishes a next build whose package.json sets another dist-tag: %j',
-  async (manifestFields) => {
-    const ctx = await setupTest(
-      [
-        {
-          folder: 'client',
-          name: '@zgeoff/client',
-          version: '9.0.0-next.1234',
-          manifestFields,
-        },
-      ],
-      { env: { DIST_TAG: 'next' } },
-    );
-
-    const result = await ctx.run();
-    const npmCalls = await ctx.readCalls();
-
-    expect({ ...result, npmCalls }).toStrictEqual({
-      exitCode: 1,
-      stdout:
-        "::error::@zgeoff/client@9.0.0-next.1234: the tarball's package.json sets a dist-tag other than next; pack it after stork next-versions\n",
-      stderr: '',
-      npmCalls: ['npm view @zgeoff/client@9.0.0-next.1234 version'],
-    });
-  },
-);
-
-test('it fails and never publishes a next build when npm cannot read the dist-tags', async () => {
-  const ctx = await setupTest(
-    [{ folder: 'client', name: '@zgeoff/client', version: '9.0.0-next.1234' }],
-    { env: { DIST_TAG: 'next' }, distTagsFail: true },
-  );
-
-  const result = await ctx.run();
-  const npmCalls = await ctx.readCalls();
-
-  expect({ ...result, npmCalls }).toStrictEqual({
-    exitCode: 1,
-    stdout:
-      '::error::@zgeoff/client@9.0.0-next.1234: reading the dist-tags of @zgeoff/client failed, so the next tag could move back; rerun the job\n',
-    stderr: '',
-    npmCalls: [
-      'npm view @zgeoff/client@9.0.0-next.1234 version',
-      'npm view @zgeoff/client dist-tags --json',
-    ],
-  });
-});
-
-test('it fails and publishes nothing when DIST_TAG is neither latest nor next', async () => {
-  const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }], {
-    env: { DIST_TAG: 'beta' },
-  });
-
-  const result = await ctx.run();
-  const npmCalls = await ctx.readCalls();
-
-  expect({ ...result, npmCalls }).toStrictEqual({
-    exitCode: 1,
-    stdout: '::error::DIST_TAG must be latest or next, not beta\n',
     stderr: '',
     npmCalls: [],
   });

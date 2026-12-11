@@ -64,11 +64,6 @@ tooling, configuration, and utils monorepo.
 - [`@zgeoff/release-manifest`](./packages/release-manifest): the JSON Schema of a release's
   `release.json`.
 
-### Releases
-
-- [`@zgeoff/stork`](./packages/stork): the release steps that run in a repo's own CI jobs, such as
-  turning the workspace into a `-next` build of the pending release.
-
 ### Repo sync
 
 - [`sync/`](./sync): the files that [repo-sync](./docs/architecture/repo-sync.md) copies into every

@@ -346,23 +346,6 @@
         "xstate": "catalog:",
       },
     },
-    "packages/stork": {
-      "name": "@zgeoff/stork",
-      "version": "0.1.0",
-      "bin": {
-        "stork": "./src/cli.ts",
-      },
-      "dependencies": {
-        "@zgeoff/std": "workspace:*",
-        "gunshi": "catalog:",
-      },
-      "devDependencies": {
-        "@types/bun": "catalog:",
-        "@zgeoff/testing": "workspace:*",
-        "tsrs": "catalog:",
-        "typescript": "catalog:",
-      },
-    },
     "packages/storyboard": {
       "name": "@zgeoff/storyboard",
       "version": "0.2.13",
@@ -1030,8 +1013,6 @@
     "@zgeoff/skill-gate": ["@zgeoff/skill-gate@workspace:packages/skill-gate"],
 
     "@zgeoff/std": ["@zgeoff/std@workspace:packages/std"],
-
-    "@zgeoff/stork": ["@zgeoff/stork@workspace:packages/stork"],
 
     "@zgeoff/storyboard": ["@zgeoff/storyboard@workspace:packages/storyboard"],
 
