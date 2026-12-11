@@ -19,5 +19,5 @@
   "packages/storyboard": "0.2.13",
   "packages/gunshi-schema": "0.1.0",
   "packages/orpc-cli": "0.3.0",
-  "packages/stork": "0.0.0"
+  "packages/stork": "0.1.0"
 }
