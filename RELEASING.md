@@ -92,6 +92,8 @@ person tags it.
    `gh pr view <number> --json mergeCommit,body`.
 2. Create each release at the merge commit, with its section of the package's `CHANGELOG.md` as the
    notes: `gh release create '<tag>' --target <merge commit> --title '<tag>' --notes-file <notes>`.
+   For a prerelease, such as `v9.0.0-rc.1`, add `--prerelease`, so GitHub never makes it the latest
+   release.
 3. Mark the PR tagged, so release-please stops retrying it:
    `gh pr edit <number> --remove-label 'autorelease: pending' --add-label 'autorelease: tagged'`.
 4. Publish the version from `main`'s head:
