@@ -348,7 +348,7 @@
     },
     "packages/stork": {
       "name": "@zgeoff/stork",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "bin": {
         "stork": "./src/cli.ts",
       },
