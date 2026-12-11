@@ -86,8 +86,8 @@ release_version='^[0-9]+\.[0-9]+\.[0-9]+$'
 
 # Prints publish, tagged, unreadable or older for a next build. npm takes a `tag` or
 # `publishConfig.tag` in the tarball's package.json over `--tag`, so any tag but next there could
-# move another dist-tag. A rerun of an older run's publish would move next back, so a build goes
-# out only when its run number is above the one the next tag holds.
+# move another dist-tag. A build goes out only when its run number is above the one the next tag
+# holds.
 pick_next_gate() {
   local file=$1 name=$2 version=$3 manifest_tags tags current run
   manifest_tags=$(tar -xzOf "$file" package/package.json 2> /dev/null |
@@ -111,6 +111,29 @@ pick_next_gate() {
   echo publish
 }
 
+# A run publishes its next builds together or not at all: when one package's next tag holds a later
+# run, an older run that published the rest would pin them to a sibling build that npm lacks. A
+# rerun of the run that next names still publishes the packages that its first try missed.
+later_run=""
+if [ "$dist_tag" = next ]; then
+  while IFS= read -r entry; do
+    [ -n "$entry" ] || continue
+    name=$(jq -r .name <<< "$entry")
+    version=$(jq -r .version <<< "$entry")
+    [[ $version =~ $next_version ]] || continue
+    run=${BASH_REMATCH[1]}
+    current=$(npm view "$name" dist-tags --json 2> /dev/null |
+      jq -er 'if type == "object" then .next // "" else error("tags") end' 2> /dev/null) || {
+      echo "::error::$name@$version: reading the dist-tags of $name failed, so the next tag could move back; rerun the job"
+      exit 1
+    }
+    if [[ $current =~ $next_version ]] && [ "$run" -lt "${BASH_REMATCH[1]}" ]; then
+      later_run="$name@$current"
+      break
+    fi
+  done <<< "$entries"
+fi
+
 while IFS= read -r entry; do
   [ -n "$entry" ] || continue
   name=$(jq -r .name <<< "$entry")
@@ -120,6 +143,8 @@ while IFS= read -r entry; do
 
   if [ "$dist_tag" = next ] && ! [[ $version =~ $next_version ]]; then
     echo "skipping $name@$version: not a -next version"
+  elif [ "$dist_tag" = next ] && [ -n "$later_run" ]; then
+    echo "skipping $name@$version: next names $later_run, a later run's build, so this run publishes none"
   elif [ "$dist_tag" = latest ] && ! [[ $version =~ $release_version ]]; then
     echo "::error::$name@$version: only a plain x.y.z version goes out under latest; publish a -next build with DIST_TAG=next"
     failed=1

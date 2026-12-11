@@ -615,6 +615,7 @@ test('it publishes a -next version under the next tag with no gh call when DIST_
     stdout: '',
     stderr: '',
     npmCalls: [
+      'npm view @zgeoff/client dist-tags --json',
       'npm view @zgeoff/client@9.0.0-next.1234 version',
       'npm view @zgeoff/client dist-tags --json',
       'npm publish <tarballs>/client/client.tgz --ignore-scripts --provenance --access public --tag next',
@@ -660,11 +661,81 @@ test('it skips a next build when the next tag holds a later run, even under a lo
 
   expect({ ...result, npmCalls }).toStrictEqual({
     exitCode: 0,
-    stdout: "skipping @zgeoff/client@9.0.0-next.1234: next already points at a later run's build\n",
+    stdout:
+      "skipping @zgeoff/client@9.0.0-next.1234: next names @zgeoff/client@8.26.0-next.1300, a later run's build, so this run publishes none\n",
+    stderr: '',
+    npmCalls: ['npm view @zgeoff/client dist-tags --json'],
+  });
+});
+
+test('it publishes none of a run when one package next tag holds a later run', async () => {
+  const ctx = await setupTest(
+    [
+      {
+        folder: 'client',
+        name: '@kite/client',
+        version: '9.0.0-next.11',
+        nextTag: '9.0.0-next.12',
+      },
+      {
+        folder: 'testing',
+        name: '@kite/testing',
+        version: '9.0.0-next.11',
+        nextTag: '9.0.0-next.10',
+      },
+    ],
+    { env: { DIST_TAG: 'next' } },
+  );
+
+  const result = await ctx.run();
+  const npmCalls = await ctx.readCalls();
+
+  expect({ ...result, npmCalls }).toStrictEqual({
+    exitCode: 0,
+    stdout: [
+      "skipping @kite/client@9.0.0-next.11: next names @kite/client@9.0.0-next.12, a later run's build, so this run publishes none",
+      "skipping @kite/testing@9.0.0-next.11: next names @kite/client@9.0.0-next.12, a later run's build, so this run publishes none",
+      '',
+    ].join('\n'),
+    stderr: '',
+    npmCalls: ['npm view @kite/client dist-tags --json'],
+  });
+});
+
+test('it publishes the rest of the run that the next tag names on a rerun', async () => {
+  const ctx = await setupTest(
+    [
+      {
+        folder: 'client',
+        name: '@kite/client',
+        version: '9.0.0-next.11',
+        published: '9.0.0-next.11',
+        nextTag: '9.0.0-next.11',
+      },
+      {
+        folder: 'testing',
+        name: '@kite/testing',
+        version: '9.0.0-next.11',
+        nextTag: '9.0.0-next.10',
+      },
+    ],
+    { env: { DIST_TAG: 'next' } },
+  );
+
+  const result = await ctx.run();
+  const npmCalls = await ctx.readCalls();
+
+  expect({ ...result, npmCalls }).toStrictEqual({
+    exitCode: 0,
+    stdout: 'skipping @kite/client@9.0.0-next.11: already published\n',
     stderr: '',
     npmCalls: [
-      'npm view @zgeoff/client@9.0.0-next.1234 version',
-      'npm view @zgeoff/client dist-tags --json',
+      'npm view @kite/client dist-tags --json',
+      'npm view @kite/testing dist-tags --json',
+      'npm view @kite/client@9.0.0-next.11 version',
+      'npm view @kite/testing@9.0.0-next.11 version',
+      'npm view @kite/testing dist-tags --json',
+      'npm publish <tarballs>/testing/testing.tgz --ignore-scripts --provenance --access public --tag next',
     ],
   });
 });
@@ -690,6 +761,7 @@ test('it publishes a next build when the next tag holds an earlier run', async (
     stdout: '',
     stderr: '',
     npmCalls: [
+      'npm view @zgeoff/client dist-tags --json',
       'npm view @zgeoff/client@9.0.0-next.1234 version',
       'npm view @zgeoff/client dist-tags --json',
       'npm publish <tarballs>/client/client.tgz --ignore-scripts --provenance --access public --tag next',
@@ -736,7 +808,10 @@ test.each([{ tag: 'latest' }, { publishConfig: { tag: 'latest' } }])(
       stdout:
         "::error::@zgeoff/client@9.0.0-next.1234: the tarball's package.json sets a dist-tag other than next; pack it after stork next-versions\n",
       stderr: '',
-      npmCalls: ['npm view @zgeoff/client@9.0.0-next.1234 version'],
+      npmCalls: [
+        'npm view @zgeoff/client dist-tags --json',
+        'npm view @zgeoff/client@9.0.0-next.1234 version',
+      ],
     });
   },
 );
@@ -755,10 +830,7 @@ test('it fails and never publishes a next build when npm cannot read the dist-ta
     stdout:
       '::error::@zgeoff/client@9.0.0-next.1234: reading the dist-tags of @zgeoff/client failed, so the next tag could move back; rerun the job\n',
     stderr: '',
-    npmCalls: [
-      'npm view @zgeoff/client@9.0.0-next.1234 version',
-      'npm view @zgeoff/client dist-tags --json',
-    ],
+    npmCalls: ['npm view @zgeoff/client dist-tags --json'],
   });
 });
 
