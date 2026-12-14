@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { parseSourceOrThrow } from '../test-utils/parse-source-or-throw.ts';
+import type { ASTNode } from '../types.ts';
 import { buildEditsFromAST } from './build-edits-from-ast.ts';
 
 test('it returns edits sorted last-to-first', () => {
@@ -15,6 +16,21 @@ test('it collects edits from statement lists nested inside functions and blocks'
   const edits = buildEditsFromAST(source, parseSourceOrThrow(source));
 
   expect(edits).toStrictEqual([{ start: 42, end: 47, replacement: '\n\n    ' }]);
+});
+
+test('it reaches a statement pair inside deeply nested blocks', () => {
+  const source = 'const a = 1;\nuse(a);\n';
+  const parsed = parseSourceOrThrow(source);
+  let block: ASTNode = { ...parsed.program, type: 'BlockStatement' };
+
+  for (let depth = 0; depth < 50_000; depth++) {
+    block = { type: 'BlockStatement', body: [block] };
+  }
+
+  const program = { ...parsed.program, body: [block] };
+  const edits = buildEditsFromAST(source, { program, comments: [] });
+
+  expect(edits).toStrictEqual([{ start: 12, end: 13, replacement: '\n\n' }]);
 });
 
 test('it returns no edits for already-compliant source', () => {
