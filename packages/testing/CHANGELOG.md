@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.6](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.5...@zgeoff/testing@0.5.6) (2026-12-14)
+
+
+### Performance Improvements
+
+* **testing:** reduce per-file overhead when hashing template inputs ([#922](https://github.com/zgeoff/tools/issues/922)) ([79801a6](https://github.com/zgeoff/tools/commit/79801a6f64904bb4ce5c70622589fa94a2cbc16a))
+
 ## [0.5.5](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.4...@zgeoff/testing@0.5.5) (2026-12-05)
 
 
