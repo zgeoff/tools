@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/zgeoff/tools/compare/@zgeoff/format-codemod@0.4.0...@zgeoff/format-codemod@0.4.1) (2026-12-14)
+
+
+### Performance Improvements
+
+* **format-codemod:** collect edits in one iterative tree walk ([#923](https://github.com/zgeoff/tools/issues/923)) ([cb1e474](https://github.com/zgeoff/tools/commit/cb1e4741d403d9b5e3886f1f657aacc8bbb171dd))
+
 ## [0.4.0](https://github.com/zgeoff/tools/compare/@zgeoff/format-codemod@0.3.6...@zgeoff/format-codemod@0.4.0) (2026-11-30)
 
 
