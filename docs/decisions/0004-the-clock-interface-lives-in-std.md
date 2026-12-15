@@ -17,16 +17,22 @@ Use the single fake clock from `@zgeoff/testing` in tests.
 
 Keep `@zgeoff/std` free of any dependency on `@zgeoff/testing`.
 
+For implementation details, see `@zgeoff/std` and `@zgeoff/testing`.
+
 ## Why
 
-- By putting the clock interface in the shared standard library, we keep test packages out of production dependencies. As of November 2026, the standard library has no runtime dependencies.
-- When repos use the same method names, argument orders, and abort behavior, test authors can share one fake.
-- Callers abort sleep on purpose. When sleep resolves on abort, callers can check for the abort and return without catching an error.
-- The testing package depends on the standard library for the clock interface. If we make the standard library depend on the testing package, the cycle blocks releases.
+- We keep test packages out of production dependencies by defining the clock interface in the shared
+  standard library. As of November 2026, the standard library has no runtime dependencies.
+- Test authors can share one fake across repos that use the same method names, argument order, and
+  abort behavior.
+- When callers abort sleep, it resolves, so they can check for the abort and return without catching
+  an error.
+- The testing package depends on the standard library for the clock interface. If we make the
+  standard library depend on the testing package, the cycle blocks releases.
 
 ## Rejected alternatives
 
-| Option | Why not |
-| --- | --- |
+| Option                                             | Why not                                                                                                             |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Make one fake support each repo's clock interface. | We would have to implement every method name and make sleep resolve or reject on abort, depending on the interface. |
-| Reject when the caller aborts sleep. | Callers would have to catch an error to handle an abort they requested. |
+| Reject when the caller aborts sleep.               | Callers would have to catch an error to handle an abort they requested.                                             |
