@@ -3,8 +3,8 @@
 A repo that uses [`@zgeoff/rig`](../../packages/rig/README.md) gets a browser lane with no lane
 script of its own: `rig browser` runs the repo's `.browser.test.ts` suites, one file at a time in
 one process, against Chrome through `Bun.WebView`.
-Follow the [testing skill](https://github.com/zgeoff/skills/blob/main/skills/testing/references/system-tests.md#browser-suites)
-when you write a browser suite.
+When you write a browser suite, follow the
+[testing skill](https://github.com/zgeoff/skills/blob/main/skills/testing/references/system-tests.md#browser-suites).
 
 ## Adopt the lane
 

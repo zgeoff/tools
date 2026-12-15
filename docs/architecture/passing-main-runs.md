@@ -21,13 +21,13 @@ Push runs share a concurrency group. GitHub Actions lets the active run finish a
 
 ## The slow-test comparison base
 
-The picker tries only the newest listed passing push. It uses that commit as the base if the run belongs to the repo under test and the commit is an ancestor of the pushed commit. The diff then includes changes that survived failed or skipped runs. Without a usable base, the picker selects all slow tests except `daily`.
+The picker considers only the newest listed passing push. It uses that commit as the base if the run belongs to the repo under test and the commit is an ancestor of the pushed commit. The diff then includes changes that survived failed or skipped runs. Without a usable base, the picker selects all slow tests except `daily`.
 
 When path selection applies, the picker uses the diff for tests marked `run-when-changed` and selects tests marked `always` regardless of paths. On a push, the picker selects all slow tests except `daily` for changes that match its lockfile, toolchain or workflow rules. Workflow edits that change only recognized, unquoted `zgeoff/tools` commit pins leave path selection in place unless another rule selects all tests. In tools, changes under `scripts/` or `sync/` select every non-daily slow test. Scheduled runs include daily tests. The owner can also name them in a manual run.
 
 ## The sync commit
 
-Sync dispatch accepts only passing tools pushes. Its range covers changes between passing runs and can extend to a newer passing commit when a dispatch runs late. Compare the manifest, the sources it lists and the [sources behind workflow pins](./shared-tooling-versions.md#workflow-pins) at both ends so removals can trigger delivery too.
+Sync dispatch accepts only passing pushes in tools. It compares passing commits and can use a newer passing commit when the dispatch runs late. It checks the manifest, the listed sources and the [sources behind workflow pins](./shared-tooling-versions.md#workflow-pins) at both commits so removals can trigger delivery.
 
 The downstream workflow uses a nonempty `ref` first. The shipped caller passes the dispatch commit there. With no input, the workflow looks up the newest passing commit to catch missed dispatches and falls back to its own pin if the lookup yields no usable ID. The receiver checks that the delivery commit is on tools' `main` before running manifest builds. It skips a commit superseded by a newer pin on the downstream base or open sync pull request, and stops if it cannot read or order the pins it needs.
 

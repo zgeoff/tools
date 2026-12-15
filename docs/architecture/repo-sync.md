@@ -1,6 +1,6 @@
 # Repo sync
 
-Repo-sync proposes changes to shared files in a receiving repo. In the manifest, you can see what tools can deliver. In the repo settings, you can see which entries the repo takes. Repo-sync can block a replacement or removal based on the existing file. If you push to the sync branch by hand, the pull request can be held for review.
+Repo-sync proposes changes to shared files in a receiving repo. Check the manifest for what tools can deliver and the repo settings for which entries the repo takes. Repo-sync can block a replacement or removal based on the existing file. If you push to the sync branch by hand, the pull request can be held for review.
 
 ```mermaid
 flowchart LR
@@ -46,6 +46,6 @@ Central sync skips a repo when its default branch pins a descendant of the deliv
 
 Before deferring to a newer pin on an App-owned branch, central sync checks the whole diff against the base. It accepts delivered paths, workflows in both trees and removal of the old sync caller. Put the delivery marker on the first line of every new workflow, including workflows listed in the manifest. Once the base has the desired files, central sync can close a pull request whose branch the App still owns.
 
-Central sync rechecks the default branch after rewriting the sync branch and again after opening or refreshing the pull request. If the base moved, it restores or removes the sync branch and stops. When the pull request has the desired files, central sync rechecks the base only if it plans to enable auto-merge.
+Central sync rechecks the default branch after rewriting the sync branch and again after opening or refreshing the pull request. If the default branch moved, central sync restores or removes the sync branch and stops. When the pull request has the desired files, central sync rechecks the base only if it plans to enable auto-merge.
 
 Caller sync clears auto-merge before force-pushing a replacement. Central sync clears it after a successful branch update. Sync asks GitHub to enable auto-merge for the head it checked. When the guard runs, it turns off enabled auto-merge if someone other than the pull request's author pushed. A caller leaves auto-merge off if the pull request targets a different base or the run's local diff includes undelivered paths. Pin updates, retired copies, and package script changes limited to declared values count as delivery.

@@ -1,6 +1,6 @@
 # Shared tooling
 
-The owner can change shared tooling in `zgeoff/tools` and deliver it through Git or npm. GitHub Actions checks the pull request, then checks the merged commit on `main`. Repo-sync proposes shared files and workflow pins in the receiving repo. The publish job sends eligible package versions to npm, so a repo can take package updates on its own schedule.
+The owner can change shared tooling in `zgeoff/tools` and deliver it through Git or npm. GitHub Actions checks the pull request, then checks the merged commit on `main`. Repo-sync proposes shared files and workflow pins in the receiving repo. The publish job publishes eligible versions to npm. You can update the packages in your repo on your own schedule.
 
 ```mermaid
 flowchart TD
@@ -36,11 +36,11 @@ When a repo has a rig config, the [lint plugin](../../packages/oxlint-config/plu
 
 Both [repo-sync routes](./repo-sync.md#entry-selection) can open a pull request so you can check the change before it lands. You can update a receiving repo's [workflow pin](./shared-tooling-versions.md#workflow-pins) and installed package versions independently.
 
-Before allowing tags, the release job checks that the newest pending release pull request merged at the tested commit or an ancestor. A later run can tag an ancestor. A normal publish sends only versions missing from npm whose release tag points to the packed commit. The publish job checks each tarball's digest before publishing it. The calling workflow uses npm trusted publishing, so it needs no npm token. Keep package builds and install scripts out of the publish job. A [recovery dispatch](../../RELEASING.md#troubleshooting) can publish selected packages without the tag check.
+Before allowing tags, the release job checks that the newest pending release pull request merged at the tested commit or an ancestor. A later run can tag an ancestor. In a normal run, the publish job checks that npm lacks the version and that the release tag points to the packed commit. It checks each tarball's digest before publishing. The calling workflow uses npm trusted publishing, so it needs no npm token. Keep package builds and install scripts out of the publish job. To publish selected packages without the tag check, use a [recovery dispatch](../../RELEASING.md#troubleshooting).
 
 The [release asset workflow](../../.github/workflows/release-assets.yml) verifies the checksum list against the build output and checks each file against the list. It uploads and attests files only for the release tagged at the build commit, so the files match the release source.
 
-The [audit repair workflow](../../.github/workflows/audit-fix.yml) opens a pull request for dependency fixes. It turns off auto-merge when adding or renewing an ignore so a person reviews the decision to defer a fix.
+The [audit repair workflow](../../.github/workflows/audit-fix.yml) opens a pull request for dependency fixes. When it adds or renews an ignore, it turns off auto-merge so you can review the decision to defer the fix.
 
 ## What GitHub, npm, and the receiving repos hold
 

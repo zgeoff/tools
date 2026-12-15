@@ -23,7 +23,7 @@ Tools keeps `@main` in the caller templates. When repo-sync delivers a file chan
 
 When repo-sync has no other file changes to deliver, it compares the existing pinned commits with the delivery commit. The comparison covers reusable workflows, the downloader, the tools Bun version, and the step scripts registered by the sync code and their relative imports. The slow-test picker runs commands from the pinned root `package.json`, which the comparison omits. Repo-sync looks for reusable workflows in both commits, so a workflow that loses its `workflow_call` trigger still counts as a change.
 
-The dispatch planner compares the same sources. A script change can trigger a dispatch and a pull request that updates only pins. The comparison covers all reusable workflows, so a repo's pins can move even if it calls a different workflow. If you add a download outside the registered script sets, include it in the comparison so changes to the script can also move downstream pins.
+The dispatch planner compares the same sources. A script change can trigger a dispatch and a pull request that updates only pins. The comparison covers every reusable workflow, so a script change can move pins even in repos that call a different workflow. If you add a download outside the registered script sets, include the download in the comparison so changes to the script can move downstream pins.
 
 ## Reusable workflow scripts
 

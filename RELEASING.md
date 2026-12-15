@@ -15,7 +15,7 @@ To attach built files to another repo's releases, follow [Attach release assets]
 ## Flow
 
 See [pull request and main checks](./docs/architecture/overview.md#pull-request-and-main-checks) for CI.
-A release has two parts: the
+Two jobs handle a release. The
 `release` job keeps the release PR current and tags a merged one, and the `publish` job sends each
 package version that npm lacks, and only when a tag that names that version points at the run's own
 commit. release-please tags the release PR's merge commit, so the run of that commit publishes what
@@ -106,9 +106,9 @@ person tags it.
    a letter or digit and uses only ASCII letters, digits, dots, underscores and hyphens.
    Upload the files with their `SHA256SUMS` as one artifact. Expose the SHA-256 of `SHA256SUMS`
    as a job output.
-2. Queue pushes to `main` without cancellation. Call
-   [`release-assets.yml`](./.github/workflows/release-assets.yml) on pushes after the build and
-   release jobs succeed. Pin the call to a tools commit:
+2. Queue pushes to `main` without cancellation. On a push, call
+   [`release-assets.yml`](./.github/workflows/release-assets.yml) after the build and release
+   jobs succeed. Pin the call to a tools commit.
 
    ```yaml
    release-assets:
@@ -126,7 +126,7 @@ person tags it.
    ```
 
    Set `artifact` to the uploaded name and `tag-match` to a glob for your release tags.
-3. Download a release file and verify its provenance with the releasing repo and the signer:
+3. Download a release file and verify its provenance with the releasing repo and the signer.
 
    ```sh
    gh attestation verify <file> --repo <owner>/<repo> \
@@ -140,9 +140,9 @@ person tags it.
    `node-workspace` plugin, preview only packages with no published dependents.
 2. Merge the config and then the release PR. The npm workflow publishes prereleases under
    `next`. For images and other stable channels, take the version from GitHub's latest release.
-3. To use the preview, pin an exact version such as `3.0.0-rc.1`. To track previews in Renovate,
-   set `"followTag": "next"` in a rule matching that package.
-4. To ship the final version, remove the three prerelease settings in a commit with a
+3. Pin an exact version such as `3.0.0-rc.1` to use the preview. To track previews in Renovate,
+   set `"followTag": "next"` in a rule for that package.
+4. To ship the final version, remove the prerelease settings in a commit with a
    `Release-As: 3.0.0` footer. For a component in a subfolder, touch a file there in the same
    commit. Merge the change and then the release PR. Remove the Renovate rule.
 

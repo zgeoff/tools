@@ -59,8 +59,8 @@ The merge of the repo-sync stub in step 5 starts the repo's first sync, so do th
    Expect: `git ls-files -s .claude/skills` prints mode `120000`.
 
 5. Copy [`repo-sync.yml`](../../sync/src/repo-sync.yml) to `.github/workflows/repo-sync.yml`. Pin
-   its `uses:` line to the newest commit on `main` of tools whose `Main` workflow run passed. Print
-   the newest green commit:
+   its `uses:` line to the newest commit on tools' `main` with a passing `Main` workflow run.
+   Run this command to print the commit ID.
 
    ```sh
    gh api -X GET repos/zgeoff/tools/actions/workflows/main.yml/runs -f branch=main -f event=push -f status=success -f per_page=1 --jq '.workflow_runs[0].head_sha'
@@ -81,7 +81,7 @@ The merge of the repo-sync stub in step 5 starts the repo's first sync, so do th
 2. In `bunfig.toml`, set `minimumReleaseAge = 604800` under `[install]` to match Renovate's
    seven-day wait. Add the full name of each registry package in `bun.lock` from the
    [first-party scopes](../../packages/chex/src/dependency-gates/first-party-scopes.ts) to
-   `minimumReleaseAgeExcludes` so you can take its updates as soon as they publish.
+   `minimumReleaseAgeExcludes` so you can install updates as soon as they're published.
 
 ## Opting in to the agent hooks
 

@@ -65,7 +65,7 @@ Start each glob with `**/`. An agent often edits in a worktree under the project
 `src/**` misses that path, and `**/src/**` matches it.
 
 The hook checks a path gate before an edit through Edit, Write or MultiEdit. After a Bash command,
-it checks changes it can compare against a usable snapshot from before the command.
+the hook checks changes it can compare with a usable snapshot from before the command.
 
 ## Tool gates
 
