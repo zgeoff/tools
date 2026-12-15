@@ -300,6 +300,10 @@ test.each([
   ['Date.UTC', 'export const brewedAtMs = Date.UTC(2026, 0, 1);\n'],
   ['Date.parse read off globalThis', "export const brewedAtMs = globalThis.Date.parse('2026');\n"],
   ['Date.parse and Date.UTC destructured', 'export const { parse, UTC } = Date;\n'],
+  [
+    'Date.parse destructured off globalThis with a default',
+    'export const { Date: { parse } = { parse: Number } } = globalThis;\n',
+  ],
   ['a property named Date', 'export const kettle = { Date: 1 };\n'],
   ['new Date with a string argument', "export const brewedAt = new Date('2026-01-01');\n"],
   [
@@ -470,9 +474,11 @@ test.each([
 
 test('it still reports a name the allow option leaves out', async () => {
   const result = await runLintTree(
-    { 'modules/tea/src/brew.ts': "export const brewedAtMs = Date.now() + Date.parse('2026');\n" },
+    {
+      'modules/tea/src/brew.ts': 'export const brewedAtMs = Date.now() + Date.prototype.valueOf;\n',
+    },
     'modules/tea/src/brew.ts',
-    { 'zgeoff/no-domain-io': ['error', { allow: ['Date.parse'] }] },
+    { 'zgeoff/no-domain-io': ['error', { allow: ['Date.prototype'] }] },
   );
 
   expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
