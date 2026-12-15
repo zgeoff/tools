@@ -9,7 +9,7 @@ No zgeoff repo keeps a copy of a shared skill from
 [zgeoff/skills](https://github.com/zgeoff/skills), and tools pins no commit of it. The owner
 installs the shared skills on each machine, and [boxxy](https://github.com/zgeoff/boxxy) installs
 the skills each job needs, at the commit that its rules pin. A repo keeps only its own
-`project-<name>` skills, in `.agents/skills/`, as [0006](./0006-skills-live-in-agents-skills.md)
+`project-<name>` skills, in `.agents/skills/`, as [0006](https://github.com/zgeoff/tools/blob/2855d0d5/docs/decisions/0006-skills-live-in-agents-skills.md)
 describes.
 
 ## Why

@@ -45,10 +45,6 @@ The docs of tools: how its shared files and packages work, and the steps a contr
   `@zgeoff/mcp-auth` runs on the app's own Kysely when the app has one.
 - [0004: The clock interface lives in std](./decisions/0004-the-clock-interface-lives-in-std.md):
   why production code takes its clock from `@zgeoff/std`, and why `sleep` resolves on abort.
-- [0005: Fetch mocking uses msw 3](./decisions/0005-fetch-mocking-uses-msw-3.md): why every repo
-  mocks `fetch` through one msw 3 network with the `fetch/web` interceptor.
-- [0006: Skills live in .agents/skills](./decisions/0006-skills-live-in-agents-skills.md): why every
-  repo keeps its skills in `.agents/skills/` and links `.claude/skills` to it.
 - See why [agents install shared skills](./decisions/0007-agents-install-the-shared-skills.md) outside the repo.
 
 ## Designs
