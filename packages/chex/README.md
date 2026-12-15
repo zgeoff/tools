@@ -11,7 +11,7 @@
   </p>
 </div>
 
-**chex** runs every shared check of my repos, one subcommand each.
+**chex** runs every check shared across my repos, with one subcommand per check.
 
 ## Install
 
@@ -20,29 +20,30 @@ bun add -d @zgeoff/chex @zgeoff/rig @zgeoff/diet @commitlint/cli @zgeoff/commitl
 bun x --no-install chex init
 ```
 
-`chex init` adds the pre-push baseline to `lefthook.yml` and adds `check:docs` if it is missing.
+Run `chex init` to add the pre-push baseline to `lefthook.yml`. If `check:docs` is missing, Chex
+adds it too.
 
 ## Usage
 
-Check the docs:
+Run the docs checks together.
 
 ```sh
 bun x chex prose length links readmes skill
 ```
 
-Check one file:
+To check the prose in one file, pass its path.
 
 ```sh
 bun x chex prose README.md
 ```
 
-Check a PR description before you open it:
+Before opening a pull request, check its description.
 
 ```sh
 bun x chex pr-body --body-file pr.md --base main --head HEAD
 ```
 
-Take the pre-push baseline:
+To run the shared pre-push checks, extend the baseline in `lefthook.yml`.
 
 ```yaml
 # lefthook.yml
@@ -50,24 +51,25 @@ extends:
   - node_modules/@zgeoff/chex/lefthook.yml
 ```
 
-When you run several checks, chex prints `cleared: <check>` or `bounced: <check>` for each. It exits
-2 if any check can't run. Otherwise, it exits 1 if any check finds a fault or 0 if all pass.
+When you run several checks, chex prints `cleared: <check>` or `bounced: <check>` for each. Chex
+exits with code `2` if any check can't run, `1` if all checks run and any finds a fault, or `0` if
+all pass.
 
 ## Features
 
-- **Docs that read well:** `prose`, `length`, `links`, `readmes` and `skill` catch banned words,
-  broken links and READMEs that ramble.
-- **Clean pushes:** `commits` and `local-paths` stop a bad commit message or your home folder from
-  leaving the machine.
-- **Tests that behave:** `test-timeouts` and `test-layout` keep timeouts in their lane and tests
-  where they belong.
-- **Clean boundaries:** `name-leaks` keeps a feature's or a service's name out of the folders that
-  must not know it.
-- **Honest CI:** `workflows` lints workflows, `ci-plan` plans CI checks, and `ci-only` guards
-  whole-repo lint and typecheck runs.
-- **Lean dependencies:** `dependency-gates` reports stale dependency age excludes, overrides and
-  audit ignores.
-- **PR descriptions:** `pr-body` holds a description to the PR template.
+- **Documentation:** Use `prose`, `length`, `links`, `readmes` and `skill` to catch banned words,
+  broken links and overlong READMEs.
+- **Push checks:** Use `commits` and `local-paths` to block pushes with invalid commit messages or
+  paths to your home folder.
+- **Test checks:** Use `test-timeouts` to check timeouts by test lane and `test-layout` to check
+  where tests live.
+- **Names in restricted folders:** Use `name-leaks` to keep feature and service names out of folders
+  where you've forbidden them.
+- **CI checks:** Use `workflows` to lint workflows, `ci-plan` to plan CI checks and `ci-only` to
+  guard lint and type checks that run across the whole repo.
+- **Dependency checks:** Use `dependency-gates` to find stale dependency age exclusions, stale
+  overrides and stale audit ignores.
+- **PR descriptions:** Use `pr-body` to check a pull request description against the PR template.
 
 ## Documentation
 

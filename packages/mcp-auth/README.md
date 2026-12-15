@@ -11,10 +11,11 @@
   </p>
 </div>
 
-**mcp-auth** is the OAuth server that lets a hosted MCP client, such as a Claude.ai connector, into
-an app's `/mcp` route, with passkey sign-in for the owner.
+**mcp-auth** is an OAuth server for hosted MCP clients, such as Claude.ai connectors, that need
+access to your app's `/mcp` route. The owner signs in with a passkey.
 
-atc, boxxy, pepys and impz share it. Each app brings its own scopes, paths, tables and grant limits.
+atc, boxxy, pepys and impz use mcp-auth. Each app configures its own scopes, paths, tables and grant
+limits.
 
 ## Install
 
@@ -22,12 +23,12 @@ atc, boxxy, pepys and impz share it. Each app brings its own scopes, paths, tabl
 bun add @zgeoff/mcp-auth kysely
 ```
 
-It needs Bun. Elysia 2 is an optional peer, for the adapter.
+Run mcp-auth on Bun. The adapter uses Elysia 2, an optional peer dependency.
 
 ## Usage
 
-Open the server once at start, on a `bun:sqlite` connection you own. When your own Kysely runs on
-that connection, pass the Kysely as `database`, so both share one driver lock:
+Open the server once at startup with a `bun:sqlite` connection you own. If you use Kysely on that
+connection, pass your Kysely instance as `database` so Kysely and the server share one driver lock.
 
 ```ts
 import { DEFAULT_PATHS, openMCPAuth } from '@zgeoff/mcp-auth';
@@ -47,7 +48,7 @@ const auth = await openMCPAuth({
 const access = await auth.verify(bearerToken);
 ```
 
-Serve it from Elysia:
+Serve the OAuth server from Elysia.
 
 ```ts
 import { createMCPHTTPApp } from '@zgeoff/mcp-auth/elysia';
@@ -65,8 +66,8 @@ app.use(
 );
 ```
 
-Give a CI job a service client. Show the secret once, and put only the digest in the service-token
-file:
+Give your CI job a service client. Show the secret once and store only the digest in the
+service-token file.
 
 ```ts
 import { mintServiceSecret } from '@zgeoff/mcp-auth';
@@ -77,13 +78,14 @@ const minted = mintServiceSecret(); // { secret, digest }
 ## Features
 
 - **OAuth with PKCE:** for clients the owner adds by name, with passkey sign-in and a consent page.
-- **Rotating refresh tokens:** a replayed token ends its grant, and a revoke ends every token of a
-  grant in one delete.
+- **Rotating refresh tokens:** replaying a refresh token ends its grant. Revoking a grant deletes
+  all its tokens in a single delete.
 - **Bearer only:** the token route drops DPoP, and `verify` refuses a token bound to a key.
 - **Service clients:** static tokens or `client_credentials`, with two digests at once for rotation.
   Open the server with `serviceTokens`. To reload from your app's `SIGHUP` handler, call
   `auth.replaceServiceTokens(file)` with the parsed file.
-- **A careful adapter:** the Elysia app refuses a wrong Host or Origin before it checks the token.
+- **Host and Origin checks:** the Elysia adapter rejects requests with an invalid Host or Origin
+  before checking the token.
 - **Test helpers:** `openTestAuth`, `authorizeTestClient`, and seeds for clients and passkeys, from
   `@zgeoff/mcp-auth/testing`.
 
@@ -91,4 +93,5 @@ For a command that only manages clients, grants and passkeys, call `openMCPAuthA
 
 ## Documentation
 
-Decision records 0001 to 0003 in [`docs/decisions/`](../../docs/decisions) give the reasons.
+Read decision records 0001 to 0003 in [`docs/decisions/`](../../docs/decisions) for the reasons
+behind the design.

@@ -12,12 +12,12 @@
   </p>
 </div>
 
-**rig** runs every test lane of a Bun repo from one declaration of its limits, browser lane
-included.
+**rig** runs every test lane in a Bun repo, including the browser lane, with limits you declare in
+one place.
 
-Unit tests, e2e, a browser, a container: each lane gets its own timeout, workers, memory cap and
-test memory limit (100M for unit tests, 1G for every other lane), and the unit run never pulls a
-lane in by mistake.
+Rig picks the unit worker count. Unit runs skip other lanes' files. Other lanes run one file at a
+time. Each lane has a timeout and a default per-test memory limit (`100M` for unit tests, `1G`
+elsewhere).
 
 ## Install
 
@@ -26,19 +26,20 @@ bun add -d @zgeoff/rig
 bunx rig init
 ```
 
-`rig init` adds a script for each lane the repo has files for, and writes a starter config. rig runs
-each command under [`@zgeoff/diet`](../diet/README.md), so a run that outgrows its memory fails
-alone.
+Run `rig init` to write a starter config and add a script for each lane with files in your repo.
+
+On supported hosts, [`@zgeoff/diet`](../diet/README.md) caps test and benchmark processes at launch.
+Rig runs evaluations directly in Bun.
 
 ## Usage
 
-Run the tests your branch reaches:
+Run the tests affected by changes on your branch:
 
 ```sh
 rig related
 ```
 
-Run one file, and replay its order:
+Run one file with a seed so you can repeat the test order:
 
 ```sh
 rig unit src/queue.test.ts --seed=1
@@ -93,18 +94,17 @@ the repo root.
 ## Features
 
 - **Lanes:** `e2e`, `browser`, `docker`, `host`, `agent-sdk`, `model-api`, and any lane you declare.
-- **Polite on a laptop:** unless `CI` or `RIG_ALLOW_WIDE_RUN` is enabled, name the tracked test
-  files to run with a lane command. Name the tests of a file that match a pattern with
-  `rig unit <file> -t <name>`. Under the same conditions, rig adds `--bail` to stop after the first
+- **Local runs:** unless `CI` or `RIG_ALLOW_WIDE_RUN` is enabled, name the tracked test files to
+  run with a lane command. Under the same conditions, rig adds `--bail` to stop after the first
   failure and avoid repeated timeouts from a hook that never resolves. Rig keeps any `--bail` you
-  pass.
+  pass. To run tests in a file that match a pattern, use `rig unit <file> -t <name>`.
 - **One timeout per lane:** rig refuses `--timeout`, `--isolate` and `--concurrent`, and runs every
   file in random order.
-- **[A browser lane](../../docs/guides/browser-lane.md):** Chrome through `Bun.WebView`, with
-  `runInPage` to call a real function in the page.
+- **[A browser lane](../../docs/guides/browser-lane.md):** run Chrome through `Bun.WebView` and use
+  `runInPage` to call a function in the page.
 - **Programs, benchmarks and evals:** `rig e2e` and `rig bench` build the programs they run, and
   `rig eval` runs the evaluation suites.
-- **One source for the limits:** the `@zgeoff/oxlint-config` rules read the same declaration.
+- **Shared limits:** declare the limits once for rig and the `@zgeoff/oxlint-config` rules.
 
 ## Documentation
 

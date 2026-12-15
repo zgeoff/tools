@@ -11,8 +11,8 @@
   </p>
 </div>
 
-**bun-test-react** sets up `bun test` for React: a DOM, the jest-dom matchers, and a clean slate
-after every test.
+**bun-test-react** sets up `bun test` for React with a DOM, jest-dom matchers, and cleanup after
+every test.
 
 ## Install
 
@@ -20,8 +20,8 @@ after every test.
 bun add -d @zgeoff/bun-test-react @zgeoff/bun-test-extended @testing-library/react react react-dom @types/bun
 ```
 
-The zustand preload has to load before any store exists, so keep this order. Leave it out in a repo
-without zustand:
+Keep the preload order below so the zustand preload runs before any store exists. If you don't use
+zustand, omit `@zgeoff/bun-test-react/zustand`.
 
 ```toml
 # bunfig.toml
@@ -49,11 +49,13 @@ test('it lists a parked job in the queue', () => {
 
 ## Features
 
-- **[happy-dom](https://github.com/capricorn86/happy-dom) that keeps Bun's fetch:** the preload puts
-  Bun's `fetch` and streams back after happy-dom replaces them.
-- **[jest-dom](https://github.com/testing-library/jest-dom) matchers:** `toBeInTheDocument`,
-  `toHaveTextContent` and the rest, loaded after the DOM exists so `screen` finds it.
-- **Short failures:** when Bun inspects an element for a failure message, it prints the opening tag.
-- **Clean slate:** after each test, the preload unmounts Testing Library trees before resetting
-  tracked zustand stores, so the reset cannot trigger effects in those trees.
+- **[happy-dom](https://github.com/capricorn86/happy-dom) with Bun's fetch:** the preload restores
+  Bun's `fetch` and streams after happy-dom replaces them.
+- **[jest-dom](https://github.com/testing-library/jest-dom) matchers:** the preload loads matchers
+  such as `toBeInTheDocument` and `toHaveTextContent` after the DOM exists so `screen` can find the
+  DOM.
+- **Short failure messages:** when Bun inspects an element for a failure message, it prints the
+  opening tag.
+- **Cleanup after each test:** the preload unmounts Testing Library trees before resetting tracked
+  zustand stores so the reset cannot trigger effects in those trees.
 - **Resource loading:** happy-dom skips external stylesheets and iframe pages by default.

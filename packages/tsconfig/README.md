@@ -11,7 +11,7 @@
   </p>
 </div>
 
-**tsconfig** is strict TypeScript for Bun, with nothing left to set but your paths.
+**tsconfig** has strict TypeScript configs you can extend in Bun projects.
 
 ## Install
 
@@ -31,7 +31,7 @@ For a Bun CLI, service or library, install `@types/bun` and extend the base conf
 }
 ```
 
-Extend the React config for a React app or library:
+For a React app or library, extend the React config.
 
 ```jsonc
 {
@@ -45,6 +45,6 @@ Set any `include`, `exclude`, `rootDir` or `types` options in your project's `ts
 ## Features
 
 - **[Strictest](https://github.com/tsconfig/bases):** both configs extend `@tsconfig/strictest`.
-- **Type-check only:** `noEmit`, with `module: Preserve` and `moduleResolution: bundler`, because
-  Bun or a bundler runs the code.
-- **React ready:** `react.json` adds the DOM libs and the automatic JSX runtime.
+- **Type-check only:** Both configs use `noEmit`, `module: Preserve` and `moduleResolution: bundler`
+  because Bun or a bundler runs the code.
+- **React:** Use `react.json` for the DOM libraries and the automatic JSX runtime.

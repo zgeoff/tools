@@ -11,7 +11,8 @@
   </p>
 </div>
 
-**std** is the small TypeScript helpers my repos kept writing twice, with no dependencies.
+With **std**, you can reuse small TypeScript helpers I kept duplicating across my repos. The
+package has no dependencies.
 
 ## Install
 
@@ -21,7 +22,7 @@ bun add @zgeoff/std
 
 ## Usage
 
-Narrow what comes from outside:
+Narrow the types of values from outside your code.
 
 ```ts
 import { isOneOf, isRecord } from '@zgeoff/std';
@@ -31,7 +32,7 @@ isRecord(new Date()); // true
 isOneOf(input, ['small', 'large'] as const); // narrows input to 'small' | 'large'
 ```
 
-Shape objects:
+Pick object keys, merge nested objects and omit keys with `undefined` values.
 
 ```ts
 import { mergeDeep, pick, toExactOptional } from '@zgeoff/std';
@@ -41,7 +42,7 @@ mergeDeep(defaultSettings, { theme: { size: 14 } }); // the defaults, with one s
 toExactOptional({ label: undefined, retries: 3 }); // { retries: 3 }, fits { label?: string }
 ```
 
-Make one type claim, so your code makes none:
+Use these helpers to keep type assertions out of your calling code.
 
 ```ts
 import { machineTypes, toReadonlyDeep, toRows, toTagged } from '@zgeoff/std';
@@ -52,7 +53,7 @@ toReadonlyDeep(parseConfig(text)); // ReadonlyDeep<Config>
 setup({ types: machineTypes<{ events: { type: 'open' } }>() }); // xstate types, with no cast
 ```
 
-Build a nested mock from paths:
+Build a nested mock from paths.
 
 ```ts
 import { buildPathProxy } from '@zgeoff/std';
@@ -61,7 +62,7 @@ const client = buildPathProxy<MockClient, MockLeaf>((path) => ({ handler: buildH
 const handler = client.orders.list.handler; // built for ['orders', 'list']
 ```
 
-Wait on events, with no sleep loop:
+Wait for events without a sleep loop.
 
 ```ts
 import { systemClock, waitUntil } from '@zgeoff/std';
@@ -75,7 +76,7 @@ await waitUntil({
 }); // { done: true, value: job } or { done: false }
 ```
 
-Read, write and lock files:
+Read files, lock files and write to standard output.
 
 ```ts
 import { readOptionalText, writeStdout } from '@zgeoff/std';
