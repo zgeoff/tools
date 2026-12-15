@@ -272,6 +272,9 @@ function emitBunBindingExports(emit, node, bunBindings) {
   }
 }
 
+// `Date.parse` and `Date.UTC` compute from their arguments and read no clock
+const pureDateKeys = new Set(['parse', 'UTC']);
+
 function emitGlobalReport(emit, read) {
   if (read.name === 'fetch') {
     emit(read.node, 'fetch', 'fetch');
@@ -292,6 +295,10 @@ function emitGlobalReport(emit, read) {
   const messageID = read.name === 'Date' ? 'date' : 'process';
 
   for (const keyRead of collectKeyReads(read.node)) {
+    if (read.name === 'Date' && pureDateKeys.has(keyRead.key)) {
+      continue;
+    }
+
     const name = keyRead.key === null ? read.name : `${read.name}.${keyRead.key}`;
 
     emit(keyRead.node, messageID, name);
@@ -302,5 +309,9 @@ function isDateBuiltFromValue(node) {
   const callee = skipTypeWrappers(node);
   const parent = callee.parent;
 
-  return parent.type === 'NewExpression' && parent.callee === callee && parent.arguments.length > 0;
+  return (
+    parent.type === 'NewExpression' &&
+    parent.callee === callee &&
+    parent.arguments.some((argument) => argument.type !== 'SpreadElement')
+  );
 }

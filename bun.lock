@@ -31,7 +31,7 @@
     },
     "packages/agent-hooks": {
       "name": "@zgeoff/agent-hooks",
-      "version": "0.3.21",
+      "version": "0.3.22",
       "bin": {
         "agent-hooks": "./dist/cli.js",
       },
@@ -95,7 +95,7 @@
     },
     "packages/chex": {
       "name": "@zgeoff/chex",
-      "version": "0.10.2",
+      "version": "0.10.4",
       "bin": {
         "chex": "./src/cli.ts",
       },
@@ -137,7 +137,7 @@
     },
     "packages/diet": {
       "name": "@zgeoff/diet",
-      "version": "0.3.12",
+      "version": "0.3.13",
       "bin": {
         "diet": "./diet.sh",
       },
@@ -167,7 +167,7 @@
     },
     "packages/gunshi-schema": {
       "name": "@zgeoff/gunshi-schema",
-      "version": "0.1.2",
+      "version": "0.2.0",
       "dependencies": {
         "@zgeoff/std": "workspace:*",
         "ts-pattern": "catalog:",
@@ -232,7 +232,7 @@
     },
     "packages/orpc-cli": {
       "name": "@zgeoff/orpc-cli",
-      "version": "0.3.2",
+      "version": "0.4.0",
       "dependencies": {
         "@zgeoff/gunshi-schema": "workspace:*",
         "@zgeoff/std": "workspace:*",
@@ -274,7 +274,7 @@
     },
     "packages/oxlint-config": {
       "name": "@zgeoff/oxlint-config",
-      "version": "0.16.9",
+      "version": "0.16.11",
       "dependencies": {
         "@stylistic/eslint-plugin": "catalog:",
         "oxc-parser": "catalog:",
@@ -303,7 +303,7 @@
     },
     "packages/rig": {
       "name": "@zgeoff/rig",
-      "version": "0.3.19",
+      "version": "0.3.20",
       "bin": {
         "rig": "./src/cli.ts",
       },
@@ -325,7 +325,7 @@
     },
     "packages/skill-gate": {
       "name": "@zgeoff/skill-gate",
-      "version": "0.2.55",
+      "version": "0.2.56",
       "dependencies": {
         "@zgeoff/agent-hooks": "workspace:*",
       },
@@ -348,7 +348,7 @@
     },
     "packages/storyboard": {
       "name": "@zgeoff/storyboard",
-      "version": "0.2.15",
+      "version": "0.2.16",
       "bin": {
         "storyboard": "./src/cli.ts",
       },
@@ -374,7 +374,7 @@
     },
     "packages/testing": {
       "name": "@zgeoff/testing",
-      "version": "0.5.7",
+      "version": "0.5.8",
       "dependencies": {
         "@zgeoff/std": "workspace:*",
         "bun-pty": "catalog:",
