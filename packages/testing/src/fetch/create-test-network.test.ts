@@ -49,6 +49,33 @@ function setupTest() {
   };
 }
 
+test('it keeps the network active and resets handlers across repeats of multiple files', async () => {
+  const suite = `
+    import { expect, test } from 'bun:test';
+    import { http, HttpResponse } from 'msw';
+    import { network } from './network.ts';
+
+    test('each run starts with the default handler', async () => {
+      const url = 'https://default.example/status';
+      const initial = await fetch(url);
+
+      expect(await initial.json()).toStrictEqual({ up: true });
+
+      network.use(http.get(url, () => HttpResponse.json({ up: false })));
+
+      const override = await fetch(url);
+
+      expect(await override.json()).toStrictEqual({ up: false });
+    });
+  `;
+
+  const result = await runNetworkFixture({ 'orchard.test.ts': suite, 'grove.test.ts': suite }, [
+    '--rerun-each=2',
+  ]);
+
+  expect(result).toMatchObject({ exitCode: 0, stderr: expect.stringContaining('4 pass') });
+});
+
 test('it rejects a request that a handler passes through', async () => {
   const ctx = setupTest();
 
