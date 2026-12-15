@@ -333,6 +333,10 @@ test.each([
     'Date.parse read through an alias of globalThis',
     "const root = globalThis;\n\nexport const brewedAtMs = root.Date.parse('2026');\n",
   ],
+  [
+    'Date.now read off a let that starts as globalThis',
+    'let root: { Date: { now(): number } } = globalThis;\n\nroot = { Date: { now: () => 0 } };\n\nexport const brewedAtMs = root.Date.now();\n',
+  ],
   ['a property named Date', 'export const kettle = { Date: 1 };\n'],
   ['new Date with a string argument', "export const brewedAt = new Date('2026-01-01');\n"],
   [

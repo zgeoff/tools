@@ -103,6 +103,7 @@ function collectAliasReferences(context, object) {
 
   if (
     declarator.type !== 'VariableDeclarator' ||
+    declarator.parent.kind !== 'const' ||
     declarator.init !== object ||
     declarator.id.type !== 'Identifier'
   ) {
