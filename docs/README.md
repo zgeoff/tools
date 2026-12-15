@@ -4,7 +4,7 @@ The docs of tools: how its shared files and packages work, and the steps a contr
 
 ## Architecture
 
-- Follow a [change to shared tooling](./architecture/overview.md) from local checks through GitHub Actions to downstream repos and npm.
+- Follow a [change to shared tooling](./architecture/overview.md) from hooks and CI through sync, releases and audit fixes.
 - Trace [shared tooling versions](./architecture/shared-tooling-versions.md) through repo-sync's workflow pin updates, scripts loaded from the workflow's own revision, and Renovate's package updates.
 - See how [repo-sync](./architecture/repo-sync.md) uses the manifest, repo settings and existing files to decide what to replace or retire and when to hold a pull request.
 - Learn how [passing pushes on `main`](./architecture/passing-main-runs.md) give the slow-test picker a comparison base and repo-sync a commit to deliver.
@@ -49,3 +49,8 @@ The docs of tools: how its shared files and packages work, and the steps a contr
   mocks `fetch` through one msw 3 network with the `fetch/web` interceptor.
 - [0006: Skills live in .agents/skills](./decisions/0006-skills-live-in-agents-skills.md): why every
   repo keeps its skills in `.agents/skills/` and links `.claude/skills` to it.
+- See why [agents install shared skills](./decisions/0007-agents-install-the-shared-skills.md) outside the repo.
+
+## Designs
+
+- Trace [oRPC procedures from contract to CLI command](./design/orpc-cli.md).

@@ -1,6 +1,6 @@
 # Shared tooling
 
-The owner can change shared tooling in `zgeoff/tools` and deliver it through Git or npm. GitHub Actions checks the pull request, then checks the merged commit on `main`. Repo-sync proposes shared files and workflow pins in the receiving repo. The publish job uploads each public package to npm under its own version, so a repo can take a package update on its own schedule.
+The owner can change shared tooling in `zgeoff/tools` and deliver it through Git or npm. GitHub Actions checks the pull request, then checks the merged commit on `main`. Repo-sync proposes shared files and workflow pins in the receiving repo. The publish job sends eligible package versions to npm, so a repo can take package updates on its own schedule.
 
 ```mermaid
 flowchart TD
@@ -10,32 +10,37 @@ flowchart TD
     Main -->|Prerequisites succeed or are skipped| Release[Release job]
     Main -->|Packed tarballs| Publish[npm publish]
     Release -->|Release pull request merges| Main
-    Release -->|Tag matches the packed commit| Publish
+    Release -->|Successful release job| Publish
+    Recovery[Recovery dispatch on main] -->|Packed tarballs, tag check skipped| Publish
     Sync -->|May open or update| SyncPR[Sync pull request]
     Publish -->|May prompt| UpdatePR[Dependency pull request]
     SyncPR --> Receiving[Configured receiving repo checks]
     UpdatePR --> Receiving
 ```
 
-A repo calls a reusable workflow from its own GitHub Actions run. Use a workflow pin to choose the commit that contains the reusable workflow. Repo-sync proposes changes to the files and pins a repo keeps in Git.
-
-See [Passing main runs](./passing-main-runs.md) for which run slow-test selection and repo-sync can use. See [Repo-sync](./repo-sync.md) for which files repo-sync can replace or retire and when it holds a pull request. See [Shared tooling versions](./shared-tooling-versions.md) for how workflow pins, workflow scripts, and installed package versions change.
-
 ## Local checks
 
 When you commit in tools, Lefthook fixes and restages matching staged files. The pre-push checks use the installed packages and limit expensive checks to the branch where possible. For example, `rig related` selects unit tests for the branch. `chex uncommitted` blocks the push if you have uncommitted edits to paths the checked-out branch changes, because later checks read those paths from disk. Run history checks such as `chex commits --pushed-refs` against the refs Git sends so you check the right commits when you push another branch.
 
+The [hook startup stub](../../sync/src/hooks/start.ts) passes the harness payload to the installed agent-hooks package. Pass the same stdin to the retry after installation so the package can read the original tool call.
+
 ## Pull request and main checks
 
-The shared checks run selected repo scripts alongside checks supplied by tools. To select repo scripts, list them under `scripts`. `chex ci-plan --json` looks up the listed scripts in an existing `package.json` and rejects recognized shared checks and built-in test lanes that belong in `slow-tests`. On pushes to `main`, `Main` checks the commit and runs selected slow jobs so the release job can use the commit that passed. Keep the shared checks on pull requests and pushes to `main` when you change what qualifies a commit for release.
+The shared checks run [configured repo scripts](../guides/ci-settings.md) alongside checks supplied by tools. The [slow-test picker](./passing-main-runs.md#the-slow-test-comparison-base) uses passing push runs to cover changes that reached `main` between successful runs. Keep the shared checks on pull requests and pushes to `main` when you change what qualifies a commit for release.
 
 Keep the job that can write to the pull request separate from jobs that run the pull request's code. The pinned gate reports `pr / checks`, the required check. It requires a nonempty list of job results and accepts success and skip results. Include new jobs in the gate's dependencies so their failures reach that check. The gate validates reports before using them for comments or the docs checkbox. If a newer push has moved the pull request head, the gate leaves those updates to the newer run.
 
+When a repo has a rig config, the [lint plugin](../../packages/oxlint-config/plugin.js) loads that repo’s copy of rig so lint and the test runner resolve the same lane time limits.
+
 ## Delivery
 
-Central repo-sync writes through the GitHub API. With dispatch, the receiving repo's own workflow writes the changes. The central job and dispatcher each select repos from the registry at `origin/main` in their own checkout. Both routes can propose a pull request so the receiving repo can check the change before it lands.
+Both [repo-sync routes](./repo-sync.md#entry-selection) can open a pull request so you can check the change before it lands. You can update a receiving repo's [workflow pin](./shared-tooling-versions.md#workflow-pins) and installed package versions independently.
 
-Before allowing tags, the release job checks that the newest pending release pull request merged at the tested commit or an ancestor. For a normal publish, the version tag must point to the commit that supplied the tarball. The publish job checks each tarball's digest before publishing it. The calling workflow gets access through npm trusted publishing and needs no npm token. Keep package builds and install scripts out of that job. To publish selected packages without the tag check, use a recovery dispatch on `main`. Rerun the job to finish a partial publish. The job skips versions it finds on npm.
+Before allowing tags, the release job checks that the newest pending release pull request merged at the tested commit or an ancestor. A later run can tag an ancestor. A normal publish sends only versions missing from npm whose release tag points to the packed commit. The publish job checks each tarball's digest before publishing it. The calling workflow uses npm trusted publishing, so it needs no npm token. Keep package builds and install scripts out of the publish job. A [recovery dispatch](../../RELEASING.md#troubleshooting) can publish selected packages without the tag check.
+
+The [release asset workflow](../../.github/workflows/release-assets.yml) verifies the checksum list against the build output and checks each file against the list. It uploads and attests files only for the release tagged at the build commit, so the files match the release source.
+
+The [audit repair workflow](../../.github/workflows/audit-fix.yml) opens a pull request for dependency fixes. It turns off auto-merge when adding or renewing an ignore so a person reviews the decision to defer a fix.
 
 ## What GitHub, npm, and the receiving repos hold
 
@@ -49,4 +54,4 @@ flowchart LR
     Repos -->|Dependency declarations and lockfile| Checkout
 ```
 
-The owner keeps the shared sources and the rules for delivering them in tools. Check the receiving repo's commits and lockfile to see what it uses, because the repo owns the copies and pins it has accepted. A successful `Main` push run can make a revision available to repo-sync. Check npm to see whether you can install a tagged package version.
+The owner keeps the shared sources and the rules for delivering them in tools. Check the receiving repo's commits and lockfile to see what it uses, because the repo owns the copies and pins it has accepted. Repo-sync can deliver a revision from a [passing main run](./passing-main-runs.md#the-sync-commit). Check npm to see whether you can install a tagged package version.

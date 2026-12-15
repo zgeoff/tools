@@ -8,7 +8,8 @@ flowchart LR
     Runs -->|comparison base| Tests[Slow-test picker]
     Runs -->|delivery range| Dispatch[Sync dispatch]
     Runs -->|delivery commit| Central[Central sync]
-    Dispatch -->|commit ID| Caller[Downstream sync]
+    Dispatch -->|commit ID| Ref[Caller ref input]
+    Ref --> Caller[Downstream sync]
     Runs -->|catch-up commit| Caller
 ```
 
@@ -20,14 +21,14 @@ Push runs share a concurrency group. GitHub Actions lets the active run finish a
 
 ## The slow-test comparison base
 
-The picker considers only the newest listed passing push. It uses that run's commit as the base if the run belongs to the repository under test and the commit is an ancestor of the pushed commit. Keep that base so the picker can select tests for changes that survive failed or skipped runs. Without a usable base, the picker selects all slow tests except `daily`.
+The picker tries only the newest listed passing push. It uses that commit as the base if the run belongs to the repo under test and the commit is an ancestor of the pushed commit. The diff then includes changes that survived failed or skipped runs. Without a usable base, the picker selects all slow tests except `daily`.
 
-When path selection applies, the picker uses the diff for tests marked `run-when-changed` and selects tests marked `always` regardless of paths. On a push, the picker selects all slow tests except `daily` for changes that match its lockfile, toolchain or workflow rules. Keep path selection for workflow edits that change only recognized, unquoted `zgeoff/tools` commit pins. Scheduled runs include daily tests. The owner can also name them in a manual run. The picker fails when you name an unknown test in a manual run, required inputs are missing or the plan is invalid. In those cases, it cannot reliably select tests.
+When path selection applies, the picker uses the diff for tests marked `run-when-changed` and selects tests marked `always` regardless of paths. On a push, the picker selects all slow tests except `daily` for changes that match its lockfile, toolchain or workflow rules. Workflow edits that change only recognized, unquoted `zgeoff/tools` commit pins leave path selection in place unless another rule selects all tests. In tools, changes under `scripts/` or `sync/` select every non-daily slow test. Scheduled runs include daily tests. The owner can also name them in a manual run.
 
 ## The sync commit
 
-Sync dispatch accepts only successful `Main` push runs on `main` in `zgeoff/tools`. Use the commit listed after the first match for the triggering SHA as the base and the newest listed passing commit as the target. A late dispatch can still send the newest passing commit. If the triggering commit is absent from the listing, use it as the delivery target and use the newest listed passing commit as the base. If the lookup succeeds and yields no base, plan delivery without a diff. Stop dispatch if either the lookup or the diff fails. At both endpoints, compare the manifest, the `zgeoff/tools` sources it lists, and reusable workflows and their support files so removals and changes behind pins can trigger delivery.
+Sync dispatch accepts only passing tools pushes. Its range covers changes between passing runs and can extend to a newer passing commit when a dispatch runs late. Compare the manifest, the sources it lists and the [sources behind workflow pins](./shared-tooling-versions.md#workflow-pins) at both ends so removals can trigger delivery too.
 
-Sync uses the registry on tools' `main` to route eligible repositories to central sync or to `zgeoff-tools-sync` dispatches. Use the dispatched commit as the downstream delivery target when the dispatch includes one. Without a dispatched commit, look up the newest passing commit to recover a missed dispatch. If the lookup yields no usable ID, use the downstream run's workflow pin. The receiver checks that the commit is on tools' `main` before running manifest builds. It skips a commit superseded by a newer pin on the downstream base branch or open sync pull request, and stops when it cannot read or order the pins it needs.
+The downstream workflow uses a nonempty `ref` first. The shipped caller passes the dispatch commit there. With no input, the workflow looks up the newest passing commit to catch missed dispatches and falls back to its own pin if the lookup yields no usable ID. The receiver checks that the delivery commit is on tools' `main` before running manifest builds. It skips a commit superseded by a newer pin on the downstream base or open sync pull request, and stops if it cannot read or order the pins it needs.
 
-Central sync can run after a failed `Main` push, on a schedule or at the owner's request. It looks back to the newest passing commit that contains the central sync script and runs that revision's script. If central sync finds no passing commit with the script after checking the full listing, it warns and skips delivery. If GitHub cannot list runs or the search stops making progress, the picker fails. GitHub Actions can replace a waiting central sync run with a later one. Central sync also checks for newer pins because the chosen commit can lag behind a downstream repository.
+Central sync can run after a failed `Main` push, on a schedule or at the owner's request. It picks the newest passing commit that contains the central sync script and runs that copy. If central sync checks the full listing and finds no passing commit with the script, it warns and skips delivery. If GitHub cannot list runs or the search stalls, the picker fails. GitHub Actions can replace a waiting central sync run with a later one. The chosen commit can lag behind a downstream repo. See how [central sync handles newer pins](./repo-sync.md#the-sync-branch).
