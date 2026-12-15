@@ -24,6 +24,8 @@ See how the shared files and packages in tools work and what to do when you cont
   mistakes skill-gate tolerates in the rules file.
 - Set up [rig's browser lane](./guides/browser-lane.md) with its build script, page code and memory
   cap.
+- Refuse imports of `testing/` packages from production with
+  [an import-zones edge](./guides/testing-folder.md).
 - Declare the [programs your `e2e/` tests run](./guides/e2e-programs.md) and find each command with
   `resolveProgram`.
 

@@ -276,6 +276,7 @@ test.each([
   const result = await runLintTree({ [path]: source }, path, { 'zgeoff/no-domain-io': 'error' });
 
   expect(result.exitCode).toBe(0);
+  expect(result.stdout).not.toContain('zgeoff(no-domain-io)');
 });
 
 test.each([
@@ -410,6 +411,7 @@ test.each([
   const result = await runLintTree({ [path]: source }, path, { 'zgeoff/no-domain-io': 'error' });
 
   expect(result.exitCode).toBe(0);
+  expect(result.stdout).not.toContain('zgeoff(no-domain-io)');
 });
 
 test('it keeps the ban when the repo sets its own restricted globals and imports', async () => {
@@ -518,4 +520,16 @@ test('it still reports a name the allow option leaves out', async () => {
     exitCode: 1,
     stdout: expect.stringContaining('`Date.now` can read the system clock'),
   });
+});
+
+test('it accepts I/O in a file under testing/', async () => {
+  const path = 'testing/kettle/src/read-brews.ts';
+
+  const source =
+    "import { readFile } from 'node:fs/promises';\n\nexport const read = readFile;\nexport const nowMs = Date.now() + process.pid;\n";
+
+  const result = await runLintTree({ [path]: source }, path, { 'zgeoff/no-domain-io': 'error' });
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).not.toContain('zgeoff(no-domain-io)');
 });

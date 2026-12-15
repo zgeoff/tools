@@ -142,6 +142,11 @@ test.each([
   'services/api/src/tea/main.ts',
   'services/api/main.ts',
   'apps/web/src/features/start-brew/start-brew.ts',
+  'plugins/kettle/src/brew.ts',
+  'plugins/kettle/src/server/index.ts',
+  'plugins/kettle/src/main.ts',
+  'plugins/kettle/src/start-kettle.ts',
+  'plugins/kettle/src/index.tsx',
 ])('it reports Date.now() in %s', async (path) => {
   const result = await runLintTree({ [path]: 'export const brewedAtMs = Date.now();\n' }, path, {
     'zgeoff/no-unported-call': 'error',
@@ -187,6 +192,9 @@ test.each([
   ['the main.ts of an app', 'apps/cli/src/main.ts'],
   ['the main.tsx of an app', 'apps/web/src/main.tsx'],
   ['the start file of a service', 'services/api/src/start-server.ts'],
+  ['the entry file of a plugin', 'plugins/kettle/src/index.ts'],
+  ['a test file of a plugin', 'plugins/kettle/src/brew.test.ts'],
+  ['a file under testing/', 'testing/kettle/src/build-stub-clock.ts'],
   ['a test file', 'apps/cli/src/brew.test.ts'],
   ['a lane suite', 'apps/cli/src/brew.browser.test.ts'],
   ['a JavaScript test file', 'apps/cli/src/brew.test.js'],
@@ -215,6 +223,7 @@ test.each([
   );
 
   expect(result.exitCode).toBe(0);
+  expect(result.stdout).not.toContain('zgeoff(no-unported-call)');
 });
 
 test.each([

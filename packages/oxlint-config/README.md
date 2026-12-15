@@ -56,7 +56,9 @@ Load the `zgeoff/*` plugin, then enable the rules you want in `rules`.
 - **Tests that behave:** tests sit beside their module, use inline snapshots, and wait on a
   condition, never a sleep.
 - **Ports:** restrict direct I/O in `modules/` and `libs/` and direct clock, fetch and spawn calls
-  outside app and service entry points. Test code and `new Date(value)` pass. You can exempt a
+  in `apps/`, `services/` and `plugins/` outside their entry points: `src/main.ts` or
+  `src/start-*.ts` for an app or a service, `src/index.ts` for a plugin. Test code,
+  `new Date(value)` and everything under the top-level `testing/` folder pass. You can exempt a
   released file from `zgeoff/no-unported-call`.
 - **Boundaries:** import zones, feature folders and seeding rules, with `require` and CommonJS
   banned.
@@ -64,6 +66,10 @@ Load the `zgeoff/*` plugin, then enable the rules you want in `rules`.
 ## Configuration
 
 Set options for `zgeoff/no-restricted-words` and `zgeoff/import-zones` when you enable them.
+
+To keep the private `testing/` packages out of production code, add a zone and an edge to
+`zgeoff/import-zones` in your own config. Follow
+[Keeping `testing/` out of production](../../docs/guides/testing-folder.md).
 
 ## Documentation
 
