@@ -29,9 +29,11 @@ Extend it from `.oxlintrc.json`. `extends` takes file paths only, and ignores do
 }
 ```
 
-In a React repo, add `./node_modules/@zgeoff/oxlint-config/react.json` after it.
+Add `./node_modules/@zgeoff/oxlint-config/react.json` after it in a
+React repo.
 
-Install `tsrs` to run the type-aware rules.
+Run the type-aware rules with
+tsrs installed:
 
 ```sh
 TSRS_FAST=1 oxlint --type-aware
@@ -45,19 +47,30 @@ Take only the `zgeoff/*` rules:
 
 ## Features
 
-- **No casts:** every `as` but `as const` fails, and so does a type claim with no `as`.
-- **No escape hatches:** disabling a house rule, `@ts-expect-error` and `@ts-ignore` all fail, and
+- **No casts:** every `as` but
+  `as const` fails, and so does a type claim with no `as`.
+- **No escape hatches:** disabling a
+  house rule, `@ts-expect-error` and `@ts-ignore` all fail, and
   [`chex lint-overrides`](../chex/README.md) fails a repo that turns one down.
-- **Quiet comments:** no JSDoc, and no more than three line comments in a row.
-- **Code style:** function verbs, module order, file names, no top-level arrows and no `switch`.
-- **Tests that behave:** tests sit beside their module, use inline snapshots, and wait on a
-  condition, never a sleep.
-- **Ports:** no `node:` or Bun I/O in `modules/` and `libs/`, and no clock, `fetch` or `Bun.spawn`
-  in an app. Test code and `new Date(value)` pass, and a repo can exempt a released file from
-  `zgeoff/no-unported-call`.
-- **Boundaries:** import zones, feature folders and seeding rules, with `require` and CommonJS
+- **Quiet comments:**
+  no JSDoc, and no more than three line comments in a row.
+- **Code style:** function verbs, module
+  order, file names, no top-level arrows and no `switch`.
+- **Tests that behave:** tests sit beside their
+  module, use inline snapshots, and wait on a condition, never a sleep.
+- **Ports:** no `node:` or Bun I/O in `modules/`
+  and `libs/`, and no clock, `fetch` or `Bun.spawn` in an app. Test code and `new Date(value)` pass,
+  and a repo can exempt a released file from `zgeoff/no-unported-call`.
+- **Boundaries:** import zones,
+  feature folders and
+  seeding rules, with `require` and CommonJS
   banned.
 
 ## Configuration
 
-Configure `zgeoff/no-restricted-words` and `zgeoff/import-zones` to turn them on.
+Every rule runs as it ships. `zgeoff/no-restricted-words` and `zgeoff/import-zones` stay off until
+you configure them, as the config doc says.
+
+## Documentation
+
+The oxlint-config docs explain each rule.

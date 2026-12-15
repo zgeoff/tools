@@ -1,8 +1,8 @@
 # Writing skill-gate rules
 
-The skill gate is a Claude Code and Codex hook from [`@zgeoff/agent-hooks`](../../packages/agent-hooks/README.md).
-It refuses an agent's tool call until the session has loaded the skills that the call needs.
-The hook reads its rules from
+The skill gate is a Claude Code and Codex hook from
+[`@zgeoff/agent-hooks`](../../packages/agent-hooks/README.md). It refuses an agent's tool call until
+the agent's session has loaded the skills that the call needs. The hook reads its rules from
 `.claude/skill-gate.json`, which holds two lists:
 
 - `gates`, the path gates: each one lists the skills that an edit of a matching path needs.
@@ -16,7 +16,7 @@ read [The shared rules](#the-shared-rules) before you change it.
 
 Repo-sync copies [`sync/src/skill-gate/skill-gate.json`](../../sync/src/skill-gate/skill-gate.json)
 to `.claude/skill-gate.json`, through the `skill-gate-rules` entry of its
-[manifest](../architecture/repo-sync.md#entry-selection). Each sync overwrites the copy, so change
+[manifest](../architecture/repo-sync.md). Each sync overwrites the copy, so change
 the shared gates in the source file in this repo.
 
 The entry's `except` list holds each repo that kept rules of its own before the entry existed.
@@ -65,7 +65,8 @@ Start each glob with `**/`. An agent often edits in a worktree under the project
 `src/**` misses that path, and `**/src/**` matches it.
 
 The hook checks a path gate before an edit through Edit, Write or MultiEdit. After a Bash command,
-it checks each file that the command changed.
+it checks each file that the command changed, as
+Bash commands describes.
 
 ## Tool gates
 
@@ -130,9 +131,11 @@ that the `PreToolUse` matcher lists, until you fix the rules file.
 
 When the hook cannot read `.claude/skill-gate.json` as a file, such as when the path is a folder, it
 refuses every edit, every Bash command and every call to a gated tool. Without the rules, it cannot
-tell which calls to let through. It refuses them until you fix the path.
+tell which calls to let through. It refuses them until you fix the path, as
+the skill gate's Failing closed describes.
 
 The start-up stub, `.claude/hooks/start.ts`, runs the hook from the package. When the package cannot
 load, the stub refuses every tool call but two kinds of Bash command, each written as plain words:
 the install that repairs it, `bun install` or `bun install --frozen-lockfile`, and a read-only `ls`,
-`cat` or `pwd`.
+`cat` or `pwd`, as the agent hooks' Failing closed
+describes.

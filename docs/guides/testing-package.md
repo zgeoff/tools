@@ -110,6 +110,8 @@ Each helper that tests in any repo reuse comes from the subpath of its area:
 | `@zgeoff/testing`         | `waitFor`                                                         | retries a check until it stops throwing, or throws when `timeoutMs` passes  |
 | `@zgeoff/testing`         | `updateEnv`, `removeEnvOverrides`                                 | override an environment variable, and put every one back                    |
 
+The testing kit gives the rules that span these subpaths.
+
 `waitFor` calls the check at once and every `intervalMs` (20 ms by default) until `timeoutMs` (5 s)
 passes. The timeout error names the `label` and keeps the check's last error as its `cause`:
 

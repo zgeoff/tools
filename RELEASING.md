@@ -7,15 +7,17 @@ Releases run off `main` through [release-please](https://github.com/googleapis/r
 run passed. No npm tokens live in CI. Decision record:
 [#8](https://github.com/zgeoff/tools/issues/8).
 
-Repo-sync delivers shared files under `sync/` from a [passing push on `main`](./docs/architecture/passing-main-runs.md#the-sync-commit).
+The shared files under `sync/` reach each repo on every green `main` instead. See
+[repo sync](./docs/architecture/repo-sync.md).
 
 tools attaches no files to its own releases. To attach built files to another repo's releases, call
-the reusable [`release-assets.yml`](./.github/workflows/release-assets.yml) from that repo.
+the reusable [`release-assets.yml`](./.github/workflows/release-assets.yml) from that repo, as
+release assets says.
 
 ## Flow
 
-For the checks in `main.yml`, see [Pull request and main checks](./docs/architecture/overview.md#pull-request-and-main-checks).
-The `release` job keeps the release PR current and tags a merged one. The `publish` job sends each
+Read CI for the rest of `main.yml`. A release has two parts: the
+`release` job keeps the release PR current and tags a merged one, and the `publish` job sends each
 package version that npm lacks, and only when a tag that names that version points at the run's own
 commit. release-please tags the release PR's merge commit, so the run of that commit publishes what
 the tag names. When a newer push's run tags the release, no tag points at its commit and its

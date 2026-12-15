@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/README.md">Documentation</a>
+    <a href="../../docs/README.md">Documentation</a> 
   </p>
 </div>
 
@@ -76,13 +76,14 @@ const minted = mintServiceSecret(); // { secret, digest }
 
 ## Features
 
-- **OAuth with PKCE:** for clients the owner adds by name, with passkey sign-in and a consent
-  page.
-- **Rotating refresh tokens:** a replayed token ends its grant, and a revoke ends every token of a
-  grant in one delete.
+- **OAuth with PKCE:** for clients the owner adds by
+  name, with passkey sign-in and a consent page.
+- **Rotating refresh tokens:** a replayed token ends
+  its grant, and a revoke ends every token of a grant in one delete.
 - **Bearer only:** the token route drops DPoP, and `verify` refuses a token bound to a key.
-- **Service clients:** static tokens or `client_credentials`, with two digests at once for
-  rotation, and a reload on `SIGHUP` through `auth.replaceServiceTokens(file)`.
+- **Service clients:** static tokens or
+  `client_credentials`, with two digests at once for rotation, and a reload on `SIGHUP` through
+  `auth.replaceServiceTokens(file)`.
 - **A careful adapter:** the Elysia app refuses a wrong Host or Origin before it checks the token.
 - **Test helpers:** `openTestAuth`, `authorizeTestClient`, and seeds for clients and passkeys, from
   `@zgeoff/mcp-auth/testing`.
@@ -91,4 +92,6 @@ For a command that only manages clients, grants and passkeys, call `openMCPAuthA
 
 ## Documentation
 
-See [decision records 0001 to 0003](../../docs/decisions) for the reasons behind the authentication design.
+How mcp-auth works covers grants, tokens, service clients and
+sign-ins. Decision records 0001 to 0003 in [`docs/decisions/`](../../docs/decisions) give the
+reasons.

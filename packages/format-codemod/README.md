@@ -46,9 +46,14 @@ const result = transform(source, { filename: 'component.tsx' }); // { output, ed
 
 ## Features
 
-- **Opinionated spacing:** a superset of ESLint's `padding-line-between-statements` and
-  `lines-between-class-members`.
+- **Opinionated spacing:** a superset of ESLint's
+  `padding-line-between-statements` and `lines-between-class-members`.
 - **Fast:** one parse per file with [oxc-parser](https://oxc.rs), and no type analysis, so it fits a
   pre-commit hook.
 - **Safe:** an unknown flag is an error, so a mistyped `--check` never rewrites your files.
 - **Idempotent:** a second run changes nothing.
+
+## Documentation
+
+Read the spacing rules and
+how it finds files.

@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/README.md">Documentation</a>
+    <a href="../../docs/README.md">Documentation</a> 
   </p>
 </div>
 
@@ -55,20 +55,23 @@ every check passes, 1 on a fault, and 2 when a check can't run.
 
 ## Features
 
-- **Docs that read well:** `prose`, `length`, `links`, `readmes` and `skill` catch banned words,
-  broken links and READMEs that ramble.
-- **Clean pushes:** `commits` and `local-paths` stop a bad commit message or your home folder from
-  leaving the machine.
+- **Docs that read well:** `prose`, `length`,
+  `links`, `readmes` and `skill` catch banned words, broken links and READMEs that ramble.
+- **Clean pushes:** `commits` and `local-paths`
+  stop a bad commit message or your home folder from leaving the machine.
 - **[Tests that behave](../../docs/guides/test-layout.md):** `test-timeouts` and `test-layout` keep
   timeouts in their lane and tests where they belong.
-- **Clean boundaries:** `name-leaks` keeps a feature's or a service's name out of the folders that
-  must not know it.
-- **Honest CI:** `workflows`, `ci-only` and `ci-plan` lint workflows and keep whole-repo runs in
-  CI.
-- **Lean dependencies:** `dependency-gates` drops every exclude, override and audit ignore that
-  guards nothing.
-- **PR descriptions:** `pr-body` holds a description to the PR template.
+- **Clean boundaries:** `name-leaks` keeps a
+  feature's or a service's name out of the folders that must not know it.
+- **Honest CI:**
+  `workflows`, `ci-only` and `ci-plan` lint workflows and keep whole-repo runs in CI.
+- **Lean dependencies:**
+  `dependency-gates` drops every exclude, override and audit ignore that guards nothing.
+- **PR descriptions:** `pr-body` holds a description to
+  the PR template.
 
 ## Documentation
 
-See the [tools documentation](../../docs/README.md).
+Read every check and
+the pre-push baseline, or the
+[docs](../../docs/README.md).
