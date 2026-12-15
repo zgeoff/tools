@@ -34,6 +34,11 @@
     "include": ["workflow-bun-pr", "workflow-audit-fix"],
     "skip": []
   },
+  "zgeoff/mindbutter": {
+    "central": false,
+    "include": ["workflow-pr", "workflow-audit-fix", "knip-runner", "hook-start"],
+    "skip": []
+  },
   "zgeoff/nixie": {
     "central": false,
     "include": ["hook-start", "workflow-bun-pr", "workflow-audit-fix", "knip-runner"],
