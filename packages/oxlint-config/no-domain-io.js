@@ -309,5 +309,9 @@ function isDateBuiltFromValue(node) {
   const callee = skipTypeWrappers(node);
   const parent = callee.parent;
 
-  return parent.type === 'NewExpression' && parent.callee === callee && parent.arguments.length > 0;
+  return (
+    parent.type === 'NewExpression' &&
+    parent.callee === callee &&
+    parent.arguments.some((argument) => argument.type !== 'SpreadElement')
+  );
 }

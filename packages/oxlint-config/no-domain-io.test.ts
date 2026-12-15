@@ -74,6 +74,31 @@ test.each([
     '`Date` can read the system clock',
   ],
   [
+    'new Date with only a spread argument',
+    'export function toDate(parts: number[]): Date {\n  return new Date(...parts);\n}\n',
+    '`Date` can read the system clock',
+  ],
+  [
+    'new Date with an empty array spread',
+    'export const brewedAt = new Date(...[]);\n',
+    '`Date` can read the system clock',
+  ],
+  [
+    'Date.now read through an alias of globalThis',
+    'const root = globalThis;\n\nexport const brewedAtMs = root.Date.now();\n',
+    '`Date.now` can read the system clock',
+  ],
+  [
+    'Date.now read through an alias of an alias of window',
+    'const first = window;\nconst second = first;\n\nexport const brewedAtMs = second.Date.now();\n',
+    '`Date.now` can read the system clock',
+  ],
+  [
+    'Date destructured through an alias of globalThis',
+    'const root = globalThis;\n\nexport const { Date: clock } = root;\n',
+    '`Date` can read the system clock',
+  ],
+  [
     'Date.now beside Date.parse',
     "export const brewedAtMs = Date.now() + Date.parse('2026');\n",
     '`Date.now` can read the system clock',
@@ -304,6 +329,10 @@ test.each([
     'Date.parse destructured off globalThis with a default',
     'export const { Date: { parse } = { parse: Number } } = globalThis;\n',
   ],
+  [
+    'Date.parse read through an alias of globalThis',
+    "const root = globalThis;\n\nexport const brewedAtMs = root.Date.parse('2026');\n",
+  ],
   ['a property named Date', 'export const kettle = { Date: 1 };\n'],
   ['new Date with a string argument', "export const brewedAt = new Date('2026-01-01');\n"],
   [
@@ -316,8 +345,8 @@ test.each([
   ],
   ['new Date with several arguments', 'export const brewedAt = new Date(2026, 0, 1);\n'],
   [
-    'new Date with a spread argument',
-    'export function toDate(parts: [number]): Date {\n  return new Date(...parts);\n}\n',
+    'new Date with a spread argument beside a plain one',
+    'export function toDate(parts: number[]): Date {\n  return new Date(0, ...parts);\n}\n',
   ],
   ['new globalThis.Date with an argument', 'export const brewedAt = new globalThis.Date(0);\n'],
   ['new Date! with an argument', 'export const brewedAt = new Date!(0);\n'],

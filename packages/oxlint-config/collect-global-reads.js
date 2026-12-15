@@ -18,9 +18,21 @@ export default function collectGlobalReads(context, program, names) {
     }
   }
 
-  for (const objectName of globalObjects) {
-    for (const reference of collectGlobalReferences(scope, objectName)) {
-      reads.push(...collectMemberReads(skipTypeWrappers(reference.identifier), names));
+  const pending = globalObjects.flatMap((objectName) => collectGlobalReferences(scope, objectName));
+  const seen = new Set(pending);
+
+  while (pending.length > 0) {
+    const identifier = skipTypeWrappers(pending.pop().identifier);
+
+    reads.push(...collectMemberReads(identifier, names));
+
+    // a plain alias, such as `const root = globalThis`, is the global object too; an alias reached
+    // through a function, a property or a reassignment stays unseen
+    for (const reference of collectAliasReferences(context, identifier)) {
+      if (!seen.has(reference)) {
+        seen.add(reference);
+        pending.push(reference);
+      }
     }
   }
 
@@ -84,4 +96,27 @@ function findDestructuringPattern(parent, object) {
   }
 
   return null;
+}
+
+function collectAliasReferences(context, object) {
+  const declarator = object.parent;
+
+  if (
+    declarator.type !== 'VariableDeclarator' ||
+    declarator.init !== object ||
+    declarator.id.type !== 'Identifier'
+  ) {
+    return [];
+  }
+
+  return context.sourceCode
+    .getDeclaredVariables(declarator)
+    .flatMap((variable) => variable.references)
+    .filter(
+      (reference) =>
+        reference.identifier !== declarator.id &&
+        !reference.isTypeReference &&
+        !reference.isWriteOnly() &&
+        !isInTypeQuery(reference.identifier),
+    );
 }
