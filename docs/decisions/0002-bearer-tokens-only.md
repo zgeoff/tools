@@ -7,14 +7,13 @@
 ## Decision
 
 `@zgeoff/mcp-auth` issues only bearer access tokens, including when an otherwise valid token request
-carries a `DPoP` header. The package rejects DPoP-bound access tokens even when clients present them
-as bearer tokens.
+carries a `DPoP` header. The package omits DPoP fields from server metadata and rejects any access
+token with a `cnf` claim.
 
 ## Why
 
-- When clients use a token bound through Demonstrating Proof of Possession (DPoP), they expect the
-  server to check the proof. If the server skips the check, anyone who steals the token can use it
-  as a bearer token.
+- On 2026-11-13, none of the core's routes checked a DPoP proof. If the core accepted a bound token
+  without checking the proof, anyone who stole it could use it as a bearer token.
 - Clients that send a DPoP proof can still connect because servers without DPoP support can issue
   bearer tokens under [RFC 9449](https://www.rfc-editor.org/rfc/rfc9449).
 

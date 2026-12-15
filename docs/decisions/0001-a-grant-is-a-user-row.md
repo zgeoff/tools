@@ -10,17 +10,14 @@
 It links every access token, refresh token and session for the grant to that row with
 `ON DELETE CASCADE`. To revoke a grant, delete its user row.
 
-See [sign-in and token features](../../packages/mcp-auth/README.md#features).
-
 ## Why
 
-- better-auth consumes the old refresh token and issues new tokens outside a shared transaction. The
-  grant must end even if revocation commits between those steps.
+- On 2026-11-13, better-auth consumed the old refresh token and issued new tokens outside a shared
+  transaction. The grant must end even if revocation commits between those steps.
 - Deleting the user row from a second SQLite connection left no tokens for the grant, regardless of
   when the row was deleted during refresh (token endpoint test recorded on 2026-11-13). The database
   rejects new tokens for a deleted user row.
-- Delete the user row wherever a grant ends because that removes every token and session for the
-  grant.
+- One code path revokes every token and session for the grant.
 
 ## Rejected alternatives
 
