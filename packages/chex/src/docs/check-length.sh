@@ -56,12 +56,24 @@ count_lines() {
 # Prints the README's target, warning threshold, limit and kind. Between the threshold and the
 # limit, a README warns and passes. Package and folder READMEs set the threshold to their limit, so
 # they never get the threshold warning.
+# Globs match any byte in a folder name, where a regex skips a byte that isn't valid in the locale.
+is_package_readme() {
+  local readme=$1
+
+  case $readme in
+    */*/*/README.md) return 1 ;;
+    packages/*/README.md | apps/*/README.md | services/*/README.md | modules/*/README.md) return 0 ;;
+    adapters/*/README.md | libs/*/README.md | testing/*/README.md) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 pick_readme_kind() {
   local readme=$1
 
   if [ "$readme" = README.md ]; then
     echo '80 100 150 front page'
-  elif [[ $readme =~ ^(packages|apps|services|modules|adapters|libs|testing)/[^/]+/README\.md$ ]]; then
+  elif is_package_readme "$readme"; then
     echo '80 200 200 package'
   else
     echo '60 70 70 folder'
