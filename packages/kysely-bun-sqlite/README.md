@@ -31,7 +31,7 @@ const db = new Kysely<LibrarySchema>({ dialect: buildSQLiteDialect(sqlite) });
 const titles = await db.selectFrom('books').select('title').execute();
 ```
 
-Close the handle yourself, after `db.destroy()` resolves:
+Await `db.destroy()` before you close the SQLite handle. The driver waits for whoever holds the connection to release it. The handle stays open.
 
 ```ts
 await db.destroy();

@@ -21,7 +21,7 @@ bun add -d @zgeoff/tsconfig typescript
 
 ## Usage
 
-Extend the base for a CLI, a service or a library:
+For a Bun CLI, service or library, install `@types/bun` and extend the base config.
 
 ```jsonc
 {
@@ -40,8 +40,7 @@ Extend the React config for a React app or library:
 }
 ```
 
-Keep `include`, `exclude`, `rootDir` and `types` in your own config. TypeScript resolves them from
-the file that sets them.
+Set any `include`, `exclude`, `rootDir` or `types` options in your project's `tsconfig.json`.
 
 ## Features
 

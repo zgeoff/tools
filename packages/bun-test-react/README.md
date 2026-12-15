@@ -17,7 +17,7 @@ after every test.
 ## Install
 
 ```sh
-bun add -d @zgeoff/bun-test-react @testing-library/react react react-dom
+bun add -d @zgeoff/bun-test-react @zgeoff/bun-test-extended @testing-library/react react react-dom @types/bun
 ```
 
 The zustand preload has to load before any store exists, so keep this order. Leave it out in a repo
@@ -37,9 +37,10 @@ preload = ["@zgeoff/bun-test-extended", "@zgeoff/bun-test-react/zustand", "@zgeo
 ## Usage
 
 ```tsx
+import { expect, test } from 'bun:test';
 import { render, screen } from '@testing-library/react';
 
-test('the queue lists a parked job', () => {
+test('it lists a parked job in the queue', () => {
   render(<Queue jobs={[parkedJob]} />);
 
   expect(screen.getByRole('row', { name: /parked/u })).toBeInTheDocument();
@@ -52,8 +53,7 @@ test('the queue lists a parked job', () => {
   Bun's `fetch` and streams back after happy-dom replaces them.
 - **[jest-dom](https://github.com/testing-library/jest-dom) matchers:** `toBeInTheDocument`,
   `toHaveTextContent` and the rest, loaded after the DOM exists so `screen` finds it.
-- **Short failures:** a failing matcher prints a node as its opening tag, not happy-dom's whole
-  object graph.
-- **Clean slate:** after each test, every tree unmounts and then every zustand store resets, so no
-  effect writes the old test's state back.
-- **Offline:** a test document fetches no external stylesheet and loads no iframe.
+- **Short failures:** when Bun inspects an element for a failure message, it prints the opening tag.
+- **Clean slate:** after each test, the preload unmounts Testing Library trees before resetting
+  tracked zustand stores, so the reset cannot trigger effects in those trees.
+- **Resource loading:** happy-dom skips external stylesheets and iframe pages by default.

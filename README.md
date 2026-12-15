@@ -30,10 +30,11 @@ tooling, configuration, and utils monorepo.
 
 ### Checks and hooks
 
-- [`@zgeoff/chex`](./packages/chex): every shared docs and repo check, and the pre-push baseline
-  that runs them.
+- [`@zgeoff/chex`](./packages/chex) runs shared docs and repo checks and ships a pre-push baseline.
 - [`@zgeoff/agent-hooks`](./packages/agent-hooks): the Claude Code and Codex hooks, with the skill
   gate.
+- [`@zgeoff/skill-gate`](./packages/skill-gate/README.md) forwards legacy skill gate calls to
+  `@zgeoff/agent-hooks`.
 - [`@zgeoff/format-codemod`](./packages/format-codemod): blank-line padding for TypeScript, by text
   splice.
 - [`@zgeoff/diet`](./packages/diet): runs a command under a memory cap, and reports its peak and any
@@ -66,7 +67,7 @@ tooling, configuration, and utils monorepo.
 
 ### Repo sync
 
-- [`sync/`](./sync): the files that [repo-sync](./docs/architecture/repo-sync.md) copies into every
-  other repo.
+- [Repo-sync](./docs/architecture/repo-sync.md) copies files from [`sync/`](./sync) into
+  registered repos.
 
 Each package publishes to npm.

@@ -20,7 +20,7 @@ Install `@stylistic/eslint-plugin` directly: oxlint resolves it from the project
 
 ## Usage
 
-Extend it from `.oxlintrc.json`. `extends` takes file paths only, and ignores don't carry over:
+In `.oxlintrc.json`, use only file paths in `extends` and set your own `ignorePatterns`.
 
 ```jsonc
 {
@@ -32,6 +32,9 @@ Extend it from `.oxlintrc.json`. `extends` takes file paths only, and ignores do
 Add `./node_modules/@zgeoff/oxlint-config/react.json` after it in a
 React repo.
 
+In `oxlint.config.ts`, parse `@zgeoff/oxlint-config/oxlintrc.json` as JSONC and add the object to
+`extends`.
+
 Run the type-aware rules with
 tsrs installed:
 
@@ -39,7 +42,7 @@ tsrs installed:
 TSRS_FAST=1 oxlint --type-aware
 ```
 
-Take only the `zgeoff/*` rules:
+Load the `zgeoff/*` plugin, then enable the rules you want in `rules`.
 
 ```jsonc
 { "jsPlugins": ["@zgeoff/oxlint-config/plugin"] }
@@ -68,9 +71,9 @@ Take only the `zgeoff/*` rules:
 
 ## Configuration
 
-Every rule runs as it ships. `zgeoff/no-restricted-words` and `zgeoff/import-zones` stay off until
-you configure them, as the config doc says.
+Set options for `zgeoff/no-restricted-words` and `zgeoff/import-zones` when you enable them.
 
 ## Documentation
 
-The oxlint-config docs explain each rule.
+Find the house rules in the [plugin source](./plugin.js) and learn how to configure them in the
+[Oxlint configuration guide](https://oxc.rs/docs/guide/usage/linter/config).

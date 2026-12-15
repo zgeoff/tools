@@ -17,36 +17,28 @@ The files animate with SMIL, so they play on GitHub with no script, in dark and 
 
 ## Install
 
+In a Git repo with a `package.json`, use Bun 1.3 or later.
+
 ```sh
 bun add -d @zgeoff/storyboard @zgeoff/rig
-bunx storyboard new hero
 ```
-
-`storyboard new` writes a scene that builds as it stands, plus the two check suites and a
-`storyboard` script. Only the browser suite needs `@zgeoff/rig`.
 
 ## Usage
 
-Write the scene as stages:
+Create your first scene.
 
-```tsx
-const intro = (
-  <Stage caption="You give the agent a task.">
-    <Type id="prompt" on={agent} typing={{ steps: 2 }} sends={{ steps: 3 }}>
-      write a short summary
-    </Type>
-    <Status on={agent} at="prompt.sent" tone="amber">
-      thinking
-    </Status>
-  </Stage>
-);
+```sh
+bunx storyboard new hero
 ```
 
-Build it:
+Build the scene in `scripts/storyboard/hero/scene.tsx`.
 
 ```sh
 bun run storyboard
 ```
+
+To run the checks, follow the steps that `storyboard new` prints. Only the browser suite needs
+`@zgeoff/rig`.
 
 ## Features
 
@@ -63,4 +55,4 @@ bun run storyboard
 
 ## Documentation
 
-How storyboard works gives the timing rules and the checks.
+See the [tools documentation](../../docs/README.md).

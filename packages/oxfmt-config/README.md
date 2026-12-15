@@ -41,5 +41,5 @@ bun x oxfmt .
 
 ## Features
 
-- **Sorted imports:** test libraries first, then builtins, packages and relative imports.
-- **Hands off synced files:** skips `agents/shared.md` and `AGENTS.md`, which repo-sync owns.
+- **Sorted imports:** Oxfmt puts test libraries ahead of built-ins, packages and relative imports.
+- **Ignored files:** Oxfmt skips `bun.lock`, `agents/shared.md` and `AGENTS.md`.

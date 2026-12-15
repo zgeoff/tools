@@ -51,6 +51,7 @@ Check it before you upload:
 ```ts
 import schema from '@zgeoff/release-manifest' with { type: 'json' };
 import { Ajv2020 } from 'ajv/dist/2020.js';
+import manifest from './release.json' with { type: 'json' };
 
 const validate = new Ajv2020({ allErrors: true }).compile(schema);
 
@@ -67,7 +68,6 @@ if (!validate(manifest)) {
 - **Config schema:** `configSchema` gives the schema's file name among the release's assets, and its
   breaking changes.
 - **Strict:** the schema rejects a field it doesn't name, so a new section starts here.
-- **Any validator:** draft 2020-12 with no `format` keyword, so every validator for that draft
-  agrees.
+- **Validation:** use a validator that supports JSON Schema draft 2020-12.
 
 `format` is 1. It rises only for a change that a reader of the old format would misread.

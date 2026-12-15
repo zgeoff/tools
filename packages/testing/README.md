@@ -60,7 +60,7 @@ await ledger.waitForLine('listening'); // reads after the last stdout match
 
 await readStreamUntil(stream, 'listening'); // the text read so far
 
-claimFreePorts(2).take(); // a port nothing else holds
+claimFreePorts(2).take(); // the first of two free ports
 ```
 
 Retry an assertion with `waitFor` and change the test environment with `updateEnv`. A `waitFor`
@@ -102,7 +102,7 @@ clock.advance(30_000);
 
 await runClockUntil(clock, () => job.isParked, { maxMs: 60_000 });
 
-createTestNetwork({ handlers }); // msw, and fails a test on an unmatched request
+createTestNetwork({ handlers }); // fails the test if no handler matches an intercepted request
 startStubServer(() => Response.json({ ok: true })); // { url, requests, stop }
 ```
 

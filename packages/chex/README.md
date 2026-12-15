@@ -20,7 +20,7 @@ bun add -d @zgeoff/chex @zgeoff/rig @zgeoff/diet @commitlint/cli @zgeoff/commitl
 bun x --no-install chex init
 ```
 
-`chex init` adds the pre-push baseline to `lefthook.yml` and a `check:docs` script.
+`chex init` adds the pre-push baseline to `lefthook.yml` and adds `check:docs` if it is missing.
 
 ## Usage
 
@@ -50,8 +50,8 @@ extends:
   - node_modules/@zgeoff/chex/lefthook.yml
 ```
 
-Each check prints its findings, then `cleared: <check>` or `bounced: <check>`. chex exits 0 when
-every check passes, 1 on a fault, and 2 when a check can't run.
+When you run several checks, chex prints `cleared: <check>` or `bounced: <check>` for each. It exits
+2 if any check can't run. Otherwise, it exits 1 if any check finds a fault or 0 if all pass.
 
 ## Features
 
@@ -59,19 +59,17 @@ every check passes, 1 on a fault, and 2 when a check can't run.
   `links`, `readmes` and `skill` catch banned words, broken links and READMEs that ramble.
 - **Clean pushes:** `commits` and `local-paths`
   stop a bad commit message or your home folder from leaving the machine.
-- **[Tests that behave](../../docs/guides/test-layout.md):** `test-timeouts` and `test-layout` keep
+- **Tests that behave:** `test-timeouts` and `test-layout` keep
   timeouts in their lane and tests where they belong.
 - **Clean boundaries:** `name-leaks` keeps a
   feature's or a service's name out of the folders that must not know it.
-- **Honest CI:**
-  `workflows`, `ci-only` and `ci-plan` lint workflows and keep whole-repo runs in CI.
+- **Honest CI:** `workflows` lints workflows, `ci-plan` plans CI checks, and `ci-only` guards
+  whole-repo lint and typecheck runs.
 - **Lean dependencies:**
-  `dependency-gates` drops every exclude, override and audit ignore that guards nothing.
+  `dependency-gates` reports stale dependency age excludes, overrides and audit ignores.
 - **PR descriptions:** `pr-body` holds a description to
   the PR template.
 
 ## Documentation
 
-Read every check and
-the pre-push baseline, or the
-[docs](../../docs/README.md).
+Run `bun x chex` to list the checks. Follow the [pre-push setup](../../docs/runbooks/downstream-repo-setup.md) or browse the [docs](../../docs/README.md).

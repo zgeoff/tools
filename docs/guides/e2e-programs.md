@@ -5,9 +5,12 @@ program that `rig.config.ts` declares and finds it again from the test.
 
 ## Declare a program
 
-Every package with an `e2e/` folder needs a program:
+Declare a program for each package whose `e2e/` folder has tracked tests that belong to the e2e
+lane.
 
 ```ts
+import { defineRig } from '@zgeoff/rig';
+
 export default defineRig({
   programs: {
     'kettle-cli': {
@@ -29,35 +32,40 @@ A program name is lowercase letters, digits and dashes, starting with a letter. 
 lane's tests run, `rig e2e` runs each program's `build` once. A failed build fails the lane and
 prints the program's name and the build's output. The tests' environment then holds
 `RIG_PROGRAM_<NAME>`, the name in upper case with dashes as underscores, set to the absolute path of
-the artifact. `rig e2e` exits 2 when an `e2e/` folder sits in a package that no program names.
+the artifact. Once `rig e2e` selects tests, it exits `2` if any package that needs a program lacks
+one.
 
 ## Run a program in a test
 
 rig owns only which command runs. `resolveProgram(name)` from `@zgeoff/rig/e2e` resolves to
-`{ command, cwd }`: the command that runs the program, and the repo root to run it from.
-[`@zgeoff/testing`](./testing-package.md) runs that command, with the test's own arguments after it:
+`{ command, cwd }`: the command that runs the program, and the repo root to run it from. Use
+[`@zgeoff/testing`](../../packages/testing/README.md) to run the command with the test's arguments.
 
 ```ts
+import { expect, test } from 'bun:test';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { run, start } from '@zgeoff/testing/process';
 
-const kettle = await resolveProgram('kettle-cli');
+test('it boils two cups and serves a health check', async () => {
+  const kettle = await resolveProgram('kettle-cli');
 
-const { exitCode } = await run(kettle.command, { args: ['boil', '--cups=2'], cwd: kettle.cwd });
+  const result = await run(kettle.command, { args: ['boil', '--cups=2'], cwd: kettle.cwd });
+  expect(result.exitCode).toBe(0);
 
-await using server = await start(kettle.command, {
-  args: ['serve'],
-  cwd: kettle.cwd,
-  ready: { url: '/health' },
+  await start(kettle.command, {
+    args: ['serve'],
+    cwd: kettle.cwd,
+    ready: { url: '/health' },
+  });
 });
 ```
 
-- When `RIG_PROGRAM_<NAME>` is set, the command runs that artifact: with `bun` when it ends in `.js`
-  or `.ts`, otherwise as an executable.
-- When it's unset and `CI` is set to a non-empty value, `resolveProgram` throws, because CI must run
-  the built artifact.
-- When both are unset, the command runs `bun <package>/<source>`, so a test runs under `bun test`
-  with no build.
+- When `RIG_PROGRAM_<NAME>` is non-empty, the command runs `.js` and `.ts` artifacts with Bun and
+  other artifacts as executables.
+- When the artifact variable is missing or empty and `CI` is non-empty, `resolveProgram` throws. Run
+  `rig e2e` in CI to test the built artifact.
+- When both variables are missing or empty, the command runs the declared source file with Bun. You
+  can run the test locally with `bun test` without a build.
 
 `cwd` is the repo root in each case. rig finds it by walking up from the test process's working
 directory to the folder that holds `rig.config.ts`, so it throws when that directory sits outside

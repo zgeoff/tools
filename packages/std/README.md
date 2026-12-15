@@ -26,7 +26,8 @@ Narrow what comes from outside:
 ```ts
 import { isOneOf, isRecord } from '@zgeoff/std';
 
-isRecord(JSON.parse(text)); // true for a plain object, false for an array or null
+isRecord(JSON.parse(text)); // true for a JSON object, false for an array or null
+isRecord(new Date()); // true
 isOneOf(input, ['small', 'large'] as const); // narrows input to 'small' | 'large'
 ```
 
@@ -84,11 +85,10 @@ await readOptionalText('lefthook.yml'); // the text, or undefined when it doesn'
 
 writeStdout('cleared: prose\n'); // writes exactly this, and adds no newline
 
-await withFileLock('.cache/build.lock', () => build()); // { kind: 'ran', value } or { kind: 'busy', holder }
+// { kind: 'ran', value } or { kind: 'busy', holder }
+await withFileLock('.cache/build.lock', () => Promise.resolve(build()));
 ```
 
 ## Documentation
 
-Read the typed helpers,
-`waitUntil` and
-`withFileLock`.
+See the [project docs](../../docs/README.md).

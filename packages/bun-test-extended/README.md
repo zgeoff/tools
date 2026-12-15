@@ -21,7 +21,7 @@ matcher so it prints the diff.
 ## Install
 
 ```sh
-bun add -d @zgeoff/bun-test-extended
+bun add -d @zgeoff/bun-test-extended @types/bun
 ```
 
 ```toml
@@ -32,16 +32,20 @@ preload = ["@zgeoff/bun-test-extended"]
 
 ```jsonc
 // tsconfig.json
-{ "compilerOptions": { "types": ["bun", "@zgeoff/bun-test-extended"] } }
+{ "compilerOptions": { "types": ["bun", "@zgeoff/bun-test-extended"], "skipLibCheck": true } }
 ```
 
 ## Usage
 
 ```ts
-test('a parked job keeps its last error', () => {
+import { expect, test } from 'bun:test';
+
+test('it checks the last error on parked jobs', () => {
+  const parked = [{ lastError: 'refused' }];
+
   expect(['timeout', 'refused']).toIncludeAllMembers(['refused']);
-  expect({ attempts: 4 }).toEqual({ attempts: expect.toBeEven() });
-  expect(parked).toSatisfyAll((job) => job.lastError !== undefined);
+  expect({ attempts: 4 }).toStrictEqual({ attempts: expect.toBeEven() });
+  expect(parked).toSatisfyAll<{ lastError?: string }>((job) => job.lastError !== undefined);
 });
 ```
 
@@ -50,8 +54,8 @@ test('a parked job keeps its last error', () => {
 - **Real diffs:** a failing matcher prints what it expected and what it got.
 - **No typos:** the types add only the matchers Bun lacks, so a misspelt matcher fails the type
   check.
-- **Awaitable:** `toResolve` and `toReject` return `Promise<void>`, so a missing `await` shows.
+- **Awaitable:** In TypeScript, `toResolve` and `toReject` have the return type `Promise<void>`.
 - **Lint-friendly:** `expect.any(String)` and Bun's other asymmetric matchers return `never`, so
   `{ id: expect.any(String) }` trips no `no-unsafe-*` rule.
 
-`expect.pass` and `expect.fail` aren't implemented upstream, so they're left out.
+You get the types for `expect().pass()` and `expect().fail()` from Bun.

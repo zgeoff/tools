@@ -1,173 +1,83 @@
 # Releasing
 
-Releases run off `main` through [release-please](https://github.com/googleapis/release-please)
-(manifest mode) and an OIDC npm publish through the reusable
-[`npm-publish.yml`](./.github/workflows/npm-publish.yml). Both start from the `release` and
-`publish` jobs of [`main.yml`](./.github/workflows/main.yml), which run after the tests of the same
-run passed. No npm tokens live in CI. Decision record:
-[#8](https://github.com/zgeoff/tools/issues/8).
+Hand off a first npm publish or recover an interrupted release with the steps below. For the normal
+release flow, see the [delivery architecture](./docs/architecture/overview.md#delivery). You cannot
+replace a version after you publish it to npm.
 
-The shared files under `sync/` reach each repo on every green `main` instead. See
-[repo sync](./docs/architecture/repo-sync.md).
+## Publish a new package for the first time
 
-tools attaches no files to its own releases. To attach built files to another repo's releases, call
-the reusable [`release-assets.yml`](./.github/workflows/release-assets.yml) from that repo, as
-release assets says.
+Follow the
+[npm-publish skill](https://github.com/zgeoff/skills/blob/main/skills/npm-publish/SKILL.md) for the
+helper and its recovery steps. The owner or their designated npm publisher must sign in and answer
+npm's prompts.
 
-## Flow
-
-Read CI for the rest of `main.yml`. A release has two parts: the
-`release` job keeps the release PR current and tags a merged one, and the `publish` job sends each
-package version that npm lacks, and only when a tag that names that version points at the run's own
-commit. release-please tags the release PR's merge commit, so the run of that commit publishes what
-the tag names. When a newer push's run tags the release, no tag points at its commit and its
-tarballs hold later commits, so the job warns and publishes nothing for that version: an npm version
-can't be replaced. Publish such a version with the dispatch in [Troubleshooting](#troubleshooting),
-or ship it in the next release.
-
-1. A `feat:` or `fix:` PR that touches `packages/<pkg>` merges to `main`, and the push starts a
-   `Main` run. The run packs each public package in the `pack` job, which holds no credential, and
-   uploads the tarballs with the SHA-256 of each.
-2. After every other job of the run passed or was skipped, the `release` job runs. It sits in the
-   `release` environment, which admits `main` alone, and a `release` queue keeps every waiting run.
-   A schedule or a dispatch never reaches it.
-3. The shared job runs in the `release` environment. A caller passes the App's client ID as
-   `app-id`, from the repository variable `RELEASE_APP_ID`, and the key as `app-private-key`, from
-   the environment's secret `RELEASE_APP_PRIVATE_KEY`. The job gets no environment secret that the
-   caller leaves out. The job mints the release App's token, then runs release-please, which opens
-   or updates the release PR: a version bump per conventional-commit type, `CHANGELOG.md` and the
-   manifest.
-4. When the call opened or updated the PR, the job syncs `bun.lock` on the PR branch with
-   [`run-sync-release-pr.ts`](./scripts/src/release/run-sync-release-pr.ts), because the lockfile
-   records versions too. Then [`merge-release-prs.sh`](./scripts/src/merge-release-prs.sh) waits up
-   to 15 minutes for every check on the PR's head, and for each check a ruleset on `main` requires,
-   then merges the PR. GitHub creates a reusable workflow's checks only when the called workflow
-   starts, so the script waits for a required check that has not appeared yet. When a check fails or
-   GitHub reports the PR unmergeable, with conflicts or blocked by required checks, it leaves the PR
-   open with a warning that names the reason, and the next push run tries again. A failed API call
-   still fails the step. When the checks run longer, it leaves the PR open, with auto-merge on when
-   a ruleset on `main` requires every check still running. A person can merge the PR by hand
-   instead.
-5. Merging the release PR tags nothing by itself. The `Main` run of that merge, or of a later commit
-   that contains it, tags it.
-   [`run-pick-release-tag-mode.ts`](./scripts/src/release/run-pick-release-tag-mode.ts) lets
-   release-please tag only a merged release PR whose merge commit the tested commit contains, so a
-   tag never names a commit newer than the one tested. The tag names the merge commit, and the
-   package holds the tested commit, which can be newer. The job's summary names both.
-6. The App token has no Workflows permission. The job does not check that the merge commit is
-   `main`'s head, because GitHub still lets the App tag a commit after a later workflow change. When
-   release-please fails to tag with `Resource not accessible by integration`, follow
-   [Recover an untagged release PR](#recover-an-untagged-release-pr).
-7. The `publish` job calls `npm-publish.yml` after `release` succeeded on a push, or on a recovery
-   dispatch on `main`, which runs no `release`, as [Troubleshooting](#troubleshooting) says. The job
-   there sets `environment: release`, downloads the tarballs, installs nothing and runs no package
-   code. [`publish-npm-tarballs.sh`](./scripts/src/release/publish-npm-tarballs.sh) reads the tags
-   that point at the run's commit. For each package, it skips a version npm holds already, checks
-   the tarball's SHA-256 against the list from the `pack` job, skips a version that none of those
-   tags names, such as `v1.4.0` or `@scope/pkg@1.4.0`, and runs
-   `npm publish <tarball> --ignore-scripts --provenance --access public` under OIDC, from Node 26.
-   The provenance names `main.yml` and the tested commit. A package that fails to publish does not
-   keep the others from npm, and the job fails at the end. To publish what failed, rerun the failed
-   jobs of the run.
-8. When a package publishes, a second job in `npm-publish.yml` tells Renovate through a
-   `repository_dispatch` of type `first-party-published`, which `renovate.yml` runs on, with the
-   token in the `RENOVATE_DISPATCH_TOKEN` secret of the `release` environment. Without the secret,
-   it sends nothing.
-
-Publish with npm, because `bun publish` cannot generate provenance statements yet
-([oven-sh/bun#15601](https://github.com/oven-sh/bun/issues/15601), open; its
-[docs](https://bun.com/docs/pm/cli/publish) say so, and Bun 1.4.4 refuses the flags). bun packs,
-because it turns `catalog:` and `workspace:` ranges into exact versions. Never pack with npm.
-
-Packages with `"private": true` are versioned but never packed. Internal `workspace:` dependents of
-a released package get a patch bump automatically (`node-workspace` plugin).
-
-## Recover an untagged release PR
-
-Follow these steps when release-please failed to tag a merged release PR, for example with
-`Resource not accessible by integration`, and every later run fails on the same commit until a
-person tags it.
-
-1. Read the release PR's merge commit and tags from the PR:
-   `gh pr view <number> --json mergeCommit,body`.
-2. Create each release at the merge commit, with its section of the package's `CHANGELOG.md` as the
-   notes: `gh release create '<tag>' --target <merge commit> --title '<tag>' --notes-file <notes>`.
-   For a prerelease, such as `v9.0.0-rc.1`, add `--prerelease`, so GitHub never makes it the latest
-   release.
-3. Mark the PR tagged, so release-please stops retrying it:
-   `gh pr edit <number> --remove-label 'autorelease: pending' --add-label 'autorelease: tagged'`.
-4. Publish the version from `main`'s head:
-   `gh workflow run main.yml --ref main -f republish_paths='["<path>"]'`. No later push run
-   publishes it, because the tag points at an older commit than the one that run builds. Another
-   repo runs its own ship step for the tag.
-
-## One-time setup
-
-### The release environment and the GitHub App
-
-The `release` environment admits the `main` branch alone, and is never deleted: GitHub recreates a
-deleted environment on its next use, with no branch rule. Only the jobs that set
-`environment: release` read its credentials.
-
-`GITHUB_TOKEN` events don't trigger workflows, so a release PR it creates gets no CI and its merge
-would never start a `Main` run. The `release` job therefore uses a GitHub App token.
-
-1. GitHub → Settings → Developer settings → GitHub Apps → New GitHub App. Name it anything (e.g.
-   `zgeoff-release`), any homepage URL, uncheck "Active" under Webhook.
-2. Repository permissions: Contents → Read and write, Pull requests → Read and write. Save, then
-   install the App on `zgeoff/tools`.
-3. Add the repository variable `RELEASE_APP_ID`, set to the App's client ID.
-4. Generate a private key (downloads a `.pem`). In the `release` environment, add:
-   - secret `RELEASE_APP_PRIVATE_KEY` = the `.pem` contents
-   - secret `RENOVATE_DISPATCH_TOKEN` = a token that may send a `repository_dispatch` to
-     `zgeoff/tools`, such as the App's installation token for that repo
-5. Leave Repo Settings → Actions → General → "Allow GitHub Actions to create and approve pull
-   requests" off. The App's token opens the release PR, so no job needs the setting.
-
-### First publish of a new package (per package)
-
-npm trusted publishing can't create a package that doesn't exist yet, so the first publish is
-manual, then OIDC takes over. The
-[npm-publish skill](https://github.com/zgeoff/skills/blob/main/skills/npm-publish/SKILL.md) in
-zgeoff/skills holds the `npm-first-publish` helper and its steps:
-
-1. Run `npm-first-publish check packages/<pkg>` from the repo root. It builds, packs and dry-runs
-   the package, with no login, and saves a plan.
-2. Hand the publisher `npm-first-publish`, which publishes the planned version from their machine.
-3. Have the publisher run `npm-first-publish trust packages/<pkg>`, which adds the trusted
-   publisher: repo `zgeoff/tools`, workflow `main.yml`, environment `release`.
-
-From then on, CI publishes every version with no tokens.
+1. Choose a placeholder version. Check that release-please will propose a different version for the
+   first CI publish, because the publish job skips versions already on npm.
+2. From the repo root, prepare the plan with `npm-first-publish check packages/<pkg>`.
+3. Hand the plan to the owner. The `npm-first-publish` command publishes the placeholder to the
+   public registry. Ask the owner to run it in their terminal, then confirm the version on npm.
+4. When the first CI release is ready, ask the owner to register the trusted publisher with
+   `npm-first-publish trust packages/<pkg> main.yml --env release`. npm must already have the
+   package. The trusted publisher must match the caller workflow and environment.
 
 ## Troubleshooting
 
-- Release job fails at `Mint GitHub App token`: the `release` environment lacks
-  `RELEASE_APP_PRIVATE_KEY`, the key or the `RELEASE_APP_ID` variable is wrong, or a caller of the
-  shared job left out its `app-private-key` line. Fix it, as
-  [The release environment and the GitHub App](#the-release-environment-and-the-github-app) says,
-  then rerun the failed `Main` run, which tags and publishes.
-- release-please fails with `Resource not accessible by integration`: follow
-  [Recover an untagged release PR](#recover-an-untagged-release-pr).
-- `npm publish` 404 or 403 on a package's first CI release: the trusted publisher isn't set for that
-  package, or the first manual publish never happened. A publisher that names another workflow file
-  or no environment is refused too.
-- A recovery dispatch fails with `PATHS names no packed package`: `republish_paths` lists a folder
-  that no public package has. Fix the path.
-- The `publish` job fails with a SHA-256 mismatch: the downloaded tarball differs from the one the
-  `pack` job packed. Rerun the whole run, never one job, so `pack` packs again.
-- Tagged and GitHub-released but the npm publish failed: rerun the failed jobs of that run, which
-  publishes the tarballs it packed.
-- The `publish` job warns that no release tag for a version points at the run's commit: a newer
-  push's run tagged the release, and no later push run publishes it. To publish it from `main`'s
-  head, which holds the commits merged since the tag, run
+### Resume the original run
 
-  ```sh
-  gh workflow run main.yml --ref main -f republish_paths='["packages/<pkg>"]'
-  ```
+1. If `Mint GitHub App token` fails, ask the owner to check the App installation, the
+   `RELEASE_APP_ID` repository variable, and the `RELEASE_APP_PRIVATE_KEY` secret in the `release`
+   environment.
+2. If the release PR stays open, read the merge step's warning and resolve the failed checks or
+   conflicts. If you need a manual merge, get the owner's approval after the required checks pass.
+   The merge's push to `main` triggers tagging after the run's checks pass.
+3. If npm rejects trusted publishing, check whether the package exists and have the owner complete
+   the first-publish or trusted-publisher step that is missing.
+4. After fixing the cause, rerun the failed jobs of the original run. npm skips versions it already
+   has, so a partial publish can resume. If the tarball is missing or its digest differs, rerun the
+   whole run to pack it again.
 
-  The run checks and packs `main`, then publishes the listed folders, and only on `main`. It warns
-  that it checks for no release tag, and publishes them. Versions already on the registry are
-  skipped, so listing extra paths is safe.
+### Recover an untagged release PR
 
-- Version bumps feel off pre-1.0: intentional — `feat:` bumps patch and breaking changes bump minor
-  until 1.0 (`bump-patch-for-minor-pre-major`, `bump-minor-pre-major`).
+If release-please still cannot tag a merged PR after you fix or rule out credential problems, create
+the GitHub releases by hand.
+
+1. Read the merge commit and proposed tags with `gh pr view <pr> --json mergeCommit,body`.
+2. Get the owner's approval before publishing GitHub releases and creating any missing tags. Check
+   any existing tag against the merge commit and ask the owner to resolve a mismatch. Use the
+   package's changelog section for the notes. If a previous attempt created some releases, verify
+   them and create only the missing ones.
+
+   ```sh
+   gh release create '<tag>' --target '<merge-sha>' --title '<tag>' --notes-file '<notes-file>'
+   ```
+
+   For a prerelease, add `--prerelease` so GitHub keeps the current latest release.
+
+3. After every release and tag is in place, mark the PR tagged so release-please stops retrying.
+
+   ```sh
+   gh pr edit '<pr>' --remove-label 'autorelease: pending' --add-label 'autorelease: tagged'
+   ```
+
+4. If npm still lacks a version, follow [Publish from main](#publish-from-main).
+
+### Publish from main
+
+A normal publish requires the version's tag at the packed commit. If a later push tags an earlier
+merge, the publish job skips the version because the two commits differ.
+
+1. If npm lacks a tagged version, try the run for the tagged commit first. If that run cannot
+   publish it, check the version on `main`. If the version has changed, ship the next release.
+   Otherwise, review what changed since the tag and ask the owner whether to publish those changes.
+2. When you run this command, you can permanently publish code added since the tag because the run
+   packs the head of `main` and skips the tag check. Once the owner approves, dispatch with only the
+   package folders you checked. In both normal and recovery runs, the publish job uses `next` for
+   prerelease versions such as `9.0.0-rc.1` and `latest` for stable versions.
+
+   ```sh
+   gh workflow run main.yml --ref main -f republish_paths='["packages/<pkg>"]'
+   ```
+
+3. Watch the run and confirm the requested versions on npm. If you see
+   `PATHS names no packed package`, list only public package folders and dispatch again. If only
+   some versions publish, fix the cause and rerun the failed jobs of that dispatch.

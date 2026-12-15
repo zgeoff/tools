@@ -81,9 +81,9 @@ const minted = mintServiceSecret(); // { secret, digest }
 - **Rotating refresh tokens:** a replayed token ends
   its grant, and a revoke ends every token of a grant in one delete.
 - **Bearer only:** the token route drops DPoP, and `verify` refuses a token bound to a key.
-- **Service clients:** static tokens or
-  `client_credentials`, with two digests at once for rotation, and a reload on `SIGHUP` through
-  `auth.replaceServiceTokens(file)`.
+- **Service clients:** static tokens or `client_credentials`, with two digests at once for rotation.
+  Open the server with `serviceTokens`. To reload from your app's `SIGHUP` handler, call
+  `auth.replaceServiceTokens(file)` with the parsed file.
 - **A careful adapter:** the Elysia app refuses a wrong Host or Origin before it checks the token.
 - **Test helpers:** `openTestAuth`, `authorizeTestClient`, and seeds for clients and passkeys, from
   `@zgeoff/mcp-auth/testing`.
@@ -92,6 +92,4 @@ For a command that only manages clients, grants and passkeys, call `openMCPAuthA
 
 ## Documentation
 
-How mcp-auth works covers grants, tokens, service clients and
-sign-ins. Decision records 0001 to 0003 in [`docs/decisions/`](../../docs/decisions) give the
-reasons.
+Decision records 0001 to 0003 in [`docs/decisions/`](../../docs/decisions) give the reasons.

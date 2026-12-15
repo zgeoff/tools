@@ -26,10 +26,14 @@ bunx agent-hooks init
 ```
 
 Install it at the repo root, so Bun finds it from `.claude/hooks/`. `agent-hooks init` adds one stub
-entry per event to `.claude/settings.json` and `.codex/hooks.json`, and keeps every other hook. Run
-it again after you change a tool gate.
+entry per event to `.claude/settings.json` and `.codex/hooks.json`. It replaces legacy skill-gate
+hooks and keeps unrelated hooks. Run it again after you change a tool gate.
 
 Trust the project in the Codex CLI. Then open `/hooks` to review and trust each new or changed hook.
+
+If the package still can't load after an automatic install fails, run `bun install` or
+`bun install --frozen-lockfile` as a standalone Bash command from the repo root. Until the package
+loads, the stub limits which commands the agent can run.
 
 ## Usage
 
@@ -58,8 +62,8 @@ the next gated action.
   Bash command that changed a gated file too.
 - **A stub that installs itself:** a fresh worktree needs
   no `bun install` first, and parallel hook calls share one install.
-- **Fails closed:** when the package can't
-  load, the stub refuses every tool call but a read-only command.
+- **Fails closed:** when the package can't load, the stub allows only plain `cat`, `ls`, `pwd`
+  and manual install commands on calls it checks.
 - **Codex hooks:** Codex runs the same stub with `--harness codex`.
 - **Forgiving rules:** a rules file that doesn't parse warns and denies nothing. A repo with no file
   has no gate.

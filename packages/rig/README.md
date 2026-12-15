@@ -44,10 +44,10 @@ Run one file, and replay its order:
 rig unit src/queue.test.ts --seed=1
 ```
 
-Run a lane:
+Run one tracked e2e test file:
 
 ```sh
-rig e2e
+rig e2e e2e/checkout.test.ts
 ```
 
 Declare a lane of your own in `rig.config.ts`:
@@ -94,11 +94,10 @@ the repo root.
 
 - **Lanes:** `e2e`, `browser`, `docker`, `host`,
   `agent-sdk`, `model-api`, and any lane you declare.
-- **Polite on a laptop:** outside CI, rig runs
-  only the files you name, so a wide run never times out tests your change didn't touch. Name the
-  tests of a file that match a pattern with `rig unit <file> -t <name>`. rig also adds `--bail`, so
-  a hook that never resolves fails after one timeout, not one per test. A `--bail` of your own wins,
-  and `RIG_ALLOW_WIDE_RUN` turns bail off, as CI does.
+- **Polite on a laptop:** unless `CI` or `RIG_ALLOW_WIDE_RUN` is enabled, name the tracked test files
+  to run with a lane command. Name the tests of a file that match a pattern with
+  `rig unit <file> -t <name>`. Under the same conditions, rig adds `--bail` to stop after the first
+  failure and avoid repeated timeouts from a hook that never resolves. Rig keeps any `--bail` you pass.
 - **One timeout per lane:** rig refuses `--timeout`,
   `--isolate` and `--concurrent`, and runs every file in random order.
 - **[A browser lane](../../docs/guides/browser-lane.md):** Chrome through `Bun.WebView`, with
@@ -110,5 +109,5 @@ the repo root.
 
 ## Documentation
 
-How rig works covers the lane table, a lane's run, its arguments
-and the browser lane.
+See how to [run programs in e2e tests](../../docs/guides/e2e-programs.md) and [set up the browser
+lane](../../docs/guides/browser-lane.md).
