@@ -1,4 +1,4 @@
-import { COMMON_ERROR_STATUS_MAP, ORPCError } from '@orpc/client';
+import { COMMON_ERROR_STATUSES, ORPCError } from '@orpc/client';
 import { toFlagIssues } from '@zgeoff/gunshi-schema';
 import type { FieldFlag, FlagIssue } from '@zgeoff/gunshi-schema';
 import { isRecord } from '@zgeoff/std';
@@ -33,7 +33,7 @@ export function buildErrorResult(
     return { kind: 'unavailable', message };
   }
 
-  const statuses: Readonly<Record<string, number>> = COMMON_ERROR_STATUS_MAP;
+  const statuses: Readonly<Record<string, number>> = COMMON_ERROR_STATUSES;
 
   const status =
     coded !== undefined && Object.hasOwn(statuses, coded.code) ? statuses[coded.code] : 0;
