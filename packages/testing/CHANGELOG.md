@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.8](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.7...@zgeoff/testing@0.5.8) (2026-12-15)
+
+
+### Features
+
+* **testing:** exclude unused files from template hashes ([#929](https://github.com/zgeoff/tools/issues/929)) ([486df59](https://github.com/zgeoff/tools/commit/486df5997b2b5b1082f27c9c727a2c3db467aac8))
+
 ## [0.5.7](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.6...@zgeoff/testing@0.5.7) (2026-12-15)
 
 
