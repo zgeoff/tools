@@ -64,8 +64,8 @@ cleanup. Keep that comparison aligned with the copy rules so repo-sync can remov
 and keep edited copies. If Git recognizes a source file as renamed and the run selects its
 replacement in the same entry, repo-sync can remove the edited copy at the old path.
 
-Central sync can retire the old caller at its known destination when a job there calls the reusable
-sync workflow. Central sync ignores mentions in comments and scripts.
+Central sync can remove a repo's own sync caller workflow at its known destination when a job there
+calls the reusable sync workflow. Central sync ignores mentions in comments and scripts.
 
 ## The sync branch
 
@@ -78,10 +78,10 @@ branch only if the head still matches the commit it read. If you edit the sync b
 caller workflow can replace your change when it force-pushes.
 
 Before deferring to a newer pin on a branch the sync App owns, central sync checks the whole diff
-against the base. It accepts delivered paths, workflows in both trees and removal of the old sync
-caller. Put the delivery marker on the first line of every new workflow, including workflows listed
-in the manifest. Once the base has the desired files, central sync can close a pull request whose
-branch the App still owns.
+against the base. It accepts delivered paths, workflows in both trees and removal of the repo's own
+sync caller workflow. Put the delivery marker on the first line of every new workflow, including
+workflows listed in the manifest. Once the base has the desired files, central sync can close a pull
+request whose branch the App still owns.
 
 Central sync rechecks the default branch after rewriting the sync branch and again after opening or
 refreshing the pull request. If the default branch moved, central sync restores or removes the sync

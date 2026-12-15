@@ -12,11 +12,11 @@ It links every access token, refresh token and session for the grant to that row
 
 ## Why
 
-- On 2026-11-13, better-auth consumed the old refresh token and issued new tokens outside a shared
-  transaction. The grant must end even if revocation commits between those steps.
-- Deleting the user row from a second SQLite connection left no tokens for the grant, regardless of
-  when the row was deleted during refresh (token endpoint test recorded on 2026-11-13). The database
-  rejects new tokens for a deleted user row.
+- Better-auth consumes the refresh token and issues new tokens outside a shared transaction (checked
+  2026-11). The grant must end even if revocation commits between those steps.
+- If you delete the user row from a second SQLite connection at any point during refresh, no tokens
+  remain for the grant (token endpoint test, 2026-11). The database rejects new tokens for a deleted
+  user row.
 - You revoke every token and session for a grant through one code path.
 
 ## Rejected alternatives

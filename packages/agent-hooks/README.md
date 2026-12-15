@@ -26,8 +26,9 @@ bunx agent-hooks init
 ```
 
 Install it at the repo root, so Bun finds it from `.claude/hooks/`. `agent-hooks init` adds one stub
-entry per event to `.claude/settings.json` and `.codex/hooks.json`. It replaces legacy skill-gate
-hooks and keeps unrelated hooks. Run it again after you change a tool gate.
+entry per event to `.claude/settings.json` and `.codex/hooks.json`. It removes entries that call
+`.claude/hooks/skill-gate/skill-gate.ts` and keeps unrelated hooks. Run it again after you change a
+tool gate.
 
 Trust the project in the Codex CLI. Then open `/hooks` to review and trust each new or changed hook.
 

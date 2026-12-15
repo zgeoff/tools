@@ -16,9 +16,11 @@ symlink `.claude/skills` to `../.agents/skills`.
 ## Why
 
 - Boxxy used a skill's committed copy over the version pinned for the job, so a job could run a
-  skill other than the one its rules named.
-- The owner installs every shared skill on each machine, so a committed copy added a second one.
-- Each skill change took a pin update in tools and a sync pull request in every repository.
+  skill other than the one its rules named (2026-11).
+- The owner installs every shared skill on each machine, so a committed copy added a second one
+  (2026-11).
+- Each skill change took a pin update in tools and a sync pull request in every repository
+  (2026-11).
 
 ## Rejected alternatives
 

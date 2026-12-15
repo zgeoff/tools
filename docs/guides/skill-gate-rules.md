@@ -3,7 +3,7 @@
 Add rules to `.claude/skill-gate.json` when a repo needs rules of its own. Before you edit the file,
 stop repo-sync from delivering it. Edit the
 [shared source](../../sync/src/skill-gate/skill-gate.json) to change the rules for every repo that
-still receives them.
+receives them.
 
 ## The shared rules
 

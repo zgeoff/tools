@@ -58,16 +58,10 @@ config before you enable either path.
    set of hook settings before a write fails. If the owner uses Codex, ask them to review and trust
    the Codex hooks with `/hooks`.
 
-## Move to the shared checks workflow
+## Enable shared checks
 
-1. Land your settings in `.github/ci.yml` before you switch workflows so the replacement uses them.
-   Move `BUN_CHECK_SCRIPTS` to `scripts`, `NODE_VERSION` to `node-version`, and
-   `BUN_CHECK_TIMEOUT_MINUTES` to `timeout-minutes`. Move only the variables the repo sets.
-2. Replace `workflow-bun-pr` with `workflow-pr` in one change where you configure sync for the repo
-   because both entries deliver to the same workflow path. Look for the required `pr / checks` check
-   on a pull request that uses the delivered workflow.
-3. Remove the old variables after the replacement lands and passes on a pull request. If you remove
-   them sooner, you can change checks on branches that still use the old workflow.
+Add `workflow-pr` to `include` where you configure sync. On a pull request that uses the delivered
+workflow, look for the required `pr / checks` check.
 
 ## Enable the knip runner
 
@@ -79,13 +73,4 @@ config before you enable either path.
 
 ## Take the chex baseline
 
-1. Before you remove the old push hook jobs, move any checks that would disappear into required CI.
-   Use the [chex install steps](../../packages/chex/README.md#install).
-2. Remove `parallel` because Lefthook refuses to run `pre-push` with both `parallel` and the
-   baseline's `piped` setting. Remove duplicate jobs. Keep the repo-specific checks that belong on
-   every push.
-3. In a caller-managed repo, keep `pre-push-baseline` in the caller's `skip` until you remove the
-   calls to retired scripts and the old hook's `extends` entry. Repo-sync can delete retired scripts
-   that the repo still calls. Before you enable central sync, remove those references because you
-   can list only current entries in the registry. See
-   [Retired copies](../architecture/repo-sync.md#retired-copies).
+Use the [chex install steps](../../packages/chex/README.md#install).

@@ -21,13 +21,13 @@ Keep `@zgeoff/std` free of dependencies on `@zgeoff/testing`.
 ## Why
 
 - We keep test packages out of production dependencies by defining the clock interface in the shared
-  standard library. On 2026-11-21, every zgeoff repo had the standard library installed. The library
-  had no runtime dependencies.
-- On 2026-11-21, the repos had four incompatible clock interfaces. With one interface, test authors
-  can share one fake across repos.
+  standard library. Every zgeoff repo has the standard library installed, and the library has no
+  runtime dependencies (checked 2026-11).
+- The repos had four incompatible clock interfaces (checked 2026-11). With one interface, test
+  authors can share one fake across repos.
 - When callers abort sleep, it resolves, so they can check for the abort and return without catching
   an error.
-- On 2026-11-21, the testing package depended on the standard library for the clock interface. A
+- The testing package depends on the standard library for the clock interface (checked 2026-11). A
   dependency in the other direction would create a cycle and block releases.
 
 ## Rejected alternatives
