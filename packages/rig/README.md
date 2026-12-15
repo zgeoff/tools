@@ -16,8 +16,8 @@
 included.
 
 Unit tests, e2e, a browser, a container: each lane gets its own timeout, workers, memory cap and
-test memory limit (100M for unit tests, 1G
-for every other lane), and the unit run never pulls a lane in by mistake.
+test memory limit (100M for unit tests, 1G for every other lane), and the unit run never pulls a
+lane in by mistake.
 
 ## Install
 
@@ -92,22 +92,21 @@ the repo root.
 
 ## Features
 
-- **Lanes:** `e2e`, `browser`, `docker`, `host`,
-  `agent-sdk`, `model-api`, and any lane you declare.
-- **Polite on a laptop:** unless `CI` or `RIG_ALLOW_WIDE_RUN` is enabled, name the tracked test files
-  to run with a lane command. Name the tests of a file that match a pattern with
+- **Lanes:** `e2e`, `browser`, `docker`, `host`, `agent-sdk`, `model-api`, and any lane you declare.
+- **Polite on a laptop:** unless `CI` or `RIG_ALLOW_WIDE_RUN` is enabled, name the tracked test
+  files to run with a lane command. Name the tests of a file that match a pattern with
   `rig unit <file> -t <name>`. Under the same conditions, rig adds `--bail` to stop after the first
-  failure and avoid repeated timeouts from a hook that never resolves. Rig keeps any `--bail` you pass.
-- **One timeout per lane:** rig refuses `--timeout`,
-  `--isolate` and `--concurrent`, and runs every file in random order.
+  failure and avoid repeated timeouts from a hook that never resolves. Rig keeps any `--bail` you
+  pass.
+- **One timeout per lane:** rig refuses `--timeout`, `--isolate` and `--concurrent`, and runs every
+  file in random order.
 - **[A browser lane](../../docs/guides/browser-lane.md):** Chrome through `Bun.WebView`, with
   `runInPage` to call a real function in the page.
-- **Programs, benchmarks and evals:**
-  `rig e2e` and `rig bench` build the programs they run, and `rig eval` runs the evaluation suites.
-- **One source for the limits:** the
-  `@zgeoff/oxlint-config` rules read the same declaration.
+- **Programs, benchmarks and evals:** `rig e2e` and `rig bench` build the programs they run, and
+  `rig eval` runs the evaluation suites.
+- **One source for the limits:** the `@zgeoff/oxlint-config` rules read the same declaration.
 
 ## Documentation
 
-See how to [run programs in e2e tests](../../docs/guides/e2e-programs.md) and [set up the browser
-lane](../../docs/guides/browser-lane.md).
+See how to [run programs in e2e tests](../../docs/guides/e2e-programs.md) and
+[set up the browser lane](../../docs/guides/browser-lane.md).

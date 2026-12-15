@@ -48,8 +48,7 @@ diet: peaked at 1.2 GB of 4 GB
 
 - **A sensible default:** if you leave out the budget, `diet` uses the host's total memory, up to
   the lowest cap among ancestor cgroups. On an elastic VM, the cap can grow as the host adds memory.
-- **Pick your cap:** a systemd scope, with or
-  without sudo, or a cgroup `diet` writes itself.
+- **Pick your cap:** a systemd scope, with or without sudo, or a cgroup `diet` writes itself.
 - **An honest peak:** the run's anonymous memory, which the kernel can't take back. After an OOM
   kill, it reports the cgroup's `memory.peak` when that's higher.
 - **CI-aware:** an OOM kill in GitHub Actions gets an error annotation.
@@ -57,4 +56,5 @@ diet: peaked at 1.2 GB of 4 GB
 
 ## Documentation
 
-Size tests, pre-push jobs and their fixtures with the [shared memory targets](../../docs/guides/memory-budgets.md).
+Size tests, pre-push jobs and their fixtures with the
+[shared memory targets](../../docs/guides/memory-budgets.md).

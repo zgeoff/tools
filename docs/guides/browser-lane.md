@@ -40,8 +40,8 @@ const heading = await runInPage(
 
 ## Cap the lane's memory
 
-The lane runs under `diet`. When `diet` can cap memory, it uses the host's budget by default. To
-set another budget, declare it in `rig.config.ts`:
+The lane runs under `diet`. When `diet` can cap memory, it uses the host's budget by default. To set
+another budget, declare it in `rig.config.ts`:
 
 ```ts
 export default defineRig({ lanes: { browser: { memory: '8G' } } });

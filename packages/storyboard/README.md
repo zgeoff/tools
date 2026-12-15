@@ -42,8 +42,8 @@ To run the checks, follow the steps that `storyboard new` prints. Only the brows
 
 ## Features
 
-- **A timeline with rules:** each change lands on a
-  half-second grid, and a broken timing rule fails the build with the change's name.
+- **A timeline with rules:** each change lands on a half-second grid, and a broken timing rule fails
+  the build with the change's name.
 - **Parts:** terminals, lines, typed prompts, statuses, alerts, flights, pulses, cursors and stamps,
   plus `defineHost` and `defineEffect` for your own.
 - **No React:** `@zgeoff/storyboard/jsx-runtime` builds a plain tree.

@@ -26,8 +26,8 @@ Keep `@zgeoff/std` free of dependencies on `@zgeoff/testing`.
   can share one fake across repos.
 - When callers abort sleep, it resolves, so they can check for the abort and return without catching
   an error.
-- On 2026-11-21, the testing package depended on the standard library for the clock
-  interface. A dependency in the other direction would create a cycle and block releases.
+- On 2026-11-21, the testing package depended on the standard library for the clock interface. A
+  dependency in the other direction would create a cycle and block releases.
 
 ## Rejected alternatives
 

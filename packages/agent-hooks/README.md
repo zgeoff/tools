@@ -52,18 +52,17 @@ Gate the files that need a skill, in `.claude/skill-gate.json`:
 An agent that edits `src/queue.test.ts` before it loads `testing` gets denied, with the skills it
 still needs.
 
-After Codex compacts the session, reload required skills and reread required references before
-the next gated action.
+After Codex compacts the session, reload required skills and reread required references before the
+next gated action.
 
 ## Features
 
-- **A skill gate:** denies an edit, or a call to a gated
-  tool, until the session loads the skills and reads the references the rules name. It catches a
-  Bash command that changed a gated file too.
-- **A stub that installs itself:** a fresh worktree needs
-  no `bun install` first, and parallel hook calls share one install.
-- **Fails closed:** when the package can't load, the stub allows only plain `cat`, `ls`, `pwd`
-  and manual install commands on calls it checks.
+- **A skill gate:** denies an edit, or a call to a gated tool, until the session loads the skills
+  and reads the references the rules name. It catches a Bash command that changed a gated file too.
+- **A stub that installs itself:** a fresh worktree needs no `bun install` first, and parallel hook
+  calls share one install.
+- **Fails closed:** when the package can't load, the stub allows only plain `cat`, `ls`, `pwd` and
+  manual install commands on calls it checks.
 - **Codex hooks:** Codex runs the same stub with `--harness codex`.
 - **Forgiving rules:** a rules file that doesn't parse warns and denies nothing. A repo with no file
   has no gate.

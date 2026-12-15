@@ -55,21 +55,22 @@ When you run several checks, chex prints `cleared: <check>` or `bounced: <check>
 
 ## Features
 
-- **Docs that read well:** `prose`, `length`,
-  `links`, `readmes` and `skill` catch banned words, broken links and READMEs that ramble.
-- **Clean pushes:** `commits` and `local-paths`
-  stop a bad commit message or your home folder from leaving the machine.
-- **Tests that behave:** `test-timeouts` and `test-layout` keep
-  timeouts in their lane and tests where they belong.
-- **Clean boundaries:** `name-leaks` keeps a
-  feature's or a service's name out of the folders that must not know it.
+- **Docs that read well:** `prose`, `length`, `links`, `readmes` and `skill` catch banned words,
+  broken links and READMEs that ramble.
+- **Clean pushes:** `commits` and `local-paths` stop a bad commit message or your home folder from
+  leaving the machine.
+- **Tests that behave:** `test-timeouts` and `test-layout` keep timeouts in their lane and tests
+  where they belong.
+- **Clean boundaries:** `name-leaks` keeps a feature's or a service's name out of the folders that
+  must not know it.
 - **Honest CI:** `workflows` lints workflows, `ci-plan` plans CI checks, and `ci-only` guards
   whole-repo lint and typecheck runs.
-- **Lean dependencies:**
-  `dependency-gates` reports stale dependency age excludes, overrides and audit ignores.
-- **PR descriptions:** `pr-body` holds a description to
-  the PR template.
+- **Lean dependencies:** `dependency-gates` reports stale dependency age excludes, overrides and
+  audit ignores.
+- **PR descriptions:** `pr-body` holds a description to the PR template.
 
 ## Documentation
 
-Run `bun x chex` to list the checks. Follow the [pre-push setup](../../docs/runbooks/downstream-repo-setup.md) or browse the [docs](../../docs/README.md).
+Run `bun x chex` to list the checks. Follow the
+[pre-push setup](../../docs/runbooks/downstream-repo-setup.md) or browse the
+[docs](../../docs/README.md).

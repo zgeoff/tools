@@ -76,10 +76,9 @@ const minted = mintServiceSecret(); // { secret, digest }
 
 ## Features
 
-- **OAuth with PKCE:** for clients the owner adds by
-  name, with passkey sign-in and a consent page.
-- **Rotating refresh tokens:** a replayed token ends
-  its grant, and a revoke ends every token of a grant in one delete.
+- **OAuth with PKCE:** for clients the owner adds by name, with passkey sign-in and a consent page.
+- **Rotating refresh tokens:** a replayed token ends its grant, and a revoke ends every token of a
+  grant in one delete.
 - **Bearer only:** the token route drops DPoP, and `verify` refuses a token bound to a key.
 - **Service clients:** static tokens or `client_credentials`, with two digests at once for rotation.
   Open the server with `serviceTokens`. To reload from your app's `SIGHUP` handler, call

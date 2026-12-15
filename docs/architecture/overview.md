@@ -1,6 +1,9 @@
 # Shared tooling
 
-The owner can change shared tooling in `zgeoff/tools` and deliver it through Git or npm. GitHub Actions checks the pull request, then checks the merged commit on `main`. Repo-sync proposes shared files and workflow pins in the receiving repo. The publish job publishes eligible versions to npm. You can update the packages in your repo on your own schedule.
+The owner can change shared tooling in `zgeoff/tools` and deliver it through Git or npm. GitHub
+Actions checks the pull request, then checks the merged commit on `main`. Repo-sync proposes shared
+files and workflow pins in the receiving repo. The publish job publishes eligible versions to npm.
+You can update the packages in your repo on your own schedule.
 
 ```mermaid
 flowchart TD
@@ -20,27 +23,56 @@ flowchart TD
 
 ## Local checks
 
-When you commit in tools, Lefthook fixes and restages matching staged files. The pre-push checks use the installed packages and limit expensive checks to the branch where possible. For example, `rig related` selects unit tests for the branch. `chex uncommitted` blocks the push if you have uncommitted edits to paths the checked-out branch changes, because later checks read those paths from disk. Run history checks such as `chex commits --pushed-refs` against the refs Git sends so you check the right commits when you push another branch.
+When you commit in tools, Lefthook fixes and restages matching staged files. The pre-push checks use
+the installed packages and limit expensive checks to the branch where possible. For example,
+`rig related` selects unit tests for the branch. `chex uncommitted` blocks the push if you have
+uncommitted edits to paths the checked-out branch changes, because later checks read those paths
+from disk. Run history checks such as `chex commits --pushed-refs` against the refs Git sends so you
+check the right commits when you push another branch.
 
-The [hook startup stub](../../sync/src/hooks/start.ts) passes the harness payload to the installed agent-hooks package. Pass the same stdin to the retry after installation so the package can read the original tool call.
+The [hook startup stub](../../sync/src/hooks/start.ts) passes the harness payload to the installed
+agent-hooks package. Pass the same stdin to the retry after installation so the package can read the
+original tool call.
 
 ## Pull request and main checks
 
-The shared checks run [configured repo scripts](../guides/ci-settings.md) alongside checks supplied by tools. The [slow-test picker](./passing-main-runs.md#the-slow-test-comparison-base) uses passing push runs to cover changes that reached `main` between successful runs. Keep the shared checks on pull requests and pushes to `main` when you change what qualifies a commit for release.
+The shared checks run [configured repo scripts](../guides/ci-settings.md) alongside checks supplied
+by tools. The [slow-test picker](./passing-main-runs.md#the-slow-test-comparison-base) uses passing
+push runs to cover changes that reached `main` between successful runs. Keep the shared checks on
+pull requests and pushes to `main` when you change what qualifies a commit for release.
 
-Keep the job that can write to the pull request separate from jobs that run the pull request's code. The pinned gate reports `pr / checks`, the required check. It requires a nonempty list of job results and accepts success and skip results. Include new jobs in the gate's dependencies so their failures reach that check. The gate validates reports before using them for comments or the docs checkbox. If a newer push has moved the pull request head, the gate leaves those updates to the newer run.
+Keep the job that can write to the pull request separate from jobs that run the pull request's code.
+The pinned gate reports `pr / checks`, the required check. It requires a nonempty list of job
+results and accepts success and skip results. Include new jobs in the gate's dependencies so their
+failures reach that check. The gate validates reports before using them for comments or the docs
+checkbox. If a newer push has moved the pull request head, the gate leaves those updates to the
+newer run.
 
-When a repo has a rig config, the [lint plugin](../../packages/oxlint-config/plugin.js) loads that repo’s copy of rig so lint and the test runner resolve the same lane time limits.
+When a repo has a rig config, the [lint plugin](../../packages/oxlint-config/plugin.js) loads that
+repo’s copy of rig so lint and the test runner resolve the same lane time limits.
 
 ## Delivery
 
-Both [repo-sync routes](./repo-sync.md#entry-selection) can open a pull request so you can check the change before it lands. You can update a receiving repo's [workflow pin](./shared-tooling-versions.md#workflow-pins) and installed package versions independently.
+Both [repo-sync routes](./repo-sync.md#entry-selection) can open a pull request so you can check the
+change before it lands. You can update a receiving repo's
+[workflow pin](./shared-tooling-versions.md#workflow-pins) and installed package versions
+independently.
 
-Before allowing tags, the release job checks that the newest pending release pull request merged at the tested commit or an ancestor. A later run can tag an ancestor. In a normal run, the publish job checks that npm lacks the version and that the release tag points to the packed commit. It checks each tarball's digest before publishing. The calling workflow uses npm trusted publishing, so it needs no npm token. Keep package builds and install scripts out of the publish job. To publish selected packages without the tag check, use a [recovery dispatch](../../RELEASING.md#troubleshooting).
+Before allowing tags, the release job checks that the newest pending release pull request merged at
+the tested commit or an ancestor. A later run can tag an ancestor. In a normal run, the publish job
+checks that npm lacks the version and that the release tag points to the packed commit. It checks
+each tarball's digest before publishing. The calling workflow uses npm trusted publishing, so it
+needs no npm token. Keep package builds and install scripts out of the publish job. To publish
+selected packages without the tag check, use a
+[recovery dispatch](../../RELEASING.md#troubleshooting).
 
-The [release asset workflow](../../.github/workflows/release-assets.yml) verifies the checksum list against the build output and checks each file against the list. It uploads and attests files only for the release tagged at the build commit, so the files match the release source.
+The [release asset workflow](../../.github/workflows/release-assets.yml) verifies the checksum list
+against the build output and checks each file against the list. It uploads and attests files only
+for the release tagged at the build commit, so the files match the release source.
 
-The [audit repair workflow](../../.github/workflows/audit-fix.yml) opens a pull request for dependency fixes. When it adds or renews an ignore, it turns off auto-merge so you can review the decision to defer the fix.
+The [audit repair workflow](../../.github/workflows/audit-fix.yml) opens a pull request for
+dependency fixes. When it adds or renews an ignore, it turns off auto-merge so you can review the
+decision to defer the fix.
 
 ## What GitHub, npm, and the receiving repos hold
 
@@ -54,4 +86,8 @@ flowchart LR
     Repos -->|Dependency declarations and lockfile| Checkout
 ```
 
-The owner keeps the shared sources and the rules for delivering them in tools. Check the receiving repo's commits and lockfile to see what it uses, because the repo owns the copies and pins it has accepted. Repo-sync can deliver a revision from a [passing main run](./passing-main-runs.md#the-sync-commit). Check npm to see whether you can install a tagged package version.
+The owner keeps the shared sources and the rules for delivering them in tools. Check the receiving
+repo's commits and lockfile to see what it uses, because the repo owns the copies and pins it has
+accepted. Repo-sync can deliver a revision from a
+[passing main run](./passing-main-runs.md#the-sync-commit). Check npm to see whether you can install
+a tagged package version.
