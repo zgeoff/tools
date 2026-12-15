@@ -20,6 +20,16 @@ test.each([
   ],
   ['new Date()', 'export const brewedAt = new Date();\n', 'such as `new Date(deps.clock.now())`'],
   [
+    'new Date with only a spread argument',
+    'export function toDate(parts: number[]) {\n  return new Date(...parts);\n}\n',
+    'such as `new Date(deps.clock.now())`',
+  ],
+  [
+    'Date.now read through an alias of globalThis',
+    'const root = globalThis;\n\nexport const brewedAtMs = root.Date.now();\n',
+    'such as `deps.clock.now()`',
+  ],
+  [
     'new Date with no parentheses',
     'export const brewedAt = new Date;\n',
     'such as `new Date(deps.clock.now())`',
@@ -145,10 +155,6 @@ test.each([
 
 test.each([
   ['new Date with an argument', 'export const brewedAt = new Date(1_700_000_000_000);\n'],
-  [
-    'new Date with a spread argument',
-    'export function toDate(parts: [number]) {\n  return new Date(...parts);\n}\n',
-  ],
   ['another Date member', "export const brewedAtMs = Date.parse('2026-01-01');\n"],
   ['another Bun member', "export const digest = Bun.hash('kettle');\n"],
   [

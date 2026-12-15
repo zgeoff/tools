@@ -73,6 +73,41 @@ test.each([
     "export const brewedAt = Date('2026-01-01');\n",
     '`Date` can read the system clock',
   ],
+  [
+    'new Date with only a spread argument',
+    'export function toDate(parts: number[]): Date {\n  return new Date(...parts);\n}\n',
+    '`Date` can read the system clock',
+  ],
+  [
+    'new Date with an empty array spread',
+    'export const brewedAt = new Date(...[]);\n',
+    '`Date` can read the system clock',
+  ],
+  [
+    'Date.now read through an alias of globalThis',
+    'const root = globalThis;\n\nexport const brewedAtMs = root.Date.now();\n',
+    '`Date.now` can read the system clock',
+  ],
+  [
+    'Date.now read through an alias of an alias of window',
+    'const first = window;\nconst second = first;\n\nexport const brewedAtMs = second.Date.now();\n',
+    '`Date.now` can read the system clock',
+  ],
+  [
+    'Date destructured through an alias of globalThis',
+    'const root = globalThis;\n\nexport const { Date: clock } = root;\n',
+    '`Date` can read the system clock',
+  ],
+  [
+    'Date.now beside Date.parse',
+    "export const brewedAtMs = Date.now() + Date.parse('2026');\n",
+    '`Date.now` can read the system clock',
+  ],
+  [
+    'Date.now destructured with Date.parse',
+    'export const { now, parse } = Date;\n',
+    '`Date.now` can read the system clock',
+  ],
   ['Date passed as a value', 'export const clock = Date;\n', '`Date` can read the system clock'],
   [
     'a node:v8 import',
@@ -286,6 +321,22 @@ test.each([
     'a local binding named fetch',
     'export function brew(fetch: () => number): number {\n  return fetch();\n}\n',
   ],
+  ['Date.parse', "export const brewedAtMs = Date.parse('2026-01-01');\n"],
+  ['Date.UTC', 'export const brewedAtMs = Date.UTC(2026, 0, 1);\n'],
+  ['Date.parse read off globalThis', "export const brewedAtMs = globalThis.Date.parse('2026');\n"],
+  ['Date.parse and Date.UTC destructured', 'export const { parse, UTC } = Date;\n'],
+  [
+    'Date.parse destructured off globalThis with a default',
+    'export const { Date: { parse } = { parse: Number } } = globalThis;\n',
+  ],
+  [
+    'Date.parse read through an alias of globalThis',
+    "const root = globalThis;\n\nexport const brewedAtMs = root.Date.parse('2026');\n",
+  ],
+  [
+    'Date.now read off a let that starts as globalThis',
+    'let root: { Date: { now(): number } } = globalThis;\n\nroot = { Date: { now: () => 0 } };\n\nexport const brewedAtMs = root.Date.now();\n',
+  ],
   ['a property named Date', 'export const kettle = { Date: 1 };\n'],
   ['new Date with a string argument', "export const brewedAt = new Date('2026-01-01');\n"],
   [
@@ -298,8 +349,8 @@ test.each([
   ],
   ['new Date with several arguments', 'export const brewedAt = new Date(2026, 0, 1);\n'],
   [
-    'new Date with a spread argument',
-    'export function toDate(parts: [number]): Date {\n  return new Date(...parts);\n}\n',
+    'new Date with a spread argument beside a plain one',
+    'export function toDate(parts: number[]): Date {\n  return new Date(0, ...parts);\n}\n',
   ],
   ['new globalThis.Date with an argument', 'export const brewedAt = new globalThis.Date(0);\n'],
   ['new Date! with an argument', 'export const brewedAt = new Date!(0);\n'],
@@ -456,9 +507,11 @@ test.each([
 
 test('it still reports a name the allow option leaves out', async () => {
   const result = await runLintTree(
-    { 'modules/tea/src/brew.ts': "export const brewedAtMs = Date.now() + Date.parse('2026');\n" },
+    {
+      'modules/tea/src/brew.ts': 'export const brewedAtMs = Date.now() + Date.prototype.valueOf;\n',
+    },
     'modules/tea/src/brew.ts',
-    { 'zgeoff/no-domain-io': ['error', { allow: ['Date.parse'] }] },
+    { 'zgeoff/no-domain-io': ['error', { allow: ['Date.prototype'] }] },
   );
 
   expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
