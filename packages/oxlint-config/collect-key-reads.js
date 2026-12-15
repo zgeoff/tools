@@ -7,9 +7,9 @@ import skipTypeWrappers from './skip-type-wrappers.js';
 // comes back with a null key. An assignment to a member is no read.
 export default function collectKeyReads(node) {
   if (node.type === 'Property') {
-    return node.value.type === 'ObjectPattern'
-      ? collectPatternReads(node.value)
-      : [{ key: null, node }];
+    const target = node.value.type === 'AssignmentPattern' ? node.value.left : node.value;
+
+    return target.type === 'ObjectPattern' ? collectPatternReads(target) : [{ key: null, node }];
   }
 
   const object = skipTypeWrappers(node);
