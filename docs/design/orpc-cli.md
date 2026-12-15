@@ -117,7 +117,7 @@ The CLI checks the rows from top to bottom, and the first row that matches gives
 | `usage`       | 2    | a parse failure in the CLI, an unknown command, or an `ORPCError` with code `BAD_REQUEST`                                                                                                                                   | fixes the command    |
 | `refused`     | 1    | an `ORPCError` the procedure declares, other than `BAD_REQUEST`                                                                                                                                                             | reads the error code |
 | `unavailable` | 3    | a connection error; an `ORPCError` with code `TIMEOUT`, `TOO_MANY_REQUESTS`, `BAD_GATEWAY`, `SERVICE_UNAVAILABLE` or `GATEWAY_TIMEOUT`; or any other error whose `status` or `response.status` is 408, 429, 502, 503 or 504 | retries later        |
-| `refused`     | 1    | any other `ORPCError` whose code `COMMON_ERROR_STATUS_MAP` maps to a 4xx status, such as `NOT_FOUND` or `UNAUTHORIZED`                                                                                                      | reads the error code |
+| `refused`     | 1    | any other `ORPCError` whose code `COMMON_ERROR_STATUSES` maps to a 4xx status, such as `NOT_FOUND` or `UNAUTHORIZED`                                                                                                        | reads the error code |
 | `bug`         | 4    | any other error, `INTERNAL_SERVER_ERROR` included                                                                                                                                                                           | reports a bug        |
 
 ```text
