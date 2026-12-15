@@ -27,7 +27,9 @@ bunx agent-hooks init
 
 Install it at the repo root, so Bun finds it from `.claude/hooks/`. `agent-hooks init` adds one stub
 entry per event to `.claude/settings.json` and `.codex/hooks.json`, and keeps every other hook. Run
-it again after you change a tool gate. In Codex, open `/hooks` and trust the entries.
+it again after you change a tool gate.
+
+Trust the project in the Codex CLI. Then open `/hooks` to review and trust each new or changed hook.
 
 ## Usage
 
@@ -46,6 +48,9 @@ Gate the files that need a skill, in `.claude/skill-gate.json`:
 An agent that edits `src/queue.test.ts` before it loads `testing` gets denied, with the skills it
 still needs.
 
+After Codex compacts the session, reload required skills and reread required references before
+the next gated action.
+
 ## Features
 
 - **A skill gate:** denies an edit, or a call to a gated
@@ -55,8 +60,7 @@ still needs.
   no `bun install` first, and parallel hook calls share one install.
 - **Fails closed:** when the package can't
   load, the stub refuses every tool call but a read-only command.
-- **[Codex too](../../docs/guides/skill-gate-codex.md):** the same stub runs under Codex with
-  `--harness codex`.
+- **Codex hooks:** Codex runs the same stub with `--harness codex`.
 - **Forgiving rules:** a rules file that doesn't parse warns and denies nothing. A repo with no file
   has no gate.
 

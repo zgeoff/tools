@@ -70,6 +70,26 @@ import { z } from 'zod';
 const title = await runInPage(view, () => document.title, undefined, z.string());
 ```
 
+Save this as `bench/parse-url.bench.ts` or `src/parse-url.bench.ts` in a package. Track it in Git.
+
+```ts
+import { defineBench } from '@zgeoff/rig/bench';
+
+export default defineBench({
+  name: 'check a receipt URL',
+  budget: '1ms',
+  run: () => {
+    URL.canParse('/receipts/42', 'https://shop.example');
+  },
+});
+```
+
+Run `rig bench parse-url`. Compare with `rig bench --base main parse-url`. Only the working tree
+must meet its median budget at each concurrency level.
+
+Track `evals/receipts/run-receipts-eval.ts` and run `rig eval receipts`. Rig runs the script from
+the repo root.
+
 ## Features
 
 - **Lanes:** `e2e`, `browser`, `docker`, `host`,

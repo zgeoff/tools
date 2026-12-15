@@ -7,8 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/README.md">Documentation</a> •
-    <a href="../../docs/guides/testing-package.md">Testing programs</a>
+    <a href="../../docs/README.md">Documentation</a>
   </p>
 </div>
 
@@ -28,7 +27,10 @@ preload = ["@zgeoff/testing/preload"]
 
 ## Usage
 
-Type into a CLI in a real pseudo-terminal:
+Pass a command array and set `cwd` to its working directory. The helpers append `args` to the
+command. With rig, get `{ command, cwd }` from `resolveProgram` in `@zgeoff/rig/e2e`.
+
+Use `spawnCLI` for prompts or screen redraws. Wait for text on the screen with `screen.waitForText`.
 
 ```ts
 import { spawnCLI } from '@zgeoff/testing/cli';
@@ -39,21 +41,30 @@ await cli.screen.waitForText('Project name?');
 await cli.user.type('ledger');
 ```
 
-Run and start programs:
+Use `run` for a program that exits on its own. On timeout, `run` kills the process group and throws
+with its output. Pass `input` to send text to stdin before it closes.
+
+Use `start` for a server or worker. Read `PORT` in the program or pass the port through an `args` or
+`env` callback. Set `ready` to wait for an HTTP 2xx response, a matching stdout line or an async
+check that returns `true`. If the program exits before readiness or the wait times out, `start`
+stops the process group and throws with its output.
 
 ```ts
 import { claimFreePorts, readStreamUntil, run, start } from '@zgeoff/testing/process';
 
-await run(command, { args: ['--version'] }); // { exitCode, stdout, stderr }
+await run(command, { args: ['--version'], timeoutMs: 5000 }); // { exitCode, stdout, stderr }
 
 await using ledger = await start(command, { ready: { url: '/health' } }); // stops with the test
 
-await readStreamUntil(ledger.stdout, 'listening'); // the text read so far
+await ledger.waitForLine('listening'); // reads after the last stdout match
+
+await readStreamUntil(stream, 'listening'); // the text read so far
 
 claimFreePorts(2).take(); // a port nothing else holds
 ```
 
-Wait, and change the environment for one test:
+Retry an assertion with `waitFor` and change the test environment with `updateEnv`. A `waitFor`
+timeout includes the label and last error.
 
 ```ts
 import { registerTestCleanup, removeEnvOverrides, updateEnv, waitFor } from '@zgeoff/testing';
@@ -156,5 +167,4 @@ makeRepeatingAnswerQueue(['a', 'b']); // answers in order, then repeats the last
 
 ## Documentation
 
-Read [testing programs](../../docs/guides/testing-package.md) and
-the testing kit.
+Read [how to declare and resolve programs for end-to-end tests](../../docs/guides/e2e-programs.md).
