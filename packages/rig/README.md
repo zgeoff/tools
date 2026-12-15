@@ -96,8 +96,7 @@ the repo root.
 - **Polite on a laptop:** unless `CI` or `RIG_ALLOW_WIDE_RUN` is enabled, name the tracked test
   files to run with a lane command. Name the tests of a file that match a pattern with
   `rig unit <file> -t <name>`. Under the same conditions, rig adds `--bail` to stop after the first
-  failure and avoid repeated timeouts from a hook that never resolves. Rig keeps any `--bail` you
-  pass.
+  failure and avoid repeated timeouts from a hook that never resolves.
 - **One timeout per lane:** rig refuses `--timeout`, `--isolate` and `--concurrent`, and runs every
   file in random order.
 - **[A browser lane](../../docs/guides/browser-lane.md):** Chrome through `Bun.WebView`, with

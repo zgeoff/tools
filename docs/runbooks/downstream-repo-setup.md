@@ -13,17 +13,16 @@ config before you enable either path.
    `github:zgeoff/noslop-config`. Get the owner's approval to merge the pull request. Check that the
    file is on the default branch before the first sync so noslop uses the shared rules to review
    synced files. See the [shared noslop config](https://github.com/zgeoff/noslop-config).
-3. Ask the owner to confirm the required checks and allow squash merges and auto-merge. With
-   auto-merge enabled, GitHub can merge the sync pull request as soon as its required checks pass.
+3. Ask the owner to confirm the required checks and allow squash merges and auto-merge. GitHub
+   can auto-merge the sync pull request once the required checks pass.
    If the owner wants to review the first delivery before it merges, enable auto-merge after that
    pull request lands.
 4. If the repo has skills of its own, commit them as `project-<name>` under `.agents/skills/` and
    link `.claude/skills` to `../.agents/skills`. Leave shared skills to the owner or the job that
    installs them. See the
    [shared skills decision](../decisions/0007-agents-install-the-shared-skills.md).
-5. Finish the preceding steps before you register the repo in tools'
-   [sync registry](../../sync/repos.json) because central sync can start as soon as the registration
-   lands.
+5. Finish the setup for the first delivery before you register the repo in tools'
+   [sync registry](../../sync/repos.json). Central sync can start as soon as the registration lands.
 
    - For central sync, set `central: true` and set `include` and `skip` in the registry. Get the
      owner's approval to merge the registration. GitHub starts
@@ -74,7 +73,7 @@ config before you enable either path.
 ## Enable the knip runner
 
 1. Add `knip-runner` to `include` where you configure sync for the repo. Wait for
-   `scripts/run-knip.sh` to land so the dead-code check has a script to call.
+   `scripts/run-knip.sh` to land.
 2. Switch the root `deadcode` script to the runner and keep its arguments. Test the script in a
    worktree nested under another checkout, where plain knip can pick up the outer checkout's
    TypeScript config.

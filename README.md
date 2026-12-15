@@ -7,7 +7,7 @@
   </p>
 
   <p>
-    <a href="./docs/README.md">Documentation</a> •
+    <a href="./AGENTS.md">Agent guidelines</a> •
     <a href="./docs/architecture/repo-sync.md">Repo sync</a> •
     <a href="./RELEASING.md">Releasing</a>
   </p>

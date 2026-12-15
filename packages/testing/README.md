@@ -30,7 +30,7 @@ preload = ["@zgeoff/testing/preload"]
 Pass a command array and set `cwd` to its working directory. The helpers append `args` to the
 command. With rig, get `{ command, cwd }` from `resolveProgram` in `@zgeoff/rig/e2e`.
 
-Use `spawnCLI` for prompts or screen redraws. Wait for text on the screen with `screen.waitForText`.
+Use `spawnCLI` for prompts or screen redraws.
 
 ```ts
 import { spawnCLI } from '@zgeoff/testing/cli';
@@ -52,13 +52,13 @@ stops the process group and throws with its output.
 ```ts
 import { claimFreePorts, readStreamUntil, run, start } from '@zgeoff/testing/process';
 
-await run(command, { args: ['--version'], timeoutMs: 5000 }); // { exitCode, stdout, stderr }
+await run(command, { args: ['--version'], timeoutMs: 5000 });
 
 await using ledger = await start(command, { ready: { url: '/health' } }); // stops with the test
 
 await ledger.waitForLine('listening'); // reads after the last stdout match
 
-await readStreamUntil(stream, 'listening'); // the text read so far
+await readStreamUntil(stream, 'listening');
 
 claimFreePorts(2).take(); // the first of two free ports
 ```
@@ -86,7 +86,7 @@ createStubBin(bin, 'gh', { answers: [{ args: ['auth', 'status'], exitCode: 0 }] 
 await createStubSudo(bin, record); // answers `sudo -n true`, and records the rest
 
 linkCommands(bin, ['git', 'bun']); // the real commands, for a PATH of one folder
-readStubCalls(bin); // [{ name, argv, cwd, env, stdin }]
+readStubCalls(bin);
 ```
 
 Fake the clock and start a stub server.
@@ -101,7 +101,7 @@ clock.advance(30_000);
 
 await runClockUntil(clock, () => job.isParked, { maxMs: 60_000 });
 
-startStubServer(() => Response.json({ ok: true })); // { url, requests, stop }
+startStubServer(() => Response.json({ ok: true }));
 ```
 
 Mock `fetch` once per process in a test preload. Add the preload file's path to `preload` under
@@ -165,8 +165,8 @@ import {
   makeResolvingStub,
 } from '@zgeoff/testing/mocks';
 
-makeResolvingStub(order); // a mock that resolves
-makeRejectingStub(new Error('timeout')); // a mock that rejects
+makeResolvingStub(order);
+makeRejectingStub(new Error('timeout'));
 createBlockingStubKit(order); // { stub, firstCall, release }: waits until you release it
 makeAnswerQueue(['a', 'b']); // answers in order, then throws
 makeRepeatingAnswerQueue(['a', 'b']); // answers in order, then repeats the last

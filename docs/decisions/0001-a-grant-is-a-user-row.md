@@ -10,10 +10,6 @@
 It links every access token, refresh token and session for the grant to that row with
 `ON DELETE CASCADE`. To revoke a grant, delete its user row.
 
-MCP Auth refuses to start unless SQLite enforces foreign keys and the token and session tables
-have cascading references to the user row. These checks ensure that deleting the user row revokes
-every token and session.
-
 ## Why
 
 - On 2026-11-13, better-auth consumed the old refresh token and issued new tokens outside a shared

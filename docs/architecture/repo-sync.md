@@ -17,8 +17,7 @@ flowchart LR
 ```
 
 A manifest entry groups source files and their destinations and can depend on other entries. Central
-sync uses the receiving repo's default branch as its base. The sync branch carries the proposed
-changes.
+sync uses the receiving repo's default branch as its base.
 
 See [Passing main runs](./passing-main-runs.md) for where the delivery commit comes from. See
 [Shared tooling versions](./shared-tooling-versions.md) for which workflow pins sync moves and which
