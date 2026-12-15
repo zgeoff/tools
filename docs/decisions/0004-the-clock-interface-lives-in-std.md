@@ -1,41 +1,32 @@
 # 0004: The clock interface lives in std
 
 - Date: 2026-11-21
+- Decided by: the owner
 - Status: decided
 
 ## Decision
 
-`@zgeoff/std` exports one `Clock` interface and a `systemClock` that implements it:
+Use the shared clock interface (`Clock`) from `@zgeoff/std` for production code across zgeoff repos.
+Require only the clock methods your code uses.
 
-- `now()` returns epoch milliseconds;
-- `schedule(fire, delayMs)` calls `fire` after `delayMs`, and returns a function that cancels that
-  call;
-- `sleep(delayMs, signal?)` resolves after `delayMs`, or as soon as `signal` aborts, and never
-  rejects.
+Use the standard library's system clock to read time in milliseconds since the Unix epoch and to
+schedule work the caller can cancel. Sleep resolves when the delay ends or the caller aborts. It
+never rejects.
 
-Production code in every zgeoff repo takes its clock as a `Clock`, or a `Pick` of one. The one fake
-clock is `createFakeClock`, exported by the subpath `@zgeoff/testing/clock`.
+Use the single fake clock from `@zgeoff/testing` in tests.
+
+Keep `@zgeoff/std` free of any dependency on `@zgeoff/testing`.
 
 ## Why
 
-- Production code can't import a test package such as `@zgeoff/testing`. A fake clock that every
-  repo shares needs an interface in a package that production code already imports.
-- `@zgeoff/std` has no dependencies, and every zgeoff repo installs it.
-- The repos had four clock interfaces, with different method names, argument orders and abort
-  behaviours. One interface lets one fake serve them all.
-- A caller aborts the signal it passes to `sleep` on purpose, so the abort is no error. A `sleep`
-  that resolves on abort lets the caller check `signal.aborted` and return, with nothing to catch.
+- By putting the clock interface in the shared standard library, we keep test packages out of production dependencies. As of November 2026, the standard library has no runtime dependencies.
+- When repos use the same method names, argument orders, and abort behavior, test authors can share one fake.
+- Callers abort sleep on purpose. When sleep resolves on abort, callers can check for the abort and return without catching an error.
+- The testing package depends on the standard library for the clock interface. If we make the standard library depend on the testing package, the cycle blocks releases.
 
 ## Rejected alternatives
 
-| Option                                     | Why not                                                                                            |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| a fake that fits each repo's own interface | the fake carries every method name, and both a `sleep` that resolves and one that rejects on abort |
-| a `sleep` that rejects on abort            | every caller wraps its `sleep` in a `try`, for an abort it made itself                             |
-
-## Consequences
-
-- `@zgeoff/std` never depends on `@zgeoff/testing` in any dependency field. `@zgeoff/testing`
-  depends on `@zgeoff/std` for `Clock`, so a dependency back would make a cycle. The tools repo's
-  `check:release-workflow` fails on a cycle, because a cycle stops release-please.
-- A caller of `sleep` checks `signal.aborted` after it, and catches no abort error.
+| Option | Why not |
+| --- | --- |
+| Make one fake support each repo's clock interface. | We would have to implement every method name and make sleep resolve or reject on abort, depending on the interface. |
+| Reject when the caller aborts sleep. | Callers would have to catch an error to handle an abort they requested. |

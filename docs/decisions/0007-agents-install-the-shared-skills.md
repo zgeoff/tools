@@ -1,33 +1,28 @@
 # 0007: Agents install the shared skills
 
 - Date: 2026-11-30
+- Decided by: the owner
 - Status: decided
 
 ## Decision
 
-No zgeoff repo keeps a copy of a shared skill from
-[zgeoff/skills](https://github.com/zgeoff/skills), and tools pins no commit of it. The owner
-installs the shared skills on each machine, and [boxxy](https://github.com/zgeoff/boxxy) installs
-the skills each job needs, at the commit that its rules pin. A repo keeps only its own
-`project-<name>` skills, in `.agents/skills/`, as [0006](https://github.com/zgeoff/tools/blob/2855d0d5/docs/decisions/0006-skills-live-in-agents-skills.md)
-describes.
+The owner installs shared skills from [zgeoff/skills](https://github.com/zgeoff/skills) on
+each machine. Boxxy installs the skills each job needs from the commit that the job's rules pin.
+Maintainers leave shared skills unpinned in the tools repository.
+
+Maintainers commit only skills that belong to their own zgeoff repository. They name those skills
+`project-<name>` and follow the layout in decision 0006. They keep scripts from shared skills out
+of repository checks.
 
 ## Why
 
-- boxxy skips a skill that the repo commits, so a synced copy at the tools pin replaced the skill
-  that a job's rules picked.
-- On the owner's machine, every shared skill was installed, so a repo's copy added a second, often
-  older version of the same skill.
-- Each change to a skill took a pin pull request in tools and a sync pull request in every repo.
+In November 2026, Boxxy used the copies synced from the commit that tools pinned, even when a job
+pinned a different version. The owner installed every shared skill locally and got a
+second, often older, copy from the repository. For each skill change, maintainers had to open a
+pull request to update the pin in tools and a sync pull request in every repository.
 
 ## Rejected alternatives
 
-- **Keep the copies, and move the pin with each green main of zgeoff/skills.** The copies still beat
-  boxxy's pin, and every skill change still fans out to every repo.
-
-## Consequences
-
-- The skill gate reads the user's skills folder for the harness, `~/.claude/skills` under Claude
-  Code and `~/.agents/skills` under Codex, beside the repo's own `.claude/skills`.
-- A repo's checks never run a script from a shared skill. They run the same check through
-  [`chex`](../../packages/chex/README.md).
+| Option | Why not |
+| ------ | ------- |
+| Keep syncing copies. Update the pin each time checks pass on `main` in the skills repository. | Boxxy would still use the synced copies when a job pinned a different version. Maintainers would still need a pull request in every repository for each skill change. |

@@ -1,28 +1,21 @@
 # 0002: Bearer tokens only
 
 - Date: 2026-11-13
+- Decided by: the owner
 - Status: decided
 
 ## Decision
 
-`@zgeoff/mcp-auth` issues bearer tokens only. Its token route drops a `DPoP` header before
-better-auth reads the request, its metadata documents list no DPoP fields, and `verify` refuses any
-token with a `cnf` claim.
+`@zgeoff/mcp-auth` issues only bearer access tokens, including when an otherwise valid token request carries a `DPoP` header. The package rejects DPoP-bound access tokens even when clients present them as bearer tokens.
 
 ## Why
 
-- No route of the core checks a DPoP proof. A DPoP-bound token that `verify` accepted without its
-  proof would work for a thief, like a bearer token, while the client believed it was bound.
-- [RFC 9449](https://www.rfc-editor.org/rfc/rfc9449) lets a server that does not support DPoP issue
-  a bearer token to a client that sent a proof. A client that sends DPoP still connects.
+- Clients would expect the server to check a proof when they use a token bound through Demonstrating Proof of Possession (DPoP). If the server skipped that check, a thief could use the token as a bearer token.
+- Clients that send a DPoP proof can still connect because servers without DPoP support can issue bearer tokens under [RFC 9449](https://www.rfc-editor.org/rfc/rfc9449).
 
 ## Rejected alternatives
 
-| Option                                              | Why not                                                                                                                 |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| refuse a token request that carries a `DPoP` header | a client that always sends DPoP could never connect                                                                     |
-| check DPoP proofs on `/mcp`                         | every route and every app would need the proof check, and the hosted MCP clients the apps serve work with bearer tokens |
-
-## Consequences
-
-- A stolen access token works until it expires, after 15 minutes, or until its grant is revoked.
+| Option | Why not |
+| --- | --- |
+| Reject token requests that carry a `DPoP` header | Clients that always send the header could never connect. |
+| Support DPoP on MCP requests | Developers would have to add proof checks to every protected route in every app. As of 2026-11-13, the hosted MCP clients that connect to these apps supported bearer tokens. |
