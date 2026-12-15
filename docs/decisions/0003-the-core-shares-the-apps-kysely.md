@@ -1,35 +1,29 @@
 # 0003: The core shares the app's Kysely
 
 - Date: 2026-11-14
+- Decided by: the owner
 - Status: decided
 
 ## Decision
 
-`openMCPAuth` and `openMCPAuthAdmin` take `database` as either a `bun:sqlite` `Database` or the
-app's own Kysely. An app whose Kysely runs on the connection passes that Kysely, and the core runs
-every statement and transaction through it. A `Database` stays valid for an app that gives the core
-a connection no other Kysely uses.
+Pass the app's Kysely instance to the auth server and admin interface when the app uses Kysely on
+the same SQLite connection as the auth core. The auth core uses the shared Kysely for every
+statement and transaction. Pass a Bun SQLite connection directly only when no other Kysely uses the
+connection.
 
 ## Why
 
-- A Kysely holds a driver lock of its own. When the app and the core each build a Kysely over one
-  connection, the core's statement can run inside an app transaction that is waiting on I/O. When
-  that transaction rolls back, the core's write goes with it.
-- A reproducer showed both failures on impz's shape. A revoke made during an app transaction was
-  undone by its rollback, so the revoked access token still passed `verify`. A refresh was undone
-  the same way, so the old refresh token worked again.
-- With the app's Kysely, the core's calls queue behind the app's transaction on one lock, so they
-  run after it.
+- Each Kysely instance holds its own driver lock (checked 2026-11). If the app and auth core use
+  separate instances on one connection, the auth core can write inside an app transaction while the
+  app waits for I/O.
+- Rolling back the app transaction let a revoked access token pass verification and a refresh token
+  work again (impz setup test, 2026-11).
+- When the app and the auth core share one lock, the auth core waits for the app's transaction to
+  finish before running its statements.
 
 ## Rejected alternatives
 
-| Option                                    | Why not                                                                                          |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| a second connection with `busy_timeout`   | a waiting write blocks the one JS thread of the process until the timeout                        |
-| move impz's auth tables to their own file | it changes impz's storage layout for a lock problem that passing the app's Kysely already solves |
-
-## Consequences
-
-- An app with its own Kysely passes it, and the core's startup checks run through it.
-- `close` ends only a Kysely the core built, and leaves the app's Kysely running.
-- An app that passes a `Database` shared with another Kysely keeps the failure above.
+| Option                                             | Why not                                                                                |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| A second connection with `busy_timeout`            | A waiting write blocks the only JavaScript thread until the timeout (checked 2026-11). |
+| Move the auth tables to a separate SQLite database | Share Kysely to use one lock and keep the app's storage layout.                        |

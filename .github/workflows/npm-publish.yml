@@ -12,7 +12,7 @@ name: npm publish
 # later commit never goes out under a release's version, unless a person sets `republish`. Its one
 # script comes from the commit that defines this workflow, as a single file: a caller at a pinned
 # ref runs that ref's script. A plain x.y.z version goes out under the `latest` dist-tag, and a
-# prerelease such as 9.0.0-rc.1 under `next`, as docs/architecture/prereleases.md describes.
+# prerelease such as 9.0.0-rc.1 under `next`.
 #
 # npm publishes, not bun: bun publish cannot generate provenance statements (oven-sh/bun#15601,
 # open; bun 1.4.4 refuses the flags). bun packed the tarballs, because it turns catalog: and

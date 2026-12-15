@@ -1,13 +1,16 @@
 # Programs in e2e tests
 
 An e2e test runs the program it checks. [`@zgeoff/rig`](../../packages/rig/README.md) builds each
-program that `rig.config.ts` declares and finds it again from the test.
+program you declare in `rig.config.ts`. Resolve the program by name in the test.
 
 ## Declare a program
 
-Every package with an `e2e/` folder needs a program:
+Declare a program for each package whose `e2e/` folder has tracked tests that belong to the e2e
+lane.
 
 ```ts
+import { defineRig } from '@zgeoff/rig';
+
 export default defineRig({
   programs: {
     'kettle-cli': {
@@ -25,41 +28,47 @@ export default defineRig({
 - `build` is a shell command that rig runs from the package folder.
 - `artifact` is the built file, relative to the package.
 
-A program name is lowercase letters, digits and dashes, starting with a letter. Before the e2e
-lane's tests run, `rig e2e` runs each program's `build` once. A failed build fails the lane and
-prints the program's name and the build's output. The tests' environment then holds
-`RIG_PROGRAM_<NAME>`, the name in upper case with dashes as underscores, set to the absolute path of
-the artifact. `rig e2e` exits 2 when an `e2e/` folder sits in a package that no program names.
+Start each program name with a lowercase letter. Use only lowercase letters, digits and dashes.
+Before tests, `rig e2e` runs the declared builds in order and stops at the first failure. For each
+program, `rig e2e` sets `RIG_PROGRAM_<NAME>` in the test environment to the artifact's absolute
+path. In `<NAME>`, the letters are uppercase and underscores replace dashes. Once `rig e2e` selects
+tests, it exits `2` if any package that needs a program lacks one.
 
 ## Run a program in a test
 
-rig owns only which command runs. `resolveProgram(name)` from `@zgeoff/rig/e2e` resolves to
-`{ command, cwd }`: the command that runs the program, and the repo root to run it from.
-[`@zgeoff/testing`](./testing-package.md) runs that command, with the test's own arguments after it:
+Call `resolveProgram(name)` from `@zgeoff/rig/e2e` to get the command and its working directory
+(`cwd`). Pass both to [`@zgeoff/testing`](../../packages/testing/README.md) with the test's
+arguments.
 
 ```ts
+import { expect, test } from 'bun:test';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { run, start } from '@zgeoff/testing/process';
 
-const kettle = await resolveProgram('kettle-cli');
+test('it boils two cups and serves a health check', async () => {
+  const kettle = await resolveProgram('kettle-cli');
 
-const { exitCode } = await run(kettle.command, { args: ['boil', '--cups=2'], cwd: kettle.cwd });
+  const result = await run(kettle.command, { args: ['boil', '--cups=2'], cwd: kettle.cwd });
+  expect(result.exitCode).toBe(0);
 
-await using server = await start(kettle.command, {
-  args: ['serve'],
-  cwd: kettle.cwd,
-  ready: { url: '/health' },
+  await start(kettle.command, {
+    args: ['serve'],
+    cwd: kettle.cwd,
+    ready: { url: '/health' },
+  });
 });
 ```
 
-- When `RIG_PROGRAM_<NAME>` is set, the command runs that artifact: with `bun` when it ends in `.js`
-  or `.ts`, otherwise as an executable.
-- When it's unset and `CI` is set to a non-empty value, `resolveProgram` throws, because CI must run
-  the built artifact.
-- When both are unset, the command runs `bun <package>/<source>`, so a test runs under `bun test`
-  with no build.
+- When `RIG_PROGRAM_<NAME>` is non-empty, the command runs `.js` and `.ts` artifacts with Bun and
+  other artifacts as executables.
+- When the artifact variable is missing or empty and `CI` is non-empty, `resolveProgram` throws. Run
+  `rig e2e` in CI to test the built artifact.
+- When both variables are missing or empty, the command runs the declared source file with Bun. You
+  can run the test locally with `bun test` without a build.
 
-`cwd` is the repo root in each case. rig finds it by walking up from the test process's working
-directory to the folder that holds `rig.config.ts`, so it throws when that directory sits outside
-the repo. Add `@zgeoff/testing` to the package's dev dependencies, rather than a helper of its own
-that runs the command to its exit or waits for it to be ready.
+`resolveProgram` looks for `rig.config.ts` in the test process's working directory and then in its
+parent folders. It returns the first matching folder as the repo root (`cwd`). If it finds no
+`rig.config.ts`, `resolveProgram` throws.
+
+Add `@zgeoff/testing` to the package's dev dependencies. Use its process helpers to wait for the
+command to exit or become ready.

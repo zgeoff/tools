@@ -1,185 +1,76 @@
 # Setting up a downstream repo
 
-A downstream repo takes the files tools shares through [repo sync](../architecture/repo-sync.md).
-Wire the repo up once, then opt in to each opt-in entry it runs. The agent hooks and the knip runner
-need changes in the repo beyond the `include` line, which repo-sync never makes.
+Set up a repository to receive shared files from tools through
+[repo sync](../architecture/repo-sync.md). With the owner, choose whether tools runs sync centrally
+or the receiving repo runs its own caller workflow. Install the GitHub App and merge the review
+config before you enable either path.
 
-## Wiring up a downstream repo
+## Start the first sync
 
-The merge of the repo-sync stub in step 5 starts the repo's first sync, so do the other steps first.
+1. Ask the owner to grant the repo-sync GitHub App write access to the receiving repo. Have them
+   install the App or add the repo to an existing installation.
+2. In a separate pull request, add `review.json` at the repo root to extend
+   `github:zgeoff/noslop-config`. Get the owner's approval to merge the pull request. Check that the
+   file is on the default branch before the first sync so noslop uses the shared rules to review
+   synced files. See the [shared noslop config](https://github.com/zgeoff/noslop-config).
+3. Ask the owner to confirm the required checks and allow squash merges and auto-merge. GitHub can
+   auto-merge the sync pull request once the required checks pass. If the owner wants to review the
+   first delivery before it merges, enable auto-merge after that pull request lands.
+4. If the repo has skills of its own, commit them as `project-<name>` under `.agents/skills/` and
+   link `.claude/skills` to `../.agents/skills`. Leave shared skills to the owner or the job that
+   installs them. See the
+   [shared skills decision](../decisions/0007-agents-install-the-shared-skills.md).
+5. Finish the setup for the first delivery before you register the repo in tools'
+   [sync registry](../../sync/repos.json). Central sync can start as soon as the registration lands.
 
-1. Add the config of [noslop](https://github.com/zgeoff/noslop), the review bot, as `review.json` at
-   the repo root, and merge it in a pull request of its own:
+   - For central sync, set `central: true` and set `include` and `skip` in the registry. Get the
+     owner's approval to merge the registration. GitHub starts
+     [Sync](../../.github/workflows/sync.yml) after a tools `Main` push run finishes, even if that
+     run fails. To deliver files, you need the App secrets in tools' `repo-sync` environment and a
+     [passing commit with central sync](../architecture/passing-main-runs.md#the-sync-commit).
+   - For caller-managed sync, set `central: false` and record the caller's `include` and `skip` in
+     the registry only for entries in the current manifest. Get the owner's approval, then merge the
+     registration before you merge the caller. Set both inputs in the
+     [caller workflow](../../sync/src/repo-sync.yml) as needed. Ask the owner to provision the
+     receiving repo's `REPO_SYNC_APP_CLIENT_ID` and `REPO_SYNC_APP_PRIVATE_KEY` secrets for write
+     access. Pin the caller to the
+     [latest passing tools commit](../architecture/passing-main-runs.md#the-sync-commit). Get the
+     owner's approval to merge `.github/workflows/repo-sync.yml` on `main`. The caller runs for the
+     first time when you merge it.
 
-   ```json
-   { "extends": "github:zgeoff/noslop-config" }
-   ```
+6. Check the run log for missing entries even if the pull request has merged. The caller can open a
+   pull request with missing entries and enable auto-merge even when the run fails. If a local
+   workflow blocks delivery, move its jobs to another file or skip the entry where you configure
+   sync for the repo. Land the fix before you retry. For central sync, dispatch `sync.yml` in tools
+   with `repos` set to `zgeoff/<repo>`. For caller-managed sync, dispatch `repo-sync.yml` from the
+   receiving repo's `main`. See
+   [how sync handles existing files](../architecture/repo-sync.md#existing-files).
 
-   noslop reviews a pull request under the config on `main`. It counts a file that the config's
-   `synced` globs match as code the pull request did not write, so you can defer most findings there
-   to an issue in the repo that owns the file.
-   [Answer a finding](https://github.com/zgeoff/noslop/blob/main/docs/guides/answer-a-finding.md)
-   lists the findings that never take `deferred`. Without this file on `main`, no finding in the
-   first sync pull request can be deferred. To mark more synced files, add a `synced` list of path
-   globs, such as `["scripts/shared/**"]`, to `review.json`. noslop appends it to the globs the
-   shared config lists.
+## Enable agent hooks
 
-   ```sh
-   gh api repos/zgeoff/<repo>/contents/review.json --jq .path
-   ```
+1. Add `hook-start` to `include` where you configure sync for the repo. Wait for the start-up stub
+   to land before you set up the hooks.
+2. Before enabling the hooks, check that the required skills are installed and the repo has its
+   skill-gate rules. For a repo that owns its rules, follow
+   [Writing skill-gate rules](../guides/skill-gate-rules.md).
+3. Follow the [agent hooks install steps](../../packages/agent-hooks/README.md#install). If init
+   reports a write failure, fix it and rerun init before you land the settings. Init can update one
+   set of hook settings before a write fails. If the owner uses Codex, ask them to review and trust
+   the Codex hooks with `/hooks`.
 
-   Expect: `review.json`.
+## Enable shared checks
 
-2. Install the repo-sync GitHub App on the repo. Set the `REPO_SYNC_APP_CLIENT_ID` and
-   `REPO_SYNC_APP_PRIVATE_KEY` repo secrets from the `repo-sync-github-app` item in the `agents`
-   1Password vault:
+Add `workflow-pr` to `include` where you configure sync. On a pull request that uses the delivered
+workflow, look for the required `pr / checks` check.
 
-   ```sh
-   gh secret set REPO_SYNC_APP_CLIENT_ID -R zgeoff/<repo> --body "$(op read 'op://agents/repo-sync-github-app/client-id')"
-   op read 'op://agents/repo-sync-github-app/private-key' | gh secret set REPO_SYNC_APP_PRIVATE_KEY -R zgeoff/<repo>
-   ```
+## Enable the knip runner
 
-   Expect: `gh secret list -R zgeoff/<repo>` lists both names.
+1. Add `knip-runner` to `include` where you configure sync for the repo. Wait for
+   `scripts/run-knip.sh` to land.
+2. Switch the root `deadcode` script to the runner and keep its arguments. Test the script in a
+   worktree nested under another checkout, where plain knip can pick up the outer checkout's
+   TypeScript config.
 
-3. Allow auto-merge in the repo, so a sync pull request merges on green checks:
+## Take the chex baseline
 
-   ```sh
-   gh api -X PATCH repos/zgeoff/<repo> -F allow_auto_merge=true --jq .allow_auto_merge
-   ```
-
-   Expect: `true`.
-
-4. Keep the repo's skills in `.agents/skills/`, and link `.claude/skills` to it, so Codex and Claude
-   Code read the same files. Run this at the repo root, and merge the link:
-
-   ```sh
-   mkdir -p .agents/skills .claude && ln -s ../.agents/skills .claude/skills && git add .claude/skills
-   ```
-
-   Expect: `git ls-files -s .claude/skills` prints mode `120000`.
-
-5. Copy [`repo-sync.yml`](../../sync/src/repo-sync.yml) to `.github/workflows/repo-sync.yml`. Pin
-   its `uses:` line to the newest commit on `main` of tools whose `Main` workflow run passed. A repo
-   pinned to a commit whose run failed or still runs skips the sync until a newer commit turns
-   green, and a sync pull request moves the pin to that commit. Print the newest green commit:
-
-   ```sh
-   gh api -X GET repos/zgeoff/tools/actions/workflows/main.yml/runs -f branch=main -f event=push -f status=success -f per_page=1 --jq '.workflow_runs[0].head_sha'
-   ```
-
-   Replace `@main` on the `uses:` line with `@<commit> # main`, where `<commit>` is the printed
-   commit. Add the repo to [`sync/repos.json`](../../sync/repos.json) in tools, with
-   `central: false` and the stub's `include` and `skip`, and merge that first: the sync dispatch
-   reaches only the repos it lists. Merge the stub. Expect one sync pull request that carries every
-   entry the repo is behind on. If none opens, start the sync with
-   `gh workflow run repo-sync.yml -R zgeoff/<repo>`. From then on, each merge to `main` of tools
-   that changes a synced file opens a sync pull request, or updates the one that is open.
-
-## Opting in to the agent hooks
-
-A repo opts in to the `hook-start` entry in five steps, plus a sixth for a repo that uses Codex.
-`agent-hooks init` refuses to run until the stub exists, so the stub arrives first:
-
-1. Add `hook-start` to `include` in `.github/workflows/repo-sync.yml`.
-2. Dispatch repo-sync with `gh workflow run repo-sync.yml -R zgeoff/<repo>`, and merge its pull
-   request. Expect the default branch to hold `.claude/hooks/start.ts`.
-3. Run `bun add -d @zgeoff/agent-hooks` at the repo root. Expect `bun.lock` to list the package.
-4. Check that the default branch holds `.claude/skill-gate.json`, which a new repo takes from
-   repo-sync. For gates of the repo's own, follow
-   [The shared rules](../guides/skill-gate-rules.md#the-shared-rules).
-5. Run `bunx agent-hooks init` at the repo root. Expect
-   `agent-hooks init wrote .claude/settings.json and .codex/hooks.json`.
-6. For a repo that also uses Codex, trust the hook definitions in the Codex CLI with `/hooks`.
-
-## Moving to the shared checks workflow
-
-A repo that lists `workflow-bun-pr` in `include` moves to the `pr.yml` that calls the shared
-`checks` and `pr-gate` workflows. The old `pr.yml` forwards the repo variables `BUN_CHECK_SCRIPTS`,
-`NODE_VERSION` and `BUN_CHECK_TIMEOUT_MINUTES` to `bun-checks.yml`. The new one reads none of them:
-it takes the same settings from `.github/ci.yml`. List one entry only, never both, not even for one
-run. A repo-sync pin older than the refusal copies both entries, and the later one wins.
-
-1. In `.github/ci.yml`, move each variable the repo sets. Write `BUN_CHECK_SCRIPTS` as the `scripts`
-   list, `NODE_VERSION` as `node-version`, and `BUN_CHECK_TIMEOUT_MINUTES` as `timeout-minutes`. A
-   repo that sets none of them skips this step. Merge this change first, because the new `pr.yml`
-   would otherwise run the standard script list, with no Node and a 20-minute limit.
-2. Replace `workflow-bun-pr` with `workflow-pr` in `include` in `.github/workflows/repo-sync.yml`,
-   and merge that pull request into the default branch. A dispatch runs the stub on the default
-   branch, so a dispatch before the merge still runs the old `include`.
-3. Dispatch repo-sync with `gh workflow run repo-sync.yml -R zgeoff/<repo>`, and merge its pull
-   request. Expect `.github/workflows/pr.yml` to call `checks.yml` and `pr-gate.yml`.
-4. Delete the three repo variables once the new `pr.yml` is merged and green.
-
-## Opting in to the knip runner
-
-knip run in a worktree inside another checkout, such as `<clone>/.worktrees/<branch>`, where
-`<clone>` is the outer checkout and `<branch>` the worktree's branch, reads the outer checkout's
-`tsconfig.json`. When that file extends a package the outer checkout has not installed, knip fails
-with `File '<package>/tsconfig.json' not found`, where `<package>` is the package in its `extends`
-field. The `knip-runner` entry delivers `scripts/run-knip.sh`, which runs knip so that it reads the
-repo's own `tsconfig.json`. The runner needs a `tsconfig.json` at the repo root, and it analyses the
-whole repo, so only the root `package.json` calls it. knip reads a relative path given to
-`--reporter`, `--cache-location` or `--directory` from the `scripts/` folder, so give each of these
-an absolute path. A repo opts in with one pull request that makes three changes:
-
-1. Add `knip-runner` to `include` in `.github/workflows/repo-sync.yml`.
-2. Copy [`run-knip.sh`](../../sync/src/deadcode/run-knip.sh) to `scripts/run-knip.sh` with its mode,
-   as in `install -m 0755 <tools>/sync/src/deadcode/run-knip.sh scripts/run-knip.sh`, where
-   `<tools>` is a checkout of tools at the newest commit on `main` whose `Main` run passed. Expect
-   `git ls-files -s scripts/run-knip.sh` to show `100755` once you stage it. If it shows `100644`,
-   run `git update-index --chmod=+x scripts/run-knip.sh`.
-3. In `package.json`, replace each `knip` command in the `deadcode` script with
-   `bash scripts/run-knip.sh`, and keep its arguments, as in
-   `bash scripts/run-knip.sh --production`. Expect `bun run deadcode` to pass in a worktree under
-   `.worktrees/`.
-
-The merge changes the stub, so repo-sync runs on the newest green commit of tools. The copy matches
-that commit's file in content and mode, so the run commits nothing for the entry, as
-[Delivery](../architecture/repo-sync.md#delivery-to-repos-that-are-not-central) describes.
-
-## Taking the baseline from chex
-
-A repo that installs [`@zgeoff/chex`](../../packages/chex/README.md) takes the
-[pre-push baseline](../architecture/pre-push-baseline.md) with one `extends` line. The baseline runs
-its jobs one at a time, so a push fits a 2 GiB host:
-
-1. Run `bun add -d @zgeoff/chex @zgeoff/rig @zgeoff/diet @commitlint/cli @zgeoff/commitlint-config`
-   at the repo root. Expect `bun.lock` to list the five packages.
-2. Run `bun x --no-install chex init` at the repo root. Expect
-   `chex init: lefthook.yml extends node_modules/@zgeoff/chex/lefthook.yml`, then
-   `chex init: lefthook.yml runs chex-baseline first in pre-commit and pre-push, which fails when node_modules/@zgeoff/chex/lefthook.yml is missing`,
-   and, for a repo with no `check:docs` script,
-   `chex init: package.json runs "chex prose length links readmes skill" as check:docs`. `chex init`
-   adds the chex baseline to an `extends` list in block form or in one-line brackets, such as
-   `extends: [.lefthook/local.yml]`. It refuses `extends` written as a single path with no brackets,
-   such as `extends: local.yml`, and a bracket list across lines; for these, add the chex baseline
-   to the list by hand. It also refuses a `pre-commit` or `pre-push` hook whose jobs are not a block
-   list; for these, write the jobs as a block list, then run `chex init` again.
-3. Edit `check:docs` to name the docs checks the repo takes, such as `chex prose length links`. CI
-   runs each check that it names as its own step.
-4. In `lefthook.yml`, delete `parallel` and the baseline's jobs from `pre-push`, because lefthook
-   refuses to run a hook that sets both `parallel` and the baseline's `piped`. In `pre-commit`, the
-   baseline file adds no job, `chex init` adds only the `chex-baseline` guard, and neither sets
-   `parallel` or `piped`, so that hook keeps whatever `parallel` or `piped` the repo sets. A job the
-   repo keeps under `pre-push.jobs` runs before the baseline's, so keep only cheap repo-specific
-   gates there. To keep a job of the repo's own in place of a baseline job, such as a typecheck
-   under a lower memory cap, list the baseline job's name, such as `chex-typecheck`, under the
-   hook's `exclude_tags`, as
-   [Limits of the baseline](../architecture/pre-push-baseline.md#limits-of-the-baseline) shows.
-5. To keep whole-repo `lint` and `typecheck` runs in CI and the push hook, put
-   `chex ci-only <check> --` before the real command of each script, such as
-   `"typecheck": "chex ci-only typecheck -- tsgo --noEmit"`. Run `bun run typecheck` and expect the
-   one-line refusal, and `bun run typecheck --filter <package>` and expect the typecheck to run in
-   that package's folder.
-   [Keeping whole-repo runs in CI](../architecture/pre-push-baseline.md#keeping-whole-repo-runs-in-ci)
-   says what lets a run through. `chex init` writes the prefix only into a script it adds, so an
-   existing repo edits its own scripts.
-6. Move every whole-tree check the baseline drops, such as type-aware lint, dead code and the full
-   suite, into CI as a required check, if CI does not run it already.
-7. If the repo lists `pre-push-baseline` in `include` or `skip` in
-   `.github/workflows/repo-sync.yml`, keep it in `skip` while `git grep` finds a caller of a
-   delivered script, such as `scripts/read-worker-count.ts` in a `test:e2e` script. The
-   [retired-files step](../architecture/repo-sync.md#retired-files) deletes a copy that matches a
-   delivered version, and it does not check for callers. Once `git grep` finds none, delete the name
-   from `include` or `skip`, and delete `.lefthook/pre-push-baseline.yml` from `extends` in
-   `lefthook.yml`, so the push runs one baseline.
+Use the [chex install steps](../../packages/chex/README.md#install).

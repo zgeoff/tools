@@ -1,7 +1,7 @@
 # Sends each repo that the sync App can reach a repository_dispatch event,
 # zgeoff-tools-sync, with a commit on main in client_payload.sha. Each repo's
 # repo-sync caller then syncs the files of that commit, as
-# docs/architecture/repo-sync.md describes.
+# docs/architecture/passing-main-runs.md#the-sync-commit describes.
 #
 # A green Main push run on main sends the newest green commit when a synced
 # source changed between the green commit before its own and that commit. The

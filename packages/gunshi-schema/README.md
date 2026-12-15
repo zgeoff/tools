@@ -44,7 +44,8 @@ const flags = buildGunshiFlags(
 // `fields` one FieldFlag per field, such as { field: 'reason', flag: 'reason', type: 'string', … }.
 ```
 
-Give `flags.args` to a gunshi command, and read the input in its `run`:
+Pass `flags.args` to the command. In `run`, call `readFlagInput` and validate the input from an `ok`
+result against your schema.
 
 ```ts
 import { readFlagInput } from '@zgeoff/gunshi-schema';
@@ -69,19 +70,18 @@ const command = define({
 
 ## Features
 
-- **Typed flags:** a string, number, integer or boolean field becomes a flag of that type, in kebab
-  case, with its description and enum choices. A boolean flag also takes `--no-<flag>`.
-- **Lists, JSON and unions:** a list of scalars repeats its flag, and any other field takes JSON
-  text. The fields under `allOf`, `anyOf` and `oneOf` become flags too.
-- **Positionals:** a field you name takes a word in place of a flag.
+- **Typed flags:** Use kebab-case flags with schema descriptions. Integer fields use number flags.
+  Only string enums supply flag choices. Boolean flags also take `--no-<flag>`.
+- **Lists, JSON and unions:** Repeat the flag for a list of scalars. Pass JSON text for other
+  non-scalar fields. The fields under `allOf`, `anyOf` and `oneOf` become flags too.
+- **Positionals:** Choose which fields take positional arguments.
 - **Files:** `fromFile` adds `--<flag>-file <path>` to a string or JSON-text flag.
 - **Failures:** `buildGunshiFlags` throws when it can't map the schema and options to flags.
   `readFlagInput` returns a `usage` result with one `FlagIssue` per problem. When the problem has a
   flag, the issue's `flag` holds it as typed, such as `-r`, and when it has a positional, its
   `positional` holds the name, such as `shelf`. In the one-line `message`, a positional reads
   `<shelf>`. Call `buildUsageMessage` to build the same line for issues of your own, and
-  `toFlagIssues` to give each issue of a schema validation, such as zod's, the flag of its field.
+  `toFlagIssues` to map schema validation issues to flags or positionals.
 
-`readFlagInput` returns a value that gunshi itself refused, such as text given to a number flag, as
-a `usage` result. The package checks no value against the schema, so validate the input where the
-command runs.
+When gunshi rejects a flag value, pass the context from `onErrorCommand` to `readFlagInput` to get a
+`usage` result.

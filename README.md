@@ -66,7 +66,7 @@ tooling, configuration, and utils monorepo.
 
 ### Repo sync
 
-- [`sync/`](./sync): the files that [repo-sync](./docs/architecture/repo-sync.md) copies into every
-  other repo.
+- [`sync/`](./sync): the files that [repo-sync](./docs/architecture/repo-sync.md) copies into each
+  registered repo.
 
 Each package publishes to npm.

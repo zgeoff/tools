@@ -66,7 +66,7 @@ scripts/            a private workspace; its src/ holds the step scripts that th
                     bun-checks, checks, pr-gate and pick-tests, repo-sync and its guard,
                     audit-fix, release-please, npm-publish, release-assets, the paths-changed gate, and
                     the PR-body and PR-title checks; pr.yml and main.yml run this repo's own CI, as
-                    docs/architecture/ci.md describes
+                    docs/architecture/overview.md#pull-request-and-main-checks describes
 ```
 
 A manifest entry can name a source outside `sync/`. `.github/PULL_REQUEST_TEMPLATE.md`,

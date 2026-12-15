@@ -26,8 +26,15 @@ bunx agent-hooks init
 ```
 
 Install it at the repo root, so Bun finds it from `.claude/hooks/`. `agent-hooks init` adds one stub
-entry per event to `.claude/settings.json` and `.codex/hooks.json`, and keeps every other hook. Run
-it again after you change a tool gate. In Codex, open `/hooks` and trust the entries.
+entry per event to `.claude/settings.json` and `.codex/hooks.json`. It removes entries that call
+`.claude/hooks/skill-gate/skill-gate.ts` and keeps unrelated hooks. Run it again after you change a
+tool gate.
+
+Trust the project in the Codex CLI. Then open `/hooks` to review and trust each new or changed hook.
+
+If the package still can't load after an automatic install fails, run `bun install` or
+`bun install --frozen-lockfile` as a standalone Bash command from the repo root. Until the package
+loads, the stub limits which commands the agent can run.
 
 ## Usage
 
@@ -46,17 +53,18 @@ Gate the files that need a skill, in `.claude/skill-gate.json`:
 An agent that edits `src/queue.test.ts` before it loads `testing` gets denied, with the skills it
 still needs.
 
+After Codex compacts the session, reload required skills and reread required references before the
+next gated action.
+
 ## Features
 
-- **[A skill gate](../../docs/architecture/skill-gate.md):** denies an edit, or a call to a gated
-  tool, until the session loads the skills and reads the references the rules name. It catches a
-  Bash command that changed a gated file too.
-- **[A stub that installs itself](../../docs/architecture/agent-hooks.md):** a fresh worktree needs
-  no `bun install` first, and parallel hook calls share one install.
-- **[Fails closed](../../docs/architecture/agent-hooks.md#failing-closed):** when the package can't
-  load, the stub refuses every tool call but a read-only command.
-- **[Codex too](../../docs/guides/skill-gate-codex.md):** the same stub runs under Codex with
-  `--harness codex`.
+- **A skill gate:** denies an edit, or a call to a gated tool, until the session loads the skills
+  and reads the references the rules name. It catches a Bash command that changed a gated file too.
+- **A stub that installs itself:** a fresh worktree needs no `bun install` first, and parallel hook
+  calls share one install.
+- **Fails closed:** when the package can't load, the stub allows only plain `cat`, `ls`, `pwd` and
+  manual install commands on calls it checks.
+- **Codex hooks:** Codex runs the same stub with `--harness codex`.
 - **Forgiving rules:** a rules file that doesn't parse warns and denies nothing. A repo with no file
   has no gate.
 

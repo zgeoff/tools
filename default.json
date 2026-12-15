@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "The shared Renovate preset for zgeoff Bun repos, which a repo takes with extends: github>zgeoff/tools. docs/architecture/dependency-updates.md describes each rule.",
+  "description": "The shared Renovate preset for zgeoff Bun repos, which a repo takes with extends: github>zgeoff/tools. See docs/architecture/shared-tooling-versions.md#npm-package-versions for package updates.",
   "extends": ["config:recommended", ":semanticCommits", ":timezone(Etc/UTC)"],
   "labels": ["dependencies"],
   "commitMessageTopic": "{{depName}}",
