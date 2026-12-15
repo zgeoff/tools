@@ -3,6 +3,16 @@
 This repo is tools, the shared tooling for every zgeoff repo. It publishes the `@zgeoff/*` packages
 to npm, and it holds the files that repo-sync copies into each other repo.
 
+## Vision
+
+Aim every design, build and review decision at these goals:
+
+- tools makes every zgeoff repo work the same way, so an agent that knows one repo knows them all.
+- A fix to the shared tooling reaches every repo from one pull request here.
+- When agents keep making a mistake, it becomes a check here, and the check's error says how to fix
+  it.
+- Each package stands on its own: anyone can install it from npm and use it outside these repos.
+
 ## Required reading
 
 The rules a task needs are not repeated here. Load the skill for the work before starting it.
@@ -54,8 +64,8 @@ scripts/            a private workspace; its src/ holds the step scripts that th
                     chex subcommand from npm
 .github/workflows/  this repo's CI, release and sync dispatch, and the reusable workflows that other repos call:
                     bun-checks, checks, pr-gate and pick-tests, repo-sync and its guard,
-                    audit-fix, release-please, npm-publish, the paths-changed gate, and the
-                    PR-body and PR-title checks; pr.yml and main.yml run this repo's own CI, as
+                    audit-fix, release-please, npm-publish, release-assets, the paths-changed gate, and
+                    the PR-body and PR-title checks; pr.yml and main.yml run this repo's own CI, as
                     docs/architecture/ci.md describes
 ```
 
@@ -119,6 +129,10 @@ changes every repo that takes it. Change skill text in zgeoff/skills, as
   fails on a dependency cycle between the workspace packages, in any dependency field, because a
   cycle stops release-please. It reads no other workflow. CI and the pre-push hook run it. To fix a
   failure, edit the job or the package dependencies.
+- `bun run check:package-deps` fails when a public package's published source, by its `files` list,
+  imports a package that its `package.json` lists only in `devDependencies`, or not at all, because
+  a consumer installs neither. It skips a package whose build bundles its imports. CI and the
+  pre-push hook run it.
 - `bun run check:chex-pin` fails when no custom manager in `renovate.json` captures the chex release
   that `.github/workflows/bun-checks.yml`, `.github/workflows/checks.yml` or
   `.github/workflows/pr-body-check.yml` pins, which Renovate then never bumps. CI runs it.

@@ -43,8 +43,17 @@ export function createTestNetwork(options: TestNetworkOptions): TestNetwork {
 
   let nativeFetch: typeof fetch | null = null;
   let patchedFetch: typeof fetch | null = null;
+  let activeRuns = 0;
 
   beforeAll(() => {
+    // With --rerun-each and several files, Bun runs every preload beforeAll on the
+    // first file and every afterAll on the last. Only the outer pair owns fetch.
+    activeRuns++;
+
+    if (activeRuns > 1) {
+      return;
+    }
+
     nativeFetch = globalThis.fetch;
 
     const native = nativeFetch;
@@ -79,6 +88,12 @@ export function createTestNetwork(options: TestNetworkOptions): TestNetwork {
   });
 
   afterAll(() => {
+    activeRuns--;
+
+    if (activeRuns > 0) {
+      return;
+    }
+
     if (patchedFetch !== null) {
       globalThis.fetch = patchedFetch;
     }

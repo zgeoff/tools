@@ -190,7 +190,7 @@ function emitReadReport(context, read) {
     read.name === 'Date' &&
     parent.type === 'NewExpression' &&
     parent.callee === object &&
-    parent.arguments.length === 0
+    parent.arguments.every((argument) => argument.type === 'SpreadElement')
   ) {
     context.report({ node: parent, messageId: 'newDate' });
 

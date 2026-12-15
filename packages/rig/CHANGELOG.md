@@ -1,5 +1,45 @@
 # Changelog
 
+## [0.3.20](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.19...@zgeoff/rig@0.3.20) (2026-12-15)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zgeoff/diet bumped to 0.3.13
+  * devDependencies
+    * @zgeoff/testing bumped to 0.5.8
+
+## [0.3.19](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.18...@zgeoff/rig@0.3.19) (2026-12-15)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zgeoff/diet bumped to 0.3.12
+  * devDependencies
+    * @zgeoff/testing bumped to 0.5.7
+
+## [0.3.18](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.17...@zgeoff/rig@0.3.18) (2026-12-14)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zgeoff/diet bumped to 0.3.11
+  * devDependencies
+    * @zgeoff/testing bumped to 0.5.6
+
+## [0.3.17](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.16...@zgeoff/rig@0.3.17) (2026-12-08)
+
+
+### Bug Fixes
+
+* **rig:** declare tiny-invariant as a runtime dependency ([#886](https://github.com/zgeoff/tools/issues/886)) ([7ae5e0c](https://github.com/zgeoff/tools/commit/7ae5e0c35a3e7f229d5f98bf13ccea7dc7dd6435))
+
 ## [0.3.16](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.15...@zgeoff/rig@0.3.16) (2026-12-07)
 
 

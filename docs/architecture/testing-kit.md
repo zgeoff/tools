@@ -93,10 +93,13 @@ The kit names each temporary folder after the test process's ID and its PID name
 folders left behind by dead test runs reads those two values from each name, to find the folders
 whose process is gone.
 
-`readTemplate` builds a folder once and copies it for each test, across test processes. It keys each
-template by a hash of its name and the bytes of each input file, so a change to an input builds a
-new template. Each build goes into a staging folder and is renamed into place, so a reader never
-sees half a template. Two processes that build the same template take turns through a lock.
+Use `readTemplate` to build a folder once and copy it across test processes as needed. The kit
+hashes the template name and each input file's relative path and contents. It skips files that match
+an `exclude` glob even when several `inputs` globs match them. Exclude only files the build never
+reads, since changing one leaves the cached template in use.
+
+The kit builds each template in a staging folder and renames the folder into place so readers never
+see a partial template. A lock keeps two processes from building the same template at once.
 
 The templates live in `zgeoff-testing/templates` under `$XDG_CACHE_HOME`, or under `~/.cache` when
 that is unset. They stay on disk because a build such as a release bundle is large, and a cache in a

@@ -62,7 +62,6 @@ test.each(['static', 'checks'])(
       'Check length': 'bun x "$CHEX" length',
       'Check links': 'bun x "$CHEX" links',
       'Check readmes': 'bun x "$CHEX" readmes',
-      'Check vision': 'bun x "$CHEX" vision',
       'Check skill': 'bun x "$CHEX" skill',
       'Lint workflows': 'bun x "$CHEX" workflows',
       'Check commits': 'bun x "$CHEX" commits',

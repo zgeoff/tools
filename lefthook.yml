@@ -54,6 +54,10 @@ pre-push:
         - 'package.json'
         - 'lefthook.yml'
       run: bun run --silent check:build-scripts
+    - name: package-deps
+      glob:
+        - 'packages/*/**'
+      run: bun run --silent check:package-deps
     - name: release-workflow
       glob: '.github/workflows/release-please.yml'
       run: bun run --silent check:release-workflow

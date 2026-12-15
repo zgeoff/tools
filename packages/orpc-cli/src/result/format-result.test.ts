@@ -87,3 +87,76 @@ test('it leaves out the data of a refusal when the data is a function', () => {
     stderr: '{"error":{"kind":"refused","code":"CARD_EXPIRED","message":"Renew the card."}}\n',
   });
 });
+
+test('it formats a usage result with its issues as one line of JSON on stderr', () => {
+  const formatted = formatResult(
+    {
+      kind: 'usage',
+      message: 'Invalid input.',
+      issues: [{ flag: '--address', path: ['town'], message: 'Required' }],
+    },
+    false,
+  );
+
+  expect(formatted).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr:
+      '{"error":{"kind":"usage","message":"Invalid input.","issues":[{"flag":"--address","path":["town"],"message":"Required"}]}}\n',
+  });
+});
+
+test('it formats a usage result as a line per issue on stderr for readable text', () => {
+  const formatted = formatResult(
+    {
+      kind: 'usage',
+      message: 'Invalid input.',
+      issues: [
+        { flag: '--reason', message: 'Required' },
+        { flag: '--address', path: ['town'], message: 'Required' },
+      ],
+    },
+    true,
+  );
+
+  expect(formatted).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr: '--reason: Required\n--address at town: Required\n',
+  });
+});
+
+test.each([
+  { name: 'a next-line character', end: '\u0085', escape: String.raw`\u0085` },
+  { name: 'a line separator', end: '\u2028', escape: String.raw`\u2028` },
+  { name: 'a paragraph separator', end: '\u2029', escape: String.raw`\u2029` },
+])('it escapes $name in the JSON of an output, so the output is one line', (row) => {
+  const formatted = formatResult({ kind: 'ok', output: { note: `Mint.${row.end}Signed.` } }, false);
+
+  expect(formatted).toStrictEqual({
+    exitCode: 0,
+    stdout: `{"note":"Mint.${row.escape}Signed."}\n`,
+    stderr: '',
+  });
+});
+
+test.each([
+  { name: 'a next-line character', end: '\u0085', escape: String.raw`\u0085` },
+  { name: 'a line separator', end: '\u2028', escape: String.raw`\u2028` },
+  { name: 'a paragraph separator', end: '\u2029', escape: String.raw`\u2029` },
+])('it escapes $name in the JSON of an issue, so the error is one line', (row) => {
+  const formatted = formatResult(
+    {
+      kind: 'usage',
+      message: 'Invalid input.',
+      issues: [{ flag: '--note', message: `Too long.${row.end}Cut it.` }],
+    },
+    false,
+  );
+
+  expect(formatted).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr: `{"error":{"kind":"usage","message":"Invalid input.","issues":[{"flag":"--note","message":"Too long.${row.escape}Cut it."}]}}\n`,
+  });
+});

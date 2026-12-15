@@ -184,9 +184,12 @@ Neither rule judges test code: a test file by the name that rig runs, `.test.` o
   `trace_events`, `v8`, `wasi` and `worker_threads`, their `/promises` subpaths, and `node:sqlite`;
 - a value import of `bun:sqlite` or `bun:ffi`. `bun:test` passes;
 - every value read of `fetch`, `process` and `Date`, bare, or read or destructured off `globalThis`,
-  `global`, `self` or `window`. `new Date(value)` with one argument or more passes. `new Date()`
-  with none reports, as does every other read of `Date`, such as `Date.parse`. An assignment to the
-  global is no read;
+  `global`, `self` or `window`, or off a `const` that copies one of them, as in
+  `const root = globalThis`. A `Date` that a function returns or an object holds stays unseen, and
+  so does a `let` or `var` alias. `new Date(value)` with one plain argument or more passes.
+  `new Date()` with none, or with only spread arguments, reports, because a spread can be empty.
+  Every other read of `Date` reports too, but `Date.parse` and `Date.UTC` compute from their
+  arguments and read no clock, so they pass. An assignment to the global is no read;
 - a member of `Bun` or an export of `bun` that does I/O, acts on the whole process, uses the system
   clock or draws on system randomness, read off the `Bun` global, imported, re-exported, or read off
   a namespace, default, `import x = require()` or `await import()` of `bun`. The list of these
@@ -205,8 +208,9 @@ included. A type passes too, such as `at: Date`, `typeof fetch` or
 reports:
 
 - `Date.now`, read or called, through destructuring and `!` too, and `new Date` with no argument,
-  with or without parentheses. A `Date()` call reports whatever its arguments, since it returns the
-  current time as a string. `new Date(value)` and every other `Date` member pass;
+  with or without parentheses, or with only spread arguments. A `Date()` call reports whatever its
+  arguments, since it returns the current time as a string. `new Date(value)` and every other `Date`
+  member pass;
 - every value read of the global `fetch`, a call or a value passed on, through the global objects as
   above;
 - `Bun.spawn`, `Bun.spawnSync` and `Bun.$`, read off `Bun`, imported or re-exported by name from
@@ -240,7 +244,7 @@ option in `.oxlintrc.json`, with a comment that gives the reason:
 }
 ```
 
-A name matches whole, so `Date.parse` leaves `Date.now` reported.
+A name matches whole, so `Date.prototype` leaves `Date.now` reported.
 
 `zgeoff/no-unported-call` exempts no call by name. Move the call behind a port, or into an adapter
 or the entry point. For a released file that can never change, such as a shipped database migration,

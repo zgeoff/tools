@@ -57,7 +57,7 @@ every check passes, 1 on a fault, and 2 when a check can't run.
 ## Features
 
 - **[Docs that read well](../../docs/architecture/chex.md#running-checks):** `prose`, `length`,
-  `links`, `readmes`, `vision` and `skill` catch banned words, broken links and READMEs that ramble.
+  `links`, `readmes` and `skill` catch banned words, broken links and READMEs that ramble.
 - **[Clean pushes](../../docs/architecture/chex.md#running-checks):** `commits` and `local-paths`
   stop a bad commit message or your home folder from leaving the machine.
 - **[Tests that behave](../../docs/guides/test-layout.md):** `test-timeouts` and `test-layout` keep

@@ -1,4 +1,4 @@
-export const docsCheckNames = ['prose', 'length', 'links', 'readmes', 'vision', 'skill'] as const;
+export const docsCheckNames = ['prose', 'length', 'links', 'readmes', 'skill'] as const;
 
 // The docs checks come first, so a usage message lists them before the repo checks.
 export const checkNames = [

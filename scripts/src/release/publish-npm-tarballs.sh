@@ -4,6 +4,10 @@
 # runs no package code: it publishes nothing unless a release tag points at the run's commit, checks
 # each tarball's SHA-256 against the packing job's list, skips a version npm holds already, and runs
 # `npm publish <tarball> --ignore-scripts`.
+# A prerelease such as 9.0.0-rc.1 goes out under the next dist-tag, so it never moves latest. A
+# plain x.y.z version gets npm's own default, latest, with no --tag, so npm still refuses to move
+# latest back to a version below the one it holds. Any other version, or a tarball whose
+# package.json sets its own dist-tag, is refused.
 # One failed package must not keep the rest from npm, so the loop keeps going and the script fails
 # at the end. A tarball whose digest differs is never published.
 # Usage: publish-npm-tarballs.sh
@@ -46,12 +50,11 @@ else
   fi
 fi
 
-# True when a tag ends with the version and the character before it is no digit or dot, so v1.2.0
-# and pkg@1.2.0 name 1.2.0, and v11.2.0 and v1.2.0.1 do not.
+# True when a tag is v<version>, or ends with -v<version> or @<version>, as release-please writes
+# them, so v1.2.0, std-v1.2.0 and pkg@1.2.0 name 1.2.0, and v11.2.0 and v9.0.0-rc-1.2.0 do not.
 names_version() {
   jq -n --argjson tags "$tags" --arg version "$1" \
-    'any($tags[]; endswith($version) and length > ($version | length)
-      and (.[length - ($version | length) - 1:length - ($version | length)] | test("[0-9.]") | not))'
+    'any($tags[]; . == "v\($version)" or endswith("-v\($version)") or endswith("@\($version)"))'
 }
 
 # A path the packing job did not pack is a typo or a private package, never a success: fail before
@@ -71,22 +74,43 @@ entries=$(jq -c --arg paths "${PATHS:-}" \
   '.[] | select($paths == "" or (.folder as $folder | ($paths | fromjson) | index($folder)))' <<< "$PACKED")
 failed=0
 
+# Prints false when the tarball's package.json sets neither tag nor publishConfig.tag, which npm
+# would use in place of --tag; anything else, an unreadable tarball included, counts as set.
+sets_dist_tag() {
+  tar -xzOf "$1" package/package.json 2> /dev/null |
+    jq '.tag != null or .publishConfig.tag? != null' 2> /dev/null || echo unreadable
+}
+
+number='(0|[1-9][0-9]*)'
+identifier="($number|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+release_version="^$number\\.$number\\.$number\$"
+prerelease_version="^$number\\.$number\\.$number-$identifier(\\.$identifier)*\$"
+
 while IFS= read -r entry; do
   [ -n "$entry" ] || continue
   name=$(jq -r .name <<< "$entry")
   version=$(jq -r .version <<< "$entry")
   file="$TARBALLS/$(jq -r .file <<< "$entry")"
   expected=$(jq -r .sha256 <<< "$entry")
+  tag_args=()
+  [[ $version =~ $prerelease_version ]] && tag_args=(--tag next)
 
-  if [ "$(npm view "$name@$version" version 2> /dev/null)" = "$version" ]; then
+  if [ "$(jq -c .version <<< "$entry")" != "\"$version\"" ] ||
+    { ! [[ $version =~ $release_version ]] && [ ${#tag_args[@]} -eq 0 ]; }; then
+    echo "::error::$name@$version: only an x.y.z or x.y.z-<prerelease> SemVer version goes to npm"
+    failed=1
+  elif [ "$(npm view "$name@$version" version 2> /dev/null)" = "$version" ]; then
     echo "skipping $name@$version: already published"
   elif [ ! -f "$file" ] || [ "$(sha256sum "$file" | cut -d' ' -f1)" != "$expected" ]; then
     echo "::error::$name@$version: the tarball is missing or its SHA-256 is not $expected"
     failed=1
   elif [ "${REPUBLISH:-}" != true ] && [ "$(names_version "$version")" != true ]; then
     echo "::warning::$name@$version: no release tag for it points at ${SHA:0:7}, so this run's tarball is not that release; not publishing"
+  elif [ "$(sets_dist_tag "$file")" != false ]; then
+    echo "::error::$name@$version: its package.json sets tag or publishConfig.tag, which npm takes over --tag; remove it"
+    failed=1
   else
-    npm publish "$file" --ignore-scripts --provenance --access public || {
+    npm publish "$file" --ignore-scripts --provenance --access public "${tag_args[@]}" || {
       echo "::error::$name@$version failed to publish"
       failed=1
     }
