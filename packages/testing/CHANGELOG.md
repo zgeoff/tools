@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.7](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.6...@zgeoff/testing@0.5.7) (2026-12-15)
+
+
+### Bug Fixes
+
+* **testing:** keep the mock network active across repeated files ([#926](https://github.com/zgeoff/tools/issues/926)) ([fbd834a](https://github.com/zgeoff/tools/commit/fbd834ac4f0a4c28f22bba27640754d6f2cb5ec3))
+
 ## [0.5.6](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.5...@zgeoff/testing@0.5.6) (2026-12-14)
 
 

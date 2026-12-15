@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/zgeoff/tools/compare/@zgeoff/format-codemod@0.4.1...@zgeoff/format-codemod@0.4.2) (2026-12-15)
+
+
+### Performance Improvements
+
+* **format-codemod:** use raw transfer when supported ([#925](https://github.com/zgeoff/tools/issues/925)) ([0f64855](https://github.com/zgeoff/tools/commit/0f648557a5374b7b5c90ed5c4231eb4a7ce2bcd5))
+
 ## [0.4.1](https://github.com/zgeoff/tools/compare/@zgeoff/format-codemod@0.4.0...@zgeoff/format-codemod@0.4.1) (2026-12-14)
 
 
