@@ -89,11 +89,10 @@ linkCommands(bin, ['git', 'bun']); // the real commands, for a PATH of one folde
 readStubCalls(bin); // [{ name, argv, cwd, env, stdin }]
 ```
 
-Fake the clock, the network and a server:
+Fake the clock and start a stub server:
 
 ```ts
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
-import { createTestNetwork } from '@zgeoff/testing/fetch';
 import { startStubServer } from '@zgeoff/testing/server';
 
 const clock = createFakeClock(); // a Clock that moves only when told
@@ -102,8 +101,15 @@ clock.advance(30_000);
 
 await runClockUntil(clock, () => job.isParked, { maxMs: 60_000 });
 
-createTestNetwork({ handlers }); // fails the test if no handler matches an intercepted request
 startStubServer(() => Response.json({ ok: true })); // { url, requests, stop }
+```
+
+Mock fetch once per process in a test preload. Add its path to `preload` under `[test]` in `bunfig.toml`.
+
+```ts
+import { createTestNetwork } from '@zgeoff/testing/fetch';
+
+createTestNetwork({ handlers }); // fails the test if no handler matches an intercepted request
 ```
 
 Build files and git repos:

@@ -29,9 +29,8 @@ export default defineRig({
 - `artifact` is the built file, relative to the package.
 
 Start each program name with a lowercase letter. Use only lowercase letters, digits and dashes.
-Before the e2e lane's tests run, `rig e2e` runs each program's `build` once. If a build fails,
-`rig e2e` fails the lane and prints the program's name and the build's output. For each program,
-`rig e2e` sets `RIG_PROGRAM_<NAME>` in the test environment to the artifact's absolute path. In
+Before tests, `rig e2e` runs the declared builds in order and stops at the first failure. For each
+program, `rig e2e` sets `RIG_PROGRAM_<NAME>` in the test environment to the artifact's absolute path. In
 `<NAME>`, the letters are uppercase and underscores replace dashes. Once `rig e2e` selects tests,
 it exits `2` if any package that needs a program lacks one.
 

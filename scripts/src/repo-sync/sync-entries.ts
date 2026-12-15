@@ -277,9 +277,8 @@ function runSyncCommand(context: SyncContext, argv: readonly string[]): Promise<
   return runCheckedCommand(context.runCommand, argv, { cwd: context.cwd, env: context.env });
 }
 
-// The build runs in the caller's checkout with the runner's stock tools; the manifest README states
-// that contract. The error of a failing copy or build names its path and cause, which the log shows
-// before the entry is reset away.
+// The build runs in the caller's checkout with the runner's stock tools.
+// The error of a failing copy or build names its path and cause before the entry is reset.
 async function writeEntry(context: SyncContext, entry: SyncEntry): Promise<string[] | null> {
   try {
     const copied = await copyEntryFiles(context, entry);

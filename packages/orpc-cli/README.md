@@ -19,8 +19,8 @@ contract, with one command per procedure, JSON on stdout and one exit code per k
 Use Bun 1.3 or later.
 
 ```sh
-bun add @zgeoff/orpc-cli @orpc/client@2.0.0-beta.52 @orpc/contract@2.0.0-beta.52 \
-  @orpc/mcp@2.0.0-beta.52 gunshi@1.0.0-rc.13
+bun add @zgeoff/orpc-cli @orpc/client@2.0.0-beta.55 @orpc/contract@2.0.0-beta.55 \
+  @orpc/mcp@2.0.0-beta.55 gunshi@1.0.0-rc.13
 ```
 
 ## Usage

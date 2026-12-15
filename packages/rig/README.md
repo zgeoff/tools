@@ -26,9 +26,8 @@ bun add -d @zgeoff/rig
 bunx rig init
 ```
 
-`rig init` adds a script for each lane the repo has files for, and writes a starter config. rig runs
-each command under [`@zgeoff/diet`](../diet/README.md), so a run that outgrows its memory fails
-alone.
+`rig init` adds a script for each lane the repo has files for, and writes a starter config. Rig runs
+lane tests under [`@zgeoff/diet`](../diet/README.md), so a run that outgrows its memory fails alone.
 
 ## Usage
 

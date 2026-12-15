@@ -55,9 +55,9 @@ Load the `zgeoff/*` plugin, then enable the rules you want in `rules`.
 - **Code style:** function verbs, module order, file names, no top-level arrows and no `switch`.
 - **Tests that behave:** tests sit beside their module, use inline snapshots, and wait on a
   condition, never a sleep.
-- **Ports:** no `node:` or Bun I/O in `modules/` and `libs/`, and no clock, `fetch` or `Bun.spawn`
-  in an app. Test code and `new Date(value)` pass, and a repo can exempt a released file from
-  `zgeoff/no-unported-call`.
+- **Ports:** restrict direct I/O in `modules/` and `libs/` and direct clock, fetch and spawn calls
+  outside app and service entry points. Test code and `new Date(value)` pass, and a repo can exempt
+  a released file from `zgeoff/no-unported-call`.
 - **Boundaries:** import zones, feature folders and seeding rules, with `require` and CommonJS
   banned.
 

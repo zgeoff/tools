@@ -228,7 +228,7 @@ jobs:
       # or when it calls the same shared workflow as the source.
       #
       # The build runs in the caller's checkout with the runner's stock tools
-      # (bash, git, jq); the manifest README states that contract.
+      # (bash, git, jq).
       #
       # The branch is recreated from the base on every run, so the push forces
       # it, and GitHub closes the pull request of a deleted branch. Each

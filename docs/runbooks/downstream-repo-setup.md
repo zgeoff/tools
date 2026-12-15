@@ -31,7 +31,8 @@ config before you enable either path.
      run fails. To deliver files, you need the App secrets in tools' `repo-sync` environment and a
      [passing commit with central sync](../architecture/passing-main-runs.md#the-sync-commit).
    - For caller-managed sync, set `central: false` and record the caller's `include` and `skip` in
-     the registry. With the owner's approval, merge the registration before you merge the caller.
+     the registry for current manifest entries only. With the owner's approval, merge the
+     registration before you merge the caller.
      Set both inputs in the [caller workflow](../../sync/src/repo-sync.yml) as needed. Ask the owner
      to provision the receiving repo's `REPO_SYNC_APP_CLIENT_ID` and `REPO_SYNC_APP_PRIVATE_KEY`
      secrets for write access. Pin the caller to the

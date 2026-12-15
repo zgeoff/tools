@@ -10,14 +10,27 @@ Use the helper and recovery steps in the
 [npm-publish skill](https://github.com/zgeoff/skills/blob/main/skills/npm-publish/SKILL.md). Have
 the owner or their designated npm publisher sign in and answer npm's prompts.
 
-1. Choose a placeholder version. Check that release-please will propose a different version for the
-   first CI publish, because the publish job skips versions already on npm.
+1. Add the package path and component name to `release-please-config.json`. Choose a placeholder
+   version that differs from the first version release-please will propose, because CI skips
+   versions already on npm.
 2. From the repo root, prepare the plan with `npm-first-publish check packages/<pkg>`.
 3. Hand the plan to the owner and ask them to run `npm-first-publish` in their terminal to publish
    the placeholder to the public registry. Then confirm the version on npm.
 4. When the first CI release is ready, confirm that the package exists on npm. Ask the owner to
    register the trusted publisher for the caller workflow and environment with
    `npm-first-publish trust packages/<pkg> main.yml --env release`.
+
+## Publish a prerelease
+
+Preview only packages that no other published workspace package depends on. The `node-workspace`
+plugin can give a dependent a stable patch release that pulls in the prerelease.
+
+1. In the component's `release-please-config.json` entry, set `versioning` to `prerelease`,
+   `prerelease` to `true`, and `prerelease-type` to `rc`. Merge the change.
+2. Merge the release PR to publish the prerelease under `next`.
+3. To ship the stable version, remove those settings. Touch a file in the component's folder in
+   the same commit and include a footer such as `Release-As: 9.0.0`. Merge the change, then merge
+   the stable release PR.
 
 ## Troubleshooting
 

@@ -9,11 +9,11 @@
 In production code across zgeoff repos, accept a clock as input. Use `Clock` from `@zgeoff/std` or
 `Pick` to require only the methods you need.
 
-Use the standard library's system clock to read time in milliseconds since the Unix epoch and to
-schedule work the caller can cancel. Sleep resolves when the delay ends or the caller aborts. It
+Use `systemClock` from `@zgeoff/std` to read time in Unix milliseconds. Use the function returned
+by `schedule` to cancel scheduled work. Sleep resolves when the delay ends or the caller aborts. It
 never rejects.
 
-Use the single fake clock from `@zgeoff/testing` in tests.
+Use `createFakeClock` from `@zgeoff/testing/clock` in tests.
 
 Keep `@zgeoff/std` free of dependencies on `@zgeoff/testing`.
 

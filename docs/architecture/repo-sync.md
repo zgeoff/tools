@@ -27,10 +27,10 @@ revision supplies the sync scripts.
 ## Entry selection
 
 Central sync writes through the GitHub API. The dispatched workflow writes from the receiving repo.
-Both jobs choose repos from the registry at the fetched tip of tools `main`. For repos marked
-`central`, set `include` and `skip` in the registry. Repo-sync dispatches the workflow only to
-registered repos with `central` off. For those repos, set `include` and `skip` in the calling
-workflow.
+Central sync and the dispatch sender choose repos from the registry at the fetched tip of tools
+`main`. For repos marked `central`, set `include` and `skip` in the registry. Repo-sync dispatches
+the workflow only to registered repos with `central` off. For those repos, set `include` and `skip`
+in the calling workflow.
 
 Repo-sync reads the manifest at the delivery commit. It selects unskipped defaults and opt-in
 entries in `include`, then follows `needs`. An entry in `skip` stops that chain. Outside
@@ -89,7 +89,7 @@ refreshing the pull request. If the default branch moved, central sync restores 
 branch and stops. When the pull request has the desired files, central sync rechecks the base only
 if it plans to enable auto-merge.
 
-The caller workflow clears auto-merge before force-pushing a replacement. Central sync clears it
+The caller workflow clears auto-merge before force-pushing. Central sync clears existing auto-merge
 after a successful branch update. Repo-sync asks GitHub to enable auto-merge for the head it
 checked. If someone other than the pull request's author pushed, the guard turns off auto-merge when
 it runs. The caller workflow leaves auto-merge off if the pull request targets a different base or
