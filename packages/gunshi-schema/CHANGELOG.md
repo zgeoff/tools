@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.0](https://github.com/zgeoff/tools/compare/@zgeoff/gunshi-schema@0.1.3...@zgeoff/gunshi-schema@0.2.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* **orpc-cli:** a usage result of readFlagInput carries issues, each with the flag it is about, and its message is one short line. toFlagIssues maps schema-validation issues to flags.
+
+### Features
+
+* **orpc-cli:** name the bad flag in every usage error ([#908](https://github.com/zgeoff/tools/issues/908)) ([9878096](https://github.com/zgeoff/tools/commit/987809633fd119a7812c2d95ca9f203b78adffca))
+
 ## [0.1.3](https://github.com/zgeoff/tools/compare/@zgeoff/gunshi-schema@0.1.2...@zgeoff/gunshi-schema@0.1.3) (2026-12-15)
 
 
