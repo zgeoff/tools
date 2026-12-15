@@ -60,7 +60,3 @@ bun run storyboard
   allow-list.
 - **Browser checks:** `@zgeoff/storyboard/browser` steps each file through its frames in Chrome, and
   fails on overlapping text, text outside the view, and a loop that doesn't close.
-
-## Documentation
-
-How storyboard works gives the timing rules and the checks.

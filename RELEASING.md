@@ -10,13 +10,12 @@ run passed. No npm tokens live in CI. Decision record:
 The shared files under `sync/` reach each repo on every green `main` instead. See
 [repo sync](./docs/architecture/repo-sync.md).
 
-tools attaches no files to its own releases. To attach built files to another repo's releases, call
-the reusable [`release-assets.yml`](./.github/workflows/release-assets.yml) from that repo, as
-release assets says.
+To attach built files to another repo's releases, follow [Attach release assets](#attach-release-assets).
 
 ## Flow
 
-Read CI for the rest of `main.yml`. A release has two parts: the
+See [pull request and main checks](./docs/architecture/overview.md#pull-request-and-main-checks) for CI.
+A release has two parts: the
 `release` job keeps the release PR current and tags a merged one, and the `publish` job sends each
 package version that npm lacks, and only when a tag that names that version points at the run's own
 commit. release-please tags the release PR's merge commit, so the run of that commit publishes what
@@ -100,6 +99,52 @@ person tags it.
    `gh workflow run main.yml --ref main -f republish_paths='["<path>"]'`. No later push run
    publishes it, because the tag points at an older commit than the one that run builds. Another
    repo runs its own ship step for the tag.
+
+## Attach release assets
+
+1. Build in a job without release credentials. Give each asset a name that starts and ends with
+   a letter or digit and uses only ASCII letters, digits, dots, underscores and hyphens.
+   Upload the files with their `SHA256SUMS` as one artifact. Expose the SHA-256 of `SHA256SUMS`
+   as a job output.
+2. Queue pushes to `main` without cancellation. Call
+   [`release-assets.yml`](./.github/workflows/release-assets.yml) on pushes after the build and
+   release jobs succeed. Pin the call to a tools commit:
+
+   ```yaml
+   release-assets:
+     needs: [release, build-assets]
+     if: ${{ github.event_name == 'push' }}
+     permissions:
+       contents: write
+       id-token: write
+       attestations: write
+     uses: zgeoff/tools/.github/workflows/release-assets.yml@<commit>
+     with:
+       artifact: release-assets-${{ github.sha }}
+       sums-sha256: ${{ needs.build-assets.outputs.sums-sha256 }}
+       tag-match: 'v[0-9]*.[0-9]*.[0-9]*'
+   ```
+
+   Set `artifact` to the uploaded name and `tag-match` to a glob for your release tags.
+3. Download a release file and verify its provenance with the releasing repo and the signer:
+
+   ```sh
+   gh attestation verify <file> --repo <owner>/<repo> \
+     --signer-workflow zgeoff/tools/.github/workflows/release-assets.yml
+   ```
+
+## Ship and use prereleases
+
+1. In `release-please-config.json`, set `"versioning": "prerelease"`, `"prerelease": true` and
+   `"prerelease-type": "rc"` on the component you want to preview. If you use the
+   `node-workspace` plugin, preview only packages with no published dependents.
+2. Merge the config and then the release PR. The npm workflow publishes prereleases under
+   `next`. For images and other stable channels, take the version from GitHub's latest release.
+3. To use the preview, pin an exact version such as `3.0.0-rc.1`. To track previews in Renovate,
+   set `"followTag": "next"` in a rule matching that package.
+4. To ship the final version, remove the three prerelease settings in a commit with a
+   `Release-As: 3.0.0` footer. For a component in a subfolder, touch a file there in the same
+   commit. Merge the change and then the release PR. Remove the Renovate rule.
 
 ## One-time setup
 

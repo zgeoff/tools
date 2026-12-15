@@ -69,8 +69,4 @@ Take only the `zgeoff/*` rules:
 ## Configuration
 
 Every rule runs as it ships. `zgeoff/no-restricted-words` and `zgeoff/import-zones` stay off until
-you configure them, as the config doc says.
-
-## Documentation
-
-The oxlint-config docs explain each rule.
+you configure them.

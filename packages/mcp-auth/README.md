@@ -92,6 +92,6 @@ For a command that only manages clients, grants and passkeys, call `openMCPAuthA
 
 ## Documentation
 
-How mcp-auth works covers grants, tokens, service clients and
-sign-ins. Decision records 0001 to 0003 in [`docs/decisions/`](../../docs/decisions) give the
-reasons.
+Read the decisions on [grant storage](../../docs/decisions/0001-a-grant-is-a-user-row.md),
+[bearer tokens](../../docs/decisions/0002-bearer-tokens-only.md) and
+[sharing the app's Kysely](../../docs/decisions/0003-the-core-shares-the-apps-kysely.md).

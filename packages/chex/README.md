@@ -72,6 +72,5 @@ every check passes, 1 on a fault, and 2 when a check can't run.
 
 ## Documentation
 
-Read every check and
-the pre-push baseline, or the
-[docs](../../docs/README.md).
+Run `chex --help` for the command list. Follow the
+[pre-push setup](../../docs/runbooks/downstream-repo-setup.md#taking-the-baseline-from-chex).

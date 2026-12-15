@@ -59,9 +59,8 @@ The merge of the repo-sync stub in step 5 starts the repo's first sync, so do th
    Expect: `git ls-files -s .claude/skills` prints mode `120000`.
 
 5. Copy [`repo-sync.yml`](../../sync/src/repo-sync.yml) to `.github/workflows/repo-sync.yml`. Pin
-   its `uses:` line to the newest commit on `main` of tools whose `Main` workflow run passed. A repo
-   pinned to a commit whose run failed or still runs skips the sync until a newer commit turns
-   green, and a sync pull request moves the pin to that commit. Print the newest green commit:
+   its `uses:` line to the newest commit on `main` of tools whose `Main` workflow run passed. Print
+   the newest green commit:
 
    ```sh
    gh api -X GET repos/zgeoff/tools/actions/workflows/main.yml/runs -f branch=main -f event=push -f status=success -f per_page=1 --jq '.workflow_runs[0].head_sha'
@@ -74,6 +73,15 @@ The merge of the repo-sync stub in step 5 starts the repo's first sync, so do th
    entry the repo is behind on. If none opens, start the sync with
    `gh workflow run repo-sync.yml -R zgeoff/<repo>`. From then on, each merge to `main` of tools
    that changes a synced file opens a sync pull request, or updates the one that is open.
+
+## Opting in to Renovate
+
+1. Install the shared Renovate GitHub App on the repo. Add
+   `"extends": ["github>zgeoff/tools"]` to the root `renovate.json`.
+2. In `bunfig.toml`, set `minimumReleaseAge = 604800` under `[install]` to match Renovate's
+   seven-day wait. Add the full name of each registry package in `bun.lock` from the
+   [first-party scopes](../../packages/chex/src/dependency-gates/first-party-scopes.ts) to
+   `minimumReleaseAgeExcludes` so you can take its updates as soon as they publish.
 
 ## Opting in to the agent hooks
 
@@ -164,22 +172,19 @@ its jobs one at a time, so a push fits a 2 GiB host:
    repo keeps under `pre-push.jobs` runs before the baseline's, so keep only cheap repo-specific
    gates there. To keep a job of the repo's own in place of a baseline job, such as a typecheck
    under a lower memory cap, list the baseline job's name, such as `chex-typecheck`, under the
-   hook's `exclude_tags`, as
-   Limits of the baseline shows.
+   hook's `exclude_tags`.
 5. To keep whole-repo `lint` and `typecheck` runs in CI and the push hook, put
    `chex ci-only <check> --` before the real command of each script, such as
    `"typecheck": "chex ci-only typecheck -- tsgo --noEmit"`. Run `bun run typecheck` and expect the
    one-line refusal, and `bun run typecheck --filter <package>` and expect the typecheck to run in
-   that package's folder.
-   Keeping whole-repo runs in CI
-   says what lets a run through. `chex init` writes the prefix only into a script it adds, so an
-   existing repo edits its own scripts.
+   that package's folder. `chex init` writes the prefix only into a script it adds, so edit your
+   existing scripts.
 6. Move every whole-tree check the baseline drops, such as type-aware lint, dead code and the full
    suite, into CI as a required check, if CI does not run it already.
 7. If the repo lists `pre-push-baseline` in `include` or `skip` in
    `.github/workflows/repo-sync.yml`, keep it in `skip` while `git grep` finds a caller of a
    delivered script, such as `scripts/read-worker-count.ts` in a `test:e2e` script. The
-   [retired-files step](../architecture/repo-sync.md) deletes a copy that matches a
+   [retired-files step](../architecture/repo-sync.md#retired-copies) deletes a copy that matches a
    delivered version, and it does not check for callers. Once `git grep` finds none, delete the name
    from `include` or `skip`, and delete `.lefthook/pre-push-baseline.yml` from `extends` in
    `lefthook.yml`, so the push runs one baseline.
