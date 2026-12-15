@@ -51,7 +51,7 @@ const exitCode = await runContractCLI({
 process.exitCode = exitCode;
 // `boxxy item close i-12 -r "done"` prints {"item":"i-12","ended":[]} and returns 0
 
-// @zgeoff/orpc-cli. Peer dependencies: @orpc/contract, @orpc/client and @orpc/mcp 2.0.0-beta.52,
+// @zgeoff/orpc-cli. Peer dependencies: @orpc/contract, @orpc/client and @orpc/mcp 2.0.0-beta.55,
 // and gunshi 1.0.0-rc.13, each pinned exactly in the tools catalog, which gains the @orpc entries.
 interface CLIConfig<TContract extends AnyContractRouter> {
   name: string;
