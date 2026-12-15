@@ -17,6 +17,10 @@ export interface ReadTemplateOptions {
   // same.
   readonly inputs: readonly string[];
 
+  // File globs relative to root. Use dir/** for a tree. Negated globs are rejected.
+  // Exclude only files the build never reads, since edits to them won't cause a rebuild.
+  readonly exclude?: readonly string[];
+
   // Builds the template into an empty folder.
   readonly write: (directory: string) => Promise<void>;
 
@@ -36,7 +40,7 @@ export async function readTemplate(options: ReadTemplateOptions): Promise<string
 
   removeUnusedTemplatesOnce(templatesRoot);
 
-  const hash = await readInputsHash(options.name, options.root, options.inputs);
+  const hash = await readInputsHash(options.name, options.root, options.inputs, options.exclude);
 
   const folder = `${options.name}-${hash}`;
   const template = join(templatesRoot, folder);

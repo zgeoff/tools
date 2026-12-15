@@ -5,39 +5,49 @@ import { shouldHaveBlankLine } from './should-have-blank-line.ts';
 
 export function buildEditsFromAST(source: string, parsed: ParsedSource): Edit[] {
   const file: SourceFile = { source, comments: parsed.comments };
-
-  return walk(file, parsed.program).toSorted((first, second) => second.start - first.start);
-}
-
-function walk(file: SourceFile, node: ASTNode): Edit[] {
+  const pending = [parsed.program];
   const edits: Edit[] = [];
 
-  for (const body of getStatementLists(node)) {
-    edits.push(...buildPairEdits(file, node, body));
+  for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
+    const body = findStatementList(node);
+
+    if (body !== null) {
+      for (const edit of buildPairEdits(file, node, body)) {
+        edits.push(edit);
+      }
+    }
+
+    const children = collectChildNodes(node);
+
+    for (let index = children.length - 1; index >= 0; index--) {
+      const child = children[index];
+
+      if (child !== undefined) {
+        pending.push(child);
+      }
+    }
   }
 
-  for (const child of collectChildNodes(node)) {
-    edits.push(...walk(file, child));
-  }
-
-  return edits;
+  return edits.toSorted((first, second) => second.start - first.start);
 }
 
-function getStatementLists(node: ASTNode): (readonly ASTNode[])[] {
-  const bodies: (readonly ASTNode[])[] = [];
-
+function findStatementList(node: ASTNode): readonly ASTNode[] | null {
   const hasBlockBody =
     node.type === 'Program' || node.type === 'BlockStatement' || node.type === 'ClassBody';
 
-  if (hasBlockBody && Array.isArray(node.body)) {
-    bodies.push(node.body);
+  if (hasBlockBody && isStatementList(node.body)) {
+    return node.body;
   }
 
-  if (node.type === 'SwitchCase' && Array.isArray(node.consequent)) {
-    bodies.push(node.consequent);
+  if (node.type === 'SwitchCase' && isStatementList(node.consequent)) {
+    return node.consequent;
   }
 
-  return bodies;
+  return null;
+}
+
+function isStatementList(body: ASTNode['body']): body is readonly ASTNode[] {
+  return Array.isArray(body);
 }
 
 function buildPairEdits(file: SourceFile, container: ASTNode, body: readonly ASTNode[]): Edit[] {

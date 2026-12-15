@@ -28,9 +28,8 @@ export type PartialDeep<T> =
   IsUnion<T> extends true
     ? [Exclude<T, MergeableMember<T>>] extends [never]
       ? PartialUnionMembers<T>
-      :
-          | Exclude<T, MergeableMember<T>>
-          | (MergeableMember<T> & PartialUnionMembers<MergeableMember<T>>)
+      : | Exclude<T, MergeableMember<T>>
+        | (MergeableMember<T> & PartialUnionMembers<MergeableMember<T>>)
     : T extends WholeValue
       ? T
       : T extends object

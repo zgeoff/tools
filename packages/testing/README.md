@@ -116,7 +116,13 @@ import {
 const directory = createTempDir('ledger'); // { path, remove }, removed after the test
 
 await writeTreeFiles(directory.path, { 'src/a.ts': 'export {};', 'old.ts': null });
-await readTemplate({ name: 'bundle', root, inputs: ['src/**'], write: build }); // built once
+await readTemplate({
+  name: 'bundle',
+  root,
+  inputs: ['src/**'],
+  exclude: ['src/**/*.test.ts'], // only if the build never reads test files
+  write: build,
+});
 
 readRunFolderPrefix('ledger'); // the prefix a sweep reads to find dead runs
 
