@@ -7,8 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/README.md">Documentation</a> •
-    <a href="../../docs/architecture/std-typed-helpers.md">Typed helpers</a>
+    <a href="../../docs/README.md">Documentation</a>
   </p>
 </div>
 
@@ -87,9 +86,3 @@ writeStdout('cleared: prose\n'); // writes exactly this, and adds no newline
 
 await withFileLock('.cache/build.lock', () => build()); // { kind: 'ran', value } or { kind: 'busy', holder }
 ```
-
-## Documentation
-
-Read [the typed helpers](../../docs/architecture/std-typed-helpers.md),
-[`waitUntil`](../../docs/architecture/std-wait-until.md) and
-[`withFileLock`](../../docs/architecture/std-file-lock.md).

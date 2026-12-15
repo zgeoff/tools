@@ -15,9 +15,8 @@ slow-tests:
   live-api: daily
 ```
 
-After you edit the file, run `chex ci-plan --json` from the repo root. It prints the plan, or a
-message that names each fault and how to fix it. [chex](../architecture/chex.md) lists the other
-subcommands.
+After you edit the file, run `chex ci-plan --json` from the repo root. The command prints the plan
+or instructions for fixing each error.
 
 - With no `scripts` key, or no file, the plan lists `format:check`, `lint`, `typecheck`, `deadcode`
   and `test`, each one that `package.json` defines. `scripts: []` runs none. A repo with no

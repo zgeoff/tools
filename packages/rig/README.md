@@ -8,7 +8,6 @@
 
   <p>
     <a href="../../docs/README.md">Documentation</a> •
-    <a href="../../docs/architecture/rig.md">How rig works</a> •
     <a href="../../docs/guides/browser-lane.md">Browser lane</a>
   </p>
 </div>
@@ -17,8 +16,8 @@
 included.
 
 Unit tests, e2e, a browser, a container: each lane gets its own timeout, workers, memory cap and
-[test memory limit](../../docs/architecture/rig.md#the-test-memory-limit) (100M for unit tests, 1G
-for every other lane), and the unit run never pulls a lane in by mistake.
+test memory limit (100M for unit tests, 1G for every other lane), and the unit run never pulls a lane
+in by mistake.
 
 ## Install
 
@@ -73,23 +72,16 @@ const title = await runInPage(view, () => document.title, undefined, z.string())
 
 ## Features
 
-- **[Lanes](../../docs/architecture/rig.md#the-lane-table):** `e2e`, `browser`, `docker`, `host`,
-  `agent-sdk`, `model-api`, and any lane you declare.
-- **[Polite on a laptop](../../docs/architecture/rig.md#runs-outside-ci):** outside CI, rig runs
-  only the files you name, so a wide run never times out tests your change didn't touch. Name the
-  tests of a file that match a pattern with `rig unit <file> -t <name>`. rig also adds `--bail`, so
-  a hook that never resolves fails after one timeout, not one per test. A `--bail` of your own wins,
-  and `RIG_ALLOW_WIDE_RUN` turns bail off, as CI does.
-- **[One timeout per lane](../../docs/architecture/rig.md#arguments):** rig refuses `--timeout`,
-  `--isolate` and `--concurrent`, and runs every file in random order.
+- **Lanes:** `e2e`, `browser`, `docker`, `host`, `agent-sdk`, `model-api`, and any lane you
+  declare.
+- **Local unit runs:** outside CI, name a test file when you run `rig unit`. Use
+  `rig unit <file> -t <name>` to select tests by name. Rig adds `--bail` by default so a hook that
+  never resolves fails after one timeout. Pass your own `--bail` to override the default. To allow a
+  wide run and drop the default `--bail`, set `RIG_ALLOW_WIDE_RUN=1`.
+- **One timeout per lane:** rig refuses `--timeout`, `--isolate` and `--concurrent`, and runs
+  every file in random order.
 - **[A browser lane](../../docs/guides/browser-lane.md):** Chrome through `Bun.WebView`, with
   `runInPage` to call a real function in the page.
-- **[Programs, benchmarks and evals](../../docs/architecture/rig.md#programs-benchmarks-and-evaluations):**
-  `rig e2e` and `rig bench` build the programs they run, and `rig eval` runs the evaluation suites.
-- **[One source for the limits](../../docs/architecture/rig.md#one-source-for-the-limits):** the
-  `@zgeoff/oxlint-config` rules read the same declaration.
-
-## Documentation
-
-[How rig works](../../docs/architecture/rig.md) covers the lane table, a lane's run, its arguments
-and the browser lane.
+- **Programs, benchmarks and evals:** `rig e2e` and `rig bench` build the programs they run, and
+  `rig eval` runs the evaluation suites.
+- **One source for the limits:** the `@zgeoff/oxlint-config` rules read the same declaration.

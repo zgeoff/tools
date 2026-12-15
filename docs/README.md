@@ -4,49 +4,10 @@ The docs of tools: how its shared files and packages work, and the steps a contr
 
 ## Architecture
 
-- [Repo sync](./architecture/repo-sync.md): how a merge to `main` reaches each repo, manifest
-  entries, each kind of entry, retired files, and the sync branch.
-- [CI of this repo](./architecture/ci.md): the pull-request run, the main run, and where the release
-  credentials live.
-- [Prereleases](./architecture/prereleases.md): cutting release candidates of a coming release, and
-  how npm, GitHub and consumers keep them off `latest`.
-- [chex](./architecture/chex.md): `@zgeoff/chex`, every check it runs and its arguments.
-- [The pre-push baseline](./architecture/pre-push-baseline.md): what the baseline runs.
-- [Memory caps](./architecture/memory-caps.md): `@zgeoff/diet`, which runs a command inside a cgroup
-  memory cap, and its modes.
-- [rig](./architecture/rig.md): `@zgeoff/rig`, the lane table, a lane's run, the browser lane, and
-  how the lint rules read the same limits.
-- [Dependency updates](./architecture/dependency-updates.md): the Renovate preset, the self-hosted
-  Renovate run, and the audit-fix workflow.
-- [The Socket config](./architecture/socket-config.md): how the `socket` entry limits Socket's
-  scans.
-- [Agent hooks](./architecture/agent-hooks.md): the start-up stub that every hook entry runs, how it
-  installs `@zgeoff/agent-hooks`, and how it fails closed.
-- [Skill gate](./architecture/skill-gate.md): how the skill gate decides which edits, Bash commands
-  and tool calls it denies.
-- [@zgeoff/oxlint-config](./architecture/oxlint-config.md), with its
-  [code-style rules](./architecture/oxlint-config-code-style.md),
-  [import zones](./architecture/oxlint-config-import-zones.md),
-  [feature folders](./architecture/oxlint-config-feature-folders.md),
-  [test-file rules](./architecture/oxlint-config-tests.md) and
-  [seeding rules](./architecture/oxlint-config-seeding.md).
-- [std typed helpers](./architecture/std-typed-helpers.md): the helpers in `@zgeoff/std` that each
-  hold the one type assertion their job needs.
-- [std wait until](./architecture/std-wait-until.md): `waitUntil`, the wait on change events with a
-  clock deadline in `@zgeoff/std`.
-- [std file lock](./architecture/std-file-lock.md): `withFileLock`, the cross-process lock in
-  `@zgeoff/std`, and how a crashed holder frees it.
-- [MCP OAuth server](./architecture/mcp-auth.md): `@zgeoff/mcp-auth`, the OAuth server that atc,
-  boxxy, pepys and impz share for their `/mcp` routes, how a grant is stored and revoked, and its
-  tokens and limits.
-- [storyboard](./architecture/storyboard.md): `@zgeoff/storyboard`, how a scene's changes are placed
-  in time, how the dark and light files are written, and the two check suites.
-- [The testing kit](./architecture/testing-kit.md): the rules that span the subpaths of
-  `@zgeoff/testing`, and why each holds.
-- [format-codemod rules](./architecture/format-codemod-rules.md): the blank lines the codemod adds
-  and removes between statements.
-- [format-codemod inputs](./architecture/format-codemod-inputs.md): how the CLI turns its arguments
-  into the files it formats.
+- Follow a [change to shared tooling](./architecture/overview.md) from local checks through GitHub Actions to downstream repos and npm.
+- Trace [shared tooling versions](./architecture/shared-tooling-versions.md) through repo-sync's workflow pin updates, scripts loaded from the workflow's own revision, and Renovate's package updates.
+- See how [repo-sync](./architecture/repo-sync.md) uses the manifest, repo settings and existing files to decide what to replace or retire and when to hold a pull request.
+- Learn how [passing pushes on `main`](./architecture/passing-main-runs.md) give the slow-test picker a comparison base and repo-sync a commit to deliver.
 
 ## Guides
 

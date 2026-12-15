@@ -7,8 +7,7 @@
   </p>
 
   <p>
-    <a href="../../docs/README.md">Documentation</a> •
-    <a href="../../docs/architecture/storyboard.md">How it works</a>
+    <a href="../../docs/README.md">Documentation</a>
   </p>
 </div>
 
@@ -51,8 +50,8 @@ bun run storyboard
 
 ## Features
 
-- **[A timeline with rules](../../docs/architecture/storyboard.md):** each change lands on a
-  half-second grid, and a broken timing rule fails the build with the change's name.
+- **A timeline with rules:** each change lands on a half-second grid, and a broken timing rule
+  fails the build with the change's name.
 - **Parts:** terminals, lines, typed prompts, statuses, alerts, flights, pulses, cursors and stamps,
   plus `defineHost` and `defineEffect` for your own.
 - **No React:** `@zgeoff/storyboard/jsx-runtime` builds a plain tree.
@@ -61,7 +60,3 @@ bun run storyboard
   allow-list.
 - **Browser checks:** `@zgeoff/storyboard/browser` steps each file through its frames in Chrome, and
   fails on overlapping text, text outside the view, and a loop that doesn't close.
-
-## Documentation
-
-[How storyboard works](../../docs/architecture/storyboard.md) gives the timing rules and the checks.

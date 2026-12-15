@@ -134,14 +134,14 @@ an absolute path. A repo opts in with one pull request that makes three changes:
    `.worktrees/`.
 
 The merge changes the stub, so repo-sync runs on the newest green commit of tools. The copy matches
-that commit's file in content and mode, so the run commits nothing for the entry, as
-[Delivery](../architecture/repo-sync.md#delivery-to-repos-that-are-not-central) describes.
+that commit's file in content and mode, so the run commits nothing for the entry. See
+[how repo-sync picks a commit to deliver](../architecture/passing-main-runs.md#the-sync-commit).
 
 ## Taking the baseline from chex
 
 A repo that installs [`@zgeoff/chex`](../../packages/chex/README.md) takes the
-[pre-push baseline](../architecture/pre-push-baseline.md) with one `extends` line. The baseline runs
-its jobs one at a time, so a push fits a 2 GiB host:
+pre-push baseline with one `extends` line. The baseline runs its jobs one at a time, so a push
+fits a 2 GiB host:
 
 1. Run `bun add -d @zgeoff/chex @zgeoff/rig @zgeoff/diet @commitlint/cli @zgeoff/commitlint-config`
    at the repo root. Expect `bun.lock` to list the five packages.
@@ -164,22 +164,19 @@ its jobs one at a time, so a push fits a 2 GiB host:
    repo keeps under `pre-push.jobs` runs before the baseline's, so keep only cheap repo-specific
    gates there. To keep a job of the repo's own in place of a baseline job, such as a typecheck
    under a lower memory cap, list the baseline job's name, such as `chex-typecheck`, under the
-   hook's `exclude_tags`, as
-   [Limits of the baseline](../architecture/pre-push-baseline.md#limits-of-the-baseline) shows.
+   hook's `exclude_tags`.
 5. To keep whole-repo `lint` and `typecheck` runs in CI and the push hook, put
    `chex ci-only <check> --` before the real command of each script, such as
    `"typecheck": "chex ci-only typecheck -- tsgo --noEmit"`. Run `bun run typecheck` and expect the
    one-line refusal, and `bun run typecheck --filter <package>` and expect the typecheck to run in
    that package's folder.
-   [Keeping whole-repo runs in CI](../architecture/pre-push-baseline.md#keeping-whole-repo-runs-in-ci)
-   says what lets a run through. `chex init` writes the prefix only into a script it adds, so an
-   existing repo edits its own scripts.
+   `chex init` adds the prefix to scripts it creates. Add the prefix yourself to existing scripts.
 6. Move every whole-tree check the baseline drops, such as type-aware lint, dead code and the full
    suite, into CI as a required check, if CI does not run it already.
 7. If the repo lists `pre-push-baseline` in `include` or `skip` in
    `.github/workflows/repo-sync.yml`, keep it in `skip` while `git grep` finds a caller of a
    delivered script, such as `scripts/read-worker-count.ts` in a `test:e2e` script. The
-   [retired-files step](../architecture/repo-sync.md#retired-files) deletes a copy that matches a
+   [retired-files step](../architecture/repo-sync.md#retired-copies) deletes a copy that matches a
    delivered version, and it does not check for callers. Once `git grep` finds none, delete the name
    from `include` or `skip`, and delete `.lefthook/pre-push-baseline.yml` from `extends` in
    `lefthook.yml`, so the push runs one baseline.

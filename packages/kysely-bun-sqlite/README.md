@@ -5,10 +5,6 @@
     <a href="https://www.npmjs.com/package/@zgeoff/kysely-bun-sqlite"><img src="https://img.shields.io/npm/v/@zgeoff/kysely-bun-sqlite" alt="npm version"></a>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
-
-  <p>
-    <a href="../../docs/architecture/std-typed-helpers.md#torows">Typed rows</a>
-  </p>
 </div>
 
 **kysely-bun-sqlite** is the [Kysely](https://kysely.dev) dialect for `bun:sqlite` that Kysely
@@ -48,8 +44,8 @@ sqlite.close();
 - **Your handle:** the dialect never opens or closes the database, so the pragmas stay yours.
 - **No silent `NULL`s:** bun:sqlite stores a `Date`, an object or `undefined` as `NULL` with no
   error. The driver throws a `TypeError` that names the type.
-- **[Typed rows](../../docs/architecture/std-typed-helpers.md#torows):** rows come back through
-  `toRows<R>()` from `@zgeoff/std`, so the driver needs no type assertion.
+- **Typed rows:** rows come back through `toRows<R>()` from `@zgeoff/std`, so the driver needs no
+  type assertion.
 - **Reusable check:** `isSQLQueryBinding` is exported for a driver of your own.
 
 `stream()` throws: the driver doesn't stream.

@@ -48,13 +48,13 @@ still needs.
 
 ## Features
 
-- **[A skill gate](../../docs/architecture/skill-gate.md):** denies an edit, or a call to a gated
-  tool, until the session loads the skills and reads the references the rules name. It catches a
-  Bash command that changed a gated file too.
-- **[A stub that installs itself](../../docs/architecture/agent-hooks.md):** a fresh worktree needs
-  no `bun install` first, and parallel hook calls share one install.
-- **[Fails closed](../../docs/architecture/agent-hooks.md#failing-closed):** when the package can't
-  load, the stub refuses every tool call but a read-only command.
+- **A skill gate:** denies an edit, or a call to a gated tool, until the session loads the skills
+  and reads the references the rules name. It catches a Bash command that changed a gated file
+  too.
+- **A stub that installs itself:** a fresh worktree needs no `bun install` first, and parallel
+  hook calls share one install.
+- **Fails closed:** when the package can't load, the stub refuses every tool call but a read-only
+  command.
 - **[Codex too](../../docs/guides/skill-gate-codex.md):** the same stub runs under Codex with
   `--harness codex`.
 - **Forgiving rules:** a rules file that doesn't parse warns and denies nothing. A repo with no file

@@ -30,7 +30,3 @@ bun remove @zgeoff/skill-gate
 bun add -d @zgeoff/agent-hooks
 bunx agent-hooks init
 ```
-
-## Documentation
-
-[The skill gate architecture](../../docs/architecture/skill-gate.md) describes what the gate denies.
