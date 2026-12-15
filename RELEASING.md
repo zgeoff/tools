@@ -11,8 +11,8 @@ Use the helper and recovery steps in the
 the owner or their designated npm publisher sign in and answer npm's prompts.
 
 1. Add the package path and component name to `release-please-config.json`. Choose a placeholder
-   version that differs from the first version release-please will propose, because CI skips
-   versions already on npm.
+   version that differs from the first version release-please will propose, because CI skips any
+   version on npm.
 2. From the repo root, prepare the plan with `npm-first-publish check packages/<pkg>`.
 3. Hand the plan to the owner and ask them to run `npm-first-publish` in their terminal to publish
    the placeholder to the public registry. Then confirm the version on npm.
@@ -22,15 +22,16 @@ the owner or their designated npm publisher sign in and answer npm's prompts.
 
 ## Publish a prerelease
 
-Preview only packages that no other published workspace package depends on. The `node-workspace`
-plugin can give a dependent a stable patch release that pulls in the prerelease.
+Publish prereleases only for packages that no other published workspace package depends on. The
+`node-workspace` plugin can pull a prerelease into a stable patch release of a package that depends
+on it.
 
 1. In the component's `release-please-config.json` entry, set `versioning` to `prerelease`,
    `prerelease` to `true`, and `prerelease-type` to `rc`. Merge the change.
 2. Merge the release PR to publish the prerelease under `next`.
-3. To ship the stable version, remove those settings. Touch a file in the component's folder in
-   the same commit and include a footer such as `Release-As: 9.0.0`. Merge the change, then merge
-   the stable release PR.
+3. To publish the stable version, remove those settings. In the same commit, change a file in the
+   component's folder and include a footer such as `Release-As: 9.0.0`. Merge the change, then
+   merge the stable release PR.
 
 ## Troubleshooting
 

@@ -16,8 +16,8 @@
 included.
 
 Unit tests, e2e, a browser, a container: each lane gets its own timeout, workers, memory cap and
-test memory limit (by default, `100M` for unit tests and `1G` for other lanes), and the unit run
-never pulls a lane in by mistake.
+test memory limit (`100M` by default for unit tests and `1G` for the other lanes). The unit run
+excludes the other lanes.
 
 ## Install
 
@@ -27,7 +27,8 @@ bunx rig init
 ```
 
 `rig init` adds a script for each lane the repo has files for, and writes a starter config. Rig runs
-lane tests under [`@zgeoff/diet`](../diet/README.md), so a run that outgrows its memory fails alone.
+lane tests under [`@zgeoff/diet`](../diet/README.md), so if a run exceeds its memory limit, only
+that run fails.
 
 ## Usage
 

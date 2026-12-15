@@ -89,7 +89,7 @@ linkCommands(bin, ['git', 'bun']); // the real commands, for a PATH of one folde
 readStubCalls(bin); // [{ name, argv, cwd, env, stdin }]
 ```
 
-Fake the clock and start a stub server:
+Fake the clock and start a stub server.
 
 ```ts
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
@@ -104,7 +104,8 @@ await runClockUntil(clock, () => job.isParked, { maxMs: 60_000 });
 startStubServer(() => Response.json({ ok: true })); // { url, requests, stop }
 ```
 
-Mock fetch once per process in a test preload. Add its path to `preload` under `[test]` in `bunfig.toml`.
+Mock `fetch` once per process in a test preload. Add the preload file's path to `preload` under
+`[test]` in `bunfig.toml`.
 
 ```ts
 import { createTestNetwork } from '@zgeoff/testing/fetch';
