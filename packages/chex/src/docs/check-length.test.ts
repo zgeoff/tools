@@ -192,6 +192,33 @@ test('it fails a folder README over 70 lines', async () => {
   });
 });
 
+test('it holds a README of a package in each standard folder to the package limit', async () => {
+  const ctx = await setupTest();
+
+  const folders = ['adapters', 'apps', 'libs', 'modules', 'services', 'testing'];
+
+  for (const folder of folders) {
+    await ctx.writeText(`${folder}/parser/README.md`, '- The tool reads one file.\n'.repeat(81));
+  }
+
+  const result = await ctx.run();
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout: `${folders
+      .map(
+        (folder) =>
+          `${folder}/parser/README.md: 81 lines, over the package README target of 80 (limit 200; warning)\n`,
+      )
+      .join('')}\ncheck-length: 6 READMEs, 0 over the line limit\n`,
+    stderr: '',
+  });
+});
+
 test('it holds a README below a package folder to the folder limit', async () => {
   const ctx = await setupTest();
 

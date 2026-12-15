@@ -4,8 +4,10 @@
 # never fail it. The front page README warns from 101 to 150 lines and fails over 150. The script's
 # last line counts the READMEs and those over their limit.
 # Usage (from the repo root): check-length.sh
-# A README's limit comes from its path alone: the root README and each packages/*/README.md take the
-# front page and package limits, and every other README takes the folder limit. A spike README under
+# A README's limit comes from its path alone: the root README takes the front page limit, the README of
+# each package folder takes the package limit, and every other README takes the folder limit. A
+# package folder sits one level under packages/ or under a standard folder of the architecture skill:
+# apps/, services/, modules/, adapters/, libs/ or testing/. A spike README under
 # docs/design/**/spikes/ is a folder README, not a doc. --package <readme> is deprecated: the script
 # accepts it, prints a notice, and ignores it.
 set -uo pipefail
@@ -59,7 +61,7 @@ pick_readme_kind() {
 
   if [ "$readme" = README.md ]; then
     echo '80 100 150 front page'
-  elif [[ $readme == packages/*/README.md && $readme != packages/*/*/README.md ]]; then
+  elif [[ $readme =~ ^(packages|apps|services|modules|adapters|libs|testing)/[^/]+/README\.md$ ]]; then
     echo '80 200 200 package'
   else
     echo '60 70 70 folder'
