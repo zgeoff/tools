@@ -73,6 +73,16 @@ test.each([
     "export const brewedAt = Date('2026-01-01');\n",
     '`Date` can read the system clock',
   ],
+  [
+    'Date.now beside Date.parse',
+    "export const brewedAtMs = Date.now() + Date.parse('2026');\n",
+    '`Date.now` can read the system clock',
+  ],
+  [
+    'Date.now destructured with Date.parse',
+    'export const { now, parse } = Date;\n',
+    '`Date.now` can read the system clock',
+  ],
   ['Date passed as a value', 'export const clock = Date;\n', '`Date` can read the system clock'],
   [
     'a node:v8 import',
@@ -286,6 +296,10 @@ test.each([
     'a local binding named fetch',
     'export function brew(fetch: () => number): number {\n  return fetch();\n}\n',
   ],
+  ['Date.parse', "export const brewedAtMs = Date.parse('2026-01-01');\n"],
+  ['Date.UTC', 'export const brewedAtMs = Date.UTC(2026, 0, 1);\n'],
+  ['Date.parse read off globalThis', "export const brewedAtMs = globalThis.Date.parse('2026');\n"],
+  ['Date.parse and Date.UTC destructured', 'export const { parse, UTC } = Date;\n'],
   ['a property named Date', 'export const kettle = { Date: 1 };\n'],
   ['new Date with a string argument', "export const brewedAt = new Date('2026-01-01');\n"],
   [
