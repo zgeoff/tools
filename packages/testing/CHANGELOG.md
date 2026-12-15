@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.5.8](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.7...@zgeoff/testing@0.5.8) (2026-12-15)
+
+
+### Features
+
+* **testing:** exclude unused files from template hashes ([#929](https://github.com/zgeoff/tools/issues/929)) ([486df59](https://github.com/zgeoff/tools/commit/486df5997b2b5b1082f27c9c727a2c3db467aac8))
+
+## [0.5.7](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.6...@zgeoff/testing@0.5.7) (2026-12-15)
+
+
+### Bug Fixes
+
+* **testing:** keep the mock network active across repeated files ([#926](https://github.com/zgeoff/tools/issues/926)) ([fbd834a](https://github.com/zgeoff/tools/commit/fbd834ac4f0a4c28f22bba27640754d6f2cb5ec3))
+
+## [0.5.6](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.5...@zgeoff/testing@0.5.6) (2026-12-14)
+
+
+### Performance Improvements
+
+* **testing:** reduce per-file overhead when hashing template inputs ([#922](https://github.com/zgeoff/tools/issues/922)) ([79801a6](https://github.com/zgeoff/tools/commit/79801a6f64904bb4ce5c70622589fa94a2cbc16a))
+
 ## [0.5.5](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.4...@zgeoff/testing@0.5.5) (2026-12-05)
 
 

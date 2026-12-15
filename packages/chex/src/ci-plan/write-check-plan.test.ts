@@ -271,7 +271,7 @@ test('it fails with an error and writes no outputs when check:docs runs more tha
   });
 
   expect(errors).toStrictEqual([
-    'package.json runs "bash scripts/check-docs.sh" as check:docs; write it as chex and the docs checks it takes, from prose, length, links, readmes, vision, skill, such as "chex prose length links", so CI runs each check as its own step.',
+    'package.json runs "bash scripts/check-docs.sh" as check:docs; write it as chex and the docs checks it takes, from prose, length, links, readmes, skill, such as "chex prose length links", so CI runs each check as its own step.',
   ]);
 
   const wroteOutputs = await Bun.file(ctx.outputPath).exists();

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.5](https://github.com/zgeoff/tools/compare/@zgeoff/mcp-auth@0.5.4...@zgeoff/mcp-auth@0.5.5) (2026-12-08)
+
+
+### Bug Fixes
+
+* **rig:** declare tiny-invariant as a runtime dependency ([#886](https://github.com/zgeoff/tools/issues/886)) ([7ae5e0c](https://github.com/zgeoff/tools/commit/7ae5e0c35a3e7f229d5f98bf13ccea7dc7dd6435))
+
 ## [0.5.4](https://github.com/zgeoff/tools/compare/@zgeoff/mcp-auth@0.5.3...@zgeoff/mcp-auth@0.5.4) (2026-12-05)
 
 

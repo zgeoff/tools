@@ -14,6 +14,47 @@ function setupTest() {
   return { directory };
 }
 
+// Bun uses the default parser. Node can also take Oxc's raw transfer path.
+test.each(['node', 'bun'])(
+  'it formats deep chains and reports the first syntax error under %s',
+  async (runtime) => {
+    const ctx = setupTest();
+    const deep = path.join(ctx.directory, 'deep.ts');
+    const invalid = path.join(ctx.directory, 'invalid.ts');
+    const ordinary = path.join(ctx.directory, 'ordinary.ts');
+    const chain = `const leaf = tree${'.branch'.repeat(10_000)};`;
+
+    fs.writeFileSync(deep, `${chain}\nvisit(leaf);\n`);
+    fs.writeFileSync(invalid, 'const = ;\n');
+    fs.writeFileSync(ordinary, "const fruit = '🍋'; // ripe\npick(fruit);\n");
+
+    // Older Node 22 releases need JavaScript, just as they get in the published CLI.
+    const build = await Bun.build({
+      entrypoints: [path.join(import.meta.dir, 'cli.ts')],
+      packages: 'external',
+      target: 'node',
+    });
+
+    const command = runtime === 'node' ? 'node' : process.execPath;
+    const args = runtime === 'node' ? ['--input-type=module', '-'] : ['-'];
+
+    const result = spawnSync(command, [...args, deep, invalid, ordinary], {
+      cwd: import.meta.dir,
+      encoding: 'utf8',
+      input: await build.outputs[0]?.text(),
+    });
+
+    expect(result).toMatchObject({
+      status: 2,
+      stderr: expect.stringContaining(`PARSE-ERR ${invalid}  Unexpected token`),
+    });
+
+    expect(fs.readFileSync(invalid, 'utf8')).toBe('const = ;\n');
+    expect(fs.readFileSync(deep, 'utf8')).toBe(`${chain}\n\nvisit(leaf);\n`);
+    expect(fs.readFileSync(ordinary, 'utf8')).toBe("const fruit = '🍋'; // ripe\n\npick(fruit);\n");
+  },
+);
+
 test('it exits cleanly in check mode when files are already padded', () => {
   const ctx = setupTest();
   const file = path.join(ctx.directory, 'clean.ts');

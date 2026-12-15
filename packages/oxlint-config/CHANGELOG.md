@@ -1,5 +1,51 @@
 # Changelog
 
+## [0.16.11](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.10...@zgeoff/oxlint-config@0.16.11) (2026-12-15)
+
+
+### Bug Fixes
+
+* **oxlint-config:** let no-domain-io pass pure date parsing calls ([#930](https://github.com/zgeoff/tools/issues/930)) ([2855d0d](https://github.com/zgeoff/tools/commit/2855d0d57f72a1cbf1d640147bf93a1e4f49d9e4))
+
+## [0.16.10](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.9...@zgeoff/oxlint-config@0.16.10) (2026-12-15)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/rig bumped to 0.3.20
+    * @zgeoff/testing bumped to 0.5.8
+
+## [0.16.9](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.8...@zgeoff/oxlint-config@0.16.9) (2026-12-15)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/rig bumped to 0.3.19
+    * @zgeoff/testing bumped to 0.5.7
+
+## [0.16.8](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.7...@zgeoff/oxlint-config@0.16.8) (2026-12-14)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/rig bumped to 0.3.18
+    * @zgeoff/testing bumped to 0.5.6
+
+## [0.16.7](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.6...@zgeoff/oxlint-config@0.16.7) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/rig bumped to 0.3.17
+
 ## [0.16.6](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.5...@zgeoff/oxlint-config@0.16.6) (2026-12-07)
 
 

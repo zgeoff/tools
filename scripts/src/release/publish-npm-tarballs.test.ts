@@ -3,6 +3,7 @@ import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
+import invariant from 'tiny-invariant';
 import { runBashScript } from '../test-utils/run-bash-script.ts';
 
 interface MockTarball {
@@ -18,6 +19,9 @@ interface MockTarball {
 
   // A name whose npm publish fails.
   readonly failsToPublish?: boolean;
+
+  // Fields the tarball's package.json holds beside its name and version.
+  readonly manifestFields?: Readonly<Record<string, unknown>>;
 }
 
 interface PackedTarball {
@@ -123,11 +127,26 @@ cat "$dir/gh-answer"
   const packed: PackedTarball[] = [];
 
   for (const tarball of tarballs) {
-    const content = `content of ${tarball.folder}\n`;
     const file = `${tarball.folder}/${tarball.folder}.tgz`;
+    const source = join(directory, 'sources', tarball.folder);
+    const manifest = { name: tarball.name, version: tarball.version, ...tarball.manifestFields };
 
+    await mkdir(join(source, 'package'), { recursive: true });
+    await writeFile(join(source, 'package', 'package.json'), JSON.stringify(manifest));
     await mkdir(join(downloaded, tarball.folder), { recursive: true });
-    await writeFile(join(downloaded, file), content);
+
+    const tarExit = await Bun.spawn([
+      'tar',
+      '-czf',
+      join(downloaded, file),
+      '-C',
+      source,
+      'package',
+    ]).exited;
+
+    invariant(tarExit === 0, `tar exited ${String(tarExit)}`);
+
+    const content = await readFile(join(downloaded, file));
 
     packed.push({
       folder: `packages/${tarball.folder}`,
@@ -186,6 +205,90 @@ test('it publishes a tarball with no scripts and with provenance', async () => {
     'npm publish <tarballs>/std/std.tgz --ignore-scripts --provenance --access public',
   ]);
 });
+
+test.each(['9.0.0-rc.1', '9.0.0-beta.2', '1.0.0-alpha', '1.0.0-0.3.x-7'])(
+  'it publishes the prerelease %s under the next tag',
+  async (version) => {
+    const ctx = await setupTest([{ folder: 'client', name: '@kite/client', version }]);
+    const result = await ctx.run();
+    const npmCalls = await ctx.readCalls();
+
+    expect({ ...result, npmCalls }).toStrictEqual({
+      exitCode: 0,
+      stdout: '',
+      stderr: '',
+      npmCalls: [
+        `npm view @kite/client@${version} version`,
+        'npm publish <tarballs>/client/client.tgz --ignore-scripts --provenance --access public --tag next',
+      ],
+    });
+  },
+);
+
+test.each([
+  '9.0.0+build.7',
+  'v9.0.0',
+  '9.0',
+  '09.0.0',
+  '9.0.0-rc.01',
+  '9.0.0-',
+  '9.0.0-rc..1',
+  '9.0.0-rc\n',
+])('it fails and never publishes the version %s', async (version) => {
+  const ctx = await setupTest([{ folder: 'client', name: '@kite/client', version }]);
+  const result = await ctx.run();
+  const npmCalls = await ctx.readCalls();
+
+  expect({ ...result, npmCalls }).toStrictEqual({
+    exitCode: 1,
+    stdout: `::error::@kite/client@${version.trimEnd()}: only an x.y.z or x.y.z-<prerelease> SemVer version goes to npm\n`,
+    stderr: '',
+    npmCalls: [],
+  });
+});
+
+test.each([
+  ['tag', { tag: 'latest' }],
+  ['publishConfig.tag', { publishConfig: { access: 'public', tag: 'beta' } }],
+])(
+  'it fails and never publishes a tarball whose package.json sets %s',
+  async (_field, manifestFields) => {
+    const ctx = await setupTest([
+      { folder: 'client', name: '@kite/client', version: '9.0.0-rc.1', manifestFields },
+    ]);
+
+    const result = await ctx.run();
+    const npmCalls = await ctx.readCalls();
+
+    expect({ ...result, npmCalls }).toStrictEqual({
+      exitCode: 1,
+      stdout:
+        '::error::@kite/client@9.0.0-rc.1: its package.json sets tag or publishConfig.tag, which npm takes over --tag; remove it\n',
+      stderr: '',
+      npmCalls: ['npm view @kite/client@9.0.0-rc.1 version'],
+    });
+  },
+);
+
+test.each(['v9.0.0-rc-1.2.0', 'v11.2.0', 'v1.2.0.1', '1.2.0'])(
+  'it never publishes 1.2.0 when the only tag at the run commit is %s',
+  async (tag) => {
+    const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }], {
+      tagPages: [[{ name: tag, target: { oid: 'a'.repeat(40) } }]],
+    });
+
+    const result = await ctx.run();
+    const npmCalls = await ctx.readCalls();
+
+    expect({ ...result, npmCalls }).toStrictEqual({
+      exitCode: 0,
+      stdout:
+        "::warning::@zgeoff/std@1.2.0: no release tag for it points at aaaaaaa, so this run's tarball is not that release; not publishing\n",
+      stderr: '',
+      npmCalls: ['npm view @zgeoff/std@1.2.0 version'],
+    });
+  },
+);
 
 test('it skips a version npm holds already', async () => {
   const ctx = await setupTest([

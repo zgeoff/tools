@@ -1,6 +1,6 @@
 {
   "name": "@zgeoff/mcp-auth",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "description": "A shared OAuth server for the MCP route of an app, built on better-auth, with passkey sign-in for the owner",
   "keywords": [
     "better-auth",
@@ -49,6 +49,7 @@
     "@zgeoff/std": "workspace:*",
     "better-auth": "catalog:",
     "reflect-metadata": "catalog:",
+    "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "type-fest": "catalog:",
     "zod": "catalog:"
@@ -57,7 +58,6 @@
     "@types/bun": "catalog:",
     "elysia": "catalog:",
     "kysely": "catalog:",
-    "tiny-invariant": "catalog:",
     "tsrs": "catalog:",
     "typescript": "catalog:"
   },

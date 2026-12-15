@@ -22,6 +22,6 @@ test.each([
 ])('it refuses %s', (_, script) => {
   expect(parseDocsChecks(script)).toStrictEqual({
     kind: 'refused',
-    message: `package.json runs "${script}" as check:docs; write it as chex and the docs checks it takes, from prose, length, links, readmes, vision, skill, such as "chex prose length links", so CI runs each check as its own step.`,
+    message: `package.json runs "${script}" as check:docs; write it as chex and the docs checks it takes, from prose, length, links, readmes, skill, such as "chex prose length links", so CI runs each check as its own step.`,
   });
 });

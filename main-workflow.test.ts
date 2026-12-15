@@ -20,6 +20,7 @@ async function setupTest() {
     '.github/workflows/main.yml',
     '.github/workflows/pr.yml',
     '.github/workflows/npm-publish.yml',
+    '.github/workflows/release-assets.yml',
   ];
 
   const workflows = [];

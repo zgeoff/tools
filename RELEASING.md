@@ -10,6 +10,10 @@ run passed. No npm tokens live in CI. Decision record:
 The shared files under `sync/` reach each repo on every green `main` instead. See
 [repo sync](./docs/architecture/repo-sync.md).
 
+tools attaches no files to its own releases. To attach built files to another repo's releases, call
+the reusable [`release-assets.yml`](./.github/workflows/release-assets.yml) from that repo, as
+[release assets](./docs/architecture/release-assets.md) says.
+
 ## Flow
 
 Read [CI](./docs/architecture/ci.md) for the rest of `main.yml`. A release has two parts: the
@@ -88,6 +92,8 @@ person tags it.
    `gh pr view <number> --json mergeCommit,body`.
 2. Create each release at the merge commit, with its section of the package's `CHANGELOG.md` as the
    notes: `gh release create '<tag>' --target <merge commit> --title '<tag>' --notes-file <notes>`.
+   For a prerelease, such as `v9.0.0-rc.1`, add `--prerelease`, so GitHub never makes it the latest
+   release.
 3. Mark the PR tagged, so release-please stops retrying it:
    `gh pr edit <number> --remove-label 'autorelease: pending' --add-label 'autorelease: tagged'`.
 4. Publish the version from `main`'s head:

@@ -120,6 +120,77 @@ test('it uses the template again with no build while the name and the input file
   });
 });
 
+test('it ignores a new excluded file even when two input globs match it', async () => {
+  const ctx = await setupTest();
+
+  const options = {
+    ...ctx.buildOptions(),
+    inputs: ['src/**', './src/nested/*.ts'],
+    exclude: ['src/**/*.test.ts'],
+    write: ctx.writeSite,
+  };
+
+  const first = await readTemplate(options);
+
+  await writeTreeFiles(ctx.root, { 'src/nested/a.test.ts': 'first' });
+
+  const added = await readTemplate(options);
+
+  expect(added).toBe(first);
+});
+
+test('it reuses the template after an edit under the second exclusion', async () => {
+  const ctx = await setupTest();
+
+  const options = {
+    ...ctx.buildOptions(),
+    exclude: ['src/**/*.test.ts', './src/generated/**'],
+    write: ctx.writeSite,
+  };
+
+  await writeTreeFiles(ctx.root, { 'src/generated/a.ts': 'one' });
+
+  const first = await readTemplate(options);
+
+  await writeTreeFiles(ctx.root, { 'src/generated/a.ts': 'two' });
+
+  const edited = await readTemplate(options);
+
+  expect(edited).toBe(first);
+});
+
+test('it tracks an input outside the excluded directory reached through a parent segment', async () => {
+  const ctx = await setupTest();
+
+  const options = {
+    ...ctx.buildOptions(),
+    inputs: ['src/../lib/**'],
+    exclude: ['src/**'],
+    write: ctx.writeSite,
+  };
+
+  await writeTreeFiles(ctx.root, { 'lib/a.ts': 'one' });
+
+  const first = await readTemplate(options);
+
+  await writeTreeFiles(ctx.root, { 'lib/a.ts': 'two' });
+
+  const edited = await readTemplate(options);
+
+  expect(edited).not.toBe(first);
+});
+
+test('it rebuilds when a file becomes an input again', async () => {
+  const ctx = await setupTest();
+
+  const options = { ...ctx.buildOptions(), write: ctx.writeSite };
+
+  const first = await readTemplate({ ...options, exclude: ['src/app.ts'] });
+  const all = await readTemplate(options);
+
+  expect(all).not.toBe(first);
+});
+
 test('it builds again when the content of an input file changes', async () => {
   const ctx = await setupTest();
   const first = await readTemplate({ ...ctx.buildOptions(), write: ctx.writeSite });
