@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.12](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.11...@zgeoff/oxlint-config@0.16.12) (2026-12-15)
+
+
+### Features
+
+* **oxlint-config:** skip testing/ and judge plugins/ for unported calls ([#938](https://github.com/zgeoff/tools/issues/938)) ([2bf5be5](https://github.com/zgeoff/tools/commit/2bf5be5971a43a9170291f1df038aa617f31fb46))
+
 ## [0.16.11](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.10...@zgeoff/oxlint-config@0.16.11) (2026-12-15)
 
 
