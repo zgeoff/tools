@@ -1,8 +1,10 @@
 import { readFlagInput } from '@zgeoff/gunshi-schema';
-import type { GunshiFlags, ParsedFlags } from '@zgeoff/gunshi-schema';
-import type { CLIIO, InputKind } from '../types.ts';
+import type { FieldFlag, FlagIssue, GunshiFlags, ParsedFlags } from '@zgeoff/gunshi-schema';
+import { match } from 'ts-pattern';
+import { buildUsageResult } from '../result/build-usage-result.ts';
+import type { CLIIO, InputKind, UsageResult } from '../types.ts';
 
-export type CommandInput = { kind: 'ok'; input: unknown } | { kind: 'usage'; message: string };
+export type CommandInput = { kind: 'ok'; input: unknown } | UsageResult;
 
 export interface InputCommand {
   inputKind: InputKind;
@@ -27,30 +29,35 @@ export async function readCommandInput(
       : fromFlags;
   }
 
-  if (isGiven('input') && isGiven('input-file')) {
-    return { kind: 'usage', message: 'Give --input or --input-file, not both.' };
-  }
-
   const source = isGiven('input') ? '--input' : '--input-file';
+  const leaveOut = `Leave it out. ${source} holds the whole input.`;
 
-  const fields = command.flags.fields.flatMap((field) => [
-    ...(isGiven(field.flag) ? [field.positional ? `<${field.flag}>` : `--${field.flag}`] : []),
-    ...(field.fromFile && isGiven(`${field.flag}-file`) ? [`--${field.flag}-file`] : []),
-  ]);
-
-  if (fields.length > 0 || parsed.rest.length > 0) {
-    return {
-      kind: 'usage',
-      message: `${source} holds the whole input, so give it without ${[...fields, ...parsed.rest.map((word) => `\`${word}\``)].join(', ')}.`,
-    };
-  }
-
-  const problem = await readFlagInput({ args: command.flags.args, fields: [] }, parsed, {
+  const flagProblems = await readFlagInput({ args: command.flags.args, fields: [] }, parsed, {
     readTextFile,
   });
 
-  if (problem.kind === 'usage') {
-    return problem;
+  const issues: readonly FlagIssue[] = [
+    ...(isGiven('input') && isGiven('input-file')
+      ? [{ flag: '--input', message: 'Give it or --input-file, not both.' }]
+      : []),
+    ...command.flags.fields
+      .filter((field) => field.positional && isGiven(field.flag))
+      .map((field) => ({ positional: field.flag, message: leaveOut })),
+    ...collectTypedFieldFlags(command.flags.fields, parsed.tokens).map((flag) => ({
+      flag,
+      message: leaveOut,
+    })),
+    ...parsed.rest.map((word) => ({
+      message: `Leave out \`${word}\`. ${source} holds the whole input.`,
+    })),
+    ...match(flagProblems)
+      .with({ kind: 'usage' }, (usage) => usage.issues)
+      .with({ kind: 'ok' }, () => [])
+      .exhaustive(),
+  ];
+
+  if (issues.length > 0) {
+    return buildUsageResult(issues);
   }
 
   const given = parsed.values[isGiven('input') ? 'input' : 'input-file'];
@@ -58,7 +65,7 @@ export async function readCommandInput(
   const text = isGiven('input') ? value : await readOptionalFile(value, readTextFile);
 
   if (text === undefined) {
-    return { kind: 'usage', message: `Can't read the file ${value}, given to --input-file.` };
+    return buildUsageResult([{ flag: source, message: `Can't read the file ${value}.` }]);
   }
 
   try {
@@ -66,8 +73,41 @@ export async function readCommandInput(
 
     return { kind: 'ok', input };
   } catch {
-    return { kind: 'usage', message: `${source} holds no JSON.` };
+    const holder = isGiven('input') ? 'It' : 'The file';
+
+    return buildUsageResult([{ flag: source, message: `${holder} holds no JSON.` }]);
   }
+}
+
+// Each use of a field's flag before `--`, as the caller typed it.
+function collectTypedFieldFlags(
+  fields: readonly FieldFlag[],
+  tokens: ParsedFlags['tokens'],
+): readonly string[] {
+  const names = new Set(
+    fields.flatMap((field) => {
+      if (field.positional) {
+        return [];
+      }
+
+      const negated = field.type === 'boolean' ? [`--no-${field.flag}`] : [];
+      const short = field.short === undefined ? [] : [`-${field.short}`];
+      const file = field.fromFile ? [`--${field.flag}-file`] : [];
+
+      return [`--${field.flag}`, negated, short, file].flat();
+    }),
+  );
+
+  const terminator = tokens.findIndex((token) => token.kind === 'option-terminator');
+  const typed = terminator === -1 ? tokens : tokens.slice(0, terminator);
+
+  const given = typed.flatMap((token) =>
+    token.kind === 'option' && token.rawName !== undefined && names.has(token.rawName)
+      ? [token.rawName]
+      : [],
+  );
+
+  return [...new Set(given)];
 }
 
 async function readOptionalFile(
