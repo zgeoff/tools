@@ -12,8 +12,8 @@ token with a `cnf` claim.
 
 ## Why
 
-- On 2026-11-13, none of the core's routes checked a DPoP proof. If the core accepted a bound token
-  without checking the proof, anyone who stole it could use it as a bearer token.
+- On 2026-11-13, the core never checked DPoP proofs on its routes. If the core accepted a bound
+  token without checking the proof, anyone who stole the token could use it as a bearer token.
 - Clients that send a DPoP proof can still connect because servers without DPoP support can issue
   bearer tokens under [RFC 9449](https://www.rfc-editor.org/rfc/rfc9449).
 

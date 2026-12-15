@@ -15,10 +15,10 @@ Maintainers commit only skills that belong to their own zgeoff repository. They 
 
 ## Why
 
-In November 2026, Boxxy skipped installing skills the repo committed, so the synced copy took
-precedence over the job's pinned version. The owner installed every shared skill locally and got a
-second copy of each from the repository. For each skill change, maintainers had to open a pull
-request to update the pin in tools and a sync pull request in every repository.
+In November 2026, Boxxy used the synced copy of each skill the repo committed and skipped installing
+the version pinned for the job. The owner installed every shared skill locally and got a second copy
+of each from the repository. For each skill change, maintainers had to open a pull request to update
+the pin in tools and a sync pull request in every repository.
 
 ## Rejected alternatives
 

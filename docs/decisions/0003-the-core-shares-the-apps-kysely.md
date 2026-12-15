@@ -13,16 +13,17 @@ connection.
 
 ## Why
 
-- On 2026-11-14, each Kysely instance held its own driver lock. With two instances on one
-  connection, the auth core could write inside an app transaction while the app waited for I/O.
-- On 2026-11-14, a reproducer with impz's setup showed that rolling back the app transaction let a
-  revoked access token pass verification and an old refresh token work again.
+- On 2026-11-14, each Kysely instance held its own driver lock. When the app and auth core used
+  separate instances on one connection, the auth core could write inside an app transaction while
+  the app waited for I/O.
+- In a test using impz's setup on 2026-11-14, the app rolled back its transaction. The rollback let
+  a revoked access token pass verification and an old refresh token work again.
 - When the app and the auth core share one lock, the auth core waits for the app's transaction to
   finish before running its statements.
 
 ## Rejected alternatives
 
-| Option                                             | Why not                                                                                 |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| A second connection with `busy_timeout`            | As of 2026-11-14, a waiting write blocked the only JavaScript thread until the timeout. |
-| Move the auth tables to a separate SQLite database | Share Kysely to solve the lock problem and keep the app's storage layout.               |
+| Option                                             | Why not                                                                              |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| A second connection with `busy_timeout`            | On 2026-11-14, a waiting write blocked the only JavaScript thread until the timeout. |
+| Move the auth tables to a separate SQLite database | Share Kysely to use one lock and keep the app's storage layout.                      |

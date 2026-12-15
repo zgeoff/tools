@@ -17,7 +17,7 @@ It links every access token, refresh token and session for the grant to that row
 - Deleting the user row from a second SQLite connection left no tokens for the grant, regardless of
   when the row was deleted during refresh (token endpoint test recorded on 2026-11-13). The database
   rejects new tokens for a deleted user row.
-- One code path revokes every token and session for the grant.
+- You revoke every token and session for a grant through one code path.
 
 ## Rejected alternatives
 
