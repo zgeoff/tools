@@ -10,8 +10,8 @@ The owner installs shared skills from [zgeoff/skills](https://github.com/zgeoff/
 machine. Boxxy installs each job's required skills from the commit pinned in the job's rules.
 Maintainers leave shared skills unpinned in the tools repository.
 
-Maintainers commit only their repo's own skills as `project-<name>` under `.agents/skills/`.
-They symlink `.claude/skills` to `../.agents/skills`.
+Maintainers commit only their repo's own skills as `project-<name>` under `.agents/skills/`. They
+symlink `.claude/skills` to `../.agents/skills`.
 
 ## Why
 

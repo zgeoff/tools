@@ -1,9 +1,9 @@
 # Setting up the browser lane
 
 Use [`@zgeoff/rig`](../../packages/rig/README.md) to run browser suites without writing a lane
-script. Run the repo's `.browser.test.ts` and `.browser.test.tsx` suites with `rig browser`.
-Rig runs one file at a time in a single process and uses `Bun.WebView` to run the suites against
-Chrome. Follow the
+script. Run the repo's `.browser.test.ts` and `.browser.test.tsx` suites with `rig browser`. Rig
+runs one file at a time in a single process and uses `Bun.WebView` to run the suites against Chrome.
+Follow the
 [testing skill](https://github.com/zgeoff/skills/blob/main/skills/testing/references/system-tests.md#browser-suites)
 when you write the suites.
 
@@ -22,10 +22,9 @@ when you write the suites.
 
 ## Build what the suites load
 
-If the suites load a build, such as a web client, define `build:browser` in `package.json`.
-In the script, write the build to the directory in `RIG_BROWSER_BUILD_DIR`. Load the build from
-that directory in the suites. Rig sets the variable for both and runs the script once before the
-suites.
+If the suites load a build, such as a web client, define `build:browser` in `package.json`. In the
+script, write the build to the directory in `RIG_BROWSER_BUILD_DIR`. Load the build from that
+directory in the suites. Rig sets the variable for both and runs the script once before the suites.
 
 ## Run page code
 
@@ -43,8 +42,8 @@ const heading = await runInPage(
 
 ## Cap the lane's memory
 
-Rig runs the lane under `diet`. When `diet` can cap memory, it uses the host's budget by default.
-If you need a different budget, set it in `rig.config.ts`.
+Rig runs the lane under `diet`. When `diet` can cap memory, it uses the host's budget by default. If
+you need a different budget, set it in `rig.config.ts`.
 
 ```ts
 export default defineRig({ lanes: { browser: { memory: '8G' } } });

@@ -30,14 +30,15 @@ export default defineRig({
 
 Start each program name with a lowercase letter. Use only lowercase letters, digits and dashes.
 Before tests, `rig e2e` runs the declared builds in order and stops at the first failure. For each
-program, `rig e2e` sets `RIG_PROGRAM_<NAME>` in the test environment to the artifact's absolute path. In
-`<NAME>`, the letters are uppercase and underscores replace dashes. Once `rig e2e` selects tests,
-it exits `2` if any package that needs a program lacks one.
+program, `rig e2e` sets `RIG_PROGRAM_<NAME>` in the test environment to the artifact's absolute
+path. In `<NAME>`, the letters are uppercase and underscores replace dashes. Once `rig e2e` selects
+tests, it exits `2` if any package that needs a program lacks one.
 
 ## Run a program in a test
 
 Call `resolveProgram(name)` from `@zgeoff/rig/e2e` to get the command and its working directory
-(`cwd`). Pass both to [`@zgeoff/testing`](../../packages/testing/README.md) with the test's arguments.
+(`cwd`). Pass both to [`@zgeoff/testing`](../../packages/testing/README.md) with the test's
+arguments.
 
 ```ts
 import { expect, test } from 'bun:test';
@@ -65,9 +66,9 @@ test('it boils two cups and serves a health check', async () => {
 - When both variables are missing or empty, the command runs the declared source file with Bun. You
   can run the test locally with `bun test` without a build.
 
-`resolveProgram` looks for `rig.config.ts` in the test process's working directory and then in
-its parent folders. It returns the first matching folder as the repo root (`cwd`). If it finds
-no `rig.config.ts`, `resolveProgram` throws.
+`resolveProgram` looks for `rig.config.ts` in the test process's working directory and then in its
+parent folders. It returns the first matching folder as the repo root (`cwd`). If it finds no
+`rig.config.ts`, `resolveProgram` throws.
 
 Add `@zgeoff/testing` to the package's dev dependencies. Use its process helpers to wait for the
 command to exit or become ready.

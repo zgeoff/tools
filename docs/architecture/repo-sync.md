@@ -26,10 +26,10 @@ revision supplies the sync scripts.
 ## Entry selection
 
 Central sync writes through the GitHub API. The dispatched workflow writes from the receiving repo.
-Central sync and the job that dispatches the workflow choose repos from the registry at the
-fetched tip of tools `main`. For repos marked `central`, set `include` and `skip` in the registry.
-Repo-sync dispatches the workflow only to registered repos with `central` off. For those repos,
-set `include` and `skip` in the calling workflow.
+Central sync and the job that dispatches the workflow choose repos from the registry at the fetched
+tip of tools `main`. For repos marked `central`, set `include` and `skip` in the registry. Repo-sync
+dispatches the workflow only to registered repos with `central` off. For those repos, set `include`
+and `skip` in the calling workflow.
 
 Repo-sync reads the manifest at the delivery commit. It selects unskipped defaults and opt-in
 entries in `include`, then follows `needs`. An entry in `skip` stops that chain. Outside

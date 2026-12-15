@@ -12,8 +12,7 @@ In production code across zgeoff repos, accept a clock as input. Use `Clock` fro
 Use `systemClock` from `@zgeoff/std` to read time in milliseconds since the Unix epoch. Cancel
 scheduled work with the function that `schedule` returns.
 
-Sleep resolves when the delay ends or the caller aborts. It
-never rejects.
+Sleep resolves when the delay ends or the caller aborts. It never rejects.
 
 Use `createFakeClock` from `@zgeoff/testing/clock` in tests.
 

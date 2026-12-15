@@ -2,8 +2,9 @@
 
 Edit `.github/ci.yml` to change which checks run or when a job runs on `main`. Keep those settings
 in sync with the jobs in `.github/workflows/main.yml`. Before you limit when a job runs, read how
-the slow-test picker [chooses a comparison base](../architecture/passing-main-runs.md#the-slow-test-comparison-base).
-A push run can pass even if the picker skips a job that produces a release artifact.
+the slow-test picker
+[chooses a comparison base](../architecture/passing-main-runs.md#the-slow-test-comparison-base). A
+push run can pass even if the picker skips a job that produces a release artifact.
 
 1. When you add or rename a job that the slow-test picker selects, update the workflow and settings
    in the same change. Use the key under `jobs` in `main.yml` as the key under `slow-tests`. For

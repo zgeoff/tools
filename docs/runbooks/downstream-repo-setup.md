@@ -13,10 +13,9 @@ config before you enable either path.
    `github:zgeoff/noslop-config`. Get the owner's approval to merge the pull request. Check that the
    file is on the default branch before the first sync so noslop uses the shared rules to review
    synced files. See the [shared noslop config](https://github.com/zgeoff/noslop-config).
-3. Ask the owner to confirm the required checks and allow squash merges and auto-merge. GitHub
-   can auto-merge the sync pull request once the required checks pass.
-   If the owner wants to review the first delivery before it merges, enable auto-merge after that
-   pull request lands.
+3. Ask the owner to confirm the required checks and allow squash merges and auto-merge. GitHub can
+   auto-merge the sync pull request once the required checks pass. If the owner wants to review the
+   first delivery before it merges, enable auto-merge after that pull request lands.
 4. If the repo has skills of its own, commit them as `project-<name>` under `.agents/skills/` and
    link `.claude/skills` to `../.agents/skills`. Leave shared skills to the owner or the job that
    installs them. See the
@@ -30,11 +29,11 @@ config before you enable either path.
      run fails. To deliver files, you need the App secrets in tools' `repo-sync` environment and a
      [passing commit with central sync](../architecture/passing-main-runs.md#the-sync-commit).
    - For caller-managed sync, set `central: false` and record the caller's `include` and `skip` in
-     the registry only for entries in the current manifest. Get the owner's approval, then merge
-     the registration before you merge the caller.
-     Set both inputs in the [caller workflow](../../sync/src/repo-sync.yml) as needed. Ask the owner
-     to provision the receiving repo's `REPO_SYNC_APP_CLIENT_ID` and `REPO_SYNC_APP_PRIVATE_KEY`
-     secrets for write access. Pin the caller to the
+     the registry only for entries in the current manifest. Get the owner's approval, then merge the
+     registration before you merge the caller. Set both inputs in the
+     [caller workflow](../../sync/src/repo-sync.yml) as needed. Ask the owner to provision the
+     receiving repo's `REPO_SYNC_APP_CLIENT_ID` and `REPO_SYNC_APP_PRIVATE_KEY` secrets for write
+     access. Pin the caller to the
      [latest passing tools commit](../architecture/passing-main-runs.md#the-sync-commit). Get the
      owner's approval to merge `.github/workflows/repo-sync.yml` on `main`. The caller runs for the
      first time when you merge it.

@@ -16,8 +16,8 @@ See how the shared files and packages in tools work and what to do when you cont
 
 ## Guides
 
-- Set the scripts and slow tests that CI runs in [`.github/ci.yml`](./guides/ci-settings.md).
-  Check the settings with `chex ci-plan --json`.
+- Set the scripts and slow tests that CI runs in [`.github/ci.yml`](./guides/ci-settings.md). Check
+  the settings with `chex ci-plan --json`.
 - Check the [peak memory budgets](./guides/memory-budgets.md) for a pre-push job and a test suite on
   each kind of host.
 - Write [skill-gate rules](./guides/skill-gate-rules.md) for paths and tools, and check which
@@ -36,11 +36,12 @@ See how the shared files and packages in tools work and what to do when you cont
 
 - Read [0001: A grant is a user row](./decisions/0001-a-grant-is-a-user-row.md) to see why
   `@zgeoff/mcp-auth` stores each grant as one better-auth `user` row with cascading deletes.
-- Read [0002: Bearer tokens only](./decisions/0002-bearer-tokens-only.md) to see why `@zgeoff/mcp-auth`
-  drops DPoP and refuses DPoP-bound tokens.
+- Read [0002: Bearer tokens only](./decisions/0002-bearer-tokens-only.md) to see why
+  `@zgeoff/mcp-auth` drops DPoP and refuses DPoP-bound tokens.
 - Read [0003: The core shares the app's Kysely](./decisions/0003-the-core-shares-the-apps-kysely.md)
   to see why `@zgeoff/mcp-auth` runs on the app's own Kysely when the app has one.
-- Read [0004: The clock interface lives in std](./decisions/0004-the-clock-interface-lives-in-std.md)
-  to see why production code takes its clock from `@zgeoff/std` and why `sleep` resolves on abort.
+- Read
+  [0004: The clock interface lives in std](./decisions/0004-the-clock-interface-lives-in-std.md) to
+  see why production code takes its clock from `@zgeoff/std` and why `sleep` resolves on abort.
 - See why [agents install shared skills](./decisions/0007-agents-install-the-shared-skills.md)
   outside the repo.
