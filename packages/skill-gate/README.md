@@ -33,4 +33,4 @@ bunx agent-hooks init
 
 ## Documentation
 
-See [writing skill-gate rules](../../docs/guides/skill-gate-rules.md).
+The skill gate architecture describes what the gate denies.

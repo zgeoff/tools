@@ -156,4 +156,5 @@ makeRepeatingAnswerQueue(['a', 'b']); // answers in order, then repeats the last
 
 ## Documentation
 
-See [testing programs](../../docs/guides/testing-package.md).
+Read [testing programs](../../docs/guides/testing-package.md) and
+the testing kit.

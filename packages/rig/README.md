@@ -90,5 +90,5 @@ const title = await runInPage(view, () => document.title, undefined, z.string())
 
 ## Documentation
 
-Set up [browser tests](../../docs/guides/browser-lane.md), [programs in e2e tests](../../docs/guides/e2e-programs.md)
-or [benchmarks and evaluations](../../docs/guides/benchmarks-and-evals.md).
+How rig works covers the lane table, a lane's run, its arguments
+and the browser lane.

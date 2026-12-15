@@ -65,7 +65,8 @@ Start each glob with `**/`. An agent often edits in a worktree under the project
 `src/**` misses that path, and `**/src/**` matches it.
 
 The hook checks a path gate before an edit through Edit, Write or MultiEdit. After a Bash command,
-the hook checks changes it can compare with a usable snapshot from before the command.
+it checks each file that the command changed, as
+Bash commands describes.
 
 ## Tool gates
 
@@ -130,9 +131,11 @@ that the `PreToolUse` matcher lists, until you fix the rules file.
 
 When the hook cannot read `.claude/skill-gate.json` as a file, such as when the path is a folder, it
 refuses every edit, every Bash command and every call to a gated tool. Without the rules, it cannot
-tell which calls to let through. Fix the path to resume work.
+tell which calls to let through. It refuses them until you fix the path, as
+the skill gate's Failing closed describes.
 
 The start-up stub, `.claude/hooks/start.ts`, runs the hook from the package. When the package cannot
 load, the stub refuses every tool call but two kinds of Bash command, each written as plain words:
 the install that repairs it, `bun install` or `bun install --frozen-lockfile`, and a read-only `ls`,
-`cat` or `pwd`.
+`cat` or `pwd`, as the agent hooks' Failing closed
+describes.

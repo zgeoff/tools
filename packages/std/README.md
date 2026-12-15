@@ -86,3 +86,9 @@ writeStdout('cleared: prose\n'); // writes exactly this, and adds no newline
 
 await withFileLock('.cache/build.lock', () => build()); // { kind: 'ran', value } or { kind: 'busy', holder }
 ```
+
+## Documentation
+
+Read the typed helpers,
+`waitUntil` and
+`withFileLock`.

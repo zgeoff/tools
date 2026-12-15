@@ -52,3 +52,8 @@ const result = transform(source, { filename: 'component.tsx' }); // { output, ed
   pre-commit hook.
 - **Safe:** an unknown flag is an error, so a mistyped `--check` never rewrites your files.
 - **Idempotent:** a second run changes nothing.
+
+## Documentation
+
+Read the spacing rules and
+how it finds files.

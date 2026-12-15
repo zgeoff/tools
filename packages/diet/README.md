@@ -55,4 +55,5 @@ diet: peaked at 1.2 GB of 4 GB
 
 ## Documentation
 
-See [memory budgets](../../docs/guides/memory-budgets.md) for local checks and CI.
+Memory caps covers why `diet` uses a cgroup, how each mode
+caps, and what a run reports.
