@@ -46,7 +46,8 @@ test('it fails the push and names each job the hook marks as failed', async () =
   const ctx = await setupTest();
 
   createStubBin(join(ctx.repo, '.git/hooks'), 'pre-push', {
-    script: '#!/bin/sh\necho "🥊 commits (0.40 seconds)"\nexit 1\n',
+    script:
+      '#!/bin/sh\necho "✗ 1 failed · 0 passed · 0 skipped · 0.40s"\necho "  ✗ commits  · 400ms"\nexit 1\n',
   });
 
   const push = await runHookedPush(ctx.repo, 'main', ctx.env);

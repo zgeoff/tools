@@ -106,25 +106,32 @@ test('it passes a push that clears every job, runs each repo check through chex 
 
   const rigCalls = readRigCalls(join(ctx.worktree, 'node_modules/.bin'));
 
-  expect(result.exitCode).toBe(0);
+  expect({
+    exitCode: result.exitCode,
+    verdictLines: [...result.output.matchAll(/^ *(?<line>(?:cleared|bounced): \S+)$/gmu)].map(
+      (line) => line.groups?.['line'],
+    ),
+    rigCalls,
+  }).toStrictEqual({
+    exitCode: 0,
+    verdictLines: [
+      'cleared: uncommitted',
 
-  expect(
-    [...result.output.matchAll(/^(?:cleared|bounced): \S+$/gmu)].map((line) => line[0]),
-  ).toStrictEqual([
-    'cleared: uncommitted',
+      // The branch adds package.json, so the chex-workflow-config job runs the workflow lint.
+      'cleared: workflows',
+      'cleared: commits',
+      'cleared: local-paths',
+      'cleared: test-timeouts',
+      'cleared: lint-overrides',
+      'cleared: typecheck',
+    ],
+    rigCalls: [{ argv: ['related', 'fixture.ts'], isUnderDiet: true }],
+  });
 
-    // The branch adds package.json, so the chex-workflow-config job runs the workflow lint.
-    'cleared: workflows',
-    'cleared: commits',
-    'cleared: local-paths',
-    'cleared: test-timeouts',
-    'cleared: lint-overrides',
-    'cleared: typecheck',
-  ]);
-
-  expect(rigCalls).toStrictEqual([{ argv: ['related', 'fixture.ts'], isUnderDiet: true }]);
-  expect(bare).toBe('false\n');
-  expect(existsSync(join(ctx.worktree, 'sandbox/.git'))).toBeTrue();
+  expect({ bare, hasSandboxRepo: existsSync(join(ctx.worktree, 'sandbox/.git')) }).toStrictEqual({
+    bare: 'false\n',
+    hasSandboxRepo: true,
+  });
 });
 
 test('it fails a push in a checkout with no node_modules, and names the missing baseline', async () => {
@@ -227,9 +234,9 @@ test("it runs the repo's own pre-push typecheck job, and the baseline's chex-typ
 
   expect({
     exitCode: result.exitCode,
-    typecheckLines: [...result.output.matchAll(/^(?:own|baseline) typecheck ran$/gmu)].map(
-      (line) => line[0],
-    ),
+    typecheckLines: [
+      ...result.output.matchAll(/^ *(?<line>(?:own|baseline) typecheck ran)$/gmu),
+    ].map((line) => line.groups?.['line']),
   }).toStrictEqual({
     exitCode: 0,
     typecheckLines: ['own typecheck ran', 'baseline typecheck ran'],
@@ -262,9 +269,9 @@ test("it runs only the repo's own typecheck when the repo lists chex-typecheck u
 
   expect({
     exitCode: result.exitCode,
-    typecheckLines: [...result.output.matchAll(/^(?:own|baseline) typecheck ran$/gmu)].map(
-      (line) => line[0],
-    ),
+    typecheckLines: [
+      ...result.output.matchAll(/^ *(?<line>(?:own|baseline) typecheck ran)$/gmu),
+    ].map((line) => line.groups?.['line']),
   }).toStrictEqual({ exitCode: 0, typecheckLines: ['own typecheck ran'] });
 });
 
@@ -287,10 +294,17 @@ test('it fails the push on the uncommitted job and names the file when a file th
 
   const result = await runHookedPush(ctx.worktree, 'feature', ctx.env);
 
-  expect(result.exitCode).not.toBe(0);
-  expect(result.failedJobs).toStrictEqual(['chex-uncommitted']);
-  expect(result.output).toMatch(/^guide\.md$/mu);
-  expect(result.output).toMatch(/^bounced: uncommitted$/mu);
+  expect({
+    failed: result.exitCode !== 0,
+    failedJobs: result.failedJobs,
+    fileLines: [...result.output.matchAll(/^ *(?<line>guide\.md|bounced: uncommitted)$/gmu)].map(
+      (line) => line.groups?.['line'],
+    ),
+  }).toStrictEqual({
+    failed: true,
+    failedJobs: ['chex-uncommitted'],
+    fileLines: ['guide.md', 'bounced: uncommitted'],
+  });
 });
 
 test("it fails the push on the format:check job when the repo's format:check script fails", async () => {
