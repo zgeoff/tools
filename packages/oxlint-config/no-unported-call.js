@@ -12,7 +12,7 @@ import resolveRepoRoot from './resolve-repo-root.js';
 import resolveSuiteDirectory from './resolve-suite-directory.js';
 import skipTypeWrappers from './skip-type-wrappers.js';
 
-const judgedFolders = new Set(['apps', 'services']);
+const judgedFolders = new Set(['apps', 'services', 'plugins']);
 
 const spawnNames = new Set(['$', 'spawn', 'spawnSync']);
 
@@ -26,7 +26,7 @@ const noUnportedCall = {
       dateCall:
         'Format the time from the clock passed in as a dependency, such as `new Date(deps.clock.now()).toString()`. Only an adapter or the composition root reads the system clock.',
       fetch:
-        'Call the outside system through its port, such as `deps.forge.readIssue(number)`, and make the request in an adapter under `adapters/` whose factory takes `fetch`. Only the composition root (`src/main.ts` or `src/start-*.ts` of an app or a service) reads the global `fetch`, to pass it in.',
+        'Call the outside system through its port, such as `deps.forge.readIssue(number)`, and make the request in an adapter under `adapters/` whose factory takes `fetch`. Only the composition root (`src/main.ts` or `src/start-*.ts` of an app or a service, `src/index.ts` of a plugin) reads the global `fetch`, to pass it in.',
       spawn:
         'Run the subprocess through its port, such as `deps.git.runCommand(args)`, implemented by an adapter under `adapters/` that calls `Bun.spawn`. Only an adapter or the composition root starts a subprocess.',
     },
@@ -107,7 +107,11 @@ function isExempt(context, segments) {
     return true;
   }
 
-  if (segments.length === 4 && segments[2] === 'src' && entryFileName.test(name)) {
+  if (segments[0] === 'plugins') {
+    if (segments.length === 4 && segments[2] === 'src' && name === 'index.ts') {
+      return true;
+    }
+  } else if (segments.length === 4 && segments[2] === 'src' && entryFileName.test(name)) {
     return true;
   }
 
