@@ -7,8 +7,8 @@
   </p>
 </div>
 
-Extend **oxlint-config** to set five [Oxlint](https://oxc.rs/docs/guide/usage/linter.html) categories
-to `error` and enable `zgeoff/*` rules.
+**oxlint-config** is my house [oxlint](https://oxc.rs/docs/guide/usage/linter.html) config: every
+category at `error`, and a plugin of `zgeoff/*` rules for the shapes oxlint can't ban on its own.
 
 ## Install
 
@@ -16,7 +16,7 @@ to `error` and enable `zgeoff/*` rules.
 bun add -d @zgeoff/oxlint-config oxlint @stylistic/eslint-plugin
 ```
 
-Install `@stylistic/eslint-plugin` directly because Oxlint resolves it from the project root.
+Install `@stylistic/eslint-plugin` directly: oxlint resolves it from the project root.
 
 ## Usage
 
@@ -29,20 +29,18 @@ In `.oxlintrc.json`, use only file paths in `extends` and set your own `ignorePa
 }
 ```
 
-In a React repo, add `./node_modules/@zgeoff/oxlint-config/react.json` after the shared config in
-`extends`.
+Add `./node_modules/@zgeoff/oxlint-config/react.json` after it in a React repo.
 
 In `oxlint.config.ts`, parse `@zgeoff/oxlint-config/oxlintrc.json` as JSONC and add the object to
 `extends`.
 
-Install tsrs before you run the type-aware rules.
+Run the type-aware rules with tsrs installed:
 
 ```sh
 TSRS_FAST=1 oxlint --type-aware
 ```
 
-When you extend the shared config, Oxlint loads the plugin and enables `zgeoff/*` rules. To use the
-plugin separately, load it and set `rules`.
+Load the `zgeoff/*` plugin, then enable the rules you want in `rules`.
 
 ```jsonc
 { "jsPlugins": ["@zgeoff/oxlint-config/plugin"] }
@@ -50,20 +48,18 @@ plugin separately, load it and set `rules`.
 
 ## Features
 
-- **Type assertions:** use `as` only in `as const`. Oxlint also rejects type claims written without
-  `as`.
-- **Rule overrides:** keep house rules enabled and avoid `@ts-expect-error` and `@ts-ignore`.
-  [`chex lint-overrides`](../chex/README.md) fails if you lower a house rule's severity.
-- **Comments:** write at most three consecutive line comments. Oxlint rejects JSDoc.
-- **Code style:** follow the rules for function verbs, module order and file names. Oxlint rejects
-  top-level arrows and `switch`.
-- **Tests:** put tests beside their module, use inline snapshots and wait for a condition. Oxlint
-  rejects sleeps in tests.
-- **Ports:** keep `node:` and Bun I/O out of `modules/` and `libs/`, and keep clock access, `fetch`
-  and `Bun.spawn` out of app code. You can use the restricted imports and calls in test code.
-  You can use `new Date(value)` and exempt a released file from `zgeoff/no-unported-call`.
-- **Boundaries:** follow the rules for import zones, feature folders and seeding. Oxlint rejects
-  `require` and CommonJS.
+- **No casts:** every `as` but `as const` fails, and so does a type claim with no `as`.
+- **No escape hatches:** disabling a house rule, `@ts-expect-error` and `@ts-ignore` all fail, and
+  [`chex lint-overrides`](../chex/README.md) fails a repo that turns one down.
+- **Quiet comments:** no JSDoc, and no more than three line comments in a row.
+- **Code style:** function verbs, module order, file names, no top-level arrows and no `switch`.
+- **Tests that behave:** tests sit beside their module, use inline snapshots, and wait on a
+  condition, never a sleep.
+- **Ports:** no `node:` or Bun I/O in `modules/` and `libs/`, and no clock, `fetch` or `Bun.spawn`
+  in an app. Test code and `new Date(value)` pass, and a repo can exempt a released file from
+  `zgeoff/no-unported-call`.
+- **Boundaries:** import zones, feature folders and seeding rules, with `require` and CommonJS
+  banned.
 
 ## Configuration
 

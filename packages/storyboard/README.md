@@ -11,10 +11,9 @@
   </p>
 </div>
 
-**storyboard** builds and checks two animated README SVGs from one JSX scene, one for dark mode and
-one for light mode.
+**storyboard** builds the animated SVG at the top of a README from one JSX scene, and checks it.
 
-You can see both SVGs animate on GitHub without scripts because they use SMIL.
+The files animate with SMIL, so they play on GitHub with no script, in dark and light.
 
 ## Install
 
@@ -32,7 +31,7 @@ Create your first scene.
 bunx storyboard new hero
 ```
 
-Build `scripts/storyboard/hero/scene.tsx`.
+Build the scene in `scripts/storyboard/hero/scene.tsx`.
 
 ```sh
 bun run storyboard
@@ -43,17 +42,16 @@ To run the checks, follow the steps that `storyboard new` prints. Only the brows
 
 ## Features
 
-- **Timing:** put each change on a half-second grid. If a change breaks a timing rule, look for its
-  name in the build error.
-- **Scene components:** use terminals, lines, typed prompts, statuses, alerts, flights, pulses,
-  cursors and stamps, or define your own with `defineHost` and `defineEffect`.
+- **A timeline with rules:** each change lands on a half-second grid, and a broken timing rule fails
+  the build with the change's name.
+- **Parts:** terminals, lines, typed prompts, statuses, alerts, flights, pulses, cursors and stamps,
+  plus `defineHost` and `defineEffect` for your own.
 - **No React:** `@zgeoff/storyboard/jsx-runtime` builds a plain tree.
-- **Repeatable builds:** rebuild the same scene to get the same bytes. If the scene fails, the build
-  writes nothing.
-- **Unit checks:** `@zgeoff/storyboard/checks` rejects stale or oversized SVGs and SVGs with
-  disallowed elements or attributes.
-- **Browser checks:** `@zgeoff/storyboard/browser` steps through each SVG in Chrome and fails
-  on overlapping text, text outside the view, or a loop that doesn't close.
+- **Byte-stable:** a second build writes the same bytes, and a failing scene writes nothing.
+- **Unit checks:** `@zgeoff/storyboard/checks` fails a stale file, an oversized one, or one off the
+  allow-list.
+- **Browser checks:** `@zgeoff/storyboard/browser` steps each file through its frames in Chrome, and
+  fails on overlapping text, text outside the view, and a loop that doesn't close.
 
 ## Documentation
 

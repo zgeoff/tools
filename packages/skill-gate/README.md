@@ -12,18 +12,17 @@
   </p>
 </div>
 
-**`@zgeoff/skill-gate`** forwards calls to `@zgeoff/agent-hooks`, which implements the skill gate.
+A package that forwards to `@zgeoff/agent-hooks`, which holds the skill gate.
 
-If your hook entry point calls `runSkillGate`, you can keep that call. `runSkillGate` runs the
-hooks from [`@zgeoff/agent-hooks`](../agent-hooks/README.md), starting with the skill gate. When the
-skill gate denies a call, the hook writes the reason to stderr and exits with code 2. Claude Code
-and Codex both block the call.
+`runSkillGate` runs the hooks of [`@zgeoff/agent-hooks`](../agent-hooks/README.md), whose first
+handler is the skill gate, so an entry point that calls it keeps working. A gate denial exits 2 with
+the reason on stderr, which Claude Code and Codex both take as a block.
 
 ## Install
 
 Before you switch to `@zgeoff/agent-hooks`, enable the `hook-start` entry in repo-sync and merge the
 pull request that adds `.claude/hooks/start.ts`. You need that file for `agent-hooks init` to
-replace the old skill gate hook entries. Then run the migration commands from the repo root.
+replace the old skill gate hook entries. Then run these commands at the repo root:
 
 ```sh
 bun remove @zgeoff/skill-gate

@@ -9,11 +9,11 @@
 In production code across zgeoff repos, accept a clock as input. Use `Clock` from `@zgeoff/std` or
 `Pick` to require only the methods you need.
 
-Use the standard library's [system clock](../../packages/std/README.md#usage) to read time in
-milliseconds since the Unix epoch and to schedule work the caller can cancel. Sleep resolves when
-the delay ends or the caller aborts. It never rejects.
+Use the standard library's system clock to read time in milliseconds since the Unix epoch and to
+schedule work the caller can cancel. Sleep resolves when the delay ends or the caller aborts. It
+never rejects.
 
-Use the single [fake clock](../../packages/testing/README.md#usage) from `@zgeoff/testing` in tests.
+Use the single fake clock from `@zgeoff/testing` in tests.
 
 Keep `@zgeoff/std` free of dependencies on `@zgeoff/testing`.
 
@@ -24,15 +24,14 @@ Keep `@zgeoff/std` free of dependencies on `@zgeoff/testing`.
   had no runtime dependencies.
 - On 2026-11-21, the repos had four incompatible clock interfaces. With one interface, test authors
   can share one fake across repos.
-- Callers who abort sleep can check for the abort and return without catching an error because
-  sleep resolves on abort.
-- On 2026-11-21, the testing package depended on the standard library for the clock interface. If
-  we also made the standard library depend on the testing package, we would create a cycle that
-  blocks releases.
+- When callers abort sleep, it resolves, so they can check for the abort and return without catching
+  an error.
+- On 2026-11-21, the testing package depended on the standard library for the clock interface. A
+  dependency in the other direction would create a cycle and block releases.
 
 ## Rejected alternatives
 
-| Option                                             | Why not                                                                                                          |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Make one fake support each repo's clock interface. | We would have to support every method name and make sleep resolve or reject on abort as each interface requires. |
-| Reject when the caller aborts sleep.               | Callers would have to catch an error to handle an abort they requested.                                          |
+| Option                                             | Why not                                                                                                             |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Make one fake support each repo's clock interface. | We would have to implement every method name and make sleep resolve or reject on abort, depending on the interface. |
+| Reject when the caller aborts sleep.               | Callers would have to catch an error to handle an abort they requested.                                             |

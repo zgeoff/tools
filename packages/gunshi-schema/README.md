@@ -11,8 +11,8 @@
   </p>
 </div>
 
-**gunshi-schema** builds [gunshi](https://gunshi.dev) flags from the JSON Schema for a command's
-input and reconstructs that input from gunshi's parsed arguments.
+**gunshi-schema** turns the JSON Schema of a command's input into [gunshi](https://gunshi.dev)
+flags, and turns what gunshi parsed back into that input.
 
 ## Install
 
@@ -22,7 +22,7 @@ bun add @zgeoff/gunshi-schema gunshi
 
 ## Usage
 
-Build the flags from the input's JSON Schema. You can generate the schema with `z.toJSONSchema`.
+Build the flags from the input's JSON Schema, such as the one `z.toJSONSchema` gives:
 
 ```ts
 import { buildGunshiFlags } from '@zgeoff/gunshi-schema';
@@ -70,18 +70,18 @@ const command = define({
 
 ## Features
 
-- **Typed flags:** Use kebab-case flags with descriptions from the schema. Integer fields use
-  number flags. Only string enums supply flag choices. Boolean flags also take `--no-<flag>`.
+- **Typed flags:** Use kebab-case flags with schema descriptions. Integer fields use number flags.
+  Only string enums supply flag choices. Boolean flags also take `--no-<flag>`.
 - **Lists, JSON and unions:** Repeat the flag for a list of scalars. Pass JSON text for other
   non-scalar fields. The fields under `allOf`, `anyOf` and `oneOf` become flags too.
 - **Positionals:** Choose which fields take positional arguments.
 - **Files:** `fromFile` adds `--<flag>-file <path>` to a string or JSON-text flag.
 - **Failures:** `buildGunshiFlags` throws when it can't map the schema and options to flags.
-  `readFlagInput` returns a `usage` result with one `FlagIssue` per problem. For a flag problem,
-  read the spelling the user typed, such as `-r`, from the issue's `flag`. For a positional problem,
-  read the name, such as `shelf`, from `positional`. In the one-line `message`, positional names
-  appear in angle brackets, as in `<shelf>`. Call `buildUsageMessage` to format your own issues the same
-  way. Call `toFlagIssues` to map schema validation issues to flags or positionals.
+  `readFlagInput` returns a `usage` result with one `FlagIssue` per problem. When the problem has a
+  flag, the issue's `flag` holds it as typed, such as `-r`, and when it has a positional, its
+  `positional` holds the name, such as `shelf`. In the one-line `message`, a positional reads
+  `<shelf>`. Call `buildUsageMessage` to build the same line for issues of your own, and
+  `toFlagIssues` to map schema validation issues to flags or positionals.
 
 When gunshi rejects a flag value, pass the context from `onErrorCommand` to `readFlagInput` to get a
 `usage` result.

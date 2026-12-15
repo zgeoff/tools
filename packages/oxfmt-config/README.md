@@ -11,7 +11,8 @@
   </p>
 </div>
 
-**oxfmt-config** applies my formatting and import order rules with [oxfmt](https://oxc.rs/docs/guide/usage/formatter).
+**oxfmt-config** is my house style for [oxfmt](https://oxc.rs/docs/guide/usage/formatter), import
+order included.
 
 ## Install
 
@@ -21,7 +22,8 @@ bun add -d @zgeoff/oxfmt-config oxfmt
 
 ## Usage
 
-Spread the config module into `oxfmt.config.ts` because oxfmt's JSON config has no `extends`. Add your own ignore patterns.
+oxfmt's JSON config has no `extends`, so the config ships as a module. Spread it into
+`oxfmt.config.ts`, and add your own ignores:
 
 ```ts
 import config from '@zgeoff/oxfmt-config';
@@ -39,6 +41,5 @@ bun x oxfmt .
 
 ## Features
 
-- **Sorted imports:** Oxfmt puts test libraries after side-effect imports and before built-ins,
-  packages and relative imports.
+- **Sorted imports:** Oxfmt puts test libraries ahead of built-ins, packages and relative imports.
 - **Ignored files:** Oxfmt skips `bun.lock`, `agents/shared.md` and `AGENTS.md`.

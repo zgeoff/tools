@@ -12,7 +12,7 @@
 </div>
 
 **orpc-cli** builds a [gunshi](https://gunshi.dev) CLI from an [oRPC](https://orpc.dev) 2.0
-contract, with JSON output by default and one exit code per kind of result.
+contract, with one command per procedure, JSON on stdout and one exit code per kind of result.
 
 ## Install
 
@@ -25,7 +25,7 @@ bun add @zgeoff/orpc-cli @orpc/client@2.0.0-beta.52 @orpc/contract@2.0.0-beta.52
 
 ## Usage
 
-Use the same CLI config file in the entry point, the snapshot script and the snapshot test.
+Configure the CLI in one file, which the entry point, the snapshot script and its test all read:
 
 ```ts
 // apps/cli/src/cli-config.ts
@@ -62,7 +62,7 @@ export const cliConfig = {
 } satisfies CLIConfig<typeof contract>;
 ```
 
-Run the CLI and handle `process` in the entry point.
+Run a command line in the entry point, which owns `process`:
 
 ```ts
 import type { contract } from '@library/contract';
@@ -122,16 +122,16 @@ $ library book lend-out b-7 --member m-2 --days soon --human
 ```
 
 Each `FlagIssue` has a `message` and can include a `flag`, a `positional` or a `path` to the
-problem. If the CLI rejects a flag, it keeps the dashes you typed, as in `-d`. When you pass the
-whole input with `--input` or `--input-file`, the CLI reports that flag and any path for each server
+problem. A flag the CLI refuses keeps the dashes you typed, such as `-d`. When you pass the whole
+input with `--input` or `--input-file`, the CLI reports that flag and any path for each server
 issue. When you pass input field by field, the CLI reports a field's long flag or positional if the
 server issue's path starts with the field's name.
 
 The CLI exits 0 on `ok`, 1 on `refused`, 2 on `usage`, 3 on `unavailable` and 4 on `bug`. For errors
-from the client, the CLI returns `usage` for oRPC `BAD_REQUEST` first, then `refused` for a declared
-oRPC error. It returns `unavailable` for a connection error, an HTTP status of 408, 429, 502, 503
-or 504, or the corresponding oRPC code. It returns `refused` for any other oRPC code that maps to a
-4xx status. It returns `bug` for all remaining errors.
+from the client, the CLI checks for oRPC `BAD_REQUEST` first and returns `usage`. Next it returns
+`refused` for a declared oRPC error. A connection error or an HTTP status of 408, 429, 502, 503 or
+504 gives `unavailable`, as do the corresponding oRPC codes. Any other oRPC code that maps to a 4xx
+status gives `refused`. The CLI returns `bug` for all remaining errors.
 
 Run `bun scripts/render-cli.ts` from the repo root and commit the snapshot.
 
@@ -177,21 +177,20 @@ test('cli.json matches the contract and the CLI config', async () => {
 
 ## Features
 
-- Set `command` in the override to choose the command name. By default, the CLI uses the
-  procedure's router path in kebab case. The CLI uses the MCP tool description, OpenAPI description
-  or OpenAPI summary for the help line.
+- A generated command uses the procedure's router path in kebab case unless you set `command` in the
+  override. The CLI uses the MCP tool description, OpenAPI description or OpenAPI summary for the
+  help line.
 - [`@zgeoff/gunshi-schema`](../gunshi-schema) maps object input fields to flags or positionals.
-  Pass the whole input to any generated command with `--input <json>` or `--input-file <path>`.
-- On success, the CLI prints one line of JSON on stdout. Pass `--human` for readable text. On
-  failure, the CLI prints one line of JSON on stderr by default. For usage errors, `--human` prints
-  one line per issue or the error message when there are no issues. A positional appears as `<book>`
-  in the text.
-- `runContractCLI` and `buildCLISnapshot` throw at start-up if the config prevents the CLI from
-  working, such as when two commands use the same words.
-- The CLI skips procedures you hide in an override and procedures that return event iterators. You
-  can find the skipped procedures in the snapshot.
+  Every generated command takes its whole input from `--input <json>` or `--input-file <path>`.
+- A command prints one line of JSON on stdout, or readable text with `--human`. A failure prints one
+  line of JSON on stderr. For usage errors, `--human` prints one line per issue or the error message
+  when there are no issues. A positional appears as `<book>` in the text.
+- `runContractCLI` and `buildCLISnapshot` throw at start-up on a config that gives no working CLI,
+  such as two commands that share their words.
+- A procedure that an override hides, or whose output is an event iterator, gets no command, and the
+  snapshot lists it.
 
 The server validates the full input against the procedure's schema and returns `BAD_REQUEST` for
 invalid input. The CLI counts as a connection error any error whose `code` or `cause.code` is
-`ECONNREFUSED`, `ECONNRESET`, `ENOTFOUND`, `ETIMEDOUT` or `ConnectionRefused`. Pass
-`isConnectionError` to `runContractCLI` to use your own connection error check.
+`ECONNREFUSED`, `ECONNRESET`, `ENOTFOUND`, `ETIMEDOUT` or `ConnectionRefused`. To use another test,
+pass `isConnectionError` to `runContractCLI`.

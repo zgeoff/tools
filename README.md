@@ -13,64 +13,61 @@
   </p>
 </div>
 
-**tools** is a monorepo for developer tooling, shared configuration and utilities.
-
-## Quick start
-
-Run `bun install` from the repo root.
+tooling, configuration, and utils monorepo.
 
 ## What's inside
 
 ### Config
 
-- Use [`@zgeoff/oxlint-config`](./packages/oxlint-config) for strict oxlint categories, house-style
-  rules and a custom plugin.
-- Use [`@zgeoff/oxfmt-config`](./packages/oxfmt-config) for shared formatting options and groups for
-  sorting imports.
-- Use [`@zgeoff/tsconfig`](./packages/tsconfig) for strict TypeScript configs for Bun, including a
-  React variant.
-- Use [`@zgeoff/commitlint-config`](./packages/commitlint-config) for Conventional Commits with a
-  lowercase header of 72 characters or fewer.
+- [`@zgeoff/oxlint-config`](./packages/oxlint-config): strict oxlint categories, house-style rules
+  and a custom plugin.
+- [`@zgeoff/oxfmt-config`](./packages/oxfmt-config): house formatting options and import-sort
+  groups.
+- [`@zgeoff/tsconfig`](./packages/tsconfig): strict TypeScript configs for Bun, with a React
+  variant.
+- [`@zgeoff/commitlint-config`](./packages/commitlint-config): Conventional Commits with a
+  lower-case header of 72 characters or fewer.
 
 ### Checks and hooks
 
 - [`@zgeoff/chex`](./packages/chex) runs shared docs and repo checks and ships a pre-push baseline.
-- Use [`@zgeoff/agent-hooks`](./packages/agent-hooks) for Claude Code and Codex hooks, including the
-  skill gate.
+- [`@zgeoff/agent-hooks`](./packages/agent-hooks): the Claude Code and Codex hooks, with the skill
+  gate.
 - [`@zgeoff/skill-gate`](./packages/skill-gate/README.md) forwards legacy skill gate calls to
   `@zgeoff/agent-hooks`.
-- [`@zgeoff/format-codemod`](./packages/format-codemod) splices blank lines into TypeScript source.
-- [`@zgeoff/diet`](./packages/diet) runs a command under a memory cap and reports peak memory use
-  and any out-of-memory kills.
+- [`@zgeoff/format-codemod`](./packages/format-codemod): blank-line padding for TypeScript, by text
+  splice.
+- [`@zgeoff/diet`](./packages/diet): runs a command under a memory cap, and reports its peak and any
+  OOM kills.
 
 ### Tests
 
-- With [`@zgeoff/rig`](./packages/rig), declare a repo's limits once and run every test lane.
-- Drive a real program from a Bun test with [`@zgeoff/testing`](./packages/testing). Run the program
-  in a terminal or as a process.
-- Use [`@zgeoff/bun-test-extended`](./packages/bun-test-extended) to get jest-extended matchers and
-  their failure messages in `bun test`.
-- Use [`@zgeoff/bun-test-react`](./packages/bun-test-react) for React preloads in `bun test`,
-  including happy-dom, jest-dom and cleanup after each test.
+- [`@zgeoff/rig`](./packages/rig): runs every test lane of a repo from one declaration of its
+  limits.
+- [`@zgeoff/testing`](./packages/testing): drives a real program from a Bun test, in a terminal or
+  as a process.
+- [`@zgeoff/bun-test-extended`](./packages/bun-test-extended): jest-extended matchers for
+  `bun test`, with working failure messages.
+- [`@zgeoff/bun-test-react`](./packages/bun-test-react): `bun test` preloads for React: happy-dom,
+  jest-dom and per-test cleanup.
 
 ### Libraries
 
-- Use [`@zgeoff/std`](./packages/std) for small TypeScript helpers with no dependencies.
-- Use [`@zgeoff/kysely-bun-sqlite`](./packages/kysely-bun-sqlite) as a Kysely dialect for
-  `bun:sqlite`.
-- Use [`@zgeoff/mcp-auth`](./packages/mcp-auth) to add an OAuth server with passkey sign-in to your
-  app's MCP route.
-- [`@zgeoff/storyboard`](./packages/storyboard) turns one JSX scene into animated README SVGs.
-- [`@zgeoff/gunshi-schema`](./packages/gunshi-schema) builds gunshi flags from the JSON Schema for a
+- [`@zgeoff/std`](./packages/std): small, dependency-free TypeScript helpers.
+- [`@zgeoff/kysely-bun-sqlite`](./packages/kysely-bun-sqlite): a Kysely dialect for `bun:sqlite`.
+- [`@zgeoff/mcp-auth`](./packages/mcp-auth): an OAuth server for an app's MCP route, with passkey
+  sign-in.
+- [`@zgeoff/storyboard`](./packages/storyboard): animated README SVGs from one JSX scene.
+- [`@zgeoff/gunshi-schema`](./packages/gunshi-schema): gunshi flags from the JSON Schema of a
   command's input.
-- [`@zgeoff/orpc-cli`](./packages/orpc-cli) builds a gunshi CLI from an oRPC contract, with one
-  command per procedure.
-- Find the JSON Schema for a release's `release.json` in
-  [`@zgeoff/release-manifest`](./packages/release-manifest).
+- [`@zgeoff/orpc-cli`](./packages/orpc-cli): a gunshi CLI from an oRPC contract, with one command
+  per procedure.
+- [`@zgeoff/release-manifest`](./packages/release-manifest): the JSON Schema of a release's
+  `release.json`.
 
 ### Repo sync
 
 - [Repo-sync](./docs/architecture/repo-sync.md) copies files from [`sync/`](./sync) into registered
   repos.
 
-We publish each package to npm.
+Each package publishes to npm.

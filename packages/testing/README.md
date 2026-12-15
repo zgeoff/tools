@@ -11,7 +11,7 @@
   </p>
 </div>
 
-**testing** drives a real program from a Bun test and cleans up afterward.
+**testing** drives a real program from a Bun test, and cleans up after it.
 
 ## Install
 
@@ -27,9 +27,8 @@ preload = ["@zgeoff/testing/preload"]
 
 ## Usage
 
-Pass a command array and set `cwd` to the program's working directory. Use `args` to append
-arguments to the command. If you use rig, call `resolveProgram` from `@zgeoff/rig/e2e` to get
-`{ command, cwd }`.
+Pass a command array and set `cwd` to its working directory. The helpers append `args` to the
+command. With rig, get `{ command, cwd }` from `resolveProgram` in `@zgeoff/rig/e2e`.
 
 Use `spawnCLI` for prompts or screen redraws. Wait for text on the screen with `screen.waitForText`.
 
@@ -43,12 +42,12 @@ await cli.user.type('ledger');
 ```
 
 Use `run` for a program that exits on its own. On timeout, `run` kills the process group and throws
-with the program's output. To send text before stdin closes, pass `input`.
+with its output. Pass `input` to send text to stdin before it closes.
 
 Use `start` for a server or worker. Read `PORT` in the program or pass the port through an `args` or
 `env` callback. Set `ready` to wait for an HTTP 2xx response, a matching stdout line or an async
-check that returns `true`. If the program exits before it is ready or the wait times out, `start`
-stops the process group and throws with the program's output.
+check that returns `true`. If the program exits before readiness or the wait times out, `start`
+stops the process group and throws with its output.
 
 ```ts
 import { claimFreePorts, readStreamUntil, run, start } from '@zgeoff/testing/process';
@@ -77,7 +76,7 @@ removeEnvOverrides(); // put every override back now
 registerTestCleanup(() => server.stop()); // runs after the test
 ```
 
-Put stub commands on `PATH`.
+Put stand-ins on `PATH`:
 
 ```ts
 import { createStubBin, createStubSudo, linkCommands, readStubCalls } from '@zgeoff/testing/bin';
@@ -90,7 +89,7 @@ linkCommands(bin, ['git', 'bun']); // the real commands, for a PATH of one folde
 readStubCalls(bin); // [{ name, argv, cwd, env, stdin }]
 ```
 
-Fake the clock and network. Start a stub server.
+Fake the clock, the network and a server:
 
 ```ts
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
@@ -107,7 +106,7 @@ createTestNetwork({ handlers }); // fails the test if no handler matches an inte
 startStubServer(() => Response.json({ ok: true })); // { url, requests, stop }
 ```
 
-Create files and Git repositories.
+Build files and git repos:
 
 ```ts
 import {
@@ -148,7 +147,7 @@ await readGitHead(repo.path, env);
 await runGit(repo.path, env, ['log', '--oneline']);
 ```
 
-Stub a function.
+Stub a function:
 
 ```ts
 import {

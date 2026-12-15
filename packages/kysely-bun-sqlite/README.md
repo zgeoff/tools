@@ -7,8 +7,8 @@
   </p>
 </div>
 
-**kysely-bun-sqlite** supplies the dialect you need to query `bun:sqlite` with
-[Kysely](https://kysely.dev). Kysely ships without a dialect for `bun:sqlite`.
+**kysely-bun-sqlite** is the [Kysely](https://kysely.dev) dialect for `bun:sqlite` that Kysely
+doesn't ship.
 
 ## Install
 
@@ -18,7 +18,7 @@ bun add @zgeoff/kysely-bun-sqlite kysely
 
 ## Usage
 
-Open the database and set its pragmas. Pass the database handle to `buildSQLiteDialect`.
+Open the database and set its pragmas yourself, then hand the handle over:
 
 ```ts
 import { Database } from 'bun:sqlite';
@@ -42,11 +42,11 @@ sqlite.close();
 
 ## Features
 
-- **Your handle:** you control the pragmas because you open and close the database yourself.
-- **No silent `NULL`s:** `bun:sqlite` stores a `Date`, an object or `undefined` as `NULL` without
-  an error. The driver throws a `TypeError` with the type.
-- **Typed rows:** the driver uses `toRows<R>()` from `@zgeoff/std` to return rows without a type
-  assertion.
-- **Reusable check:** import `isSQLQueryBinding` to use the same check in your own driver.
+- **Your handle:** the dialect never opens or closes the database, so the pragmas stay yours.
+- **No silent `NULL`s:** bun:sqlite stores a `Date`, an object or `undefined` as `NULL` with no
+  error. The driver throws a `TypeError` that names the type.
+- **Typed rows:** rows come back through `toRows<R>()` from `@zgeoff/std`, so the driver needs no
+  type assertion.
+- **Reusable check:** `isSQLQueryBinding` is exported for a driver of your own.
 
-The driver doesn't support streaming and throws if you call `stream()`.
+`stream()` throws: the driver doesn't stream.

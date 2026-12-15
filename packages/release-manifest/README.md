@@ -11,12 +11,12 @@
   </p>
 </div>
 
-**release-manifest** is the JSON Schema for `release.json`, where you list what the release ships
-for [cloud](https://github.com/zgeoff/cloud) to deploy.
+**release-manifest** is the JSON Schema for `release.json`, the list of what a release ships for
+[cloud](https://github.com/zgeoff/cloud) to deploy.
 
-Cloud deploys only released artifacts. If cloud deploys your repo, as it does for nixie, impz and
-atc, attach a `release.json` to each GitHub release. Check `release.json` against this schema before
-uploading it. Cloud checks the file against the same schema after download.
+Cloud deploys only released artifacts. A repo it deploys, such as nixie, impz or atc, attaches a
+`release.json` to each GitHub release. The repo checks the file before upload, and cloud checks it
+again after download, against this one schema.
 
 ## Install
 
@@ -26,7 +26,7 @@ bun add -d @zgeoff/release-manifest ajv
 
 ## Usage
 
-For a release that runs two images and adds one migration, write a `release.json` like this.
+Describe a release that runs two images and adds one migration:
 
 ```json
 {
@@ -46,7 +46,7 @@ For a release that runs two images and adds one migration, write a `release.json
 }
 ```
 
-Check `release.json` before you upload it.
+Check it before you upload:
 
 ```ts
 import schema from '@zgeoff/release-manifest' with { type: 'json' };
@@ -62,12 +62,12 @@ if (!validate(manifest)) {
 
 ## Features
 
-- **Pinned images:** In `images` and `sandboxImages`, pin every image you list by digest.
-- **Migrations:** In `migrations`, see the added migrations and whether the previous release can
-  read the resulting database schema.
-- **Config schema:** In `configSchema`, find the schema asset's file name and which changes can
-  invalidate existing configs.
-- **Strict:** Add new sections to the schema first because it rejects fields it doesn't define.
-- **Validation:** Use a validator that supports JSON Schema draft 2020-12.
+- **Pinned images:** `images` and `sandboxImages` name each image by digest.
+- **Migrations:** `migrations` lists what the release adds since the one before, and whether the
+  release before can still read the database.
+- **Config schema:** `configSchema` gives the schema's file name among the release's assets, and its
+  breaking changes.
+- **Strict:** the schema rejects a field it doesn't name, so a new section starts here.
+- **Validation:** use a validator that supports JSON Schema draft 2020-12.
 
-`format` is 1. Increase it only when a reader of the old format would misread the change.
+`format` is 1. It rises only for a change that a reader of the old format would misread.
