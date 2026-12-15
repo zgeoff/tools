@@ -16,8 +16,8 @@
 included.
 
 Unit tests, e2e, a browser, a container: each lane gets its own timeout, workers, memory cap and
-test memory limit (100M for unit tests, 1G for every other lane), and the unit run never pulls a
-lane in by mistake.
+test memory limit (by default, `100M` for unit tests and `1G` for other lanes), and the unit run
+never pulls a lane in by mistake.
 
 ## Install
 
