@@ -16,8 +16,8 @@ See how the shared files and packages in tools work and what to do when you cont
 
 ## Guides
 
-- Set the scripts and slow tests that CI runs in [`.github/ci.yml`](./guides/ci-settings.md). Check
-  the settings with `chex ci-plan --json`.
+- Set the scripts and slow tests that CI runs in `.github/ci.yml`. Check the settings with
+  `chex ci-plan --json`.
 - Check the [peak memory budgets](./guides/memory-budgets.md) for a pre-push job and a test suite on
   each kind of host.
 - Write [skill-gate rules](./guides/skill-gate-rules.md) for paths and tools, and check which
