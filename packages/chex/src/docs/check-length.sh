@@ -4,8 +4,10 @@
 # never fail it. The front page README warns from 101 to 150 lines and fails over 150. The script's
 # last line counts the READMEs and those over their limit.
 # Usage (from the repo root): check-length.sh
-# A README's limit comes from its path alone: the root README and each packages/*/README.md take the
-# front page and package limits, and every other README takes the folder limit. A spike README under
+# A README's limit comes from its path alone: the root README takes the front page limit, the README of
+# each package folder takes the package limit, and every other README takes the folder limit. A
+# package folder sits one level under packages/ or under a standard folder of the architecture skill:
+# apps/, services/, modules/, adapters/, libs/ or testing/. A spike README under
 # docs/design/**/spikes/ is a folder README, not a doc. --package <readme> is deprecated: the script
 # accepts it, prints a notice, and ignores it.
 set -uo pipefail
@@ -54,12 +56,24 @@ count_lines() {
 # Prints the README's target, warning threshold, limit and kind. Between the threshold and the
 # limit, a README warns and passes. Package and folder READMEs set the threshold to their limit, so
 # they never get the threshold warning.
+# Globs match any byte in a folder name, where a regex skips a byte that isn't valid in the locale.
+is_package_readme() {
+  local readme=$1
+
+  case $readme in
+    */*/*/README.md) return 1 ;;
+    packages/*/README.md | apps/*/README.md | services/*/README.md | modules/*/README.md) return 0 ;;
+    adapters/*/README.md | libs/*/README.md | testing/*/README.md) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 pick_readme_kind() {
   local readme=$1
 
   if [ "$readme" = README.md ]; then
     echo '80 100 150 front page'
-  elif [[ $readme == packages/*/README.md && $readme != packages/*/*/README.md ]]; then
+  elif is_package_readme "$readme"; then
     echo '80 200 200 package'
   else
     echo '60 70 70 folder'
