@@ -134,8 +134,9 @@ changes every repo that takes it. Change skill text in zgeoff/skills, as
   a consumer installs neither. It skips a package whose build bundles its imports. CI and the
   pre-push hook run it.
 - `bun run check:chex-pin` fails when no custom manager in `renovate.json` captures the chex release
-  that `.github/workflows/bun-checks.yml`, `.github/workflows/checks.yml` or
-  `.github/workflows/pr-body-check.yml` pins, which Renovate then never bumps. CI runs it.
+  that `.github/workflows/bun-checks.yml`, `.github/workflows/checks.yml`,
+  `.github/workflows/pick-tests.yml` or `.github/workflows/pr-body-check.yml` pins, which Renovate
+  then never bumps. CI runs it.
 - `bun run check:repo-sync-workflows` checks the stub `sync/src/repo-sync.yml` against
   `.github/workflows/repo-sync.yml`: two dispatches of different tools commits get two concurrency
   groups, the sync job queues every waiting run, the stub grants every permission a job asks for,
