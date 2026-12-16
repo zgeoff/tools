@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.5.0](https://github.com/zgeoff/tools/compare/@zgeoff/orpc-cli@0.4.0...@zgeoff/orpc-cli@0.5.0) (2026-12-16)
+
+
+### ⚠ BREAKING CHANGES
+
+* **orpc-cli:** require orpc 2.0.0-beta.55 ([#949](https://github.com/zgeoff/tools/issues/949))
+
+### Bug Fixes
+
+* **orpc-cli:** require orpc 2.0.0-beta.55 ([#949](https://github.com/zgeoff/tools/issues/949)) ([16a6daf](https://github.com/zgeoff/tools/commit/16a6dafece01a0e5a14a940affb9ec3da59f5506))
+
 ## [0.4.0](https://github.com/zgeoff/tools/compare/@zgeoff/orpc-cli@0.3.3...@zgeoff/orpc-cli@0.4.0) (2026-12-15)
 
 
