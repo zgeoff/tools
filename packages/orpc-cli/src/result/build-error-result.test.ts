@@ -190,7 +190,7 @@ test('it gives usage with no issues for a BAD_REQUEST whose data holds none', ()
   expect(result).toStrictEqual({ kind: 'usage', message: 'Invalid input.' });
 });
 
-test.each(['FORBIDDEN', 'CONFLICT', 'UNPROCESSABLE_CONTENT'])(
+test.each(['UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT', 'UNPROCESSABLE_CONTENT'])(
   'it gives refused for an undeclared %s, a code with a 4xx status',
   (code) => {
     const result = buildErrorResult(
