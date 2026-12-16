@@ -22,5 +22,4 @@ push run can pass even if the picker skips a job that produces a release artifac
    files together. If a job or key is missing, make the settings and workflow match, then check the
    corrected commit.
 
-5. If packing was skipped and npm lacks a tagged version, restore `always` for `pack`. Follow
-   [Publish from main](../../RELEASING.md#publish-from-main) to recover the missing version.
+5. If packing was skipped and npm lacks a tagged version, restore `always` for `pack`.

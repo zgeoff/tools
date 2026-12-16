@@ -45,7 +45,7 @@ tools is one Bun workspace.
 
 ```text
 packages/           the @zgeoff/* packages; release-please versions each one and publishes the
-                    public ones to npm, as RELEASING.md describes
+                    public ones to npm
 sync/               a private workspace; its src/ holds the sources that repo-sync delivers, listed
                     in sync/manifest.json; an edit there reaches every repo that takes the entry,
                     as docs/architecture/repo-sync.md describes; the folders below sit in its src/
