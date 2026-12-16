@@ -36,10 +36,10 @@ original tool call.
 
 ## Pull request and main checks
 
-The shared checks run [configured repo scripts](../guides/ci-settings.md) alongside checks supplied
-by tools. The [slow-test picker](./passing-main-runs.md#the-slow-test-comparison-base) uses passing
-push runs to cover changes that reached `main` between successful runs. Keep the shared checks on
-pull requests and pushes to `main` when you change what qualifies a commit for release.
+The shared checks run configured repo scripts alongside checks supplied by tools. The
+[slow-test picker](./passing-main-runs.md#the-slow-test-comparison-base) uses passing push runs to
+cover changes that reached `main` between successful runs. Keep the shared checks on pull requests
+and pushes to `main` when you change what qualifies a commit for release.
 
 Keep the job that can write to the pull request separate from jobs that run the pull request's code.
 The pinned gate reports `pr / checks`, the required check. It requires a nonempty list of job
