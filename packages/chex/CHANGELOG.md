@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.6](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.5...@zgeoff/chex@0.10.6) (2026-12-16)
+
+
+### Bug Fixes
+
+* **chex:** apply the package readme limit in the standard folders ([#941](https://github.com/zgeoff/tools/issues/941)) ([ca1af82](https://github.com/zgeoff/tools/commit/ca1af82410b60a615bea2c5bc8adb6c28cdfcd0e))
+
 ## [0.10.5](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.4...@zgeoff/chex@0.10.5) (2026-12-15)
 
 
