@@ -373,11 +373,14 @@ test('it waits for a slow build that refreshes its lock, and never takes the loc
     [0, 1].map(() =>
       readTemplate({
         ...ctx.buildOptions(),
-        staleLockMs: 200,
+
+        // a refresh every quarter of the limit survives a 450 ms stall, and the hold of three
+        // limits catches a holder that stops after a few refreshes
+        staleLockMs: 600,
         write: async (directory) => {
           ctx.builds.push(directory);
 
-          await ctx.waitUntilElapsed(700);
+          await ctx.waitUntilElapsed(1800);
 
           await writeTreeFiles(directory, { 'index.html': 'site\n' });
         },
