@@ -4,6 +4,7 @@ import { mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { runGit } from '@zgeoff/testing/git';
+import manifest from '../../package.json' with { type: 'json' };
 import { createPrRepo } from '../test-utils/create-pr-repo.ts';
 import { writeStubGh } from '../test-utils/write-stub-gh.ts';
 
@@ -567,13 +568,9 @@ test('it reads the base and head of the PR from gh for an edit that sets a body'
   });
 });
 
-test('it exports the pr command, which the agent hook reads to know that chex has it', async () => {
-  const packageJSON: { exports?: Record<string, string> } = await Bun.file(
-    join(import.meta.dir, '../../package.json'),
-  ).json();
-
-  const target = packageJSON.exports?.['./pr'];
+test('it exports the pr command, which the agent hook reads to know that chex has it', () => {
+  const target = manifest.exports['./pr'];
 
   expect(target).toBe('./src/pr/run-pr-command.ts');
-  expect(existsSync(join(import.meta.dir, '../..', target ?? ''))).toBe(true);
+  expect(existsSync(join(import.meta.dir, '../..', target))).toBe(true);
 });
