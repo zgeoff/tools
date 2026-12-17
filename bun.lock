@@ -31,7 +31,7 @@
     },
     "packages/agent-hooks": {
       "name": "@zgeoff/agent-hooks",
-      "version": "0.3.23",
+      "version": "0.3.24",
       "bin": {
         "agent-hooks": "./dist/cli.js",
       },
@@ -95,7 +95,7 @@
     },
     "packages/chex": {
       "name": "@zgeoff/chex",
-      "version": "0.10.7",
+      "version": "0.10.8",
       "bin": {
         "chex": "./src/cli.ts",
       },
@@ -326,7 +326,7 @@
     },
     "packages/skill-gate": {
       "name": "@zgeoff/skill-gate",
-      "version": "0.2.57",
+      "version": "0.2.58",
       "dependencies": {
         "@zgeoff/agent-hooks": "workspace:*",
       },
