@@ -29,8 +29,8 @@ export function readPushedRanges(options: Readonly<PushedRangesOptions>): Commit
     );
   }
 
-  // A commit already on any branch of origin passed the checks when it was pushed, so a branch cut
-  // from a long-lived branch other than the default one answers only for its own commits.
+  // A commit already on any branch of origin was checked, or let through on purpose, when it got
+  // there, so a branch cut from a long-lived branch answers only for its own commits.
   return refs.map((ref) =>
     ref.remoteSha !== null && probeCommitPresent(options, ref.remoteSha)
       ? [ref.localSha, `^${defaultBranch}`, `^${ref.remoteSha}`, '--not', '--remotes=origin']
