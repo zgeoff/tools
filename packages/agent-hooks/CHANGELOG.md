@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.24](https://github.com/zgeoff/tools/compare/@zgeoff/agent-hooks@0.3.23...@zgeoff/agent-hooks@0.3.24) (2026-12-17)
+
+
+### Features
+
+* **chex:** check a pull request before gh opens or edits it ([#955](https://github.com/zgeoff/tools/issues/955)) ([b3afe37](https://github.com/zgeoff/tools/commit/b3afe37826b6fdc044b4e4048b3ef884ff9e71c1))
+
 ## [0.3.23](https://github.com/zgeoff/tools/compare/@zgeoff/agent-hooks@0.3.22...@zgeoff/agent-hooks@0.3.23) (2026-12-17)
 
 
