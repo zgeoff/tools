@@ -15,9 +15,10 @@
 **rig** runs every test lane of a Bun repo from one declaration of its limits, browser lane
 included.
 
-Unit tests, e2e, a browser, a container: each lane gets its own timeout, workers, memory cap and
-test memory limit (`100M` by default for unit tests and `1G` for the other lanes). The unit run
-excludes the other lanes.
+Each lane (unit tests, e2e, a browser, a container) has its own timeout, workers, memory cap for the
+whole run, and test memory limit for each test (`100M` by default for unit tests and `1G` for the
+other lanes). A test that grows its process past the test memory limit gets a warning, and one that
+grows past twice that limit fails. The unit run excludes the other lanes.
 
 ## Install
 
@@ -27,8 +28,8 @@ bunx rig init
 ```
 
 `rig init` adds a script for each lane the repo has files for, and writes a starter config. Rig runs
-lane tests under [`@zgeoff/diet`](../diet/README.md), so if a run exceeds its memory limit, only
-that run fails.
+lane tests under [`@zgeoff/diet`](../diet/README.md), which fails only the run that exceeds its
+memory cap.
 
 ## Usage
 

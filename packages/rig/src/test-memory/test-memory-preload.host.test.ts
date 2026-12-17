@@ -13,7 +13,7 @@ async function setupTest() {
   return { directory };
 }
 
-test('it fails the one test that grows its bun test process past the limit', async () => {
+test('it fails the one test that grows its bun test process past twice the limit', async () => {
   const ctx = await setupTest();
 
   await writeFile(
@@ -54,10 +54,63 @@ test('it fails the one test that grows its bun test process past the limit', asy
     failed: ['(fail) loaf builds a 64 MiB buffer'],
     passed: '1 pass',
     message: expect.stringMatching(
-      /^error: This test grew its process by [\d.]+ MiB, above the 16 MiB test memory limit of the unit lane\./u,
+      /^error: This test grew its process by [\d.]+ MiB, above the 16 MiB test memory limit of the unit lane, and past 32 MiB, where rig fails it\./u,
     ),
   });
 });
+
+test.each([
+  [
+    'a GitHub Actions run, as an annotation',
+    'true',
+    /^::warning title=rig test memory::This test grew its process by [\d.]+ MiB, above the 16 MiB test memory limit of the unit lane\. rig fails a test that grows past 32 MiB\./mu,
+  ],
+  [
+    'any other run, as a rig line',
+    '',
+    /^rig: This test grew its process by [\d.]+ MiB, above the 16 MiB test memory limit of the unit lane\. rig fails a test that grows past 32 MiB\./mu,
+  ],
+])(
+  'it passes a test that grows between the limit and twice it, and warns of it in %s',
+  async (_title, githubActions, warning) => {
+    const ctx = await setupTest();
+
+    await writeFile(
+      join(ctx.directory, 'crumb.test.ts'),
+      [
+        "import { expect, test } from 'bun:test';",
+        "test('crumb builds a 24 MiB buffer', () => {",
+        '  const buffer = new Uint8Array(24 * 1024 * 1024).fill(1);',
+        '  expect(buffer.length).toBe(25165824);',
+        '});',
+        '',
+      ].join('\n'),
+    );
+
+    const child = Bun.spawn(
+      ['bun', 'test', '--preload', testMemoryPreloadPath, './crumb.test.ts'],
+      {
+        cwd: ctx.directory,
+        env: {
+          PATH: process.env['PATH'],
+          RIG_TEST_MEMORY_LIMIT_BYTES: String(16 * 1024 * 1024),
+          RIG_TEST_MEMORY_LANE: 'unit',
+          GITHUB_ACTIONS: githubActions,
+        },
+        stdout: 'pipe',
+        stderr: 'pipe',
+      },
+    );
+
+    const [exitCode, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
+
+    expect({
+      exitCode,
+      passed: /^\s*\d+ pass$/mu.exec(stderr)?.[0].trim(),
+      isWarned: warning.test(stderr),
+    }).toStrictEqual({ exitCode: 0, passed: '1 pass', isWarned: true });
+  },
+);
 
 test('it runs the onTestFinished cleanups of a test that grows past the limit', async () => {
   const ctx = await setupTest();
@@ -108,7 +161,7 @@ test('it runs the onTestFinished cleanups of a test that grows past the limit', 
     failed: ['(fail) loaf cleans up after building a 64 MiB buffer'],
     marker: 'done',
     message: expect.stringMatching(
-      /^error: This test grew its process by [\d.]+ MiB, above the 16 MiB test memory limit of the unit lane\./u,
+      /^error: This test grew its process by [\d.]+ MiB, above the 16 MiB test memory limit of the unit lane, and past 32 MiB, where rig fails it\./u,
     ),
   });
 });
