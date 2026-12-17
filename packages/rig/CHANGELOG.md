@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.21](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.20...@zgeoff/rig@0.3.21) (2026-12-17)
+
+
+### Features
+
+* **rig:** warn of test memory past the limit, fail past twice it ([#951](https://github.com/zgeoff/tools/issues/951)) ([1798ccf](https://github.com/zgeoff/tools/commit/1798ccf1c37863b75eea6f46fa34850f8a719fe3))
+
 ## [0.3.20](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.19...@zgeoff/rig@0.3.20) (2026-12-15)
 
 
