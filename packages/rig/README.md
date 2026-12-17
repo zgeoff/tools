@@ -16,8 +16,9 @@
 included.
 
 Unit tests, e2e, a browser, a container: each lane gets its own timeout, workers, memory cap and
-test memory limit (`100M` by default for unit tests and `1G` for the other lanes). The unit run
-excludes the other lanes.
+test memory limit (`100M` by default for unit tests and `1G` for the other lanes). A test that grows
+its process past the limit gets a warning, and one that grows past twice the limit fails. The unit
+run excludes the other lanes.
 
 ## Install
 

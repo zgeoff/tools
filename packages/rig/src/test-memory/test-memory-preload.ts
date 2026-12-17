@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, onTestFinished } from 'bun:test';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { match } from 'ts-pattern';
 import { TEST_MEMORY_LANE_VARIABLE, TEST_MEMORY_LIMIT_VARIABLE } from './constants.ts';
-import { findTestMemoryFailure } from './find-test-memory-failure.ts';
 import type { MemoryStatus } from './parse-memory-status.ts';
 import { parseMemoryStatus } from './parse-memory-status.ts';
 import { parseTestMemorySettings } from './parse-test-memory-settings.ts';
+import { pickTestMemoryOutcome } from './pick-test-memory-outcome.ts';
 
 // Writing 5 to clear_refs resets the process's peak memory mark (VmHWM) to its current memory, so
 // each test's peak is its own.
@@ -28,20 +29,32 @@ if (probePeakReset()) {
   });
 
   afterEach(() => {
-    const failure = findTestMemoryFailure({
+    const outcome = pickTestMemoryOutcome({
       lane: settings.lane,
       limitBytes: settings.limitBytes,
       startBytes: state.startBytes,
       peakBytes: readMemoryStatus().peakBytes,
     });
 
-    if (failure !== null) {
-      // Bun skips a test's own onTestFinished callbacks when a preload afterEach throws, so the
-      // failure is raised from the last one to run.
-      onTestFinished(() => {
-        throw new Error(failure);
-      });
-    }
+    match(outcome)
+      .with({ kind: 'within' }, () => {})
+      .with({ kind: 'warning' }, (warning) => {
+        // GitHub lists a `::warning::` line on the run's summary, where a log line would go unread
+        const line =
+          process.env['GITHUB_ACTIONS'] === 'true'
+            ? `::warning title=rig test memory::${warning.message}\n`
+            : `rig: ${warning.message}\n`;
+
+        process.stderr.write(line);
+      })
+      .with({ kind: 'failure' }, (failure) => {
+        // Bun skips a test's own onTestFinished callbacks when a preload afterEach throws, so the
+        // failure is raised from the last one to run.
+        onTestFinished(() => {
+          throw new Error(failure.message);
+        });
+      })
+      .exhaustive();
   });
 }
 
