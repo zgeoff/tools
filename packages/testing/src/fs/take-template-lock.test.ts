@@ -60,17 +60,17 @@ test('it keeps a held lock fresh by refreshing it, so no caller takes it over', 
   const ctx = setupTest();
   const startedAtMs = performance.now();
 
-  // the holder refreshes every quarter of the stale limit, so a CI runner that stalls the event
-  // loop for up to 750 ms still leaves the lock fresh
-  takeTemplateLock(ctx.lockPath, 1000);
+  // a refresh every quarter of the limit survives a 450 ms stall, and the hold of three limits
+  // catches a holder that stops after a few refreshes
+  takeTemplateLock(ctx.lockPath, 600);
 
   await waitFor(() => {
-    if (performance.now() - startedAtMs < 1300) {
+    if (performance.now() - startedAtMs < 1800) {
       throw new Error('not yet');
     }
   });
 
-  expect(takeTemplateLock(ctx.lockPath, 1000)).toBeNull();
+  expect(takeTemplateLock(ctx.lockPath, 600)).toBeNull();
 });
 
 test('it leaves the lock of a new holder alone when a build that lost its lock releases', () => {
