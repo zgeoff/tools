@@ -10,7 +10,7 @@ const init = define({
   description:
     'Write the agent hook entries into .claude/settings.json and .codex/hooks.json, with a PreToolUse matcher that names each gated tool',
   run: async () => {
-    const projectDir = await readProjectDir(process.cwd());
+    const projectDir = await readProjectDir(process.cwd(), process.env);
     const result = await runInit({ projectDir, fileSystem: bunFileSystem });
 
     if (!result.ok) {

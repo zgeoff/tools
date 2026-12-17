@@ -3,13 +3,12 @@ import { existsSync } from 'node:fs';
 import { chmod, cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
-import { readGitHead } from '@zgeoff/testing/git';
+import { readGitEnv, readGitHead } from '@zgeoff/testing/git';
 import { $ } from 'bun';
 import { nodeFileSystem } from '../ci/node-file-system.ts';
-import { runCommand } from '../ci/run-command.ts';
 import { createSideGitCommit } from '../test-utils/create-side-git-commit.ts';
-import { createStubPullRequestGH } from '../test-utils/create-stub-pull-request-gh.ts';
 import { createTrackedGitCommit } from '../test-utils/create-tracked-git-commit.ts';
+import { makeStubPullRequestRunner } from '../test-utils/make-stub-pull-request-runner.ts';
 import { moveGitCommitToRemote } from '../test-utils/move-git-commit-to-remote.ts';
 import { syncEntries } from './sync-entries.ts';
 
@@ -24,20 +23,16 @@ async function setupTest() {
   const stubFolder = join(import.meta.dir, '..', '..');
   const origin = join(directory, 'origin.git');
   const tools = join(directory, 'tools');
-  const bin = join(directory, 'bin');
   const state = join(directory, 'pulls.json');
   const seed = join(directory, 'seed');
 
-  const env = {
-    ...process.env,
-    GIT_AUTHOR_NAME: 'Test',
-    GIT_AUTHOR_EMAIL: 'test@example.com',
-    GIT_COMMITTER_NAME: 'Test',
-    GIT_COMMITTER_EMAIL: 'test@example.com',
-  };
+  // readGitEnv gives git a config of its own and drops the overrides of the machine that runs the
+  // test, such as a global commit.gpgsign=true that would sign every commit the tests make.
+  const env = readGitEnv(directory);
 
-  await mkdir(bin);
-  await createStubPullRequestGH(bin, state);
+  await writeFile(state, '[]\n');
+
+  const runStubCommand = makeStubPullRequestRunner(state);
 
   // The tools checkout holds the shell scripts the sync runs, and their stubs, as the code under
   // test.
@@ -83,15 +78,14 @@ async function setupTest() {
 
     return syncEntries({
       fileSystem: nodeFileSystem,
-      runCommand,
-      runLoggedCommand: runCommand,
+      runCommand: runStubCommand,
+      runLoggedCommand: runStubCommand,
       writeOutput: (text) => {
         output.push(text);
       },
       cwd: caller,
       env: {
         ...env,
-        PATH: `${bin}:${process.env['PATH']}`,
         ENTRIES: JSON.stringify(entries),
         BRANCH: 'repo-sync/zgeoff-tools',
         MARKER: 'repo-sync delivers this file from zgeoff/tools',
