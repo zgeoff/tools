@@ -45,8 +45,8 @@ bun x chex pr-body --body-file pr.md --base main --head HEAD
 Open or edit a PR with its title and body checked first:
 
 ```sh
-bun x @zgeoff/chex pr create --title "feat(upload): retry a refused upload" --body-file pr.md
-bun x @zgeoff/chex pr edit 12 --body-file pr.md
+bun x chex pr create --title "feat(upload): retry a refused upload" --body-file pr.md
+bun x chex pr edit 12 --body-file pr.md
 ```
 
 Take the pre-push baseline:
@@ -57,14 +57,9 @@ extends:
   - node_modules/@zgeoff/chex/lefthook.yml
 ```
 
-`chex pr create` and `chex pr edit` take the flags of `gh pr create` and `gh pr edit`. They check
-the title with the commitlint your repo installs and the shared `@zgeoff/commitlint-config`, and the
-body with `pr-body` and the branch's git facts. When both pass, they run the same `gh` command with
-your flags and return its exit code. When a check finds a fault, they print every fault to stderr,
-exit 1 and run no `gh`. A create needs `--title` and a body from `--body-file` or `--body`, and
-refuses `--fill`, `--web` and the other flags that leave the text out. An edit checks only the title
-or body it sets. When a check can't run, such as commitlint missing, chex prints a notice and goes
-on to `gh`, since CI checks the PR too.
+`chex pr create` and `chex pr edit` take the flags of `gh pr create` and `gh pr edit`, and run the
+same `gh` command when the title and body pass. When either fails, chex prints every fault and runs
+no `gh`. When a check can't run, chex prints a notice and runs `gh`, because CI checks the PR too.
 
 When you run several checks, chex prints `cleared: <check>` or `bounced: <check>` for each. It exits
 2 if any check can't run. Otherwise, it exits 1 if any check finds a fault or 0 if all pass.
