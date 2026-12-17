@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { readGitEnv } from '@zgeoff/testing/git';
 import { $ } from 'bun';
+import { readRangeCommits } from '../commits/read-range-commits.ts';
 import { runProgram } from '../program/run-program.ts';
 import { readPushedRanges } from './read-pushed-ranges.ts';
 
@@ -61,7 +62,9 @@ test('it leaves out the default branch from the range of a ref that the push cre
     pushedRefs: `refs/heads/greeting 1111111111111111111111111111111111111111 refs/heads/greeting 0000000000000000000000000000000000000000\n`,
   });
 
-  expect(ranges).toStrictEqual([['1111111111111111111111111111111111111111', '^origin/main']]);
+  expect(ranges).toStrictEqual([
+    ['1111111111111111111111111111111111111111', '^origin/main', '--not', '--remotes=origin'],
+  ]);
 });
 
 test('it leaves out the branch that origin/HEAD names', async () => {
@@ -84,7 +87,9 @@ test('it leaves out the branch that origin/HEAD names', async () => {
     pushedRefs: `refs/heads/greeting 1111111111111111111111111111111111111111 refs/heads/greeting 0000000000000000000000000000000000000000\n`,
   });
 
-  expect(ranges).toStrictEqual([['1111111111111111111111111111111111111111', '^origin/trunk']]);
+  expect(ranges).toStrictEqual([
+    ['1111111111111111111111111111111111111111', '^origin/trunk', '--not', '--remotes=origin'],
+  ]);
 });
 
 test('it leaves out the remote commit from the range of a ref that the push updates', async () => {
@@ -112,7 +117,13 @@ test('it leaves out the remote commit from the range of a ref that the push upda
   });
 
   expect(ranges).toStrictEqual([
-    ['1111111111111111111111111111111111111111', '^origin/main', `^${remote}`],
+    [
+      '1111111111111111111111111111111111111111',
+      '^origin/main',
+      `^${remote}`,
+      '--not',
+      '--remotes=origin',
+    ],
   ]);
 });
 
@@ -133,7 +144,44 @@ test('it keeps the remote commit out of the range when this clone lacks it', asy
       'refs/heads/greeting 1111111111111111111111111111111111111111 refs/heads/greeting 2222222222222222222222222222222222222222\n',
   });
 
-  expect(ranges).toStrictEqual([['1111111111111111111111111111111111111111', '^origin/main']]);
+  expect(ranges).toStrictEqual([
+    ['1111111111111111111111111111111111111111', '^origin/main', '--not', '--remotes=origin'],
+  ]);
+});
+
+test('it checks only its own commits on a new branch cut from a branch on origin other than the default', async () => {
+  const ctx = await setupTest();
+
+  await $`git commit --quiet --allow-empty -m ${'chore: start the repo'}`
+    .cwd(ctx.directory)
+    .env(ctx.env);
+
+  await $`git update-ref refs/remotes/origin/main HEAD`.cwd(ctx.directory).env(ctx.env);
+
+  await $`git commit --quiet --allow-empty -m ${'feat: start the next garden on the long-lived branch'}`
+    .cwd(ctx.directory)
+    .env(ctx.env);
+
+  await $`git update-ref refs/remotes/origin/next HEAD`.cwd(ctx.directory).env(ctx.env);
+
+  await $`git commit --quiet --allow-empty -m ${'feat: water the beds'}`
+    .cwd(ctx.directory)
+    .env(ctx.env);
+
+  const localText = await $`git rev-parse HEAD`.cwd(ctx.directory).env(ctx.env).text();
+
+  const local = localText.trim();
+
+  const ranges = readPushedRanges({
+    cwd: ctx.directory,
+    env: ctx.env,
+    runProgram,
+    pushedRefs: `refs/heads/beds ${local} refs/heads/beds 0000000000000000000000000000000000000000\n`,
+  });
+
+  expect(readRangeCommits({ cwd: ctx.directory, env: ctx.env, runProgram }, ranges)).toStrictEqual([
+    local,
+  ]);
 });
 
 test('it returns no range for a push that only deletes refs', async () => {

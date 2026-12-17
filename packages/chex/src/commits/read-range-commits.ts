@@ -1,6 +1,6 @@
 import type { RunProgram } from '../program/run-program.ts';
 
-// The revisions of one `git rev-list` call, such as `['<local sha>', '^origin/main']`.
+// The arguments of one `git rev-list` call, such as `['<local sha>', '^origin/main']`.
 export type CommitRange = readonly string[];
 
 export interface ReadRangeCommitsOptions {
