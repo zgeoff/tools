@@ -5,10 +5,8 @@ import { join } from 'node:path';
 import { updateEnv } from '@zgeoff/testing';
 import { $ } from 'bun';
 import invariant from 'tiny-invariant';
-import {
-  runClaudeCodeGateInProcess,
-  runSkillGateInProcess,
-} from '../test-utils/run-skill-gate-in-process.ts';
+import { runClaudeCodeGateInProcess } from '../test-utils/run-claude-code-gate-in-process.ts';
+import { runSkillGateInProcess } from '../test-utils/run-skill-gate-in-process.ts';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), 'skill-gate-'));
