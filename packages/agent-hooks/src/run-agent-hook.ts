@@ -1,10 +1,11 @@
 import { match } from 'ts-pattern';
 import type { Harness } from './harness.ts';
+import { runPrGate } from './pr-gate/run-pr-gate.ts';
 import { readRepoContext } from './read-repo-context.ts';
 import { runSkillGate } from './skill-gate/run-skill-gate.ts';
 import type { AgentHookHandler, HookResult, RepoContext } from './types.ts';
 
-const HANDLERS: readonly AgentHookHandler[] = [runSkillGate];
+const HANDLERS: readonly AgentHookHandler[] = [runSkillGate, runPrGate];
 
 export interface AgentHookOptions {
   readonly harness: Harness;

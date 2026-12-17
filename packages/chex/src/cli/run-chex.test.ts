@@ -12,6 +12,8 @@ function setupTest() {
     Promise.resolve(7),
   );
 
+  const runPr = mock<(args: readonly string[]) => Promise<number>>(() => Promise.resolve(5));
+
   const writeOutput = (text: string) => {
     lines.push(`out ${text}`);
   };
@@ -20,7 +22,7 @@ function setupTest() {
     lines.push(`err ${text}`);
   };
 
-  return { lines, runInit, runCIPlan, runCIPlanJSON, runCIOnly, writeOutput, writeError };
+  return { lines, runInit, runCIPlan, runCIPlanJSON, runCIOnly, runPr, writeOutput, writeError };
 }
 
 test('it prints cleared with the name of each check that passes', async () => {
@@ -172,6 +174,35 @@ test('it exits with the exit code of the ci-only command, and prints no check li
   });
 });
 
+test('it runs the pr command with its arguments, prints no verdict line and returns its exit code', async () => {
+  const ctx = setupTest();
+  const stub = buildStubCheckRunner({});
+
+  const exitCode = await runChex(['pr', 'create', '--title', 'feat: add x'], {
+    ...ctx,
+    runCheck: stub.runCheck,
+  });
+
+  expect({ exitCode, lines: ctx.lines, calls: ctx.runPr.mock.calls }).toStrictEqual({
+    exitCode: 5,
+    lines: [],
+    calls: [[['create', '--title', 'feat: add x']]],
+  });
+});
+
+test('it exits 2 and runs nothing for a pr subcommand that is neither create nor edit', async () => {
+  const ctx = setupTest();
+  const stub = buildStubCheckRunner({});
+
+  const exitCode = await runChex(['pr', 'merge'], { ...ctx, runCheck: stub.runCheck });
+
+  expect({
+    exitCode,
+    calls: ctx.runPr.mock.calls,
+    refusal: ctx.lines[0]?.startsWith('err chex: pr takes create or edit\n'),
+  }).toStrictEqual({ exitCode: 2, calls: [], refusal: true });
+});
+
 test('it exits 2 with the usage and runs nothing for an unknown check', async () => {
   const ctx = setupTest();
   const stub = buildStubCheckRunner({});
@@ -184,6 +215,7 @@ test('it exits 2 with the usage and runs nothing for an unknown check', async ()
       'err chex: unknown check "spelling"\n' +
         'usage: chex <check>... | chex <check> [args...] | chex init | chex ci-plan [--json]\n' +
         '       | chex ci-only <lint|typecheck> -- command...\n' +
+        '       | chex pr create|edit [gh pr flags...]\n' +
         'checks: prose, length, links, readmes, skill, commits, local-paths, test-timeouts, lint-overrides, test-layout, name-leaks, workflows, dependency-gates, uncommitted, typecheck, pr-body\n',
     ],
   });

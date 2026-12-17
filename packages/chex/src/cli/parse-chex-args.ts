@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util';
 import type { CIOnlyCheck } from '../ci-only/pick-ci-only-verdict.ts';
 import { ciOnlyChecks, isCIOnlyCheck } from '../ci-only/pick-ci-only-verdict.ts';
+import { isPrSubcommand } from '../pr/is-pr-subcommand.ts';
 import type { CheckName } from './check-names.ts';
 import { checkNames, isCheckName } from './check-names.ts';
 
@@ -8,6 +9,7 @@ export type ChexRequest =
   | { readonly kind: 'init' }
   | { readonly kind: 'ci-plan' }
   | { readonly kind: 'ci-plan-json' }
+  | { readonly kind: 'pr'; readonly args: readonly string[] }
   | {
       readonly kind: 'ci-only';
       readonly check: CIOnlyCheck;
@@ -32,6 +34,7 @@ const checksWithArgs: ReadonlySet<CheckName> = new Set([
 
 export const chexUsage = `usage: chex <check>... | chex <check> [args...] | chex init | chex ci-plan [--json]
        | chex ci-only <${ciOnlyChecks.join('|')}> -- command...
+       | chex pr create|edit [gh pr flags...]
 checks: ${checkNames.join(', ')}`;
 
 export function parseChexArgs(argv: readonly string[]): ChexRequest {
@@ -55,6 +58,12 @@ export function parseChexArgs(argv: readonly string[]): ChexRequest {
     return rest.length === 0
       ? { kind: 'ci-plan' }
       : { kind: 'refused', message: 'ci-plan takes no argument but --json' };
+  }
+
+  if (first === 'pr') {
+    return isPrSubcommand(rest[0])
+      ? { kind: 'pr', args: rest }
+      : { kind: 'refused', message: 'pr takes create or edit' };
   }
 
   if (first === 'ci-only') {

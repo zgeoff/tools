@@ -100,6 +100,7 @@
         "chex": "./src/cli.ts",
       },
       "dependencies": {
+        "@zgeoff/commitlint-config": "workspace:*",
         "@zgeoff/std": "workspace:*",
         "oxc-parser": "catalog:",
         "ts-pattern": "catalog:",

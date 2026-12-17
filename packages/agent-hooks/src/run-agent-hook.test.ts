@@ -261,3 +261,66 @@ test('it exits 0 with no output when stdin is not JSON', async () => {
 
   expect(result).toStrictEqual({ status: 0, stdout: '', stderr: '' });
 });
+
+test('it exits 2 and prints the chex command to stderr when a Bash call runs gh pr create', async () => {
+  const ctx = await setupTest();
+  const project = await ctx.prepareProject();
+
+  await mkdir(join(project, 'node_modules/@zgeoff/chex'), { recursive: true });
+
+  await writeFile(
+    join(project, 'node_modules/@zgeoff/chex/package.json'),
+    JSON.stringify({ exports: { './pr': './src/pr/run-pr-command.ts' } }),
+  );
+
+  const result = ctx.runHook(
+    'claude-code',
+    { CLAUDE_PROJECT_DIR: project },
+    JSON.stringify({
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Bash',
+      cwd: project,
+      transcript_path: join(ctx.directory, 'transcript.jsonl'),
+      tool_input: { command: 'gh pr create --title "feat: add x" --body-file b.md' },
+    }),
+  );
+
+  expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toStrictEqual({
+    status: 2,
+    stdout: '',
+    stderr: expect.stringMatching(
+      /^pr-gate: .*\n\nbun x @zgeoff\/chex pr create --title "feat: add x" --body-file b\.md\n$/u,
+    ),
+  });
+});
+
+test('it exits 0 for a gh pr create in a repo whose chex lacks pr, and still denies a gated edit', async () => {
+  const ctx = await setupTest();
+  const project = await ctx.prepareProject();
+
+  const bash = ctx.runHook(
+    'claude-code',
+    { CLAUDE_PROJECT_DIR: project },
+    JSON.stringify({
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Bash',
+      cwd: project,
+      transcript_path: join(ctx.directory, 'transcript.jsonl'),
+      tool_input: { command: 'gh pr create --title "feat: add x" --body-file b.md' },
+    }),
+  );
+
+  const edit = ctx.runHook(
+    'claude-code',
+    { CLAUDE_PROJECT_DIR: project },
+    JSON.stringify({
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Edit',
+      cwd: project,
+      transcript_path: join(ctx.directory, 'transcript.jsonl'),
+      tool_input: { file_path: join(project, 'src/a.test.ts') },
+    }),
+  );
+
+  expect({ bash: bash.status, edit: edit.status }).toStrictEqual({ bash: 0, edit: 2 });
+});

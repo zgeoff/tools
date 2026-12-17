@@ -8,6 +8,7 @@ export interface ChexDeps {
   readonly runInit: () => Promise<number>;
   readonly runCIPlan: () => Promise<number>;
   readonly runCIPlanJSON: () => Promise<number>;
+  readonly runPr: (args: readonly string[]) => Promise<number>;
   readonly runCIOnly: (check: CIOnlyCheck, command: readonly string[]) => Promise<number>;
   readonly writeOutput: (text: string) => void;
   readonly writeError: (text: string) => void;
@@ -25,6 +26,7 @@ export function runChex(argv: readonly string[], deps: ChexDeps): Promise<number
     .with({ kind: 'init' }, () => deps.runInit())
     .with({ kind: 'ci-plan' }, () => deps.runCIPlan())
     .with({ kind: 'ci-plan-json' }, () => deps.runCIPlanJSON())
+    .with({ kind: 'pr' }, (request) => deps.runPr(request.args))
     .with({ kind: 'ci-only' }, (request) => deps.runCIOnly(request.check, request.command))
     .with({ kind: 'checks' }, (request) => runChecks(request.names, request.args, deps))
     .exhaustive();

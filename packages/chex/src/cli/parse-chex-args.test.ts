@@ -119,3 +119,27 @@ test.each([
 ])('it refuses ci-only $argv', (row) => {
   expect(parseChexArgs(row.argv)).toStrictEqual({ kind: 'refused', message: row.message });
 });
+
+test('it reads pr create with its flags as one pr request', () => {
+  expect(parseChexArgs(['pr', 'create', '--title', 'feat: x', '-F', 'b.md'])).toStrictEqual({
+    kind: 'pr',
+    args: ['create', '--title', 'feat: x', '-F', 'b.md'],
+  });
+});
+
+test('it reads pr edit as a pr request', () => {
+  expect(parseChexArgs(['pr', 'edit', '12'])).toStrictEqual({
+    kind: 'pr',
+    args: ['edit', '12'],
+  });
+});
+
+test.each([[['pr']], [['pr', 'merge']], [['pr', '--title', 'x']]])(
+  'it refuses %p, since pr takes create or edit',
+  (argv) => {
+    expect(parseChexArgs(argv)).toStrictEqual({
+      kind: 'refused',
+      message: 'pr takes create or edit',
+    });
+  },
+);
