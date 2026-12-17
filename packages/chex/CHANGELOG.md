@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.8](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.7...@zgeoff/chex@0.10.8) (2026-12-17)
+
+
+### Features
+
+* **chex:** check a pull request before gh opens or edits it ([#955](https://github.com/zgeoff/tools/issues/955)) ([b3afe37](https://github.com/zgeoff/tools/commit/b3afe37826b6fdc044b4e4048b3ef884ff9e71c1))
+
 ## [0.10.7](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.6...@zgeoff/chex@0.10.7) (2026-12-17)
 
 
