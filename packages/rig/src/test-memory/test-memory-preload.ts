@@ -2,6 +2,7 @@ import { afterEach, beforeEach, onTestFinished } from 'bun:test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { match } from 'ts-pattern';
 import { TEST_MEMORY_LANE_VARIABLE, TEST_MEMORY_LIMIT_VARIABLE } from './constants.ts';
+import { formatTestMemoryWarning } from './format-test-memory-warning.ts';
 import type { MemoryStatus } from './parse-memory-status.ts';
 import { parseMemoryStatus } from './parse-memory-status.ts';
 import { parseTestMemorySettings } from './parse-test-memory-settings.ts';
@@ -39,13 +40,7 @@ if (probePeakReset()) {
     match(outcome)
       .with({ kind: 'within' }, () => {})
       .with({ kind: 'warning' }, (warning) => {
-        // GitHub lists a `::warning::` line on the run's summary, where a log line would go unread
-        const line =
-          process.env['GITHUB_ACTIONS'] === 'true'
-            ? `::warning title=rig test memory::${warning.message}\n`
-            : `rig: ${warning.message}\n`;
-
-        process.stderr.write(line);
+        process.stderr.write(formatTestMemoryWarning(warning.message, process.env));
       })
       .with({ kind: 'failure' }, (failure) => {
         // Bun skips a test's own onTestFinished callbacks when a preload afterEach throws, so the

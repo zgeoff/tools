@@ -52,14 +52,15 @@ test('it rounds growth just past the limit up, so it never prints as equal to th
       startBytes: 0,
       peakBytes: 104_861_696,
     }),
-  ).toMatchObject({
+  ).toStrictEqual({
+    kind: 'warning',
     message: expect.stringMatching(
       /^This test grew its process by 100\.1 MiB, above the 100 MiB test memory limit/u,
     ),
   });
 });
 
-test('it gives a limit under one MiB in KiB', () => {
+test('it gives a limit under one MiB and the growth in KiB', () => {
   expect(
     pickTestMemoryOutcome({
       lane: 'kiln',
@@ -67,10 +68,26 @@ test('it gives a limit under one MiB in KiB', () => {
       startBytes: 0,
       peakBytes: 2_097_152,
     }),
-  ).toMatchObject({
+  ).toStrictEqual({
     kind: 'failure',
     message: expect.stringMatching(
-      /^This test grew its process by 2 MiB, above the 512 KiB test memory limit of the kiln lane, and past 1 MiB,/u,
+      /^This test grew its process by 2048 KiB, above the 512 KiB test memory limit of the kiln lane, and past 1 MiB,/u,
+    ),
+  });
+});
+
+test('it never prints a warning growth above twice a limit that is no whole MiB', () => {
+  expect(
+    pickTestMemoryOutcome({
+      lane: 'unit',
+      limitBytes: 1300 * 1024,
+      startBytes: 0,
+      peakBytes: 2600 * 1024,
+    }),
+  ).toStrictEqual({
+    kind: 'warning',
+    message: expect.stringMatching(
+      /^This test grew its process by 2600 KiB, above the 1300 KiB test memory limit of the unit lane\. rig fails a test that grows past 2600 KiB\./u,
     ),
   });
 });

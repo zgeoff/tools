@@ -14,7 +14,7 @@ export type TestMemoryOutcome =
   | { readonly kind: 'failure'; readonly message: string };
 
 // The reading counts garbage the collector has not freed yet, so the same test reads higher on a
-// busy host. A test past the limit gets a warning, and only one past twice the limit fails.
+// busy host.
 const failureFactor = 2;
 
 export function pickTestMemoryOutcome(reading: TestMemoryReading): TestMemoryOutcome {
@@ -25,7 +25,8 @@ export function pickTestMemoryOutcome(reading: TestMemoryReading): TestMemoryOut
     return { kind: 'within' };
   }
 
-  const growth = `This test grew its process by ${formatGrowth(growthBytes)}, above the ${formatSize(reading.limitBytes)} test memory limit of the ${reading.lane} lane`;
+  const unit = pickSizeUnit(reading.limitBytes);
+  const growth = `This test grew its process by ${formatGrowth(growthBytes, unit)}, above the ${formatSize(reading.limitBytes)} test memory limit of the ${reading.lane} lane`;
 
   const advice =
     'Reach what the test checks without building the whole input, such as with a size limit set low for the test; Bun keeps the memory a test frees, so the next tests run in a bigger process.';
@@ -43,21 +44,31 @@ export function pickTestMemoryOutcome(reading: TestMemoryReading): TestMemoryOut
   };
 }
 
-const kibibyte = 1024;
-const mebibyte = 1024 ** 2;
+interface SizeUnit {
+  readonly bytes: number;
 
-// Rounded up, so growth just past the limit never prints as equal to it.
-function formatGrowth(bytes: number): string {
-  return bytes < mebibyte
-    ? `${Math.ceil(bytes / kibibyte)} KiB`
-    : `${Math.ceil((bytes / mebibyte) * 10) / 10} MiB`;
+  readonly name: string;
 }
 
-// The limit prints exactly, in the largest unit that divides it.
-function formatSize(bytes: number): string {
-  if (bytes % mebibyte === 0) {
-    return `${bytes / mebibyte} MiB`;
-  }
+const units: readonly SizeUnit[] = [
+  { bytes: 1024 ** 2, name: 'MiB' },
+  { bytes: 1024, name: 'KiB' },
+  { bytes: 1, name: 'bytes' },
+];
 
-  return bytes % kibibyte === 0 ? `${bytes / kibibyte} KiB` : `${bytes} bytes`;
+// The largest unit that divides the size, so the limit and twice it print exactly.
+function pickSizeUnit(bytes: number): SizeUnit {
+  return units.find((unit) => bytes % unit.bytes === 0) ?? { bytes: 1, name: 'bytes' };
+}
+
+// In the limit's unit, rounded up to a tenth, so growth past a size never prints as equal to it or
+// below it, and growth at a size never prints above it.
+function formatGrowth(bytes: number, unit: SizeUnit): string {
+  return `${Math.ceil((bytes / unit.bytes) * 10) / 10} ${unit.name}`;
+}
+
+function formatSize(bytes: number): string {
+  const unit = pickSizeUnit(bytes);
+
+  return `${bytes / unit.bytes} ${unit.name}`;
 }
