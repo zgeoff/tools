@@ -1,27 +1,19 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { spawnSync } from 'node:child_process';
 import { chmod, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { updateEnv } from '@zgeoff/testing';
 import { $ } from 'bun';
+import invariant from 'tiny-invariant';
+import {
+  runClaudeCodeGateInProcess,
+  runSkillGateInProcess,
+} from '../test-utils/run-skill-gate-in-process.ts';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), 'skill-gate-'));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
-
-  const indexPath = fileURLToPath(new URL('../index.ts', import.meta.url));
-
-  const hookArgs = [
-    '--eval',
-    `const { runAgentHook } = await import(${JSON.stringify(indexPath)}); await runAgentHook({ harness: 'claude-code' });`,
-  ];
-
-  const codexHookArgs = [
-    '--eval',
-    `const { runAgentHook } = await import(${JSON.stringify(indexPath)}); await runAgentHook({ harness: 'codex' });`,
-  ];
 
   // A repo that Codex works in keeps its skills in .agents/skills and links .claude/skills to them.
   const prepareCodexProject = async () => {
@@ -46,17 +38,17 @@ async function setupTest() {
       event: Readonly<Record<string, unknown>>,
       env?: Readonly<Record<string, string>>,
     ) =>
-      spawnSync('bun', codexHookArgs, {
-        encoding: 'utf8',
-        env: { PATH: process.env['PATH'], ...(env ?? { CLAUDE_PROJECT_DIR: project }) },
-        input: JSON.stringify({
+      runSkillGateInProcess({
+        harness: 'codex',
+        payload: {
           session_id: 'session-1',
           transcript_path: join(directory, 'rollout-1.jsonl'),
           cwd: project,
           turn_id: 'turn-1',
           model: 'gpt-test',
           ...event,
-        }),
+        },
+        env: env ?? { CLAUDE_PROJECT_DIR: project },
       });
 
     const patch = (...headers: readonly string[]) => ({
@@ -75,22 +67,24 @@ async function setupTest() {
       tool_input: { command },
     });
 
-    return { directory, project, runHook, patch, bash };
+    // What the gate says when a patch changes a gated test file before the testing skill is read.
+    const patchDenial = (file: string) => ({
+      kind: 'block' as const,
+      message: `This patch changes a gated path before the session loaded the skills it needs: ${join(project, file)} needs the \`testing\` skill. Load each missing skill by reading its SKILL.md with cat, for example \`cat .agents/skills/<name>/SKILL.md\`, then retry the patch. Change a gated path only with apply_patch, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+    });
+
+    return { directory, project, runHook, patch, bash, patchDenial };
   };
 
   const runHook = (project: string, event: Readonly<Record<string, unknown>>) =>
-    spawnSync('bun', hookArgs, {
-      encoding: 'utf8',
-      env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-      input: JSON.stringify({
-        hook_event_name: 'PreToolUse',
-        cwd: project,
-        transcript_path: join(directory, 'transcript.jsonl'),
-        ...event,
-      }),
+    runClaudeCodeGateInProcess(project, {
+      hook_event_name: 'PreToolUse',
+      cwd: project,
+      transcript_path: join(directory, 'transcript.jsonl'),
+      ...event,
     });
 
-  return { directory, hookArgs, codexHookArgs, prepareCodexProject, runHook };
+  return { directory, prepareCodexProject, runHook };
 }
 
 test('it denies a test file edit until the session loads both testing skills', async () => {
@@ -118,22 +112,16 @@ test('it denies a test file edit until the session loads both testing skills', a
     ].join('\n'),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `Load the \`project-testing\` skill with the Skill tool before editing ${join(ctx.directory, 'src/a.test.ts')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `Load the \`project-testing\` skill with the Skill tool before editing ${join(ctx.directory, 'src/a.test.ts')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
 });
 
 test('it allows a test file edit once the session loads both testing skills', async () => {
@@ -163,18 +151,13 @@ test('it allows a test file edit once the session loads both testing skills', as
     ].join('\n'),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it allows a subagent edit once the subagent loads both testing skills', async () => {
@@ -208,21 +191,16 @@ test('it allows a subagent edit once the subagent loads both testing skills', as
     ].join('\n'),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      session_id: 'session-1',
-      transcript_path: join(ctx.directory, 'transcripts/session-1.jsonl'),
-      agent_id: 'a1b2c3',
-      agent_type: 'general-purpose',
-      tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    session_id: 'session-1',
+    transcript_path: join(ctx.directory, 'transcripts/session-1.jsonl'),
+    agent_id: 'a1b2c3',
+    agent_type: 'general-purpose',
+    tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it denies a subagent edit when only the main session loaded the skills', async () => {
@@ -250,25 +228,19 @@ test('it denies a subagent edit when only the main session loaded the skills', a
     '{"type":"user","isSidechain":true,"message":{"content":"Write src/a.test.ts"}}',
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      session_id: 'session-1',
-      transcript_path: join(ctx.directory, 'transcripts/session-1.jsonl'),
-      agent_id: 'a1b2c3',
-      agent_type: 'general-purpose',
-      tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    session_id: 'session-1',
+    transcript_path: join(ctx.directory, 'transcripts/session-1.jsonl'),
+    agent_id: 'a1b2c3',
+    agent_type: 'general-purpose',
+    tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `Load the \`testing\` skill with the Skill tool before editing ${join(ctx.directory, 'src/a.test.ts')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `Load the \`testing\` skill with the Skill tool before editing ${join(ctx.directory, 'src/a.test.ts')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
 });
 
 test('it allows a workflow subagent edit once the subagent loads both testing skills', async () => {
@@ -307,21 +279,16 @@ test('it allows a workflow subagent edit once the subagent loads both testing sk
     ].join('\n'),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      session_id: 'session-1',
-      transcript_path: join(ctx.directory, 'transcripts/session-1.jsonl'),
-      agent_id: 'a4d2e9f1',
-      agent_type: 'general-purpose',
-      tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    session_id: 'session-1',
+    transcript_path: join(ctx.directory, 'transcripts/session-1.jsonl'),
+    agent_id: 'a4d2e9f1',
+    agent_type: 'general-purpose',
+    tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it denies a workflow subagent edit when the subagent loads one of the testing skills', async () => {
@@ -358,25 +325,19 @@ test('it denies a workflow subagent edit when the subagent loads one of the test
     ].join('\n'),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      session_id: 'session-1',
-      transcript_path: join(ctx.directory, 'transcripts/session-1.jsonl'),
-      agent_id: 'a4d2e9f1',
-      agent_type: 'general-purpose',
-      tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    session_id: 'session-1',
+    transcript_path: join(ctx.directory, 'transcripts/session-1.jsonl'),
+    agent_id: 'a4d2e9f1',
+    agent_type: 'general-purpose',
+    tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `Load the \`project-testing\` skill with the Skill tool before editing ${join(ctx.directory, 'src/a.test.ts')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `Load the \`project-testing\` skill with the Skill tool before editing ${join(ctx.directory, 'src/a.test.ts')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
 });
 
 test('it denies a subagent edit when the subagent has no transcript', async () => {
@@ -399,25 +360,19 @@ test('it denies a subagent edit when the subagent has no transcript', async () =
     ].join('\n'),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      session_id: 'session-1',
-      transcript_path: join(ctx.directory, 'transcripts/session-1.jsonl'),
-      agent_id: 'a1b2c3',
-      agent_type: 'general-purpose',
-      tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    session_id: 'session-1',
+    transcript_path: join(ctx.directory, 'transcripts/session-1.jsonl'),
+    agent_id: 'a1b2c3',
+    agent_type: 'general-purpose',
+    tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `Load the \`testing\` skill with the Skill tool before editing ${join(ctx.directory, 'src/a.test.ts')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `Load the \`testing\` skill with the Skill tool before editing ${join(ctx.directory, 'src/a.test.ts')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
 });
 
 test('it denies a subagent edit whose agent id climbs out of the subagents folder', async () => {
@@ -440,25 +395,19 @@ test('it denies a subagent edit whose agent id climbs out of the subagents folde
     ].join('\n'),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      session_id: 'session-1',
-      transcript_path: join(ctx.directory, 'transcripts/session-1.jsonl'),
-      agent_id: 'x/../../../session-1',
-      agent_type: 'general-purpose',
-      tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    session_id: 'session-1',
+    transcript_path: join(ctx.directory, 'transcripts/session-1.jsonl'),
+    agent_id: 'x/../../../session-1',
+    agent_type: 'general-purpose',
+    tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `Load the \`testing\` skill with the Skill tool before editing ${join(ctx.directory, 'src/a.test.ts')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `Load the \`testing\` skill with the Skill tool before editing ${join(ctx.directory, 'src/a.test.ts')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
 });
 
 test('it denies an edit after a compaction and says to load the skills again', async () => {
@@ -482,39 +431,28 @@ test('it denies an edit after a compaction and says to load the skills again', a
     ].join('\n'),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `Load the \`testing\` skill again with the Skill tool before editing ${join(ctx.directory, 'src/a.test.ts')}, then retry the edit. This session was compacted, and a skill loaded before the compaction no longer counts. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `Load the \`testing\` skill again with the Skill tool before editing ${join(ctx.directory, 'src/a.test.ts')}, then retry the edit. This session was compacted, and a skill loaded before the compaction no longer counts. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
 });
 
 test('it stays silent in a repo without a rules file', async () => {
   const ctx = await setupTest();
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it warns and allows the edit when a rule names a skill the repo does not have', async () => {
@@ -527,24 +465,21 @@ test('it warns and allows the edit when a rule names a skill the repo does not h
     JSON.stringify({ gates: [{ match: '**/*.md', skills: ['docs-writing'] }] }),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_input: { file_path: join(ctx.directory, 'README.md') },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_input: { file_path: join(ctx.directory, 'README.md') },
   });
 
   const warning =
     'skill-gate: the rule "**/*.md" in .claude/skill-gate.json names the skill "docs-writing", but no skills folder that this session loads from holds docs-writing/SKILL.md. Fix the rule or add the skill; until then the gate skips that skill.';
 
-  expect(result.status).toBe(0);
-
-  expect(JSON.parse(result.stdout)).toStrictEqual({
-    systemMessage: warning,
-    hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: warning },
+  expect(result).toStrictEqual({
+    kind: 'allow',
+    output: {
+      systemMessage: warning,
+      hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: warning },
+    },
   });
 });
 
@@ -563,20 +498,19 @@ test('it denies an edit until the session loads a skill that only ~/.claude/skil
     JSON.stringify({ gates: [{ match: '**/*.md', skills: ['docs-writing'] }] }),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project, HOME: home },
-    input: JSON.stringify({
+  const result = await runClaudeCodeGateInProcess(
+    project,
+    {
       cwd: project,
       transcript_path: join(ctx.directory, 'transcript.jsonl'),
       tool_input: { file_path: join(project, 'README.md') },
-    }),
-  });
+    },
+    { homeDir: home },
+  );
 
-  expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toStrictEqual({
-    status: 2,
-    stdout: '',
-    stderr: `Load the \`docs-writing\` skill with the Skill tool before editing ${join(project, 'README.md')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `Load the \`docs-writing\` skill with the Skill tool before editing ${join(project, 'README.md')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
   });
 });
 
@@ -595,23 +529,21 @@ test('it warns and allows a Claude Code edit when only ~/.agents/skills holds th
     JSON.stringify({ gates: [{ match: '**/*.md', skills: ['docs-writing'] }] }),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project, HOME: home },
-    input: JSON.stringify({
+  const result = await runClaudeCodeGateInProcess(
+    project,
+    {
       cwd: project,
       transcript_path: join(ctx.directory, 'transcript.jsonl'),
       tool_input: { file_path: join(project, 'README.md') },
-    }),
-  });
+    },
+    { homeDir: home },
+  );
 
   const warning =
     'skill-gate: the rule "**/*.md" in .claude/skill-gate.json names the skill "docs-writing", but no skills folder that this session loads from holds docs-writing/SKILL.md. Fix the rule or add the skill; until then the gate skips that skill.';
 
-  const output: unknown = JSON.parse(result.stdout);
-
-  expect({ status: result.status, output }).toStrictEqual({
-    status: 0,
+  expect(result).toStrictEqual({
+    kind: 'allow',
     output: {
       systemMessage: warning,
       hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: warning },
@@ -625,25 +557,26 @@ test('it warns and allows the edit when the rules file is not JSON', async () =>
   await mkdir(join(ctx.directory, '.claude'), { recursive: true });
   await writeFile(join(ctx.directory, '.claude/skill-gate.json'), '{ "gates": [');
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_input: { file_path: join(ctx.directory, 'src/a.ts') },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_input: { file_path: join(ctx.directory, 'src/a.ts') },
   });
 
-  expect(result.status).toBe(0);
-
-  expect(result.stdout).toStartWith(
-    '{"systemMessage":"skill-gate: .claude/skill-gate.json is not valid JSON: ',
-  );
-
-  expect(result.stdout).toInclude(
-    '"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"skill-gate: .claude/skill-gate.json is not valid JSON: ',
-  );
+  expect(result).toStrictEqual({
+    kind: 'allow',
+    output: {
+      systemMessage: expect.stringMatching(
+        /^skill-gate: \.claude\/skill-gate\.json is not valid JSON: /u,
+      ),
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        additionalContext: expect.stringMatching(
+          /^skill-gate: \.claude\/skill-gate\.json is not valid JSON: /u,
+        ),
+      },
+    },
+  });
 });
 
 test('it allows a file outside the project', async () => {
@@ -657,18 +590,13 @@ test('it allows a file outside the project', async () => {
     JSON.stringify({ gates: [{ match: '**/*.test.ts', skills: ['testing'] }] }),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: join(ctx.directory, 'project') },
-    input: JSON.stringify({
-      cwd: join(ctx.directory, 'project'),
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_input: { file_path: join(ctx.directory, 'scratch/a.test.ts') },
-    }),
+  const result = await runClaudeCodeGateInProcess(join(ctx.directory, 'project'), {
+    cwd: join(ctx.directory, 'project'),
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_input: { file_path: join(ctx.directory, 'scratch/a.test.ts') },
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it reads the project root from the payload cwd when CLAUDE_PROJECT_DIR is unset', async () => {
@@ -682,22 +610,16 @@ test('it reads the project root from the payload cwd when CLAUDE_PROJECT_DIR is 
     JSON.stringify({ gates: [{ match: '**/*.test.ts', skills: ['testing'] }] }),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'] },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_input: { file_path: join(ctx.directory, 'a.test.ts') },
-    }),
+  const result = await runClaudeCodeGateInProcess(undefined, {
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_input: { file_path: join(ctx.directory, 'a.test.ts') },
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `Load the \`testing\` skill with the Skill tool before editing ${join(ctx.directory, 'a.test.ts')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `Load the \`testing\` skill with the Skill tool before editing ${join(ctx.directory, 'a.test.ts')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
 });
 
 test('it stays silent on a Bash command that writes no file', async () => {
@@ -710,19 +632,14 @@ test('it stays silent on a Bash command that writes no file', async () => {
     JSON.stringify({ gates: [{ match: '**', skills: ['testing'] }] }),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'ls' },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'ls' },
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it gates a project file whose name starts with two dots', async () => {
@@ -736,22 +653,16 @@ test('it gates a project file whose name starts with two dots', async () => {
     JSON.stringify({ gates: [{ match: '**/*.test.ts', skills: ['testing'] }] }),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_input: { file_path: join(ctx.directory, '..dots.test.ts') },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_input: { file_path: join(ctx.directory, '..dots.test.ts') },
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `Load the \`testing\` skill with the Skill tool before editing ${join(ctx.directory, '..dots.test.ts')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `Load the \`testing\` skill with the Skill tool before editing ${join(ctx.directory, '..dots.test.ts')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
 });
 
 test.each([
@@ -776,23 +687,20 @@ test.each([
     JSON.stringify({ gates: [{ match: '**/*.test.ts', skills: ['testing'] }] }),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command },
   });
 
-  expect(result.status).toBe(0);
-
-  expect(JSON.parse(result.stdout)).toStrictEqual({
-    hookSpecificOutput: {
-      hookEventName: 'PreToolUse',
-      additionalContext: `skill-gate: this Bash command writes a gated path and runs anyway. Load the \`testing\` skill with the Skill tool before the next change. ${join(ctx.directory, 'src/a.test.ts')} is a gated path, so change it with the Edit, Write or MultiEdit tool, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  expect(result).toStrictEqual({
+    kind: 'allow',
+    output: {
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        additionalContext: `skill-gate: this Bash command writes a gated path and runs anyway. Load the \`testing\` skill with the Skill tool before the next change. ${join(ctx.directory, 'src/a.test.ts')} is a gated path, so change it with the Edit, Write or MultiEdit tool, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+      },
     },
   });
 });
@@ -816,19 +724,14 @@ test.each([
     JSON.stringify({ gates: [{ match: '**/*.test.ts', skills: ['testing'] }] }),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command },
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it warns on a Bash write to a gated path after the session loads the skills', async () => {
@@ -850,23 +753,20 @@ test('it warns on a Bash write to a gated path after the session loads the skill
     ].join('\n'),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: "sed -i 's/oldName/newName/' src/a.test.ts" },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: "sed -i 's/oldName/newName/' src/a.test.ts" },
   });
 
-  expect(result.status).toBe(0);
-
-  expect(JSON.parse(result.stdout)).toStrictEqual({
-    hookSpecificOutput: {
-      hookEventName: 'PreToolUse',
-      additionalContext: `skill-gate: this Bash command writes a gated path and runs anyway. ${join(ctx.directory, 'src/a.test.ts')} is a gated path, so change it with the Edit, Write or MultiEdit tool, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  expect(result).toStrictEqual({
+    kind: 'allow',
+    output: {
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        additionalContext: `skill-gate: this Bash command writes a gated path and runs anyway. ${join(ctx.directory, 'src/a.test.ts')} is a gated path, so change it with the Edit, Write or MultiEdit tool, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+      },
     },
   });
 });
@@ -883,23 +783,20 @@ test('it warns on a Bash copy into a directory when the copied file name is gate
     JSON.stringify({ gates: [{ match: '**/*.test.ts', skills: ['testing'] }] }),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'cp drafts/b.test.ts src' },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'cp drafts/b.test.ts src' },
   });
 
-  expect(result.status).toBe(0);
-
-  expect(JSON.parse(result.stdout)).toStrictEqual({
-    hookSpecificOutput: {
-      hookEventName: 'PreToolUse',
-      additionalContext: `skill-gate: this Bash command writes a gated path and runs anyway. Load the \`testing\` skill with the Skill tool before the next change. ${join(ctx.directory, 'src/b.test.ts')} is a gated path, so change it with the Edit, Write or MultiEdit tool, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  expect(result).toStrictEqual({
+    kind: 'allow',
+    output: {
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        additionalContext: `skill-gate: this Bash command writes a gated path and runs anyway. Load the \`testing\` skill with the Skill tool before the next change. ${join(ctx.directory, 'src/b.test.ts')} is a gated path, so change it with the Edit, Write or MultiEdit tool, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+      },
     },
   });
 });
@@ -907,19 +804,14 @@ test('it warns on a Bash copy into a directory when the copied file name is gate
 test('it lets a Bash write to a gated path go ahead in a repo without a rules file', async () => {
   const ctx = await setupTest();
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: "sed -i 's/oldName/newName/' src/a.test.ts" },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: "sed -i 's/oldName/newName/' src/a.test.ts" },
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it lets a Bash write to a gated path go ahead when the rules file is not JSON', async () => {
@@ -928,19 +820,14 @@ test('it lets a Bash write to a gated path go ahead when the rules file is not J
   await mkdir(join(ctx.directory, '.claude'), { recursive: true });
   await writeFile(join(ctx.directory, '.claude/skill-gate.json'), '{ "gates": [');
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: "sed -i 's/oldName/newName/' src/a.test.ts" },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: "sed -i 's/oldName/newName/' src/a.test.ts" },
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it warns on a Bash command that writes paths under two gates and names every skill', async () => {
@@ -961,23 +848,20 @@ test('it warns on a Bash command that writes paths under two gates and names eve
     }),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: "printf 'draft' | tee src/a.test.ts README.md" },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: "printf 'draft' | tee src/a.test.ts README.md" },
   });
 
-  expect(result.status).toBe(0);
-
-  expect(JSON.parse(result.stdout)).toStrictEqual({
-    hookSpecificOutput: {
-      hookEventName: 'PreToolUse',
-      additionalContext: `skill-gate: this Bash command writes a gated path and runs anyway. Load the \`testing\` and \`docs-writing\` skills with the Skill tool before the next change. ${join(ctx.directory, 'src/a.test.ts')}, ${join(ctx.directory, 'README.md')} are gated paths, so change them with the Edit, Write or MultiEdit tool, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  expect(result).toStrictEqual({
+    kind: 'allow',
+    output: {
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        additionalContext: `skill-gate: this Bash command writes a gated path and runs anyway. Load the \`testing\` and \`docs-writing\` skills with the Skill tool before the next change. ${join(ctx.directory, 'src/a.test.ts')}, ${join(ctx.directory, 'README.md')} are gated paths, so change them with the Edit, Write or MultiEdit tool, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+      },
     },
   });
 });
@@ -993,19 +877,14 @@ test('it lets a Bash write to a gated file name outside the project go ahead', a
     JSON.stringify({ gates: [{ match: '**/*.test.ts', skills: ['testing'] }] }),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: join(ctx.directory, 'repo') },
-    input: JSON.stringify({
-      cwd: join(ctx.directory, 'repo'),
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: `echo 'draft' > ${join(ctx.directory, 'other/a.test.ts')}` },
-    }),
+  const result = await runClaudeCodeGateInProcess(join(ctx.directory, 'repo'), {
+    cwd: join(ctx.directory, 'repo'),
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: `echo 'draft' > ${join(ctx.directory, 'other/a.test.ts')}` },
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it warns on a Bash write to a gated path after a compaction and says to load the skills again', async () => {
@@ -1028,23 +907,20 @@ test('it warns on a Bash write to a gated path after a compaction and says to lo
     ].join('\n'),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: "sed -i 's/oldName/newName/' src/a.test.ts" },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: "sed -i 's/oldName/newName/' src/a.test.ts" },
   });
 
-  expect(result.status).toBe(0);
-
-  expect(JSON.parse(result.stdout)).toStrictEqual({
-    hookSpecificOutput: {
-      hookEventName: 'PreToolUse',
-      additionalContext: `skill-gate: this Bash command writes a gated path and runs anyway. Load the \`testing\` skill again with the Skill tool before the next change. This session was compacted, and a skill loaded before the compaction no longer counts. ${join(ctx.directory, 'src/a.test.ts')} is a gated path, so change it with the Edit, Write or MultiEdit tool, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  expect(result).toStrictEqual({
+    kind: 'allow',
+    output: {
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        additionalContext: `skill-gate: this Bash command writes a gated path and runs anyway. Load the \`testing\` skill again with the Skill tool before the next change. This session was compacted, and a skill loaded before the compaction no longer counts. ${join(ctx.directory, 'src/a.test.ts')} is a gated path, so change it with the Edit, Write or MultiEdit tool, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+      },
     },
   });
 });
@@ -1067,40 +943,30 @@ test('it blocks after a Bash command changes a gated file before the session loa
 
   await $`git init --quiet`.cwd(project).env({ PATH: process.env['PATH'] });
 
-  spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PreToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
   await writeFile(join(project, 'src/a.test.ts'), "test('it rounds up', () => {});\n");
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PostToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  const result = await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PostToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `skill-gate: this Bash command changed the gated path ${join(project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill with the Skill tool, then review what the command changed against it and fix what breaks a rule. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `skill-gate: this Bash command changed the gated path ${join(project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill with the Skill tool, then review what the command changed against it and fix what breaks a rule. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
 });
 
 test('it blocks after a Bash command adds a gated symlink that points nowhere', async () => {
@@ -1121,40 +987,30 @@ test('it blocks after a Bash command adds a gated symlink that points nowhere', 
 
   await $`git init --quiet`.cwd(project).env({ PATH: process.env['PATH'] });
 
-  spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PreToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
   await symlink('absent.ts', join(project, 'src/a.test.ts'));
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PostToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  const result = await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PostToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `skill-gate: this Bash command changed the gated path ${join(project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill with the Skill tool, then review what the command changed against it and fix what breaks a rule. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `skill-gate: this Bash command changed the gated path ${join(project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill with the Skill tool, then review what the command changed against it and fix what breaks a rule. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
 });
 
 test('it warns after a Bash command when git cannot read the index afterwards', async () => {
@@ -1175,45 +1031,38 @@ test('it warns after a Bash command when git cannot read the index afterwards', 
 
   await $`git init --quiet`.cwd(project).env({ PATH: process.env['PATH'] });
 
-  spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PreToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
   await writeFile(join(project, '.git/index'), 'not an index');
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PostToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  const result = await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PostToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
-  expect(result.status).toBe(0);
-
-  expect(JSON.parse(result.stdout)).toStrictEqual({
-    systemMessage: expect.stringMatching(
-      /^skill-gate: git failed, so the gate could not check what this Bash command changed: .*index/u,
-    ),
-    hookSpecificOutput: {
-      hookEventName: 'PostToolUse',
-      additionalContext: expect.stringMatching(
+  expect(result).toStrictEqual({
+    kind: 'allow',
+    output: {
+      systemMessage: expect.stringMatching(
         /^skill-gate: git failed, so the gate could not check what this Bash command changed: .*index/u,
       ),
+      hookSpecificOutput: {
+        hookEventName: 'PostToolUse',
+        additionalContext: expect.stringMatching(
+          /^skill-gate: git failed, so the gate could not check what this Bash command changed: .*index/u,
+        ),
+      },
     },
   });
 });
@@ -1238,43 +1087,36 @@ test('it warns after a Bash command when git could not read the index before it'
 
   await writeFile(join(project, '.git/index'), 'not an index');
 
-  spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PreToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PostToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  const result = await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PostToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
-  expect(result.status).toBe(0);
-
-  expect(JSON.parse(result.stdout)).toStrictEqual({
-    systemMessage: expect.stringMatching(
-      /^skill-gate: git failed, so the gate could not check what this Bash command changed: .*index/u,
-    ),
-    hookSpecificOutput: {
-      hookEventName: 'PostToolUse',
-      additionalContext: expect.stringMatching(
+  expect(result).toStrictEqual({
+    kind: 'allow',
+    output: {
+      systemMessage: expect.stringMatching(
         /^skill-gate: git failed, so the gate could not check what this Bash command changed: .*index/u,
       ),
+      hookSpecificOutput: {
+        hookEventName: 'PostToolUse',
+        additionalContext: expect.stringMatching(
+          /^skill-gate: git failed, so the gate could not check what this Bash command changed: .*index/u,
+        ),
+      },
     },
   });
 });
@@ -1307,42 +1149,32 @@ test('it blocks after a Bash change by a subagent when only the main session loa
 
   await $`git init --quiet`.cwd(project).env({ PATH: process.env['PATH'] });
 
-  spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-      agent_id: 'a7',
-    }),
+  await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PreToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
+    agent_id: 'a7',
   });
 
   await writeFile(join(project, 'src/a.test.ts'), "test('it rounds up', () => {});\n");
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PostToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-      agent_id: 'a7',
-    }),
+  const result = await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PostToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
+    agent_id: 'a7',
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `skill-gate: this Bash command changed the gated path ${join(project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill with the Skill tool, then review what the command changed against it and fix what breaks a rule. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `skill-gate: this Bash command changed the gated path ${join(project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill with the Skill tool, then review what the command changed against it and fix what breaks a rule. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
 });
 
 test('it lets a Bash change to a gated file through once the session loads its skills', async () => {
@@ -1369,36 +1201,27 @@ test('it lets a Bash change to a gated file through once the session loads its s
 
   await $`git init --quiet`.cwd(project).env({ PATH: process.env['PATH'] });
 
-  spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PreToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
   await writeFile(join(project, 'src/a.test.ts'), "test('it rounds up', () => {});\n");
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PostToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  const result = await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PostToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it lets a Bash command through when a gated file was dirty before and the command left it alone', async () => {
@@ -1421,36 +1244,27 @@ test('it lets a Bash command through when a gated file was dirty before and the 
 
   await writeFile(join(project, 'src/a.test.ts'), "test('it rounds down', () => {});\n");
 
-  spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PreToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
   await writeFile(join(project, 'notes.txt'), 'draft\n');
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PostToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  const result = await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PostToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it stays silent after a Bash command whose PreToolUse call left no record', async () => {
@@ -1473,21 +1287,16 @@ test('it stays silent after a Bash command whose PreToolUse call left no record'
 
   await writeFile(join(project, 'src/a.test.ts'), "test('it rounds down', () => {});\n");
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PostToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  const result = await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PostToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it blocks after a Bash command rewrites a gated file that was dirty before', async () => {
@@ -1510,40 +1319,30 @@ test('it blocks after a Bash command rewrites a gated file that was dirty before
 
   await writeFile(join(project, 'src/a.test.ts'), "test('it rounds down', () => {});\n");
 
-  spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PreToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
   await writeFile(join(project, 'src/a.test.ts'), "test('it rounds up', () => {});\n");
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PostToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  const result = await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PostToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `skill-gate: this Bash command changed the gated path ${join(project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill with the Skill tool, then review what the command changed against it and fix what breaks a rule. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `skill-gate: this Bash command changed the gated path ${join(project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill with the Skill tool, then review what the command changed against it and fix what breaks a rule. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
 });
 
 test('it lets a Bash change to a file no gate matches through', async () => {
@@ -1564,36 +1363,27 @@ test('it lets a Bash change to a file no gate matches through', async () => {
 
   await $`git init --quiet`.cwd(project).env({ PATH: process.env['PATH'] });
 
-  spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PreToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
   await writeFile(join(project, 'src/a.ts'), 'export const rate = 2;\n');
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PostToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  const result = await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PostToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it blocks after a Bash change that follows a compaction and says to load the skills again', async () => {
@@ -1621,40 +1411,30 @@ test('it blocks after a Bash change that follows a compaction and says to load t
 
   await $`git init --quiet`.cwd(project).env({ PATH: process.env['PATH'] });
 
-  spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PreToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
   await writeFile(join(project, 'src/a.test.ts'), "test('it rounds up', () => {});\n");
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PostToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  const result = await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PostToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `skill-gate: this Bash command changed the gated path ${join(project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill again with the Skill tool, then review what the command changed against it and fix what breaks a rule. This session was compacted, and a skill loaded before the compaction no longer counts. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `skill-gate: this Bash command changed the gated path ${join(project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill again with the Skill tool, then review what the command changed against it and fix what breaks a rule. This session was compacted, and a skill loaded before the compaction no longer counts. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
 });
 
 test('it lets a Bash change after a compaction through once the session loads the skills again', async () => {
@@ -1684,36 +1464,27 @@ test('it lets a Bash change after a compaction through once the session loads th
 
   await $`git init --quiet`.cwd(project).env({ PATH: process.env['PATH'] });
 
-  spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PreToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
   await writeFile(join(project, 'src/a.test.ts'), "test('it rounds up', () => {});\n");
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PostToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  const result = await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PostToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it lets a Bash commit of a gated file that was dirty before through', async () => {
@@ -1736,17 +1507,13 @@ test('it lets a Bash commit of a gated file that was dirty before through', asyn
 
   await writeFile(join(project, 'src/a.test.ts'), "test('it rounds down', () => {});\n");
 
-  spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PreToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
   await $`git add -A && git commit --quiet -m wip`.cwd(project).env({
@@ -1757,21 +1524,16 @@ test('it lets a Bash commit of a gated file that was dirty before through', asyn
     GIT_COMMITTER_EMAIL: 'fixture@example.com',
   });
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PostToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  const result = await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PostToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it blocks after a Bash command changes a clean gated file and commits it', async () => {
@@ -1802,17 +1564,13 @@ test('it blocks after a Bash command changes a clean gated file and commits it',
     GIT_COMMITTER_EMAIL: 'fixture@example.com',
   });
 
-  spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PreToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
   await writeFile(join(project, 'src/a.test.ts'), "test('it rounds up', () => {});\n");
@@ -1825,25 +1583,19 @@ test('it blocks after a Bash command changes a clean gated file and commits it',
     GIT_COMMITTER_EMAIL: 'fixture@example.com',
   });
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PostToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  const result = await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PostToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `skill-gate: this Bash command changed the gated path ${join(project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill with the Skill tool, then review what the command changed against it and fix what breaks a rule. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `skill-gate: this Bash command changed the gated path ${join(project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill with the Skill tool, then review what the command changed against it and fix what breaks a rule. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
 });
 
 test('it lets a Bash command through when it changes only the mode of a clean gated file', async () => {
@@ -1874,36 +1626,27 @@ test('it lets a Bash command through when it changes only the mode of a clean ga
     GIT_COMMITTER_EMAIL: 'fixture@example.com',
   });
 
-  spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PreToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
   await chmod(join(project, 'src/a.test.ts'), 0o755);
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PostToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  const result = await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PostToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it blocks after a Bash command adds a gated file in the first commit', async () => {
@@ -1924,17 +1667,13 @@ test('it blocks after a Bash command adds a gated file in the first commit', asy
 
   await $`git init --quiet`.cwd(project).env({ PATH: process.env['PATH'] });
 
-  spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PreToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
   await writeFile(join(project, 'src/a.test.ts'), "test('it rounds up', () => {});\n");
@@ -1947,25 +1686,19 @@ test('it blocks after a Bash command adds a gated file in the first commit', asy
     GIT_COMMITTER_EMAIL: 'fixture@example.com',
   });
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PostToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  const result = await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PostToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `skill-gate: this Bash command changed the gated path ${join(project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill with the Skill tool, then review what the command changed against it and fix what breaks a rule. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `skill-gate: this Bash command changed the gated path ${join(project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill with the Skill tool, then review what the command changed against it and fix what breaks a rule. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
 });
 
 test('it gives the reason as context after a failed Bash command changes a gated file', async () => {
@@ -1986,46 +1719,41 @@ test('it gives the reason as context after a failed Bash command changes a gated
 
   await $`git init --quiet`.cwd(project).env({ PATH: process.env['PATH'] });
 
-  spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PreToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
   await writeFile(join(project, 'src/a.test.ts'), "test('it rounds up', () => {});\n");
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PostToolUseFailure',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  const result = await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PostToolUseFailure',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
-  expect(result.status).toBe(0);
-
-  expect(JSON.parse(result.stdout)).toStrictEqual({
-    hookSpecificOutput: {
-      hookEventName: 'PostToolUseFailure',
-      additionalContext: `skill-gate: this Bash command changed the gated path ${join(project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill with the Skill tool, then review what the command changed against it and fix what breaks a rule. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  expect(result).toStrictEqual({
+    kind: 'allow',
+    output: {
+      hookSpecificOutput: {
+        hookEventName: 'PostToolUseFailure',
+        additionalContext: `skill-gate: this Bash command changed the gated path ${join(project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill with the Skill tool, then review what the command changed against it and fix what breaks a rule. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+      },
     },
   });
 });
 
 test('it blocks after a Bash change when the session environment sets GIT_EDITOR', async () => {
   const ctx = await setupTest();
+
+  updateEnv('GIT_EDITOR', 'true');
 
   const project = join(ctx.directory, 'project');
 
@@ -2042,40 +1770,30 @@ test('it blocks after a Bash change when the session environment sets GIT_EDITOR
 
   await $`git init --quiet`.cwd(project).env({ PATH: process.env['PATH'] });
 
-  spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project, GIT_EDITOR: 'true' },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PreToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
   await writeFile(join(project, 'src/a.test.ts'), "test('it rounds up', () => {});\n");
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project, GIT_EDITOR: 'true' },
-    input: JSON.stringify({
-      hook_event_name: 'PostToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  const result = await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PostToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `skill-gate: this Bash command changed the gated path ${join(project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill with the Skill tool, then review what the command changed against it and fix what breaks a rule. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `skill-gate: this Bash command changed the gated path ${join(project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill with the Skill tool, then review what the command changed against it and fix what breaks a rule. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
 });
 
 test('it removes the record of the dirty files once the Bash command is checked', async () => {
@@ -2096,30 +1814,22 @@ test('it removes the record of the dirty files once the Bash command is checked'
 
   await $`git init --quiet`.cwd(project).env({ PATH: process.env['PATH'] });
 
-  spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PreToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
-  spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: project },
-    input: JSON.stringify({
-      hook_event_name: 'PostToolUse',
-      cwd: project,
-      transcript_path: join(ctx.directory, 'session.jsonl'),
-      tool_name: 'Bash',
-      tool_input: { command: 'node scripts/stamp.mjs' },
-      tool_use_id: 'toolu_bash_1',
-    }),
+  await runClaudeCodeGateInProcess(project, {
+    hook_event_name: 'PostToolUse',
+    cwd: project,
+    transcript_path: join(ctx.directory, 'session.jsonl'),
+    tool_name: 'Bash',
+    tool_input: { command: 'node scripts/stamp.mjs' },
+    tool_use_id: 'toolu_bash_1',
   });
 
   const records = await readdir(join(ctx.directory, 'session/skill-gate'));
@@ -2160,24 +1870,19 @@ test('it denies a gated tool call and names the reference the session has not re
     ].join('\n'),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      tool_name: 'mcp__linear-server__save_issue',
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_input: { title: 'Rotate the staging keys' },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    hook_event_name: 'PreToolUse',
+    tool_name: 'mcp__linear-server__save_issue',
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_input: { title: 'Rotate the staging keys' },
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    'Before calling mcp__linear-server__save_issue, read .claude/skills/ticket-review/references/follow-ups.md with the Read tool, then retry the call. .claude/skill-gate.json lists the skills and references each tool needs.\n',
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message:
+      'Before calling mcp__linear-server__save_issue, read .claude/skills/ticket-review/references/follow-ups.md with the Read tool, then retry the call. .claude/skill-gate.json lists the skills and references each tool needs.',
+  });
 });
 
 test('it allows a gated tool call once the session reads the reference', async () => {
@@ -2211,20 +1916,15 @@ test('it allows a gated tool call once the session reads the reference', async (
     ].join('\n'),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      tool_name: 'mcp__linear-server__save_issue',
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_input: { title: 'Rotate the staging keys' },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    hook_event_name: 'PreToolUse',
+    tool_name: 'mcp__linear-server__save_issue',
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_input: { title: 'Rotate the staging keys' },
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it denies a gated tool call again after a compaction voids the read', async () => {
@@ -2259,24 +1959,19 @@ test('it denies a gated tool call again after a compaction voids the read', asyn
     ].join('\n'),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      tool_name: 'mcp__linear-server__save_issue',
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_input: { title: 'Rotate the staging keys' },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    hook_event_name: 'PreToolUse',
+    tool_name: 'mcp__linear-server__save_issue',
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_input: { title: 'Rotate the staging keys' },
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    'Before calling mcp__linear-server__save_issue, read .claude/skills/ticket-review/references/follow-ups.md again with the Read tool, then retry the call. This session was compacted, and a skill or reference loaded before the compaction no longer counts. .claude/skill-gate.json lists the skills and references each tool needs.\n',
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message:
+      'Before calling mcp__linear-server__save_issue, read .claude/skills/ticket-review/references/follow-ups.md again with the Read tool, then retry the call. This session was compacted, and a skill or reference loaded before the compaction no longer counts. .claude/skill-gate.json lists the skills and references each tool needs.',
+  });
 });
 
 test('it stays silent on a tool call that no tool gate names', async () => {
@@ -2292,20 +1987,15 @@ test('it stays silent on a tool call that no tool gate names', async () => {
     }),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      tool_name: 'mcp__linear-server__get_issue',
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_input: { id: 'ENG-12' },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    hook_event_name: 'PreToolUse',
+    tool_name: 'mcp__linear-server__get_issue',
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_input: { id: 'ENG-12' },
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it warns on an edit and denies nothing when the rules file holds a key it does not know', async () => {
@@ -2318,26 +2008,23 @@ test('it warns on an edit and denies nothing when the rules file holds a key it 
     JSON.stringify({ gates: [], commands: [{ command: 'git push', skills: ['ci-design'] }] }),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      tool_name: 'Edit',
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_input: { file_path: join(ctx.directory, 'src/a.ts') },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    hook_event_name: 'PreToolUse',
+    tool_name: 'Edit',
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_input: { file_path: join(ctx.directory, 'src/a.ts') },
   });
 
   const warning =
     'skill-gate: .claude/skill-gate.json holds the key `commands`, which this version of @zgeoff/skill-gate does not know. The gate skips the key and keeps the rest of the rules; update the package or remove the key.';
 
-  expect(result.status).toBe(0);
-
-  expect(JSON.parse(result.stdout)).toStrictEqual({
-    systemMessage: warning,
-    hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: warning },
+  expect(result).toStrictEqual({
+    kind: 'allow',
+    output: {
+      systemMessage: warning,
+      hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: warning },
+    },
   });
 });
 
@@ -2365,26 +2052,23 @@ test('it warns on a gated tool call and denies nothing for a key it does not kno
     ].join('\n'),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      tool_name: 'mcp__linear-server__save_issue',
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_input: { title: 'Rotate the staging keys' },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    hook_event_name: 'PreToolUse',
+    tool_name: 'mcp__linear-server__save_issue',
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_input: { title: 'Rotate the staging keys' },
   });
 
   const warning =
     'skill-gate: .claude/skill-gate.json holds the key `tools[0].when`, which this version of @zgeoff/skill-gate does not know. The gate skips the key and keeps the rest of the rules; update the package or remove the key.';
 
-  expect(result.status).toBe(0);
-
-  expect(JSON.parse(result.stdout)).toStrictEqual({
-    systemMessage: warning,
-    hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: warning },
+  expect(result).toStrictEqual({
+    kind: 'allow',
+    output: {
+      systemMessage: warning,
+      hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: warning },
+    },
   });
 });
 
@@ -2406,129 +2090,138 @@ test('it warns and allows a gated tool call when its references value is a strin
     }),
   );
 
-  const result = spawnSync('bun', ctx.hookArgs, {
-    encoding: 'utf8',
-    env: { PATH: process.env['PATH'], CLAUDE_PROJECT_DIR: ctx.directory },
-    input: JSON.stringify({
-      hook_event_name: 'PreToolUse',
-      tool_name: 'mcp__linear-server__save_issue',
-      cwd: ctx.directory,
-      transcript_path: join(ctx.directory, 'transcript.jsonl'),
-      tool_input: { title: 'Rotate the staging keys' },
-    }),
+  const result = await runClaudeCodeGateInProcess(ctx.directory, {
+    hook_event_name: 'PreToolUse',
+    tool_name: 'mcp__linear-server__save_issue',
+    cwd: ctx.directory,
+    transcript_path: join(ctx.directory, 'transcript.jsonl'),
+    tool_input: { title: 'Rotate the staging keys' },
   });
 
   const warning =
     'skill-gate: .claude/skill-gate.json tool gate "mcp__linear-server__save_issue" needs `skills` and `references` arrays of non-empty strings.';
 
-  expect(result.status).toBe(0);
-
-  expect(JSON.parse(result.stdout)).toStrictEqual({
-    systemMessage: warning,
-    hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: warning },
+  expect(result).toStrictEqual({
+    kind: 'allow',
+    output: {
+      systemMessage: warning,
+      hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: warning },
+    },
   });
 });
 
-test('it denies an apply_patch edit of a gated file until a cat loads the skill', async () => {
+test('it denies an apply_patch edit of a gated file before a cat loads the skill', async () => {
   const base = await setupTest();
   const ctx = await base.prepareCodexProject();
 
-  const gatedPatch = ctx.patch('*** Update File: src/a.test.ts', '@@', '-old', '+new');
-  const denied = ctx.runHook(gatedPatch);
-
-  expect(denied.status).toBe(2);
-  expect(denied.stdout).toBe('');
-
-  expect(denied.stderr).toBe(
-    `This patch changes a gated path before the session loaded the skills it needs: ${join(ctx.project, 'src/a.test.ts')} needs the \`testing\` skill. Load each missing skill by reading its SKILL.md with cat, for example \`cat .agents/skills/<name>/SKILL.md\`, then retry the patch. Change a gated path only with apply_patch, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
+  const denied = await ctx.runHook(
+    ctx.patch('*** Update File: src/a.test.ts', '@@', '-old', '+new'),
   );
 
-  const read = ctx.runHook(ctx.bash('PostToolUse', 'cat .agents/skills/testing/SKILL.md'));
+  expect(denied).toStrictEqual(ctx.patchDenial('src/a.test.ts'));
+});
 
-  expect(read.status).toBe(0);
-  expect(read.stdout).toBe('');
+test('it allows the cat that loads a skill, after its run', async () => {
+  const base = await setupTest();
+  const ctx = await base.prepareCodexProject();
+  const read = await ctx.runHook(ctx.bash('PostToolUse', 'cat .agents/skills/testing/SKILL.md'));
 
-  const allowed = ctx.runHook(gatedPatch);
+  expect(read).toStrictEqual({ kind: 'allow' });
+});
 
-  expect(allowed.status).toBe(0);
-  expect(allowed.stdout).toBe('');
+test('it allows an apply_patch edit of a gated file after a cat loads the skill', async () => {
+  const base = await setupTest();
+  const ctx = await base.prepareCodexProject();
+
+  await ctx.runHook(ctx.bash('PostToolUse', 'cat .agents/skills/testing/SKILL.md'));
+
+  const allowed = await ctx.runHook(
+    ctx.patch('*** Update File: src/a.test.ts', '@@', '-old', '+new'),
+  );
+
+  expect(allowed).toStrictEqual({ kind: 'allow' });
 });
 
 test('it counts a skill read by sed -n from a subfolder with a relative path', async () => {
   const base = await setupTest();
   const ctx = await base.prepareCodexProject();
 
-  ctx.runHook({
+  await ctx.runHook({
     ...ctx.bash('PostToolUse', 'sed -n 1,40p ../.claude/skills/testing/SKILL.md'),
     cwd: join(ctx.project, 'src'),
   });
 
-  const result = ctx.runHook(ctx.patch('*** Add File: src/b.test.ts', '+test'));
+  const result = await ctx.runHook(ctx.patch('*** Add File: src/b.test.ts', '+test'));
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it does not count a read by a command that is not a reader', async () => {
   const base = await setupTest();
   const ctx = await base.prepareCodexProject();
 
-  ctx.runHook(ctx.bash('PostToolUse', 'sed -i s/a/b/ .agents/skills/testing/SKILL.md'));
-  ctx.runHook(ctx.bash('PostToolUse', 'cat .agents/skills/missing/SKILL.md'));
+  await ctx.runHook(ctx.bash('PostToolUse', 'sed -i s/a/b/ .agents/skills/testing/SKILL.md'));
+  await ctx.runHook(ctx.bash('PostToolUse', 'cat .agents/skills/missing/SKILL.md'));
 
-  const result = ctx.runHook(ctx.patch('*** Add File: src/b.test.ts', '+test'));
+  const result = await ctx.runHook(ctx.patch('*** Add File: src/b.test.ts', '+test'));
 
-  expect(result.status).toBe(2);
+  expect(result).toStrictEqual(ctx.patchDenial('src/b.test.ts'));
 });
 
 test('it allows an edit once the prompt names the skill as $testing', async () => {
   const base = await setupTest();
   const ctx = await base.prepareCodexProject();
 
-  const prompt = ctx.runHook({
+  const prompt = await ctx.runHook({
     hook_event_name: 'UserPromptSubmit',
     prompt: 'Use $testing and $nothing-here to cover the rounding.',
   });
 
-  expect(prompt.status).toBe(0);
-  expect(prompt.stdout).toBe('');
+  expect(prompt).toStrictEqual({ kind: 'allow' });
 
-  const result = ctx.runHook(ctx.patch('*** Update File: src/a.test.ts', '@@', '-old', '+new'));
+  const result = await ctx.runHook(
+    ctx.patch('*** Update File: src/a.test.ts', '@@', '-old', '+new'),
+  );
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it denies an edit again after a compaction voids the loaded skill', async () => {
   const base = await setupTest();
   const ctx = await base.prepareCodexProject();
 
-  ctx.runHook({ hook_event_name: 'UserPromptSubmit', prompt: 'Use $testing.' });
+  await ctx.runHook({ hook_event_name: 'UserPromptSubmit', prompt: 'Use $testing.' });
 
-  const compact = ctx.runHook({ hook_event_name: 'PostCompact', trigger: 'auto' });
+  const compact = await ctx.runHook({ hook_event_name: 'PostCompact', trigger: 'auto' });
 
-  expect(compact.status).toBe(0);
+  expect(compact).toStrictEqual({ kind: 'allow' });
 
-  const result = ctx.runHook(ctx.patch('*** Update File: src/a.test.ts', '@@', '-old', '+new'));
+  const result = await ctx.runHook(
+    ctx.patch('*** Update File: src/a.test.ts', '@@', '-old', '+new'),
+  );
 
-  expect(result.status).toBe(2);
-  expect(result.stderr).toInclude('Load each missing skill again by reading');
-  expect(result.stderr).toInclude('This session was compacted');
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: expect.stringMatching(
+      /Load each missing skill again by reading.*This session was compacted/u,
+    ),
+  });
 });
 
 test('it gates the destination of a Move to header', async () => {
   const base = await setupTest();
   const ctx = await base.prepareCodexProject();
 
-  const result = ctx.runHook(
+  const result = await ctx.runHook(
     ctx.patch('*** Update File: src/old.ts', '*** Move to: src/new.test.ts', '@@', '-a', '+b'),
   );
 
-  expect(result.status).toBe(2);
-
-  expect(result.stderr).toInclude(
-    `${join(ctx.project, 'src/new.test.ts')} needs the \`testing\` skill`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: expect.stringContaining(
+      `${join(ctx.project, 'src/new.test.ts')} needs the \`testing\` skill`,
+    ),
+  });
 });
 
 test('it names every gated path in a patch that changes several', async () => {
@@ -2545,7 +2238,7 @@ test('it names every gated path in a patch that changes several', async () => {
     }),
   );
 
-  const result = ctx.runHook(
+  const result = await ctx.runHook(
     ctx.patch(
       '*** Add File: src/a.test.ts',
       '+x',
@@ -2555,69 +2248,64 @@ test('it names every gated path in a patch that changes several', async () => {
     ),
   );
 
-  expect(result.status).toBe(2);
+  invariant(result.kind === 'block', 'the patch must be blocked');
 
-  const output = result.stderr;
+  expect(result.message).toContain(
+    `${join(ctx.project, 'src/a.test.ts')} needs the \`testing\` skill`,
+  );
 
-  expect(output).toContain(`${join(ctx.project, 'src/a.test.ts')} needs the \`testing\` skill`);
-  expect(output).toContain(`${join(ctx.project, 'notes.md')} needs the \`testing\` skill`);
-  expect(output).not.toContain('src/b.ts');
+  expect(result.message).toContain(`${join(ctx.project, 'notes.md')} needs the \`testing\` skill`);
+  expect(result.message).not.toContain('src/b.ts');
 });
 
 test('it allows a patch to a file outside the project', async () => {
   const base = await setupTest();
   const ctx = await base.prepareCodexProject();
+  const result = await ctx.runHook(ctx.patch('*** Add File: /tmp/elsewhere/a.test.ts', '+x'));
 
-  const result = ctx.runHook(ctx.patch('*** Add File: /tmp/elsewhere/a.test.ts', '+x'));
-
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it blocks after a Bash command writes a gated file before the session loads the skill', async () => {
   const base = await setupTest();
   const ctx = await base.prepareCodexProject();
 
-  ctx.runHook(ctx.bash('PreToolUse', 'node scripts/stamp.mjs'));
+  await ctx.runHook(ctx.bash('PreToolUse', 'node scripts/stamp.mjs'));
 
   await writeFile(join(ctx.project, 'src/a.test.ts'), "test('it rounds', () => {});\n");
 
-  const result = ctx.runHook(ctx.bash('PostToolUse', 'node scripts/stamp.mjs'));
+  const result = await ctx.runHook(ctx.bash('PostToolUse', 'node scripts/stamp.mjs'));
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `skill-gate: this Bash command changed the gated path ${join(ctx.project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill by reading its SKILL.md with cat, for example \`cat .agents/skills/<name>/SKILL.md\`, then review what the command changed against it and fix what breaks a rule. Change a gated path only with apply_patch, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `skill-gate: this Bash command changed the gated path ${join(ctx.project, 'src/a.test.ts')} before the session loaded the skills it needs. Load the \`testing\` skill by reading its SKILL.md with cat, for example \`cat .agents/skills/<name>/SKILL.md\`, then review what the command changed against it and fix what breaks a rule. Change a gated path only with apply_patch, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
 });
 
 test('it lets a Bash change through once a cat loaded the skill', async () => {
   const base = await setupTest();
   const ctx = await base.prepareCodexProject();
 
-  ctx.runHook(ctx.bash('PostToolUse', 'cat .agents/skills/testing/SKILL.md', 'call-0'));
-  ctx.runHook(ctx.bash('PreToolUse', 'node scripts/stamp.mjs'));
+  await ctx.runHook(ctx.bash('PostToolUse', 'cat .agents/skills/testing/SKILL.md', 'call-0'));
+  await ctx.runHook(ctx.bash('PreToolUse', 'node scripts/stamp.mjs'));
 
   await writeFile(join(ctx.project, 'src/a.test.ts'), "test('it rounds', () => {});\n");
 
-  const result = ctx.runHook(ctx.bash('PostToolUse', 'node scripts/stamp.mjs'));
+  const result = await ctx.runHook(ctx.bash('PostToolUse', 'node scripts/stamp.mjs'));
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it ignores a snapshot that an earlier command left because no PostToolUse event followed', async () => {
   const base = await setupTest();
   const ctx = await base.prepareCodexProject();
 
-  ctx.runHook(ctx.bash('PreToolUse', 'sleep 100', 'call-interrupted'));
-  ctx.runHook(ctx.bash('PreToolUse', 'echo hello', 'call-2'));
+  await ctx.runHook(ctx.bash('PreToolUse', 'sleep 100', 'call-interrupted'));
+  await ctx.runHook(ctx.bash('PreToolUse', 'echo hello', 'call-2'));
 
-  const result = ctx.runHook(ctx.bash('PostToolUse', 'echo hello', 'call-2'));
+  const result = await ctx.runHook(ctx.bash('PostToolUse', 'echo hello', 'call-2'));
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it finds the project from the git top level when CLAUDE_PROJECT_DIR is unset', async () => {
@@ -2637,15 +2325,16 @@ test('it finds the project from the git top level when CLAUDE_PROJECT_DIR is uns
     transcript_path: null,
   };
 
-  const denied = ctx.runHook(patchEvent, {});
+  const denied = await ctx.runHook(patchEvent, {});
 
-  expect(denied.status).toBe(2);
+  expect(denied).toStrictEqual({
+    kind: 'block',
+    message: expect.stringContaining(
+      `${join(ctx.project, 'src/a.test.ts')} needs the \`testing\` skill`,
+    ),
+  });
 
-  expect(denied.stderr).toInclude(
-    `${join(ctx.project, 'src/a.test.ts')} needs the \`testing\` skill`,
-  );
-
-  ctx.runHook(
+  await ctx.runHook(
     {
       ...ctx.bash('PostToolUse', 'cat ../.agents/skills/testing/SKILL.md'),
       cwd: join(ctx.project, 'src'),
@@ -2655,10 +2344,9 @@ test('it finds the project from the git top level when CLAUDE_PROJECT_DIR is uns
     {},
   );
 
-  const allowed = ctx.runHook(patchEvent, {});
+  const allowed = await ctx.runHook(patchEvent, {});
 
-  expect(allowed.status).toBe(0);
-  expect(allowed.stdout).toBe('');
+  expect(allowed).toStrictEqual({ kind: 'allow' });
 });
 
 test('it denies a gated MCP tool call until the skill loads and a reference is read', async () => {
@@ -2693,46 +2381,49 @@ test('it denies a gated MCP tool call until the skill loads and a reference is r
     tool_input: { title: 'Rotate the keys' },
   };
 
-  const denied = ctx.runHook(call);
+  const denied = await ctx.runHook(call);
 
-  expect(denied.status).toBe(2);
-  expect(denied.stderr).toInclude('load the `testing` skill by reading its SKILL.md with cat');
+  expect(denied).toStrictEqual({
+    kind: 'block',
+    message: expect.stringContaining('load the `testing` skill by reading its SKILL.md with cat'),
+  });
 
-  ctx.runHook(
+  await ctx.runHook(
     ctx.bash(
       'PostToolUse',
       'cat .agents/skills/testing/SKILL.md ; head -50 .agents/skills/testing/references/rounding.md',
     ),
   );
 
-  const allowed = ctx.runHook(call);
+  const allowed = await ctx.runHook(call);
 
-  expect(allowed.status).toBe(0);
-  expect(allowed.stdout).toBe('');
+  expect(allowed).toStrictEqual({ kind: 'allow' });
 });
 
 test('it does not count a skill read that a failing guard keeps from running', async () => {
   const base = await setupTest();
   const ctx = await base.prepareCodexProject();
 
-  ctx.runHook(ctx.bash('PostToolUse', 'false && cat .agents/skills/testing/SKILL.md'));
-  ctx.runHook(ctx.bash('PostToolUse', 'test -f nothing || cat .agents/skills/testing/SKILL.md'));
+  await ctx.runHook(ctx.bash('PostToolUse', 'false && cat .agents/skills/testing/SKILL.md'));
 
-  const result = ctx.runHook(ctx.patch('*** Add File: src/b.test.ts', '+test'));
+  await ctx.runHook(
+    ctx.bash('PostToolUse', 'test -f nothing || cat .agents/skills/testing/SKILL.md'),
+  );
 
-  expect(result.status).toBe(2);
+  const result = await ctx.runHook(ctx.patch('*** Add File: src/b.test.ts', '+test'));
+
+  expect(result).toStrictEqual(ctx.patchDenial('src/b.test.ts'));
 });
 
 test('it counts a skill read that follows a directory change', async () => {
   const base = await setupTest();
   const ctx = await base.prepareCodexProject();
 
-  ctx.runHook(ctx.bash('PostToolUse', 'cd . && cat .agents/skills/testing/SKILL.md'));
+  await ctx.runHook(ctx.bash('PostToolUse', 'cd . && cat .agents/skills/testing/SKILL.md'));
 
-  const result = ctx.runHook(ctx.patch('*** Add File: src/b.test.ts', '+test'));
+  const result = await ctx.runHook(ctx.patch('*** Add File: src/b.test.ts', '+test'));
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it denies an edit when a folder replaces the committed rules file, and names the git repair that brings the gate back', async () => {
@@ -2764,25 +2455,25 @@ test('it denies an edit when a folder replaces the committed rules file, and nam
     tool_input: { file_path: join(project, 'src/sample.ts') },
   };
 
-  const denied = ctx.runHook(project, edit);
-  const repair = denied.stderr.trim().split('\n').at(-1) ?? '';
+  const denied = await ctx.runHook(project, edit);
+
+  invariant(denied.kind === 'block', 'the edit must be blocked');
+
+  const repair = denied.message.trim().split('\n').at(-1) ?? '';
 
   await $`sh -c ${repair}`.cwd(project).env({ PATH: process.env['PATH'] });
 
-  const repaired = ctx.runHook(project, edit);
+  const repaired = await ctx.runHook(project, edit);
 
-  expect(denied.status).toBe(2);
-  expect(denied.stdout).toBe('');
+  expect(denied).toStrictEqual({
+    kind: 'block',
+    message: `skill-gate: .claude/skill-gate.json exists but the gate cannot read it as a file (it is a folder), so it blocks this edit to ${join(project, 'src/sample.ts')}. Until the file reads again, the gate treats every path and tool as gated. You cannot repair it from here: ask the user to run this from the repo root, then retry:\nmv .claude/skill-gate.json .claude/skill-gate.json.broken && git checkout -- .claude/skill-gate.json`,
+  });
 
-  expect(denied.stderr).toBe(
-    `skill-gate: .claude/skill-gate.json exists but the gate cannot read it as a file (it is a folder), so it blocks this edit to ${join(project, 'src/sample.ts')}. Until the file reads again, the gate treats every path and tool as gated. You cannot repair it from here: ask the user to run this from the repo root, then retry:\nmv .claude/skill-gate.json .claude/skill-gate.json.broken && git checkout -- .claude/skill-gate.json\n`,
-  );
-
-  expect(repaired.status).toBe(2);
-
-  expect(repaired.stderr).toBe(
-    `Load the \`testing\` skill with the Skill tool before editing ${join(project, 'src/sample.ts')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.\n`,
-  );
+  expect(repaired).toStrictEqual({
+    kind: 'block',
+    message: `Load the \`testing\` skill with the Skill tool before editing ${join(project, 'src/sample.ts')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
 });
 
 test('it denies an edit when a folder sits at a rules path git does not track, and gives the repair in plain words', async () => {
@@ -2794,17 +2485,15 @@ test('it denies an edit when a folder sits at a rules path git does not track, a
 
   await $`git init --quiet`.cwd(project).env({ PATH: process.env['PATH'] });
 
-  const result = ctx.runHook(project, {
+  const result = await ctx.runHook(project, {
     tool_name: 'Edit',
     tool_input: { file_path: join(project, 'src/sample.ts') },
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `skill-gate: .claude/skill-gate.json exists but the gate cannot read it as a file (it is a folder), so it blocks this edit to ${join(project, 'src/sample.ts')}. Until the file reads again, the gate treats every path and tool as gated. You cannot repair it from here: ask the user to run this from the repo root, then retry:\nMove whatever is at .claude/skill-gate.json aside and put the repo's rules file back in its place. Removing the path without putting the file back turns the gate off.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `skill-gate: .claude/skill-gate.json exists but the gate cannot read it as a file (it is a folder), so it blocks this edit to ${join(project, 'src/sample.ts')}. Until the file reads again, the gate treats every path and tool as gated. You cannot repair it from here: ask the user to run this from the repo root, then retry:\nMove whatever is at .claude/skill-gate.json aside and put the repo's rules file back in its place. Removing the path without putting the file back turns the gate off.`,
+  });
 });
 
 test.each([['ls'], ['ext=ts; printf x > src/sample.$ext']])(
@@ -2814,18 +2503,16 @@ test.each([['ls'], ['ext=ts; printf x > src/sample.$ext']])(
 
     await mkdir(join(ctx.directory, '.claude/skill-gate.json'), { recursive: true });
 
-    const result = ctx.runHook(ctx.directory, {
+    const result = await ctx.runHook(ctx.directory, {
       tool_name: 'Bash',
       tool_input: { command },
       tool_use_id: 'toolu_bash_1',
     });
 
-    expect(result.status).toBe(2);
-    expect(result.stdout).toBe('');
-
-    expect(result.stderr).toBe(
-      `skill-gate: .claude/skill-gate.json exists but the gate cannot read it as a file (it is a folder), so it blocks this Bash command. Until the file reads again, the gate treats every path and tool as gated. You cannot repair it from here: ask the user to run this from the repo root, then retry:\nMove whatever is at .claude/skill-gate.json aside and put the repo's rules file back in its place. Removing the path without putting the file back turns the gate off.\n`,
-    );
+    expect(result).toStrictEqual({
+      kind: 'block',
+      message: `skill-gate: .claude/skill-gate.json exists but the gate cannot read it as a file (it is a folder), so it blocks this Bash command. Until the file reads again, the gate treats every path and tool as gated. You cannot repair it from here: ask the user to run this from the repo root, then retry:\nMove whatever is at .claude/skill-gate.json aside and put the repo's rules file back in its place. Removing the path without putting the file back turns the gate off.`,
+    });
   },
 );
 
@@ -2834,17 +2521,16 @@ test('it denies a call to a tool the hook matcher names when a folder sits at th
 
   await mkdir(join(ctx.directory, '.claude/skill-gate.json'), { recursive: true });
 
-  const result = ctx.runHook(ctx.directory, {
+  const result = await ctx.runHook(ctx.directory, {
     tool_name: 'mcp__linear-server__save_issue',
     tool_input: { title: 'Rotate the staging keys' },
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    "skill-gate: .claude/skill-gate.json exists but the gate cannot read it as a file (it is a folder), so it blocks this call to mcp__linear-server__save_issue. Until the file reads again, the gate treats every path and tool as gated. You cannot repair it from here: ask the user to run this from the repo root, then retry:\nMove whatever is at .claude/skill-gate.json aside and put the repo's rules file back in its place. Removing the path without putting the file back turns the gate off.\n",
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message:
+      "skill-gate: .claude/skill-gate.json exists but the gate cannot read it as a file (it is a folder), so it blocks this call to mcp__linear-server__save_issue. Until the file reads again, the gate treats every path and tool as gated. You cannot repair it from here: ask the user to run this from the repo root, then retry:\nMove whatever is at .claude/skill-gate.json aside and put the repo's rules file back in its place. Removing the path without putting the file back turns the gate off.",
+  });
 });
 
 test('it stays silent after a Bash command when a folder sits at the rules path', async () => {
@@ -2852,16 +2538,14 @@ test('it stays silent after a Bash command when a folder sits at the rules path'
 
   await mkdir(join(ctx.directory, '.claude/skill-gate.json'), { recursive: true });
 
-  const result = ctx.runHook(ctx.directory, {
+  const result = await ctx.runHook(ctx.directory, {
     hook_event_name: 'PostToolUse',
     tool_name: 'Bash',
     tool_input: { command: 'ls' },
     tool_use_id: 'toolu_bash_1',
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
-  expect(result.stderr).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it denies an edit as for a folder when the rules path is a symlink to a folder', async () => {
@@ -2870,17 +2554,15 @@ test('it denies an edit as for a folder when the rules path is a symlink to a fo
   await mkdir(join(ctx.directory, '.claude/rules'), { recursive: true });
   await symlink('rules', join(ctx.directory, '.claude/skill-gate.json'));
 
-  const result = ctx.runHook(ctx.directory, {
+  const result = await ctx.runHook(ctx.directory, {
     tool_name: 'Edit',
     tool_input: { file_path: join(ctx.directory, 'src/sample.ts') },
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `skill-gate: .claude/skill-gate.json exists but the gate cannot read it as a file (it is a folder), so it blocks this edit to ${join(ctx.directory, 'src/sample.ts')}. Until the file reads again, the gate treats every path and tool as gated. You cannot repair it from here: ask the user to run this from the repo root, then retry:\nMove whatever is at .claude/skill-gate.json aside and put the repo's rules file back in its place. Removing the path without putting the file back turns the gate off.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `skill-gate: .claude/skill-gate.json exists but the gate cannot read it as a file (it is a folder), so it blocks this edit to ${join(ctx.directory, 'src/sample.ts')}. Until the file reads again, the gate treats every path and tool as gated. You cannot repair it from here: ask the user to run this from the repo root, then retry:\nMove whatever is at .claude/skill-gate.json aside and put the repo's rules file back in its place. Removing the path without putting the file back turns the gate off.`,
+  });
 });
 
 // Root reads a mode 000 file, so the read fails only for another user.
@@ -2898,17 +2580,15 @@ test.skipIf(process.getuid?.() === 0)(
 
     await chmod(join(ctx.directory, '.claude/skill-gate.json'), 0o000);
 
-    const result = ctx.runHook(ctx.directory, {
+    const result = await ctx.runHook(ctx.directory, {
       tool_name: 'Edit',
       tool_input: { file_path: join(ctx.directory, 'src/sample.ts') },
     });
 
-    expect(result.status).toBe(2);
-    expect(result.stdout).toBe('');
-
-    expect(result.stderr).toBe(
-      `skill-gate: .claude/skill-gate.json exists but the gate cannot read it as a file (EACCES: permission denied), so it blocks this edit to ${join(ctx.directory, 'src/sample.ts')}. Until the file reads again, the gate treats every path and tool as gated. You cannot repair it from here: ask the user to run this from the repo root, then retry:\nchmod u+r .claude/skill-gate.json\n`,
-    );
+    expect(result).toStrictEqual({
+      kind: 'block',
+      message: `skill-gate: .claude/skill-gate.json exists but the gate cannot read it as a file (EACCES: permission denied), so it blocks this edit to ${join(ctx.directory, 'src/sample.ts')}. Until the file reads again, the gate treats every path and tool as gated. You cannot repair it from here: ask the user to run this from the repo root, then retry:\nchmod u+r .claude/skill-gate.json`,
+    });
   },
 );
 
@@ -2918,14 +2598,12 @@ test('it allows an edit when the rules path is a symlink that points nowhere', a
   await mkdir(join(ctx.directory, '.claude'), { recursive: true });
   await symlink('rules.json', join(ctx.directory, '.claude/skill-gate.json'));
 
-  const result = ctx.runHook(ctx.directory, {
+  const result = await ctx.runHook(ctx.directory, {
     tool_name: 'Edit',
     tool_input: { file_path: join(ctx.directory, 'src/sample.ts') },
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
-  expect(result.stderr).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it allows an edit outside the project when a folder sits at the rules path', async () => {
@@ -2935,14 +2613,12 @@ test('it allows an edit outside the project when a folder sits at the rules path
 
   await mkdir(join(project, '.claude/skill-gate.json'), { recursive: true });
 
-  const result = ctx.runHook(project, {
+  const result = await ctx.runHook(project, {
     tool_name: 'Edit',
     tool_input: { file_path: join(ctx.directory, 'scratch/sample.ts') },
   });
 
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
-  expect(result.stderr).toBe('');
+  expect(result).toStrictEqual({ kind: 'allow' });
 });
 
 test('it denies an apply_patch edit when a folder sits at the rules path', async () => {
@@ -2952,14 +2628,14 @@ test('it denies an apply_patch edit when a folder sits at the rules path', async
   await rm(join(ctx.project, '.claude/skill-gate.json'));
   await mkdir(join(ctx.project, '.claude/skill-gate.json'));
 
-  const result = ctx.runHook(ctx.patch('*** Add File: src/sample.ts', '+export const rate = 1;'));
-
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `skill-gate: .claude/skill-gate.json exists but the gate cannot read it as a file (it is a folder), so it blocks this edit to ${join(ctx.project, 'src/sample.ts')}. Until the file reads again, the gate treats every path and tool as gated. You cannot repair it from here: ask the user to run this from the repo root, then retry:\nMove whatever is at .claude/skill-gate.json aside and put the repo's rules file back in its place. Removing the path without putting the file back turns the gate off.\n`,
+  const result = await ctx.runHook(
+    ctx.patch('*** Add File: src/sample.ts', '+export const rate = 1;'),
   );
+
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `skill-gate: .claude/skill-gate.json exists but the gate cannot read it as a file (it is a folder), so it blocks this edit to ${join(ctx.project, 'src/sample.ts')}. Until the file reads again, the gate treats every path and tool as gated. You cannot repair it from here: ask the user to run this from the repo root, then retry:\nMove whatever is at .claude/skill-gate.json aside and put the repo's rules file back in its place. Removing the path without putting the file back turns the gate off.`,
+  });
 });
 
 test('it voids the loaded skills on a compaction while a folder sits at the rules path', async () => {
@@ -2968,12 +2644,12 @@ test('it voids the loaded skills on a compaction while a folder sits at the rule
 
   const rulesPath = join(ctx.project, '.claude/skill-gate.json');
 
-  ctx.runHook({ hook_event_name: 'UserPromptSubmit', prompt: 'Use $testing.' });
+  await ctx.runHook({ hook_event_name: 'UserPromptSubmit', prompt: 'Use $testing.' });
 
   await rm(rulesPath);
   await mkdir(rulesPath);
 
-  const compact = ctx.runHook({ hook_event_name: 'PostCompact', trigger: 'auto' });
+  const compact = await ctx.runHook({ hook_event_name: 'PostCompact', trigger: 'auto' });
 
   await rm(rulesPath, { recursive: true });
 
@@ -2982,12 +2658,16 @@ test('it voids the loaded skills on a compaction while a folder sits at the rule
     JSON.stringify({ gates: [{ match: '**/*.test.ts', skills: ['testing'] }] }),
   );
 
-  const result = ctx.runHook(ctx.patch('*** Update File: src/a.test.ts', '@@', '-old', '+new'));
+  const result = await ctx.runHook(
+    ctx.patch('*** Update File: src/a.test.ts', '@@', '-old', '+new'),
+  );
 
-  expect(compact.status).toBe(0);
-  expect(compact.stdout).toBe('');
-  expect(result.status).toBe(2);
-  expect(result.stderr).toInclude('This session was compacted');
+  expect(compact).toStrictEqual({ kind: 'allow' });
+
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: expect.stringContaining('This session was compacted'),
+  });
 });
 
 test('it gives the repair in plain words when git tracks the rules path as a symlink to a folder', async () => {
@@ -3007,17 +2687,15 @@ test('it gives the repair in plain words when git tracks the rules path as a sym
     GIT_COMMITTER_EMAIL: 'fixture@example.com',
   });
 
-  const result = ctx.runHook(project, {
+  const result = await ctx.runHook(project, {
     tool_name: 'Edit',
     tool_input: { file_path: join(project, 'src/sample.ts') },
   });
 
-  expect(result.status).toBe(2);
-  expect(result.stdout).toBe('');
-
-  expect(result.stderr).toBe(
-    `skill-gate: .claude/skill-gate.json exists but the gate cannot read it as a file (it is a folder), so it blocks this edit to ${join(project, 'src/sample.ts')}. Until the file reads again, the gate treats every path and tool as gated. You cannot repair it from here: ask the user to run this from the repo root, then retry:\nMove whatever is at .claude/skill-gate.json aside and put the repo's rules file back in its place. Removing the path without putting the file back turns the gate off.\n`,
-  );
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `skill-gate: .claude/skill-gate.json exists but the gate cannot read it as a file (it is a folder), so it blocks this edit to ${join(project, 'src/sample.ts')}. Until the file reads again, the gate treats every path and tool as gated. You cannot repair it from here: ask the user to run this from the repo root, then retry:\nMove whatever is at .claude/skill-gate.json aside and put the repo's rules file back in its place. Removing the path without putting the file back turns the gate off.`,
+  });
 });
 
 test('it counts a skill the prompt names while a folder sits at the rules path', async () => {
@@ -3029,7 +2707,10 @@ test('it counts a skill the prompt names while a folder sits at the rules path',
   await rm(rulesPath);
   await mkdir(rulesPath);
 
-  const prompt = ctx.runHook({ hook_event_name: 'UserPromptSubmit', prompt: 'Use $testing.' });
+  const prompt = await ctx.runHook({
+    hook_event_name: 'UserPromptSubmit',
+    prompt: 'Use $testing.',
+  });
 
   await rm(rulesPath, { recursive: true });
 
@@ -3038,10 +2719,10 @@ test('it counts a skill the prompt names while a folder sits at the rules path',
     JSON.stringify({ gates: [{ match: '**/*.test.ts', skills: ['testing'] }] }),
   );
 
-  const result = ctx.runHook(ctx.patch('*** Update File: src/a.test.ts', '@@', '-old', '+new'));
+  const result = await ctx.runHook(
+    ctx.patch('*** Update File: src/a.test.ts', '@@', '-old', '+new'),
+  );
 
-  expect(prompt.status).toBe(0);
-  expect(prompt.stdout).toBe('');
-  expect(result.status).toBe(0);
-  expect(result.stdout).toBe('');
+  expect(prompt).toStrictEqual({ kind: 'allow' });
+  expect(result).toStrictEqual({ kind: 'allow' });
 });

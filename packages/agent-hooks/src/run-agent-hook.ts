@@ -1,7 +1,6 @@
-import { isRecord } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { Harness } from './harness.ts';
-import { readProjectDir } from './read-project-dir.ts';
+import { readRepoContext } from './read-repo-context.ts';
 import { runSkillGate } from './skill-gate/run-skill-gate.ts';
 import type { AgentHookHandler, HookResult, RepoContext } from './types.ts';
 
@@ -13,14 +12,7 @@ export interface AgentHookOptions {
 
 export async function runAgentHook(options: AgentHookOptions): Promise<never> {
   const payload: unknown = await Bun.stdin.json().catch(() => null);
-  const projectDir = await readProjectDir(resolvePayloadCwd(payload));
-
-  const context: RepoContext = {
-    harness: options.harness,
-    projectDir,
-    homeDir: process.env['HOME'] ?? null,
-  };
-
+  const context = await readRepoContext({ harness: options.harness, payload, env: process.env });
   const result = await runHandlers(HANDLERS, payload, context);
 
   return match(result)
@@ -37,10 +29,6 @@ export async function runAgentHook(options: AgentHookOptions): Promise<never> {
       return process.exit(0);
     })
     .exhaustive();
-}
-
-function resolvePayloadCwd(payload: unknown): string {
-  return isRecord(payload) && typeof payload['cwd'] === 'string' ? payload['cwd'] : process.cwd();
 }
 
 async function runHandlers(
