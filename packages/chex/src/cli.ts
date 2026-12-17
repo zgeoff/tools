@@ -15,6 +15,8 @@ import { runLocalPathsCommand } from './local-paths/run-local-paths-check.ts';
 import { runNameLeaksCommand } from './name-leaks/run-name-leaks-check.ts';
 import { writeTextFile } from './output/write-text-file.ts';
 import { runPrBodyCheck } from './pr-body/run-pr-body-check.ts';
+import { makePrDeps } from './pr/make-pr-deps.ts';
+import { runPrCommand } from './pr/run-pr-command.ts';
 import { runTestLayoutCommand } from './test-layout/run-test-layout-check.ts';
 import { runTestTimeoutsCommand } from './test-timeouts/run-test-timeouts-check.ts';
 import { runTypecheckCommand } from './typecheck/run-typecheck-check.ts';
@@ -53,6 +55,7 @@ process.exitCode = await runChex(process.argv.slice(2), {
         process.stderr.write(text);
       },
     }),
+  runPr: (args) => runPrCommand(args, makePrDeps({ cwd: process.cwd(), env: process.env })),
   runCIPlan: runCIPlanCommand,
   runCIOnly: runCIOnlyCommand,
   runCIPlanJSON: () =>

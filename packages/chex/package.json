@@ -26,6 +26,7 @@
   "type": "module",
   "exports": {
     "./config": "./src/config/index.ts",
+    "./pr": "./src/pr/run-pr-command.ts",
     "./test-utils/*": "./src/test-utils/*.ts",
     "./src/build-init-package.ts": "./src/init/build-init-package.ts",
     "./src/build-init-plan.ts": "./src/init/build-init-plan.ts",
@@ -80,6 +81,7 @@
     "typecheck": "tsrs --fast"
   },
   "dependencies": {
+    "@zgeoff/commitlint-config": "workspace:*",
     "@zgeoff/std": "workspace:*",
     "oxc-parser": "catalog:",
     "ts-pattern": "catalog:",

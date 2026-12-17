@@ -60,6 +60,9 @@ next gated action.
 
 - **A skill gate:** denies an edit, or a call to a gated tool, until the session loads the skills
   and reads the references the rules name. It catches a Bash command that changed a gated file too.
+- **A PR gate:** refuses a bare `gh pr create`, or a `gh pr edit` that sets a title or a body, and
+  prints the `chex pr` command to run instead, which checks them first. It acts only in a repo whose
+  installed `@zgeoff/chex` has `chex pr`, and it allows the call when it can't tell.
 - **A stub that installs itself:** a fresh worktree needs no `bun install` first, and parallel hook
   calls share one install.
 - **Fails closed:** when the package can't load, the stub allows only plain `cat`, `ls`, `pwd` and
