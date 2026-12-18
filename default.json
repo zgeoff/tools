@@ -97,7 +97,7 @@
       "enabled": false
     },
     {
-      "description": "First-party packages (zgeoff, impz, heynixie, atcx, pepys and boxxy) bump at any level as soon as they publish, each in its own PR, and merge on green CI. bun install still needs the package in the repo's minimumReleaseAgeExcludes. A limit of 0 lets the branch open while the repo's other update branches fill the concurrent limit.",
+      "description": "First-party packages (zgeoff, impz, heynixie, atcx, pepys and boxxy) bump at any level as soon as they publish, each in its own PR unless a group rule below joins a scope's packages, and merge on green CI. bun install still needs the package in the repo's minimumReleaseAgeExcludes. A limit of 0 lets the branch open while the repo's other update branches fill the concurrent limit.",
       "matchPackageNames": [
         "@zgeoff/**",
         "@impz/**",
@@ -117,6 +117,26 @@
       "description": "wringer packages are first party too, so their bumps wait for no release age. The wringer packages group still holds their patch and minor bumps in one pull request. bun install still needs each package in the repo's minimumReleaseAgeExcludes.",
       "matchPackageNames": ["@wringer/**"],
       "minimumReleaseAge": null
+    },
+    {
+      "description": "The @atcx/* packages publish together at one version and depend on each other's types, so a bump at any level arrives in one pull request and a repo never mixes their versions. The rule sits after the first-party rule, which would otherwise keep each package in its own pull request.",
+      "matchPackageNames": ["@atcx/**"],
+      "groupName": "atcx packages"
+    },
+    {
+      "description": "The @boxxy/* packages publish together at one version and depend on each other's types, so a bump at any level arrives in one pull request and a repo never mixes their versions. The rule sits after the first-party rule, which would otherwise keep each package in its own pull request.",
+      "matchPackageNames": ["@boxxy/**"],
+      "groupName": "boxxy packages"
+    },
+    {
+      "description": "The @impz/* packages publish together at one version and depend on each other's types, so a bump at any level arrives in one pull request and a repo never mixes their versions. The rule sits after the first-party rule, which would otherwise keep each package in its own pull request.",
+      "matchPackageNames": ["@impz/**"],
+      "groupName": "impz packages"
+    },
+    {
+      "description": "The @pepys/* packages publish together at one version and depend on each other's types, so a bump at any level arrives in one pull request and a repo never mixes their versions. The rule sits after the first-party rule, which would otherwise keep each package in its own pull request.",
+      "matchPackageNames": ["@pepys/**"],
+      "groupName": "pepys packages"
     },
     {
       "description": "A bump of @zgeoff/agent-hooks runs its init, so the pull request carries the wiring the new version writes. bun run --if-present skips a version that has no agent-hooks bin. The task replaces the catalog rule's, so it runs bun install itself, and the self-hosted run must allow both commands. Renovate merges the pull request itself, because the platform's native auto-merge waits only for the checks a repo requires, and would merge a branch whose init failed.",
