@@ -136,6 +136,42 @@ test('it prints a title over 72 characters and an upper-case subject, and runs n
   ]);
 });
 
+test.each([
+  {
+    case: 'a create, which reserves room for a four-digit number',
+    args: ['create', '-t', `fix: ${'a'.repeat(60)}`, '-F'],
+    expected:
+      'pr-title: the title is 65 characters, and a squash merge adds " (#<number>)" for the PR\'s number, which takes 8 characters when the number has 4 digits and makes 73; keep the title to 64 or fewer',
+  },
+  {
+    case: 'an edit that names the PR by number',
+    args: ['edit', '2203', '-t', `fix: ${'a'.repeat(61)}`],
+    expected:
+      'pr-title: the title is 66 characters, and a squash merge adds " (#2203)", which makes 74; keep the title to 64 or fewer',
+  },
+])('it refuses a title that fits commitlint but not the squash subject, for $case', async (row) => {
+  const ctx = await setupTest();
+  const bodyPath = await ctx.writeBody(ctx.goodBody);
+
+  const args = row.args[0] === 'create' ? [...row.args, bodyPath] : row.args;
+
+  const result = await ctx.runPr(args);
+
+  expect({
+    exitCode: result.exitCode,
+    errors: result.stderr.split('\n').filter((line) => line.startsWith('pr-title: ')),
+    calls: await ctx.gh.readCalls(),
+  }).toStrictEqual({ exitCode: 1, errors: [row.expected], calls: [] });
+});
+
+test('it accepts a 64-character title for a create', async () => {
+  const ctx = await setupTest();
+  const bodyPath = await ctx.writeBody(ctx.goodBody);
+  const result = await ctx.runPr(['create', '-t', `fix: ${'a'.repeat(59)}`, '-F', bodyPath]);
+
+  expect(result.stderr).not.toContain('pr-title:');
+});
+
 test('it prints every title and body error at once', async () => {
   const ctx = await setupTest();
   const bodyPath = await ctx.writeBody('## Summary\n\nText.\n');

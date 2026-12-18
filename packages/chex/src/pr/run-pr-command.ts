@@ -5,6 +5,7 @@ import type { DocPathspecs } from '../pr-body/read-doc-pathspecs.ts';
 import type { BranchFacts } from '../pr-body/types.ts';
 import type { ProgramOptions, RunProgram } from '../program/run-program.ts';
 import { readRepoSlug } from '../workflows/read-repo-slug.ts';
+import { findPrNumber } from './find-pr-number.ts';
 import { isForeignRepo } from './is-foreign-repo.ts';
 import { isPrSubcommand } from './is-pr-subcommand.ts';
 import { parsePrFlags } from './parse-pr-flags.ts';
@@ -74,8 +75,10 @@ export async function runPrCommand(args: readonly string[], deps: PrCommandDeps)
     return deps.runGh(['pr', subcommand, ...rest], stdin);
   }
 
+  const prNumber = subcommand === 'edit' ? findPrNumber(flags.target) : undefined;
+
   const errors = [
-    ...(plan.title === undefined ? [] : checkTitle(plan.title, deps)),
+    ...(plan.title === undefined ? [] : checkTitle(plan.title, prNumber, deps)),
     ...(plan.body === undefined ? [] : checkBody(plan.body, stdin, flags, deps)),
   ];
 
@@ -127,9 +130,9 @@ function readTargetRepo(
     : { source: 'GH_REPO', value: fromEnv };
 }
 
-function checkTitle(title: string, deps: PrCommandDeps): string[] {
+function checkTitle(title: string, prNumber: number | undefined, deps: PrCommandDeps): string[] {
   try {
-    const verdict = readPrTitleErrors(title, deps);
+    const verdict = readPrTitleErrors(title, prNumber, deps);
 
     if (verdict.kind === 'skipped') {
       deps.writeError(`pr: the title check skipped, because ${verdict.reason}; CI checks the PR\n`);

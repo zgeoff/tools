@@ -152,3 +152,26 @@ test('it titles a change that only drops aged release-age excludes', () => {
     needsReview: false,
   });
 });
+
+test.each([
+  { length: 28, title: `fix(deps): update ${'x'.repeat(28)} to fix advisories` },
+  { length: 29, title: 'fix(deps): update 1 package to fix advisories' },
+])('it keeps the title of a $length-character name within 64 characters', (row) => {
+  const summary = renderAuditFixSummary({
+    fixes: [
+      {
+        name: 'x'.repeat(row.length),
+        from: '1.0.0',
+        to: '1.0.1',
+        newerThanMinimumReleaseAge: false,
+      },
+    ],
+    excludes: [],
+    expiredExcludes: [],
+    added: [],
+    renewed: [],
+    removed: [],
+  });
+
+  expect(summary.title).toBe(row.title);
+});

@@ -71,6 +71,7 @@ test('it passes a title that commitlint accepts', async () => {
 
   const result = await ctx.run('lint-pr-title.sh', {
     PR_TITLE: 'fix(api): retry a refused upload',
+    PR_NUMBER: '2203',
     COMMITLINT_CLI: '@commitlint/cli@1.0.0',
     COMMITLINT_CONFIG: '@zgeoff/commitlint-config@1.0.0',
   });
@@ -94,6 +95,7 @@ test('it prints the findings and the fix for a title that commitlint rejects', a
 
   const result = await ctx.run('lint-pr-title.sh', {
     PR_TITLE: 'Fixed the upload $(touch pwned)',
+    PR_NUMBER: '2203',
     COMMITLINT_CLI: '@commitlint/cli@1.0.0',
     COMMITLINT_CONFIG: '@zgeoff/commitlint-config@1.0.0',
   });
@@ -108,4 +110,57 @@ test('it prints the findings and the fix for a title that commitlint rejects', a
   );
 
   expect(calls).toContain('commitlint Fixed the upload $(touch pwned)');
+});
+
+test.each([
+  { title: `fix: ${'a'.repeat(59)}`, number: '2203', exitCode: 0, stderr: '' },
+  {
+    title: `fix: ${'a'.repeat(61)}`,
+    number: '2203',
+    exitCode: 1,
+    stderr:
+      'the title is 66 characters, and a squash merge adds " (#2203)", which makes 74; keep the title to 64 or fewer\n',
+  },
+  { title: `fix: ${'a'.repeat(61)}`, number: '12', exitCode: 0, stderr: '' },
+  {
+    title: `fix: ${'a'.repeat(59)}`,
+    number: '12345',
+    exitCode: 1,
+    stderr:
+      'the title is 64 characters, and a squash merge adds " (#12345)", which makes 73; keep the title to 63 or fewer\n',
+  },
+  { title: `fix: ${'é'.repeat(59)}`, number: '2203', exitCode: 0, stderr: '' },
+  { title: `fix: ${'a'.repeat(68)}`, number: '2203', exitCode: 0, stderr: '' },
+])('it checks the squash subject of $title.length characters with PR $number', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.installCommitlint(false);
+
+  const result = await ctx.run('lint-pr-title.sh', {
+    PR_TITLE: row.title,
+    PR_NUMBER: row.number,
+    COMMITLINT_CLI: '@commitlint/cli@1.0.0',
+    COMMITLINT_CONFIG: '@zgeoff/commitlint-config@1.0.0',
+    LC_ALL: 'C',
+  });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: row.exitCode,
+    stderr: row.stderr,
+  });
+});
+
+test('it prints no length error for a title that commitlint reports as too long', async () => {
+  const ctx = await setupTest();
+
+  await ctx.installCommitlint(true);
+
+  const result = await ctx.run('lint-pr-title.sh', {
+    PR_TITLE: `fix: ${'a'.repeat(80)}`,
+    PR_NUMBER: '2203',
+    COMMITLINT_CLI: '@commitlint/cli@1.0.0',
+    COMMITLINT_CONFIG: '@zgeoff/commitlint-config@1.0.0',
+  });
+
+  expect(result.stderr).not.toContain('squash merge');
 });

@@ -2,7 +2,9 @@
 # shared rules of @zgeoff/commitlint-config. A squash merge makes the title the
 # commit subject, so the rules are the ones that chex commits applies to each
 # commit. The step script installs commitlint into the runner's temp folder, so
-# the caller needs no workspace install, and reads the title through env: alone.
+# the caller needs no workspace install, and reads the title and the PR's number
+# through env: alone. The number lets it count the ` (#<number>)` that a squash
+# merge adds to the subject.
 #
 # Callers install sync/src/workflow-callers/pr-title.yml.
 name: PR title check (reusable)
@@ -47,4 +49,5 @@ jobs:
       - name: Lint the PR title
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: bash "$RUNNER_TEMP/tools/scripts/src/pr-checks/lint-pr-title.sh"
