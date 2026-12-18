@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.9](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.8...@zgeoff/chex@0.10.9) (2026-12-18)
+
+
+### Bug Fixes
+
+* **chex:** check only a branch's own commits, from any base branch ([#958](https://github.com/zgeoff/tools/issues/958)) ([d227be7](https://github.com/zgeoff/tools/commit/d227be7288d859d1d9d863e0e1bc54d523a25302))
+
 ## [0.10.8](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.7...@zgeoff/chex@0.10.8) (2026-12-17)
 
 
