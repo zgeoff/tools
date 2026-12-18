@@ -119,24 +119,28 @@
       "minimumReleaseAge": null
     },
     {
-      "description": "The @atcx/* packages publish together at one version and depend on each other's types, so a bump at any level arrives in one pull request and a repo never mixes their versions. The rule sits after the first-party rule, which would otherwise keep each package in its own pull request.",
+      "description": "The @atcx/* packages publish together at one version and depend on each other's types, so a bump at any level, major or not, arrives in one pull request and a repo never mixes their versions. The rule sits after the first-party rule, which would otherwise keep each package in its own pull request.",
       "matchPackageNames": ["@atcx/**"],
-      "groupName": "atcx packages"
+      "groupName": "atcx packages",
+      "separateMajorMinor": false
     },
     {
-      "description": "The @boxxy/* packages publish together at one version and depend on each other's types, so a bump at any level arrives in one pull request and a repo never mixes their versions. The rule sits after the first-party rule, which would otherwise keep each package in its own pull request.",
+      "description": "The @boxxy/* packages publish together at one version and depend on each other's types, so a bump at any level, major or not, arrives in one pull request and a repo never mixes their versions. The rule sits after the first-party rule, which would otherwise keep each package in its own pull request.",
       "matchPackageNames": ["@boxxy/**"],
-      "groupName": "boxxy packages"
+      "groupName": "boxxy packages",
+      "separateMajorMinor": false
     },
     {
-      "description": "The @impz/* packages publish together at one version and depend on each other's types, so a bump at any level arrives in one pull request and a repo never mixes their versions. The rule sits after the first-party rule, which would otherwise keep each package in its own pull request.",
+      "description": "The @impz/* packages publish together at one version and depend on each other's types, so a bump at any level, major or not, arrives in one pull request and a repo never mixes their versions. The rule sits after the first-party rule, which would otherwise keep each package in its own pull request.",
       "matchPackageNames": ["@impz/**"],
-      "groupName": "impz packages"
+      "groupName": "impz packages",
+      "separateMajorMinor": false
     },
     {
-      "description": "The @pepys/* packages publish together at one version and depend on each other's types, so a bump at any level arrives in one pull request and a repo never mixes their versions. The rule sits after the first-party rule, which would otherwise keep each package in its own pull request.",
+      "description": "The @pepys/* packages publish together at one version and depend on each other's types, so a bump at any level, major or not, arrives in one pull request and a repo never mixes their versions. The rule sits after the first-party rule, which would otherwise keep each package in its own pull request.",
       "matchPackageNames": ["@pepys/**"],
-      "groupName": "pepys packages"
+      "groupName": "pepys packages",
+      "separateMajorMinor": false
     },
     {
       "description": "A bump of @zgeoff/agent-hooks runs its init, so the pull request carries the wiring the new version writes. bun run --if-present skips a version that has no agent-hooks bin. The task replaces the catalog rule's, so it runs bun install itself, and the self-hosted run must allow both commands. Renovate merges the pull request itself, because the platform's native auto-merge waits only for the checks a repo requires, and would merge a branch whose init failed.",
