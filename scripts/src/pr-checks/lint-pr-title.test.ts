@@ -152,20 +152,20 @@ test.each([
     title: `fix: ${'a'.repeat(60)}`,
     number: '2203',
     stderr:
-      'A squash merge adds " (#2203)" to the title, so keep the title to 64 characters or fewer.\n',
+      'A squash merge adds " (#2203)" to the title, and the result fails the rules above. Keep the title to 64 characters or fewer.\n',
   },
   { title: `fix: ${'a'.repeat(61)}`, number: '12', stderr: '' },
   {
     title: `fix: ${'a'.repeat(62)}`,
     number: '12',
     stderr:
-      'A squash merge adds " (#12)" to the title, so keep the title to 66 characters or fewer.\n',
+      'A squash merge adds " (#12)" to the title, and the result fails the rules above. Keep the title to 66 characters or fewer.\n',
   },
   {
     title: `fix: ${'a'.repeat(59)}`,
     number: '12345',
     stderr:
-      'A squash merge adds " (#12345)" to the title, so keep the title to 63 characters or fewer.\n',
+      'A squash merge adds " (#12345)" to the title, and the result fails the rules above. Keep the title to 63 characters or fewer.\n',
   },
   { title: `Revert "fix: ${'a'.repeat(55)}"`, number: '2203', stderr: '' },
   { title: `Revert "fix: ${'a'.repeat(60)}"`, number: '2203', stderr: '' },
@@ -227,13 +227,13 @@ test.each([
     case: 'a 65-character title',
     title: `fix: ${'a'.repeat(60)}`,
     stderr:
-      'A squash merge adds " (#2203)" to the title, so keep the title to 64 characters or fewer.\n',
+      'A squash merge adds " (#2203)" to the title, and the result fails the rules above. Keep the title to 64 characters or fewer.\n',
   },
   {
     case: 'a title of 30 emoji',
     title: `fix: ${'😀'.repeat(30)}`,
     stderr:
-      'A squash merge adds " (#2203)" to the title, so keep the title to 64 characters or fewer.\n',
+      'A squash merge adds " (#2203)" to the title, and the result fails the rules above. Keep the title to 64 characters or fewer.\n',
   },
 ])('it runs the real commitlint rules on $case', async (row) => {
   const ctx = await setupTest();

@@ -30,10 +30,11 @@ if ! lint "$PR_TITLE"; then
   exit 1
 fi
 
-# The plain title is clean, so only the length rule can fail on the title with the suffix.
+# The plain title is clean, so a failure here is nearly always the length. commitlint also skips a
+# bare version such as 1.2.3 but not the same title with a suffix, and its own output names that rule.
 suffix=" (#$PR_NUMBER)"
 
 if ! lint "$PR_TITLE$suffix"; then
-  echo "A squash merge adds \"$suffix\" to the title, so keep the title to $((72 - ${#suffix})) characters or fewer." >&2
+  echo "A squash merge adds \"$suffix\" to the title, and the result fails the rules above. Keep the title to $((72 - ${#suffix})) characters or fewer." >&2
   exit 1
 fi
