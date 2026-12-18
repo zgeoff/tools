@@ -97,6 +97,60 @@ test('it returns the common ancestor when the branch and the default branch dive
   expect(found).toBe(base.trim());
 });
 
+test('it returns the merge base with the branch a pull request targets in CI', async () => {
+  const ctx = await setupTest();
+
+  await $`git commit --quiet --allow-empty -m ${'chore: start the repo'}`
+    .cwd(ctx.directory)
+    .env(ctx.env);
+
+  await $`git update-ref refs/remotes/origin/main HEAD`.cwd(ctx.directory).env(ctx.env);
+
+  await $`git commit --quiet --allow-empty -m ${'feat: start the next garden'}`
+    .cwd(ctx.directory)
+    .env(ctx.env);
+
+  await $`git update-ref refs/remotes/origin/next HEAD`.cwd(ctx.directory).env(ctx.env);
+
+  const base = await $`git rev-parse HEAD`.cwd(ctx.directory).env(ctx.env).text();
+
+  await $`git commit --quiet --allow-empty -m ${'feat: water the beds'}`
+    .cwd(ctx.directory)
+    .env(ctx.env);
+
+  const found = readBranchBase({
+    cwd: ctx.directory,
+    env: { ...ctx.env, GITHUB_BASE_REF: 'next' },
+    runProgram,
+  });
+
+  expect(found).toBe(base.trim());
+});
+
+test('it returns the merge base with the default branch when the targeted branch is not fetched', async () => {
+  const ctx = await setupTest();
+
+  await $`git commit --quiet --allow-empty -m ${'chore: start the repo'}`
+    .cwd(ctx.directory)
+    .env(ctx.env);
+
+  await $`git update-ref refs/remotes/origin/main HEAD`.cwd(ctx.directory).env(ctx.env);
+
+  const base = await $`git rev-parse HEAD`.cwd(ctx.directory).env(ctx.env).text();
+
+  await $`git commit --quiet --allow-empty -m ${'feat: water the beds'}`
+    .cwd(ctx.directory)
+    .env(ctx.env);
+
+  const found = readBranchBase({
+    cwd: ctx.directory,
+    env: { ...ctx.env, GITHUB_BASE_REF: 'next' },
+    runProgram,
+  });
+
+  expect(found).toBe(base.trim());
+});
+
 test('it throws when the repo has no default branch to start from', async () => {
   const ctx = await setupTest();
 
