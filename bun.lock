@@ -95,7 +95,7 @@
     },
     "packages/chex": {
       "name": "@zgeoff/chex",
-      "version": "0.10.9",
+      "version": "0.10.10",
       "bin": {
         "chex": "./src/cli.ts",
       },
