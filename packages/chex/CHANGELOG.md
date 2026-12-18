@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.10](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.9...@zgeoff/chex@0.10.10) (2026-12-18)
+
+
+### Bug Fixes
+
+* **chex:** count the squash suffix in a title's length ([#962](https://github.com/zgeoff/tools/issues/962)) ([f7b781c](https://github.com/zgeoff/tools/commit/f7b781cd3b3efa7b07ee35e082c2cb4774fe5ea9))
+
 ## [0.10.9](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.8...@zgeoff/chex@0.10.9) (2026-12-18)
 
 
