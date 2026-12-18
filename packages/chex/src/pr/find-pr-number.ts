@@ -1,4 +1,4 @@
-// The number of the PR that an edit names, as a number with an optional leading `#`, or as the PR's URL. A branch name or no
+// Reads a number, with or without a leading `#`, or a PR's URL, as gh does. A branch name or no
 // target gives undefined.
 export function findPrNumber(target: string | undefined): number | undefined {
   const digits =

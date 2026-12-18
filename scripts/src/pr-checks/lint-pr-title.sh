@@ -2,9 +2,9 @@
 # Lints the pull request's title with commitlint and the shared rules of @zgeoff/commitlint-config.
 # It installs both into the runner's temp folder, so the repo needs no install. A squash merge
 # makes the title the commit subject, so the rules are the ones that chex commits applies.
-# Usage: lint-pr-title.sh
 # When the plain title passes, it lints the title with the ` (#<number>)` that a squash merge adds,
 # so commitlint's own rules decide which subjects, such as a revert, have no length limit.
+# Usage: lint-pr-title.sh
 # Env: PR_TITLE; PR_NUMBER; COMMITLINT_CLI and COMMITLINT_CONFIG, the pinned packages; RUNNER_TEMP.
 set -euo pipefail
 
