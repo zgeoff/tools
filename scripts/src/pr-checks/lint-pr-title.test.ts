@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
@@ -27,21 +27,47 @@ echo "npm $*" >> "$dir/calls.log"
   await writeFile(join(stubs, 'calls.log'), '');
   await chmod(join(stubs, 'npm'), 0o755);
 
-  const installCommitlint = async (rejects: boolean) => {
+  // The stand-in commitlint rejects as the test says. In 'length' mode it also imitates the one
+  // rule that matters here: it accepts a revert subject and rejects any other over 72 characters.
+  // The real rules run in the tests that call installRealCommitlint.
+  const installCommitlint = async (mode: 'accepts' | 'rejects' | 'length') => {
     const bin = join(directory, 'commitlint', 'node_modules', '.bin');
 
     await mkdir(bin, { recursive: true });
+
+    const verdicts = {
+      accepts: 'exit 0',
+      rejects: 'echo "✖   subject may not be empty [subject-empty]"; exit 1',
+      length: `case "$title" in
+  Revert*) exit 0 ;;
+esac
+if (( \${#title} > 72 )); then
+  echo "✖   header must not be longer than 72 characters, current length is \${#title} [header-max-length]"
+  exit 1
+fi`,
+    };
 
     await writeFile(
       join(bin, 'commitlint'),
       `#!/usr/bin/env bash
 title=$(cat)
 echo "commitlint $title" >> "${join(stubs, 'calls.log')}"
-${rejects ? 'echo "✖   subject may not be empty [subject-empty]"; exit 1' : 'exit 0'}
+${verdicts[mode]}
 `,
     );
 
     await chmod(join(bin, 'commitlint'), 0o755);
+  };
+
+  // Links the repo's own commitlint and shared config in place of the install the stand-in npm
+  // skips, so a test runs the real rules with no network.
+  const installRealCommitlint = async () => {
+    await mkdir(join(directory, 'commitlint'), { recursive: true });
+
+    await symlink(
+      fileURLToPath(new URL('../../../node_modules', import.meta.url)),
+      join(directory, 'commitlint', 'node_modules'),
+    );
   };
 
   const run = (script: string, env: Readonly<Record<string, string>>) =>
@@ -49,7 +75,14 @@ ${rejects ? 'echo "✖   subject may not be empty [subject-empty]"; exit 1' : 'e
       script: fileURLToPath(new URL(script, import.meta.url)),
       args: [],
       stubDirectory: stubs,
-      env: { RUNNER_TEMP: directory, CHEX: '@zgeoff/chex@9.9.9', REPO: 'acme/widgets', ...env },
+      env: {
+        RUNNER_TEMP: directory,
+        COMMITLINT_CLI: '@commitlint/cli@1.0.0',
+        COMMITLINT_CONFIG: '@zgeoff/commitlint-config@1.0.0',
+        CHEX: '@zgeoff/chex@9.9.9',
+        REPO: 'acme/widgets',
+        ...env,
+      },
     });
 
   const readCalls = async () => {
@@ -61,13 +94,13 @@ ${rejects ? 'echo "✖   subject may not be empty [subject-empty]"; exit 1' : 'e
       .map((call) => call.replaceAll(directory, '<dir>'));
   };
 
-  return { directory, installCommitlint, run, readCalls };
+  return { directory, installCommitlint, installRealCommitlint, run, readCalls };
 }
 
 test('it passes a title that commitlint accepts', async () => {
   const ctx = await setupTest();
 
-  await ctx.installCommitlint(false);
+  await ctx.installCommitlint('accepts');
 
   const result = await ctx.run('lint-pr-title.sh', {
     PR_TITLE: 'fix(api): retry a refused upload',
@@ -85,13 +118,14 @@ test('it passes a title that commitlint accepts', async () => {
   expect(calls).toStrictEqual([
     'npm install --no-save --ignore-scripts --no-audit --no-fund @commitlint/cli@1.0.0 @zgeoff/commitlint-config@1.0.0',
     'commitlint fix(api): retry a refused upload',
+    'commitlint fix(api): retry a refused upload (#2203)',
   ]);
 });
 
 test('it prints the findings and the fix for a title that commitlint rejects', async () => {
   const ctx = await setupTest();
 
-  await ctx.installCommitlint(true);
+  await ctx.installCommitlint('rejects');
 
   const result = await ctx.run('lint-pr-title.sh', {
     PR_TITLE: 'Fixed the upload $(touch pwned)',
@@ -113,54 +147,106 @@ test('it prints the findings and the fix for a title that commitlint rejects', a
 });
 
 test.each([
-  { title: `fix: ${'a'.repeat(59)}`, number: '2203', exitCode: 0, stderr: '' },
+  { title: `fix: ${'a'.repeat(59)}`, number: '2203', stderr: '' },
   {
-    title: `fix: ${'a'.repeat(61)}`,
+    title: `fix: ${'a'.repeat(60)}`,
     number: '2203',
-    exitCode: 1,
     stderr:
-      'the title is 66 characters, and a squash merge adds " (#2203)", which makes 74; keep the title to 64 or fewer\n',
+      'A squash merge adds " (#2203)" to the title, so keep the title to 64 characters or fewer.\n',
   },
-  { title: `fix: ${'a'.repeat(61)}`, number: '12', exitCode: 0, stderr: '' },
+  { title: `fix: ${'a'.repeat(61)}`, number: '12', stderr: '' },
+  {
+    title: `fix: ${'a'.repeat(62)}`,
+    number: '12',
+    stderr:
+      'A squash merge adds " (#12)" to the title, so keep the title to 66 characters or fewer.\n',
+  },
   {
     title: `fix: ${'a'.repeat(59)}`,
     number: '12345',
-    exitCode: 1,
     stderr:
-      'the title is 64 characters, and a squash merge adds " (#12345)", which makes 73; keep the title to 63 or fewer\n',
+      'A squash merge adds " (#12345)" to the title, so keep the title to 63 characters or fewer.\n',
   },
-  { title: `fix: ${'é'.repeat(59)}`, number: '2203', exitCode: 0, stderr: '' },
-  { title: `fix: ${'a'.repeat(68)}`, number: '2203', exitCode: 0, stderr: '' },
-])('it checks the squash subject of $title.length characters with PR $number', async (row) => {
+  { title: `Revert "fix: ${'a'.repeat(55)}"`, number: '2203', stderr: '' },
+  { title: `Revert "fix: ${'a'.repeat(60)}"`, number: '2203', stderr: '' },
+])('it judges the title $title with the number $number through commitlint', async (row) => {
   const ctx = await setupTest();
 
-  await ctx.installCommitlint(false);
+  await ctx.installCommitlint('length');
 
   const result = await ctx.run('lint-pr-title.sh', {
     PR_TITLE: row.title,
     PR_NUMBER: row.number,
-    COMMITLINT_CLI: '@commitlint/cli@1.0.0',
-    COMMITLINT_CONFIG: '@zgeoff/commitlint-config@1.0.0',
-    LC_ALL: 'C',
   });
 
   expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
-    exitCode: row.exitCode,
+    exitCode: row.stderr === '' ? 0 : 1,
     stderr: row.stderr,
   });
 });
 
-test('it prints no length error for a title that commitlint reports as too long', async () => {
+test('it prints no suffix advice for a plain title that commitlint rejects', async () => {
   const ctx = await setupTest();
 
-  await ctx.installCommitlint(true);
+  await ctx.installCommitlint('length');
 
   const result = await ctx.run('lint-pr-title.sh', {
     PR_TITLE: `fix: ${'a'.repeat(80)}`,
     PR_NUMBER: '2203',
-    COMMITLINT_CLI: '@commitlint/cli@1.0.0',
-    COMMITLINT_CONFIG: '@zgeoff/commitlint-config@1.0.0',
   });
 
   expect(result.stderr).not.toContain('squash merge');
+});
+
+test.each([
+  { case: 'missing', env: {} },
+  { case: 'empty', env: { PR_NUMBER: '' } },
+  { case: 'not digits', env: { PR_NUMBER: '12a' } },
+])('it refuses a PR number that is $case, before it installs anything', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.installCommitlint('accepts');
+
+  const result = await ctx.run('lint-pr-title.sh', {
+    PR_TITLE: 'fix(api): retry a refused upload',
+    ...row.env,
+  });
+
+  expect({
+    exitCode: result.exitCode,
+    stderr: result.stderr.startsWith("PR_NUMBER must be the pull request's number, all digits"),
+    calls: await ctx.readCalls(),
+  }).toStrictEqual({ exitCode: 1, stderr: true, calls: [] });
+});
+
+test.each([
+  { case: 'a 64-character title', title: `fix: ${'a'.repeat(59)}`, stderr: '' },
+  { case: 'a revert title of 69 characters', title: `Revert "fix: ${'a'.repeat(55)}"`, stderr: '' },
+  { case: 'a revert title of 74 characters', title: `Revert "fix: ${'a'.repeat(60)}"`, stderr: '' },
+  {
+    case: 'a 65-character title',
+    title: `fix: ${'a'.repeat(60)}`,
+    stderr:
+      'A squash merge adds " (#2203)" to the title, so keep the title to 64 characters or fewer.\n',
+  },
+  {
+    case: 'a title of 30 emoji',
+    title: `fix: ${'😀'.repeat(30)}`,
+    stderr:
+      'A squash merge adds " (#2203)" to the title, so keep the title to 64 characters or fewer.\n',
+  },
+])('it runs the real commitlint rules on $case', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.installRealCommitlint();
+
+  const result = await ctx.run('lint-pr-title.sh', {
+    PR_TITLE: row.title,
+    PR_NUMBER: '2203',
+  });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: row.stderr === '' ? 0 : 1,
+    stderr: row.stderr,
+  });
 });

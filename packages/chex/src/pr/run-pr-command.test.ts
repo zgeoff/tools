@@ -164,6 +164,31 @@ test.each([
   }).toStrictEqual({ exitCode: 1, errors: [row.expected], calls: [] });
 });
 
+test.each([
+  { case: 'a revert title of 69 characters', title: `Revert "fix: ${'a'.repeat(55)}"` },
+  { case: 'a revert title of 74 characters', title: `Revert "fix: ${'a'.repeat(60)}"` },
+])('it applies no length limit to $case', async (row) => {
+  const ctx = await setupTest();
+  const bodyPath = await ctx.writeBody(ctx.goodBody);
+  const result = await ctx.runPr(['create', '-t', row.title, '-F', bodyPath]);
+  const calls = await ctx.gh.readCalls();
+
+  expect({
+    errors: result.stderr.split('\n').filter((line) => line.startsWith('pr-title: ')),
+    calls: calls.length,
+  }).toStrictEqual({ errors: [], calls: 1 });
+});
+
+test('it counts an emoji title as commitlint does and prints one length error', async () => {
+  const ctx = await setupTest();
+  const bodyPath = await ctx.writeBody(ctx.goodBody);
+  const result = await ctx.runPr(['create', '-t', `fix: ${'😀'.repeat(30)}`, '-F', bodyPath]);
+
+  expect(result.stderr.split('\n').filter((line) => line.startsWith('pr-title: '))).toStrictEqual([
+    'pr-title: the title is 65 characters, and a squash merge adds " (#<number>)" for the PR\'s number, which takes 8 characters when the number has 4 digits and makes 73; keep the title to 64 or fewer',
+  ]);
+});
+
 test('it accepts a 64-character title for a create', async () => {
   const ctx = await setupTest();
   const bodyPath = await ctx.writeBody(ctx.goodBody);
