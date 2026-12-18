@@ -53,7 +53,7 @@ test('it skips a bot and reads only the contents', async () => {
   });
 });
 
-test('it reaches the title through env alone', async () => {
+test('it reaches the title and the PR number through env alone', async () => {
   const ctx = setupTest();
 
   const reusable = await ctx.readYaml('../../../.github/workflows/pr-title-check.yml');
@@ -69,7 +69,12 @@ test('it reaches the title through env alone', async () => {
   expect(runs.filter((run) => run.includes('${{'))).toStrictEqual([]);
 
   expect(steps).toContainEqual(
-    expect.objectContaining({ env: { PR_TITLE: `\${{ github.event.pull_request.title }}` } }),
+    expect.objectContaining({
+      env: {
+        PR_TITLE: `\${{ github.event.pull_request.title }}`,
+        PR_NUMBER: `\${{ github.event.pull_request.number }}`,
+      },
+    }),
   );
 });
 

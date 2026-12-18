@@ -2,9 +2,9 @@ import type { SyncedEntry } from './plan-retired-file-removal.ts';
 import { retiredFilesName } from './plan-retired-file-removal.ts';
 import { toolsPinsEntry } from './tools-pins-entry.ts';
 
-// commitlint's header-max-length rule allows 72 characters, and a squash merge
-// makes the title the commit subject.
-const maxTitleLength = 72;
+// commitlint's header-max-length rule allows 72 characters, and a squash merge makes the title the
+// commit subject with ` (#<number>)` after it. 8 characters leave room for a four-digit number.
+const maxTitleLength = 72 - ' (#9999)'.length;
 
 export function renderSyncPullRequestTitle(synced: readonly SyncedEntry[]): string {
   const names = synced.map((entry) => renderEntryName(entry.name));

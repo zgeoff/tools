@@ -123,9 +123,9 @@ function renderExpiredExcludes(names: readonly string[]): string {
   ].join('\n');
 }
 
-// commitlint's header-max-length rule allows 72 characters, and a squash merge
-// makes the title the commit subject.
-const maxTitleLength = 72;
+// commitlint's header-max-length rule allows 72 characters, and a squash merge makes the title the
+// commit subject with ` (#<number>)` after it. 8 characters leave room for a four-digit number.
+const maxTitleLength = 72 - ' (#9999)'.length;
 
 function buildFixTitle(fixes: readonly FixedPackage[], ignores: number): string {
   const names = [...new Set(fixes.map((fix) => fix.name))];
