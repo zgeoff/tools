@@ -69,20 +69,20 @@ test('it exits 0 and prints nothing for a file the rules accept', async () => {
   expect(result).toStrictEqual({ exitCode: 0, stdout: '' });
 });
 
-test('it throws for a file that does not parse', () => {
+test('it throws for a file that does not parse', async () => {
   const ctx = setupTest();
 
-  expect(
+  await expect(
     ctx.lintInProcess({ 'kettle.ts': 'export const = ;\n' }, 'kettle.ts', {
       'zgeoff/no-class': 'error',
     }),
   ).rejects.toThrow('ESLint could not parse kettle.ts');
 });
 
-test('it throws for a rule setting that names no severity', () => {
+test('it throws for a rule setting that names no severity', async () => {
   const ctx = setupTest();
 
-  expect(
+  await expect(
     ctx.lintInProcess({ 'kettle.ts': 'export const cups = 2;\n' }, 'kettle.ts', {
       'zgeoff/no-class': ['loud'],
     }),
