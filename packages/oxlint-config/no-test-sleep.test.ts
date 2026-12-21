@@ -254,3 +254,58 @@ test('it reads a wait helper name only at a camelCase boundary', async () => {
 
   expect(result.stdout).toInclude('zgeoff(no-test-sleep)');
 });
+
+test.each([
+  ['a string literal', "const script = 'SLEEP 1';\n"],
+  ['a decimal duration', "const script = 'SLEEP 0.3';\n"],
+  ['a duration with a unit', "const script = 'SLEEP 2s';\n"],
+  ['a duration just under 5 seconds', "const script = 'SLEEP 4.9';\n"],
+  ['a sleep after a newline', "const script = 'echo ready\\nSLEEP 2';\n"],
+  ['a sleep after a semicolon', "const script = 'echo ready; SLEEP 1';\n"],
+  ['a sleep after &&', "const script = 'echo ready && SLEEP 1';\n"],
+  ['a sleep after ||', "const script = 'false || SLEEP 1';\n"],
+  ['a template literal', 'const script = `echo ready; SLEEP 1`;\n'],
+  ['a Bun shell template', 'const out = await $`SLEEP 1`.text();\n'],
+])('it reports %s of shell text in a test file', async (_, body) => {
+  const source = `import { test } from 'bun:test';\n${body.replaceAll('SLEEP', 'sleep')}`;
+
+  const result = await runLintTree({ 'kettle.test.ts': source }, 'kettle.test.ts', {
+    'zgeoff/no-test-sleep': 'error',
+  });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toInclude('zgeoff(no-test-sleep)');
+  expect(result.stdout.replaceAll(/\s+/gu, ' ')).toInclude('wait on its output with `waitFor`');
+});
+
+test.each([
+  ['a zero duration', "const script = 'SLEEP 0';\n"],
+  ['a 5 second idle process', "const script = 'SLEEP 5';\n"],
+  ['a 30 second idle process', "const script = 'SLEEP 30 & echo started; wait';\n"],
+  ['a duration in minutes', "const script = 'SLEEP 1m';\n"],
+  ['a zero decimal duration', "const script = 'SLEEP 0.0s';\n"],
+  ['the word asleep', "const script = 'echo fell aSLEEP 1';\n"],
+  ['the word sleeping', "const script = 'SLEEPing 1';\n"],
+  ['sleep as an argument', "const script = 'echo SLEEP 1';\n"],
+  ['prose in a test title', "test('it does not SLEEP 1 second', () => {});\n"],
+  ['prose in a template title', 'test(`it does not SLEEP 1 second`, () => {});\n'],
+  ['prose in an each title', "test.each([1])('SLEEP 1 for %s', () => {});\n"],
+])('it accepts %s in a test file', async (_, body) => {
+  const source = `import { test } from 'bun:test';\n${body.replaceAll('SLEEP', 'sleep')}`;
+
+  const result = await runLintTree({ 'kettle.test.ts': source }, 'kettle.test.ts', {
+    'zgeoff/no-test-sleep': 'error',
+  });
+
+  expect(result.exitCode).toBe(0);
+});
+
+test('it accepts shell sleep text in a file that is not a test file', async () => {
+  const result = await runLintTree(
+    { 'kettle.ts': "export const script = 'sleep 1';\n" },
+    'kettle.ts',
+    { 'zgeoff/no-test-sleep': 'error' },
+  );
+
+  expect(result.exitCode).toBe(0);
+});

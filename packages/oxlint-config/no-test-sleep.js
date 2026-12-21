@@ -16,6 +16,8 @@ const noTestSleep = {
     messages: {
       sleep:
         'Wait on a condition, never a fixed delay: poll it inside a wait helper named `waitFor…` or `waitUntil…`, or wait on the event that signals it. To test an elapsed time, advance a fake clock (`createFakeClock` and `runClockUntil` from `@zgeoff/testing/clock`). To test that an event never comes, wait on a later event that proves it did not. Where a real process fixes the time and no clock can move it, such as an end-to-end test of a VM, poll its output inside a wait helper. In an `e2e/` test, a delay that sets the rate of a workload or the offset of a seeded fault passes with a `// rate: …` or `// fault: …` comment on the line above its statement.',
+      shellSleep:
+        'Never run a real `sleep` in the shell text of a test. Make the command print at once and wait on its output with `waitFor`, or make the delay an option of the command and pass a short one. A sleep of 5 seconds or more passes, since a test that kills it holds an idle process.',
     },
     schema: [],
   },
@@ -40,6 +42,28 @@ const noTestSleep = {
       CallExpression(node) {
         if (isWrappedTimeout(node)) {
           emitSleep(context, node);
+        }
+      },
+      Literal(node) {
+        if (
+          typeof node.value === 'string' &&
+          !isTestTitle(node) &&
+          hasShellSleep(node.value, true)
+        ) {
+          context.report({ node, messageId: 'shellSleep' });
+        }
+      },
+      TemplateLiteral(node) {
+        if (isTestTitle(node)) {
+          return;
+        }
+
+        const hasSleep = node.quasis.some((quasi, index) =>
+          hasShellSleep(quasi.value.cooked ?? quasi.value.raw, index === 0),
+        );
+
+        if (hasSleep) {
+          context.report({ node, messageId: 'shellSleep' });
         }
       },
     };
@@ -188,4 +212,49 @@ function isWrappedTimeout(call) {
   }
 
   return false;
+}
+
+const testCallNames = new Set(['test', 'it', 'describe']);
+
+// The first argument of a `test(...)`, `it(...)`, `describe(...)` or `test.each(rows)(...)` call is
+// a title: prose, not shell text.
+function isTestTitle(node) {
+  const call = node.parent;
+
+  if (call?.type !== 'CallExpression' || call.arguments[0] !== node) {
+    return false;
+  }
+
+  let callee = call.callee;
+
+  while (callee.type === 'MemberExpression' || callee.type === 'CallExpression') {
+    callee = callee.type === 'MemberExpression' ? callee.object : callee.callee;
+  }
+
+  return callee.type === 'Identifier' && testCallNames.has(callee.name);
+}
+
+// A `sleep` command word at the start of the text or after a newline, `;`, `&&` or `||`, with a
+// duration such as `1`, `0.3` or `2s`. A sleep of 5 seconds or more passes: a test that kills
+// it is holding an idle process, not waiting, and it costs no time.
+const shellSleepPattern =
+  /(?:^|[\n;&|])[ \t]*sleep[ \t]+(?<amount>\d*\.?\d+)(?<unit>[smhd]?)(?![\w.])/gu;
+
+const secondsPerUnit = new Map([
+  ['', 1],
+  ['s', 1],
+  ['m', 60],
+  ['h', 3600],
+  ['d', 86_400],
+]);
+const maxWaitSeconds = 5;
+
+function hasShellSleep(text, isStart) {
+  const subject = isStart ? text : `x${text}`;
+
+  return [...subject.matchAll(shellSleepPattern)].some((match) => {
+    const seconds = Number(match.groups.amount) * (secondsPerUnit.get(match.groups.unit) ?? 1);
+
+    return seconds > 0 && seconds < maxWaitSeconds;
+  });
 }

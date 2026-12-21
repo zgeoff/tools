@@ -491,10 +491,8 @@ test.skipIf(modesOutput === '')(
     const command = `
       cap_file=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)/memory.max
       { echo 268435456 > "$OUTER_CAP_FILE"; } 2> /dev/null || echo 268435456 | sudo -n tee "$OUTER_CAP_FILE" > /dev/null
-      for _ in $(seq 60); do
-        [ "$(cat "$cap_file")" = 268435456 ] && break
-        sleep 0.05
-      done
+      export cap_file
+      timeout 3 bash -c 'until [ "$(cat "$cap_file")" = 268435456 ]; do :; done'
       exec "$BUN" -e "Buffer.alloc(128 * 1024 * 1024, 1); console.log('done')"
     `;
 
@@ -530,10 +528,8 @@ test.skipIf(modesOutput === '' || !hasMemoryPeak)(
     const command = `
       cap_file=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)/memory.max
       { echo 134217728 > "$OUTER_CAP_FILE"; } 2> /dev/null || echo 134217728 | sudo -n tee "$OUTER_CAP_FILE" > /dev/null
-      for _ in $(seq 60); do
-        [ "$(cat "$cap_file")" = 134217728 ] && break
-        sleep 0.05
-      done
+      export cap_file
+      timeout 3 bash -c 'until [ "$(cat "$cap_file")" = 134217728 ]; do :; done'
       exec "$BUN" -e "Buffer.alloc(256 * 1024 * 1024, 1); console.log('done')"
     `;
 
