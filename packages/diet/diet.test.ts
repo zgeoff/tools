@@ -55,8 +55,8 @@ function setupTest() {
       exec bash "$DIET_SCRIPT" -- bash -c "$COMMAND"
     `;
 
-    const runDiet = async () =>
-      await $`bash ${scriptPath} --budget 64M -- bash -c ${outerCommand}`
+    const running = Promise.resolve(
+      $`bash ${scriptPath} --budget 64M -- bash -c ${outerCommand}`
         .env({
           ...env,
           BUN: process.execPath,
@@ -66,9 +66,8 @@ function setupTest() {
           GO_FIFO: goFifo,
         })
         .nothrow()
-        .quiet();
-
-    const running = runDiet();
+        .quiet(),
+    );
 
     const capFile = await waitFor(
       async () => {
