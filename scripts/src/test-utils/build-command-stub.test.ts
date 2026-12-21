@@ -17,12 +17,10 @@ test('it rejects a command whose argv differs by one argument from every answer'
 
   stub.answer(['gh', 'api', '-f', 'status=success'], { exitCode: 0, stdout: '', stderr: '' });
 
-  const rejection = await stub.runCommand(['gh', 'api'], { cwd: '.', env: {} }).then(
-    () => null,
-    (error: unknown) => error,
+  await expect(stub.runCommand(['gh', 'api'], { cwd: '.', env: {} })).rejects.toStrictEqual(
+    new Error('the stub has no answer for: gh api'),
   );
 
-  expect(rejection).toStrictEqual(new Error('the stub has no answer for: gh api'));
   expect(stub.calls).toStrictEqual([['gh', 'api']]);
 });
 
