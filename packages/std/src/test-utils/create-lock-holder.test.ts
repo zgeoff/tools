@@ -46,11 +46,11 @@ test('it holds the lock until it is killed', async () => {
 test('it fails when another holder keeps the lock', async () => {
   const ctx = await setupTest();
 
-  const result = await withFileLock(ctx.lockPath, () =>
-    expect(createLockHolder(ctx.lockPath)).rejects.toThrow(
+  const result = await withFileLock(ctx.lockPath, async () => {
+    await expect(createLockHolder(ctx.lockPath)).rejects.toThrow(
       `the lock holder could not take the lock ${ctx.lockPath}: busy\n`,
-    ),
-  );
+    );
+  });
 
   expect(result.kind).toBe('ran');
 });
