@@ -63,6 +63,10 @@ test.each([
   ['a one-argument then', 'export const run = (job: Promise<number>) => job.then((n) => n + 1);\n'],
   ['a catch', 'export const run = (job: Promise<number>) => job.catch(() => 0);\n'],
   ['a finally', 'export const run = (job: Promise<number>) => job.finally(() => {});\n'],
+  [
+    'a then called with a spread of one handler',
+    'export const run = (job: Promise<number>) => job.then(...([(n: number) => n + 1] as const));\n',
+  ],
 ])('it accepts %s', async (_, source) => {
   const result = await runLintTree({ 'brew.ts': source }, 'brew.ts', {
     'zgeoff/no-then-rejection-handler': 'error',

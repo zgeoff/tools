@@ -56,6 +56,28 @@ function isThenWithTwoHandlers(callee, args) {
   return (
     callee.type === 'MemberExpression' &&
     findStaticKey(callee) === 'then' &&
-    (args.length >= 2 || args.some((argument) => argument.type === 'SpreadElement'))
+    countArguments(args) >= 2
   );
+}
+
+// a spread of an array literal adds its elements; any other spread may supply any number
+function countArguments(args) {
+  let count = 0;
+
+  for (const argument of args) {
+    if (argument.type !== 'SpreadElement') {
+      count += 1;
+      continue;
+    }
+
+    const spread = unwrapTypeWrappers(argument.argument);
+
+    if (spread.type !== 'ArrayExpression') {
+      return Number.POSITIVE_INFINITY;
+    }
+
+    count += countArguments(spread.elements.filter((element) => element !== null));
+  }
+
+  return count;
 }
