@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.15](https://github.com/zgeoff/tools/compare/@zgeoff/diet@0.3.14...@zgeoff/diet@0.3.15) (2026-12-21)
+
+
+### Features
+
+* **oxlint-config:** flag shell sleep in test files ([#973](https://github.com/zgeoff/tools/issues/973)) ([a8ca8d1](https://github.com/zgeoff/tools/commit/a8ca8d1eceb8105f2f375c2b2cecdb83e965fc00))
+
 ## [0.3.14](https://github.com/zgeoff/tools/compare/@zgeoff/diet@0.3.13...@zgeoff/diet@0.3.14) (2026-12-21)
 
 
