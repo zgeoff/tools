@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
+import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test('it reports a repo config that sets a comment rule', async () => {
   const rules = { 'zgeoff/no-comment-rule-override': 'error', 'zgeoff/no-jsdoc': 'off' };
@@ -237,7 +238,7 @@ test('it reports an override once when a run lints several files', async () => {
     'second.ts': 'export const second = 2;\n',
   };
 
-  const result = await runLintTree(files, '.', rules);
+  const result = await runOxlintTree(files, '.', rules);
 
   expect(result.exitCode).toBe(1);
   expect(result.stdout.split('sets zgeoff/no-jsdoc')).toHaveLength(2);

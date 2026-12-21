@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
+import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test.each([
   [
@@ -104,7 +105,7 @@ test.each([
     'ban-ts-comment',
   ],
 ])('it reports %s', async (_, comment, rule) => {
-  const result = await runLintTree(
+  const result = await runOxlintTree(
     { 'sample.ts': `${comment}export const value = 1;\n` },
     'sample.ts',
     { 'zgeoff/no-rule-disable': 'error' },
@@ -122,7 +123,7 @@ test.each([
   ['a bare disable with a dash reason', '// oxlint-disable - zgeoff/no-class is wrong here\n'],
   ['a bare block disable with a dash reason', '/* eslint-disable-line - all of it */\n'],
 ])('it reports %s, which turns every rule off', async (_, comment) => {
-  const result = await runLintTree(
+  const result = await runOxlintTree(
     { 'sample.ts': `${comment}export const value = 1;\n` },
     'sample.ts',
     { 'zgeoff/no-rule-disable': 'error' },
@@ -145,7 +146,7 @@ test.each([
   ],
   ['an enable comment', '// oxlint-disable no-debugger\ndebugger;\n// oxlint-enable no-debugger\n'],
 ])('it passes %s', async (_, source) => {
-  const result = await runLintTree({ 'sample.ts': source }, 'sample.ts', {
+  const result = await runOxlintTree({ 'sample.ts': source }, 'sample.ts', {
     'zgeoff/no-rule-disable': 'error',
     'no-debugger': 'error',
   });
@@ -158,7 +159,7 @@ test('it passes a disable of a rule whose name only ends in a locked name', asyn
   const source =
     '// oxlint-disable-next-line acme/strict-ban-ts-comment\nexport const value = 1;\n';
 
-  const result = await runLintTree({ 'sample.ts': source }, 'sample.ts', {
+  const result = await runOxlintTree({ 'sample.ts': source }, 'sample.ts', {
     'zgeoff/no-rule-disable': 'error',
   });
 

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
+import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test('it accepts a benchmark file whose default export is a defineBench call', async () => {
   const source =
@@ -45,7 +46,7 @@ test.each([
     "import { runBench } from '@zgeoff/rig/bench';\n\nexport default runBench({ name: 'boil a kettle' });\n",
   ],
 ])('it reports %s', async (_, source) => {
-  const result = await runLintTree({ 'boil-kettle.bench.ts': source }, 'boil-kettle.bench.ts', {
+  const result = await runOxlintTree({ 'boil-kettle.bench.ts': source }, 'boil-kettle.bench.ts', {
     'zgeoff/bench-shape': 'error',
   });
 

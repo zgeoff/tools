@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { runLint } from './src/test-utils/run-lint.ts';
+import { runOxlintSource } from './src/test-utils/run-oxlint-source.ts';
 
 test.each([
   [
@@ -28,7 +29,7 @@ test.each([
   ['a computed method name', "export const statement = sqlite['query']<Plant>('select 1');\n"],
   ['an optional call', "export const statement = sqlite?.query<Plant>('select 1');\n"],
 ])('it flags %s', async (_label, source) => {
-  const result = await runLint(source, { 'zgeoff/no-hidden-cast': 'error' });
+  const result = await runOxlintSource(source, { 'zgeoff/no-hidden-cast': 'error' });
 
   expect(result.exitCode).toBe(1);
   expect(result.stdout).toInclude('zgeoff(no-hidden-cast)');

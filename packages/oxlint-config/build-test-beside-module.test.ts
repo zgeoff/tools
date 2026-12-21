@@ -5,6 +5,7 @@ import { createLintTree } from './src/test-utils/create-lint-tree.ts';
 import { runLintIn } from './src/test-utils/run-lint-in.ts';
 import { runLintMessages } from './src/test-utils/run-lint-messages.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
+import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test('it flags a test file with no module beside it', async () => {
   const result = await runLintTree(
@@ -211,7 +212,7 @@ test('it flags a browser suite with no module beside it', async () => {
 });
 
 test('it accepts a suite in a configured lane beside its module', async () => {
-  const result = await runLintTree(
+  const result = await runOxlintTree(
     {
       'session.ts': '',
       'session.sdk.test.ts': "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
@@ -224,7 +225,7 @@ test('it accepts a suite in a configured lane beside its module', async () => {
 });
 
 test('it flags a suite in a configured lane with no module beside it', async () => {
-  const result = await runLintTree(
+  const result = await runOxlintTree(
     {
       'src/session.sdk.test.ts': "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
       'src/other.ts': '',
@@ -252,7 +253,7 @@ test('it treats a lane suffix as part of the name until the lane is configured',
 });
 
 test('it keeps the browser lane when more lanes are configured', async () => {
-  const result = await runLintTree(
+  const result = await runOxlintTree(
     {
       'view.tsx': '',
       'view.browser.test.ts': "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
@@ -297,7 +298,7 @@ test.each(['docker', 'host', 'agent-sdk'])(
 );
 
 test('it accepts a suite in a lane that the object form of the lanes option declares', async () => {
-  const result = await runLintTree(
+  const result = await runOxlintTree(
     {
       'session.ts': '',
       'session.kvm.test.ts': "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
@@ -460,7 +461,7 @@ test('it anchors the e2e/ exemption on the repo root, not the working directory'
 test('it honours a file-level disable comment with a reason', async () => {
   const source = `// oxlint-disable zgeoff/test-beside-module -- tests two configs at once\nimport { test } from 'bun:test';\n\ntest('it runs', () => {});\n`;
 
-  const result = await runLintTree({ 'src/configs.test.ts': source }, 'src/configs.test.ts', {
+  const result = await runOxlintTree({ 'src/configs.test.ts': source }, 'src/configs.test.ts', {
     'zgeoff/test-beside-module': 'error',
   });
 

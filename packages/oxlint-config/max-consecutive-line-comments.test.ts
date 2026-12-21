@@ -1,12 +1,18 @@
 import { expect, test } from 'bun:test';
 import { runLint } from './src/test-utils/run-lint.ts';
+import { runOxlintSource } from './src/test-utils/run-oxlint-source.ts';
 
 test('it flags a run of four line comments and accepts three', async () => {
   const four = '// one\n// two\n// three\n// four\nexport const a = 1;\n';
   const three = '// one\n// two\n// three\nexport const a = 1;\n';
 
-  const fourResult = await runLint(four, { 'zgeoff/max-consecutive-line-comments': 'error' });
-  const threeResult = await runLint(three, { 'zgeoff/max-consecutive-line-comments': 'error' });
+  const fourResult = await runOxlintSource(four, {
+    'zgeoff/max-consecutive-line-comments': 'error',
+  });
+
+  const threeResult = await runOxlintSource(three, {
+    'zgeoff/max-consecutive-line-comments': 'error',
+  });
 
   expect(fourResult.exitCode).toBe(1);
   expect(fourResult.stdout).toInclude('max-consecutive-line-comments');

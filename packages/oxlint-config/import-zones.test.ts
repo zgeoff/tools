@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { createLintTree } from './src/test-utils/create-lint-tree.ts';
 import { runLintIn } from './src/test-utils/run-lint-in.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
+import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 import { runOxlint } from './src/test-utils/run-oxlint.ts';
 
 test('it flags an import across a forbidden edge', async () => {
@@ -550,7 +551,7 @@ test('it restricts every module that a name ending in * prefixes, and node:* eve
     ],
   };
 
-  const result = await runLintTree({ 'src/read.ts': source }, 'src/read.ts', rules);
+  const result = await runOxlintTree({ 'src/read.ts': source }, 'src/read.ts', rules);
 
   const reports = result.stdout.match(/neutral: \S+ is allowed only in no zone/gu);
 
@@ -968,7 +969,7 @@ test('it honours a next-line disable comment with a reason on a forbidden edge',
     'scripts/run.ts': 'export function run(): void {}\n',
   };
 
-  const result = await runLintTree(files, 'src/config/read-config.ts', {
+  const result = await runOxlintTree(files, 'src/config/read-config.ts', {
     'zgeoff/import-zones': [
       'error',
       {
@@ -1051,7 +1052,7 @@ test('it rejects an edge with neither to nor allow', async () => {
     ],
   };
 
-  const result = await runLintTree(
+  const result = await runOxlintTree(
     { 'src/read.ts': 'export const a = 1;\n' },
     'src/read.ts',
     rules,

@@ -5,6 +5,7 @@ import readRigLanes from './read-rig-lanes.js';
 import { buildRigConfigSource } from './src/test-utils/build-rig-config-source.ts';
 import { buildTimeoutSource } from './src/test-utils/build-timeout-source.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
+import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test('it reads the limit of a lane that rig.config.ts declares', async () => {
   const files = {
@@ -12,7 +13,7 @@ test('it reads the limit of a lane that rig.config.ts declares', async () => {
     'oven.kiln.test.ts': buildTimeoutSource(20_000),
   };
 
-  const result = await runLintTree(files, 'oven.kiln.test.ts', {
+  const result = await runOxlintTree(files, 'oven.kiln.test.ts', {
     'zgeoff/max-test-timeout': 'error',
   });
 
@@ -26,11 +27,11 @@ test('it reads the limit that rig.config.ts gives a built-in lane', async () => 
     'e2e/bake.test.ts': buildTimeoutSource(15_001),
   };
 
-  const atLimit = await runLintTree(files, 'oven.host.test.ts', {
+  const atLimit = await runOxlintTree(files, 'oven.host.test.ts', {
     'zgeoff/max-test-timeout': 'error',
   });
 
-  const e2eAbove = await runLintTree(files, 'e2e/bake.test.ts', {
+  const e2eAbove = await runOxlintTree(files, 'e2e/bake.test.ts', {
     'zgeoff/max-test-timeout': 'error',
   });
 
@@ -44,7 +45,7 @@ test('it fails the plugin load for a lane whose suffix would take the place of t
     'e2e/bake.test.ts': buildTimeoutSource(60_000),
   };
 
-  const result = await runLintTree(files, 'e2e/bake.test.ts', {
+  const result = await runOxlintTree(files, 'e2e/bake.test.ts', {
     'zgeoff/max-test-timeout': 'error',
   });
 
@@ -65,7 +66,7 @@ test("it fails the plugin load with rig's parser reason for a lane whose limit i
     'oven.kiln.test.ts': buildTimeoutSource(1000),
   };
 
-  const result = await runLintTree(files, 'oven.kiln.test.ts', {
+  const result = await runOxlintTree(files, 'oven.kiln.test.ts', {
     'zgeoff/max-test-timeout': 'error',
   });
 
@@ -84,11 +85,11 @@ test('it keeps a lane test beside its module under the suffix that rig.config.ts
     'src/stove.kiln.test.ts': buildTimeoutSource(1000),
   };
 
-  const beside = await runLintTree(files, 'src/oven.kiln.test.ts', {
+  const beside = await runOxlintTree(files, 'src/oven.kiln.test.ts', {
     'zgeoff/test-beside-module': 'error',
   });
 
-  const missing = await runLintTree(files, 'src/stove.kiln.test.ts', {
+  const missing = await runOxlintTree(files, 'src/stove.kiln.test.ts', {
     'zgeoff/test-beside-module': 'error',
   });
 
@@ -117,7 +118,7 @@ test.each(['zgeoff/max-test-timeout', 'zgeoff/test-beside-module'])(
 test('it leaves the lanes option alone in a repo with no rig.config.ts', async () => {
   const files = { 'oven.kiln.test.ts': buildTimeoutSource(60_000), 'oven.ts': '' };
 
-  const result = await runLintTree(files, 'oven.kiln.test.ts', {
+  const result = await runOxlintTree(files, 'oven.kiln.test.ts', {
     'zgeoff/max-test-timeout': ['error', { lanes: { kiln: 60_000 } }],
   });
 
@@ -131,7 +132,7 @@ test('it fails the plugin load with the cause when rig.config.ts cannot be impor
     'oven.test.ts': buildTimeoutSource(1000),
   };
 
-  const result = await runLintTree(files, 'oven.test.ts', { 'zgeoff/max-test-timeout': 'error' });
+  const result = await runOxlintTree(files, 'oven.test.ts', { 'zgeoff/max-test-timeout': 'error' });
 
   expect(result.exitCode).not.toBe(0);
 

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { runLint } from './src/test-utils/run-lint.ts';
+import { runOxlintSource } from './src/test-utils/run-oxlint-source.ts';
 
 test.each([
   ['a class declaration', 'export class Kettle {}\n'],
@@ -10,7 +11,7 @@ test.each([
     "export class Kettle extends errors['BrewError'] {}\n",
   ],
 ])('it flags %s', async (_label, source) => {
-  const result = await runLint(source, { 'zgeoff/no-class': 'error' });
+  const result = await runOxlintSource(source, { 'zgeoff/no-class': 'error' });
 
   expect(result.exitCode).toBe(1);
   expect(result.stdout).toInclude('zgeoff(no-class)');

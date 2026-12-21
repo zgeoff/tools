@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
+import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test('it accepts a test file of imports, types, setupTest and test calls', async () => {
   const source =
@@ -165,7 +166,7 @@ test('it flags only the second function beside setupTest in a mod check file', a
   const source =
     "import { test } from 'claude-code/testing';\n\nfunction setupTest() {\n  return {};\n}\n\nfunction readPot() {\n  return 2;\n}\n\ntest('it pours', () => {});\n";
 
-  const result = await runLintTree({ 'teapot.test.ts': source }, 'teapot.test.ts', {
+  const result = await runOxlintTree({ 'teapot.test.ts': source }, 'teapot.test.ts', {
     'zgeoff/setup-test-only': 'error',
   });
 

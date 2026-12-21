@@ -7,6 +7,7 @@ import { createLintTree } from './src/test-utils/create-lint-tree.ts';
 import { readRigLaneLimit } from './src/test-utils/read-rig-lane-limit.ts';
 import { runLintIn } from './src/test-utils/run-lint-in.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
+import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test.each([
   ['a trailing number', "test('it brews', () => {}, 20_000);\n"],
@@ -205,7 +206,7 @@ test.each([
 });
 
 test('it reads the limit of a lane that the lanes option declares with one', async () => {
-  const atLimit = await runLintTree(
+  const atLimit = await runOxlintTree(
     {
       'kettle.kvm.test.ts': `import { test } from 'bun:test';\n\ntest('it brews', () => {}, 60_000);\n`,
     },
@@ -215,7 +216,7 @@ test('it reads the limit of a lane that the lanes option declares with one', asy
     },
   );
 
-  const aboveLimit = await runLintTree(
+  const aboveLimit = await runOxlintTree(
     {
       'kettle.kvm.test.ts': `import { test } from 'bun:test';\n\ntest('it brews', () => {}, 60_001);\n`,
     },
@@ -230,7 +231,7 @@ test('it reads the limit of a lane that the lanes option declares with one', asy
 test('it raises the limit of a standard lane that the lanes option names', async () => {
   const source = "import { test } from 'bun:test';\n\ntest('it brews', () => {}, 60_000);\n";
 
-  const result = await runLintTree({ 'e2e/kettle.test.ts': source }, 'e2e/kettle.test.ts', {
+  const result = await runOxlintTree({ 'e2e/kettle.test.ts': source }, 'e2e/kettle.test.ts', {
     'zgeoff/max-test-timeout': ['error', { lanes: { e2e: 60_000 } }],
   });
 
@@ -238,7 +239,7 @@ test('it raises the limit of a standard lane that the lanes option names', async
 });
 
 test('it gives a lane in the array form of the lanes option a 15 s limit', async () => {
-  const atLimit = await runLintTree(
+  const atLimit = await runOxlintTree(
     {
       'kettle.sdk.test.ts': `import { test } from 'bun:test';\n\ntest('it brews', () => {}, 15_000);\n`,
     },
@@ -248,7 +249,7 @@ test('it gives a lane in the array form of the lanes option a 15 s limit', async
     },
   );
 
-  const aboveLimit = await runLintTree(
+  const aboveLimit = await runOxlintTree(
     {
       'kettle.sdk.test.ts': `import { test } from 'bun:test';\n\ntest('it brews', () => {}, 15_001);\n`,
     },
@@ -273,7 +274,7 @@ test('it reports a lane suffix that the lanes option does not declare', async ()
 test('it keeps the standard lanes when the lanes option declares more', async () => {
   const source = "import { test } from 'bun:test';\n\ntest('it brews', () => {}, 15_000);\n";
 
-  const result = await runLintTree({ 'kettle.host.test.ts': source }, 'kettle.host.test.ts', {
+  const result = await runOxlintTree({ 'kettle.host.test.ts': source }, 'kettle.host.test.ts', {
     'zgeoff/max-test-timeout': ['error', { lanes: { kvm: 60_000 } }],
   });
 
@@ -284,7 +285,7 @@ test('it honours a disable comment whose reason follows --', async () => {
   const source =
     "import { test } from 'bun:test';\n\n// oxlint-disable-next-line zgeoff/max-test-timeout -- 48 s on CI, OPS-212\ntest('it brews', { timeout: 60_000 }, () => {});\n";
 
-  const result = await runLintTree({ 'kettle.test.ts': source }, 'kettle.test.ts', {
+  const result = await runOxlintTree({ 'kettle.test.ts': source }, 'kettle.test.ts', {
     'zgeoff/max-test-timeout': 'error',
   });
 
