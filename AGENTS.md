@@ -117,10 +117,8 @@ changes every repo that takes it. Change skill text in zgeoff/skills, as
   lints the files you changed, typechecks, runs their related tests and runs the docs checks, and
   then this repo's own checks. Fix what it reports. Run the docs checks when a skill you load says
   to. CI runs the rest.
-- A bare `bun run lint` or `bun run typecheck` refuses outside CI. To check your work before a push,
-  lint named files with `bun run lint <file>...`, or run `bun run typecheck` in one package's
-  folder. The pre-push hook lints the files you changed with oxlint, and its typecheck job sets the
-  `CHEX_ALLOW_CI_ONLY` override, so the hook still runs both.
+- Run `bun run lint` and `bun run typecheck` over the whole repo before a push. Both finish in
+  seconds on a small host.
 - `bun run lint` is plain oxlint. `bun run lint:full` adds the type-aware pass and its type check.
   oxlint runs those two through `tsrs-lint`, which the `tsrs` package ships and oxlint finds on its
   own, in tsgolint's place, because stock tsgolint runs out of memory under 2 GiB on impz. The

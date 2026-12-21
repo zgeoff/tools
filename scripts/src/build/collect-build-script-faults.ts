@@ -19,18 +19,14 @@ interface BuildRequirement {
 }
 
 const buildRequirements: readonly BuildRequirement[] = [
-  {
-    script: 'typecheck',
-    firstCommand: 'chex ci-only typecheck -- bun run build',
-    lastCommand: 'tsrs --fast -p .',
-  },
+  { script: 'typecheck', firstCommand: 'bun run build', lastCommand: 'tsrs --fast -p .' },
   {
     script: 'lint:full',
     firstCommand: 'bun run build',
     lastCommand:
       'TSRS_FAST=1 oxlint --type-aware --type-check --report-unused-disable-directives-severity error',
   },
-  { script: 'lint', firstCommand: 'bun run build:rig', lastCommand: 'chex ci-only lint -- oxlint' },
+  { script: 'lint', firstCommand: 'bun run build:rig', lastCommand: 'oxlint' },
   { script: 'lint:fix', firstCommand: 'bun run build:rig', lastCommand: 'oxlint --fix' },
   { script: 'test', firstCommand: 'bun run build:rig', lastCommand: 'rig unit' },
   { script: 'test:related', firstCommand: 'bun run build:rig', lastCommand: 'rig related' },
