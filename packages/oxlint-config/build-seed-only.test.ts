@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { createLintTree } from './src/test-utils/create-lint-tree.ts';
 import { runLintIn } from './src/test-utils/run-lint-in.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
+import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 // oxlint-disable no-template-curly-in-string -- the interpolations are fixtures of the rule under test
 
@@ -329,7 +330,7 @@ test('it honours a file-level disable comment in a test of code whose product is
   const source =
     "// oxlint-disable zgeoff/seed-only -- tests the dialect, whose product is SQL\ntest('it compiles an insert', () => {\n  db.run('INSERT INTO kettles (id) VALUES (1)');\n});\n";
 
-  const result = await runLintTree({ 'src/dialect.test.ts': source }, 'src/dialect.test.ts', {
+  const result = await runOxlintTree({ 'src/dialect.test.ts': source }, 'src/dialect.test.ts', {
     'zgeoff/seed-only': 'error',
   });
 
@@ -340,7 +341,7 @@ test('it honours a next-line disable comment above a statement inside a multi-li
   const source =
     "test('it rewinds the ledger', () => {\n  db.run(\n    // oxlint-disable-next-line zgeoff/seed-only -- a migration test rewinds the ledger\n    \"DELETE FROM kettle_ledger WHERE name = '002_add_lid'\",\n  );\n});\n";
 
-  const result = await runLintTree({ 'src/pour.test.ts': source }, 'src/pour.test.ts', {
+  const result = await runOxlintTree({ 'src/pour.test.ts': source }, 'src/pour.test.ts', {
     'zgeoff/seed-only': 'error',
   });
 

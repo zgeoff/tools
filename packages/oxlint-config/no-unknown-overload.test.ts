@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { runLint } from './src/test-utils/run-lint.ts';
+import { runOxlintSource } from './src/test-utils/run-oxlint-source.ts';
 
 test.each([
   [
@@ -48,7 +49,7 @@ test.each([
     'unknown',
   ],
 ])('it reports an overload set in %s whose implementation returns %s', async (_, source, type) => {
-  const result = await runLint(source, { 'zgeoff/no-unknown-overload': 'error' });
+  const result = await runOxlintSource(source, { 'zgeoff/no-unknown-overload': 'error' });
 
   expect(result.exitCode).toBe(1);
   expect(result.stdout).toInclude('zgeoff(no-unknown-overload)');

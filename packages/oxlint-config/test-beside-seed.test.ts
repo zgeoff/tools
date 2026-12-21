@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
+import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test.each([
   ['a seed with no test', {}],
@@ -50,7 +51,7 @@ test('it honours a file-level disable comment', async () => {
   const source =
     '// oxlint-disable zgeoff/test-beside-seed -- the seed of a removed table, kept for one release\nexport function seedKettle(): void {}\n';
 
-  const result = await runLintTree(
+  const result = await runOxlintTree(
     { 'src/test-utils/seed-kettle.ts': source },
     'src/test-utils/seed-kettle.ts',
     { 'zgeoff/test-beside-seed': 'error' },

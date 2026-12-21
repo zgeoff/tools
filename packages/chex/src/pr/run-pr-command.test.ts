@@ -5,11 +5,14 @@ import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { runGit } from '@zgeoff/testing/git';
 import manifest from '../../package.json' with { type: 'json' };
+import { createCommitlintMemo } from '../test-utils/create-commitlint-memo.ts';
 import { createPrRepo } from '../test-utils/create-pr-repo.ts';
 import { writeStubGh } from '../test-utils/write-stub-gh.ts';
+import { makePrDeps } from './make-pr-deps.ts';
+import { runPrCommand } from './run-pr-command.ts';
 
-// These tests start the chex bin, because only the process shows gh's output and exit code passing
-// through. The git repo is real and gh is a stand-in on the PATH, so nothing calls GitHub.
+// The git repo and commitlint are real, and gh is a stand-in program, so nothing calls GitHub. The
+// e2e tests start the chex bin, which passes gh's own output through.
 async function setupTest() {
   const home = createTempDir('run-pr-command').path;
 
@@ -27,7 +30,7 @@ async function setupTest() {
 
   const gh = await writeStubGh(ghFolder);
 
-  const cliPath = join(import.meta.dir, '../cli.ts');
+  const runProgram = createCommitlintMemo();
 
   const runPr = async (
     args: readonly string[],
@@ -35,25 +38,44 @@ async function setupTest() {
     cwd = repo.work,
     extraEnv: Readonly<Record<string, string>> = {},
   ) => {
-    const child = Bun.spawn([process.execPath, cliPath, 'pr', ...args], {
-      cwd,
-      env: {
-        ...repo.env,
-        ...gh.env,
-        PATH: `${gh.binFolder}:${toolsBin}:/usr/bin:/bin`,
-        GH_STUB_READ_STDIN: '1',
-        ...extraEnv,
-      },
-      stdin: stdin === undefined ? 'ignore' : Buffer.from(stdin),
-      stdout: 'pipe',
-      stderr: 'pipe',
-    });
+    const env = {
+      ...repo.env,
+      ...gh.env,
+      PATH: `${gh.binFolder}:${toolsBin}:/usr/bin:/bin`,
+      ...extraEnv,
+    };
 
-    const [exitCode, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
+    let stdout = '';
+    let stderr = '';
+
+    const exitCode = await runPrCommand(args, {
+      ...makePrDeps({ cwd, env }),
+      runProgram,
+      runGh: async (ghArgs, ghStdin) => {
+        const child = Bun.spawn([join(gh.binFolder, 'gh'), ...ghArgs], {
+          cwd,
+          env,
+          stdin: ghStdin ?? 'ignore',
+          stdout: 'pipe',
+          stderr: 'pipe',
+        });
+
+        const [code, out, err] = await Promise.all([
+          child.exited,
+          new Response(child.stdout).text(),
+          new Response(child.stderr).text(),
+        ]);
+
+        stdout += out;
+        stderr += err;
+
+        return code;
+      },
+      readStdin: () => Promise.resolve(Buffer.from(stdin ?? '')),
+      writeError: (text) => {
+        stderr += text;
+      },
+    });
 
     return { exitCode, stdout, stderr };
   };
@@ -71,7 +93,7 @@ async function setupTest() {
   return { home, repo, gh, ghFolder, runPr, goodBody, writeBody };
 }
 
-test('it runs gh with the same arguments and passes its output through when both checks pass', async () => {
+test('it runs gh with the same arguments when both checks pass', async () => {
   const ctx = await setupTest();
   const bodyPath = await ctx.writeBody(ctx.goodBody);
 
@@ -89,12 +111,8 @@ test('it runs gh with the same arguments and passes its output through when both
 
   const result = await ctx.runPr(['create', ...args]);
 
-  expect({ result, calls: await ctx.gh.readCalls() }).toStrictEqual({
-    result: {
-      exitCode: 0,
-      stdout: 'https://github.com/example/repo/pull/7\n',
-      stderr: 'a note on stderr\n',
-    },
+  expect({ exitCode: result.exitCode, calls: await ctx.gh.readCalls() }).toStrictEqual({
+    exitCode: 0,
     calls: [['pr', 'create', ...args]],
   });
 });

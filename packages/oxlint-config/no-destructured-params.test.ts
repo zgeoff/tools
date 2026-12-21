@@ -1,11 +1,14 @@
 import { expect, test } from 'bun:test';
 import type { FileTree } from './src/test-utils/create-lint-tree.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
+import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 function setupTest() {
   return {
     lint: (files: FileTree, target: string) =>
       runLintTree(files, target, { 'zgeoff/no-destructured-params': 'error' }),
+    lintWithOxlint: (files: FileTree, target: string) =>
+      runOxlintTree(files, target, { 'zgeoff/no-destructured-params': 'error' }),
   };
 }
 
@@ -22,7 +25,7 @@ test.each([
 ])('it reports %s once, with the Playwright exception in its message', async (_, source, at) => {
   const ctx = setupTest();
 
-  const result = await ctx.lint({ 'brew.ts': source }, 'brew.ts');
+  const result = await ctx.lintWithOxlint({ 'brew.ts': source }, 'brew.ts');
 
   expect(result).toStrictEqual({
     exitCode: 1,

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
+import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test.each([
   [
@@ -133,7 +134,7 @@ test.each([
     'Start a test title with `it `',
   ],
 ])('it reports %s', async (_, source, message) => {
-  const result = await runLintTree({ 'kettle.test.ts': source }, 'kettle.test.ts', {
+  const result = await runOxlintTree({ 'kettle.test.ts': source }, 'kettle.test.ts', {
     'zgeoff/test-shape': 'error',
   });
 

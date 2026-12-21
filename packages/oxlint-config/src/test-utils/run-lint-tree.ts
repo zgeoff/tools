@@ -1,6 +1,6 @@
 import { createLintTree } from './create-lint-tree.ts';
 import type { FileTree, RuleSettings } from './create-lint-tree.ts';
-import { runLintIn } from './run-lint-in.ts';
+import { runESLintLinter } from './run-eslint-linter.ts';
 import type { OxlintRun } from './run-oxlint.ts';
 
 export async function runLintTree(
@@ -10,5 +10,5 @@ export async function runLintTree(
 ): Promise<OxlintRun> {
   const directory = await createLintTree(files, rules);
 
-  return runLintIn(directory, directory, target);
+  return runESLintLinter(directory, target, rules);
 }

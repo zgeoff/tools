@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { runLintExtendingShared } from './src/test-utils/run-lint-extending-shared.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
+import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test.each([
   [
@@ -247,7 +248,7 @@ test.each([
 });
 
 test('it reports a Date read in a lib', async () => {
-  const result = await runLintTree(
+  const result = await runOxlintTree(
     { 'libs/steep/src/steep.ts': 'export const steepedAtMs = Date.now();\n' },
     'libs/steep/src/steep.ts',
     { 'zgeoff/no-domain-io': 'error' },

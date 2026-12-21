@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
+import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test.each([
   [
@@ -46,7 +47,7 @@ test.each([
   ['a read of the require global', 'export const load = require;\n', 'require'],
   ['a logical assignment to globalThis.require', 'globalThis.require ||= () => null;\n', 'require'],
 ])('it reports %s', async (_, source, word) => {
-  const result = await runLintTree({ 'brew.ts': source }, 'brew.ts', {
+  const result = await runOxlintTree({ 'brew.ts': source }, 'brew.ts', {
     'zgeoff/no-require': 'error',
   });
 

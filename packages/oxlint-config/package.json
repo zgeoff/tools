@@ -144,9 +144,13 @@
   },
   "devDependencies": {
     "@types/bun": "catalog:",
+    "@typescript-eslint/scope-manager": "catalog:",
+    "@typescript-eslint/types": "catalog:",
+    "@typescript-eslint/visitor-keys": "catalog:",
     "@zgeoff/rig": "workspace:*",
     "@zgeoff/std": "workspace:*",
     "@zgeoff/testing": "workspace:*",
+    "eslint": "catalog:",
     "tsrs": "catalog:",
     "typescript": "catalog:"
   },

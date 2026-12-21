@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
+import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test.each([
   ['Bun.sleep', "test('it brews', async () => {\n  await Bun.sleep(50);\n});\n"],
@@ -39,7 +40,7 @@ test.each([
 ])('it reports %s in a test file', async (_, body) => {
   const source = `import { test } from 'bun:test';\n${body}`;
 
-  const result = await runLintTree({ 'kettle.test.ts': source }, 'kettle.test.ts', {
+  const result = await runOxlintTree({ 'kettle.test.ts': source }, 'kettle.test.ts', {
     'zgeoff/no-test-sleep': 'error',
   });
 
