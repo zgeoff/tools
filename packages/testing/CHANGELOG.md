@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.9](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.8...@zgeoff/testing@0.5.9) (2026-12-21)
+
+
+### Features
+
+* give async failures one lint-enforced path ([#970](https://github.com/zgeoff/tools/issues/970)) ([13563b0](https://github.com/zgeoff/tools/commit/13563b0cac3c4673365b4fc7d0af48ceb27f66b7))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zgeoff/std bumped to 0.8.3
+
 ## [0.5.8](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.7...@zgeoff/testing@0.5.8) (2026-12-15)
 
 

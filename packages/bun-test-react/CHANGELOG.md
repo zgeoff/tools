@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/zgeoff/tools/compare/@zgeoff/bun-test-react@0.3.0...@zgeoff/bun-test-react@0.3.1) (2026-12-21)
+
+
+### Features
+
+* give async failures one lint-enforced path ([#970](https://github.com/zgeoff/tools/issues/970)) ([13563b0](https://github.com/zgeoff/tools/commit/13563b0cac3c4673365b4fc7d0af48ceb27f66b7))
+
 ## [0.3.0](https://github.com/zgeoff/tools/compare/@zgeoff/bun-test-react@0.2.4...@zgeoff/bun-test-react@0.3.0) (2026-11-30)
 
 

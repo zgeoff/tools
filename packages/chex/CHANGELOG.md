@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.10.11](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.10...@zgeoff/chex@0.10.11) (2026-12-21)
+
+
+### Features
+
+* give async failures one lint-enforced path ([#970](https://github.com/zgeoff/tools/issues/970)) ([13563b0](https://github.com/zgeoff/tools/commit/13563b0cac3c4673365b4fc7d0af48ceb27f66b7))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zgeoff/std bumped to 0.8.3
+  * devDependencies
+    * @zgeoff/oxlint-config bumped to 0.16.14
+    * @zgeoff/rig bumped to 0.3.22
+    * @zgeoff/std bumped to 0.8.3
+    * @zgeoff/testing bumped to 0.5.9
+
 ## [0.10.10](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.9...@zgeoff/chex@0.10.10) (2026-12-18)
 
 
