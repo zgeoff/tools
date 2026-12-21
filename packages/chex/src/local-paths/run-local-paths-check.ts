@@ -137,7 +137,10 @@ function runMergeBlobsFetch(
       ...(command.stdin === undefined ? {} : { stdin: command.stdin }),
     });
 
-    if (command.exitCodes !== 'any' && !command.exitCodes.includes(result.exitCode)) {
+    if (
+      command.exitCodes !== 'any' &&
+      (result.exitCode === null || !command.exitCodes.includes(result.exitCode))
+    ) {
       throw new Error(`${command.argv.join(' ')} failed: ${result.stderr.trim()}`);
     }
 

@@ -8,7 +8,8 @@ export interface ProgramOptions {
 }
 
 export interface ProgramResult {
-  readonly exitCode: number;
+  // null when a signal ended the program.
+  readonly exitCode: number | null;
   readonly stdout: string;
   readonly stderr: string;
 }

@@ -18,7 +18,7 @@ test('it runs the effect on every call but the failing one, which rejects with t
 
   const second = pour('second');
 
-  expect(second).rejects.toThrow('the kettle ran dry');
+  await expect(second).rejects.toThrow('the kettle ran dry');
 
   await pour('third');
 

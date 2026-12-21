@@ -30,7 +30,7 @@ function parseCommitlintOutput(result: ProgramResult): string[] {
 
   // commitlint exits 1 when it reports a problem, and with other codes when it cannot run, such as
   // 9 for a config with no rules.
-  if (result.exitCode > 1) {
+  if (result.exitCode !== null && result.exitCode > 1) {
     throw new Error(`commitlint failed: ${result.stderr.trim() || result.stdout.trim()}`);
   }
 

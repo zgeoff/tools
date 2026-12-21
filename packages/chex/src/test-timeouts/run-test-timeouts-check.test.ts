@@ -205,7 +205,7 @@ test('it throws when the working tree changes the rig.config.ts that HEAD holds'
     `import { defineRig } from ${JSON.stringify(defineRigPath)};\n\nexport default defineRig({ lanes: { kiln: { limit: '10s' } } });\n`,
   );
 
-  expect(ctx.runCheck()).rejects.toThrow(
+  await expect(ctx.runCheck()).rejects.toThrow(
     'rig.config.ts in the working tree differs from HEAD; commit or stash the change',
   );
 });
@@ -220,7 +220,7 @@ test('it throws with the git error when git cannot compare rig.config.ts with HE
 
   await writeFile(join(ctx.directory, '.git/index'), 'not an index');
 
-  expect(ctx.runCheck()).rejects.toThrow(
+  await expect(ctx.runCheck()).rejects.toThrow(
     /^git diff --quiet HEAD -- rig\.config\.ts failed: fatal: /u,
   );
 });
@@ -233,7 +233,7 @@ test('it throws when the default export of rig.config.ts has no lanes', async ()
   await $`git add --all`.cwd(ctx.directory).env(ctx.env);
   await $`git commit --quiet -m ${'chore: add the scenario'}`.cwd(ctx.directory).env(ctx.env);
 
-  expect(ctx.runCheck()).rejects.toThrow(
+  await expect(ctx.runCheck()).rejects.toThrow(
     'cannot read the lanes of rig.config.ts: its default export has no list of lanes',
   );
 });
@@ -631,7 +631,7 @@ test('it throws with the path of a package.json that is not JSON', async () => {
   await $`git add --all`.cwd(ctx.directory).env(ctx.env);
   await $`git commit --quiet -m ${'chore: add the scenario'}`.cwd(ctx.directory).env(ctx.env);
 
-  expect(ctx.runCheck()).rejects.toThrow('cannot parse package.json');
+  await expect(ctx.runCheck()).rejects.toThrow('cannot parse package.json');
 });
 
 test('it exits 1 and prints each finding when run as a script', async () => {

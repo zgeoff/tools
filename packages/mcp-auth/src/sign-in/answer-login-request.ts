@@ -233,11 +233,10 @@ async function completeLogin(ctx: RouteContext, login: LoginCompletion): Promise
 
   ctx.security.record({ kind: 'owner_auth', outcome: 'succeeded', ...context });
 
-  const redirect = new Headers({ location: new URL(next, ctx.origin).href });
-
-  for (const line of setCookies) {
-    redirect.append('set-cookie', line);
-  }
+  const redirect: [string, string][] = [
+    ['location', new URL(next, ctx.origin).href],
+    ...setCookies.map((line): [string, string] => ['set-cookie', line]),
+  ];
 
   return new Response(null, { status: 302, headers: redirect });
 }
