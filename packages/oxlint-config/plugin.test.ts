@@ -460,7 +460,7 @@ test('it loads the plugin from the packed package', async () => {
     join(ctx.directory, 'package', 'node_modules'),
   );
 
-  expect(import(join(ctx.directory, 'package', 'plugin.js'))).resolves.toBeObject();
+  await expect(import(join(ctx.directory, 'package', 'plugin.js'))).resolves.toBeObject();
 });
 
 test('it reads the test kit from the nearest package.json', async () => {

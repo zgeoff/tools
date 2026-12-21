@@ -40,5 +40,5 @@ test('it stops nothing, and fails nothing, when the process has exited', async (
 
   await exited.exited;
 
-  expect(stopProcessGroups(exited.pid, testProcesses)).resolves.toBeUndefined();
+  await expect(stopProcessGroups(exited.pid, testProcesses)).resolves.toBeUndefined();
 });

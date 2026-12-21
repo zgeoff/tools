@@ -17,21 +17,26 @@ function setupTest() {
   };
 }
 
-test('it keeps a sleep asleep before time reaches its delay', () => {
+test('it keeps a sleep asleep before time reaches its delay', async () => {
   const ctx = setupTest();
+  const sleeping = ctx.sleep(50);
 
-  void ctx.sleep(50);
   ctx.clock.advance(49);
 
   expect(ctx.clock.countPendingSleeps()).toBe(1);
+
+  ctx.clock.advance(1);
+
+  await sleeping;
 });
 
 test('it wakes a sleep once time reaches its delay', async () => {
   const ctx = setupTest();
+  const sleeping = ctx.sleep(50);
 
-  void ctx.sleep(50);
   ctx.clock.advance(50);
 
+  await sleeping;
   await waitFor(() => ctx.woken.length === 1);
 
   expect(ctx.clock.countPendingSleeps()).toBe(0);
@@ -59,9 +64,13 @@ test('it cancels a sleep whose signal aborts', async () => {
   expect(ctx.clock.countPendingSleeps()).toBe(0);
 });
 
-test('it counts a sleep that has not elapsed', () => {
+test('it counts a sleep that has not elapsed', async () => {
   const ctx = setupTest();
+  const sleeping = ctx.sleep(10);
 
-  void ctx.sleep(10);
   expect(ctx.clock.countPendingSleeps()).toBe(1);
+
+  ctx.clock.advance(10);
+
+  await sleeping;
 });

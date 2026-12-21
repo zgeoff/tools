@@ -126,16 +126,16 @@ test('it starts the program as the leader of its own process group', async () =>
   expect(groupID).toBe(String(program.pid));
 });
 
-test('it throws with the output when the program exits before it is ready', () => {
+test('it throws with the output when the program exits before it is ready', async () => {
   const ctx = setupTest();
   const started = start(ctx.command, { args: ['nonsense'], ready: { url: '/health' } });
 
-  expect(started).rejects.toThrow(
+  await expect(started).rejects.toThrow(
     `${ctx.command.join(' ')} exited before it was ready (exit code 64); its output:\nunknown mode nonsense`,
   );
 });
 
-test('it throws and stops the program when it is not ready in the time limit', () => {
+test('it throws and stops the program when it is not ready in the time limit', async () => {
   const ctx = setupTest();
 
   const started = start(ctx.command, {
@@ -144,7 +144,7 @@ test('it throws and stops the program when it is not ready in the time limit', (
     readyTimeoutMs: 300,
   });
 
-  expect(started).rejects.toThrow(
+  await expect(started).rejects.toThrow(
     `${ctx.command.join(' ')} was not ready after 300 ms (exit code 137)`,
   );
 });
@@ -249,7 +249,7 @@ test('it throws with the output when no line matches in the time limit', async (
 
   await program.write('kettle\n');
 
-  expect(program.waitForLine('cup', { timeoutMs: 300 })).rejects.toThrow(
+  await expect(program.waitForLine('cup', { timeoutMs: 300 })).rejects.toThrow(
     `${ctx.command.join(' ')} printed no line that matches cup in 300 ms; its output:\ngot kettle\n`,
   );
 });
@@ -259,7 +259,7 @@ test('it throws when the program exits before a line matches', async () => {
 
   await using program = await start(ctx.command, { args: ['echo', 'kettle'] });
 
-  expect(program.waitForLine('cup')).rejects.toThrow(
+  await expect(program.waitForLine('cup')).rejects.toThrow(
     `${ctx.command.join(' ')} exited before it printed a line that matches cup; its output:\nkettle\n`,
   );
 });
@@ -417,7 +417,7 @@ test('it releases the port that it picks when the program fails to be ready', as
     ready: { stdout: 'never' },
   });
 
-  expect(failure).rejects.toThrow('exited before it was ready');
+  await expect(failure).rejects.toThrow('exited before it was ready');
 
   const isHeld = await probePortHeld(picked[0] ?? 0);
 

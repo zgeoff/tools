@@ -28,7 +28,7 @@ test('it goes on past a descendant that exits before its signal', async () => {
     [buildProcessEntry(4100, 4000)],
   ]);
 
-  expect(
+  await expect(
     stopDescendantProcesses({
       rootPID: 4100,
       timeoutMs: 5000,
@@ -41,14 +41,14 @@ test('it goes on past a descendant that exits before its signal', async () => {
   expect(ctx.signalProcess.mock.calls).toStrictEqual([[exited.pid, 'SIGKILL']]);
 });
 
-test.skipIf(isRoot)('it throws the EPERM of a descendant that another user runs', () => {
+test.skipIf(isRoot)('it throws the EPERM of a descendant that another user runs', async () => {
   const ctx = setupTest();
 
   const readProcessTable = makeRepeatingAnswerQueue<readonly ProcessEntry[] | null>([
     [buildProcessEntry(4100, 4000), buildProcessEntry(1, 4100)],
   ]);
 
-  expect(
+  await expect(
     stopDescendantProcesses({
       rootPID: 4100,
       timeoutMs: 5000,

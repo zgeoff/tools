@@ -62,10 +62,10 @@ test('#waitForText waits for a line that shows up later', async () => {
   expect(actual).toBe('later');
 });
 
-test('#waitForText throws with the screen text when the wait runs out', () => {
+test('#waitForText throws with the screen text when the wait runs out', async () => {
   const screen = buildScreen(() => 'only line\n');
 
-  expect(screen.waitForText('missing', { timeoutMs: 50 })).rejects.toThrow(
+  await expect(screen.waitForText('missing', { timeoutMs: 50 })).rejects.toThrow(
     'no line on the screen matches missing; the screen:\nonly line\n',
   );
 });

@@ -23,7 +23,7 @@ test('it reads the git folder of a main checkout as git prints it', async () => 
 
   await createTrackedRepo(ctx.repoRoot, { 'package.json': '{"name":"kettle"}' });
 
-  expect(
+  await expect(
     readGitCommonDir(ctx.repoRoot, process.env, {
       readCommandOutput: (command, options) => readCommandOutput(command, options, processRuntime),
     }),
@@ -38,7 +38,7 @@ test('it throws with the command and the exit code when the folder is in no git 
   // The temp folder can sit inside a git repo, so git stops its upward search above the folder.
   const environment = { ...process.env, GIT_CEILING_DIRECTORIES: dirname(ctx.repoRoot) };
 
-  expect(
+  await expect(
     readGitCommonDir(ctx.repoRoot, environment, {
       readCommandOutput: (command, options) => readCommandOutput(command, options, processRuntime),
     }),

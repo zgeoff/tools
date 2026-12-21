@@ -38,5 +38,5 @@ test('it fails to read the names in a path that is no folder', async () => {
 
   await Bun.write(path, 'buy milk');
 
-  expect(readDirNames(path)).rejects.toMatchObject({ code: 'ENOTDIR' });
+  await expect(readDirNames(path)).rejects.toMatchObject({ code: 'ENOTDIR' });
 });

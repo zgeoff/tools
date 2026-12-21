@@ -74,5 +74,5 @@ test('it disposes of nothing when the setup result has no async dispose', async 
 
   const prepared = await definition.prepare();
 
-  expect(prepared.dispose()).resolves.toBeUndefined();
+  await expect(prepared.dispose()).resolves.toBeUndefined();
 });

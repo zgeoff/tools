@@ -125,7 +125,7 @@ test('it fails on a pull request with no author', async () => {
     writeOutput: ctx.writeOutput,
   });
 
-  expect(holding).rejects.toThrow('gh api returned a pull request with no number or author');
+  await expect(holding).rejects.toThrow('gh api returned a pull request with no number or author');
 });
 
 test('it builds a pull request lookup that gh runs outside a git checkout', async () => {
@@ -149,7 +149,7 @@ test('it builds a pull request lookup that gh runs outside a git checkout', asyn
     writeOutput: ctx.writeOutput,
   });
 
-  expect(holding).rejects.toThrow(
+  await expect(holding).rejects.toThrow(
     'Get "https://127.0.0.1:9/api/v3/repos/example/app/pulls?head=example%3Arepo-sync%2Fzgeoff-tools&state=open"',
   );
 });

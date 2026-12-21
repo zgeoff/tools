@@ -47,7 +47,7 @@ test('it lets the code that a step woke run before it checks the condition', asy
   const ctx = setupTest();
   let state = 'waiting';
 
-  void (async () => {
+  const running = (async () => {
     await ctx.clock.sleep(500);
     await Promise.resolve();
 
@@ -55,6 +55,7 @@ test('it lets the code that a step woke run before it checks the condition', asy
   })();
 
   await runClockUntil(ctx.clock, () => state === 'done', { maxMs: 10_000 });
+  await running;
 
   expect(ctx.clock.now()).toBe(1500);
 });
@@ -99,7 +100,7 @@ test('it resets the idle count when a step finds something pending', async () =>
   const startedAtMs = performance.now();
   let fired = false;
 
-  void (async () => {
+  const running = (async () => {
     const waitStartMs1 = performance.now();
 
     await waitFor(() => {
@@ -123,6 +124,7 @@ test('it resets the idle count when a step finds something pending', async () =>
 
   // Each wait stays under idleMs and both together pass it, so only a reset between them passes.
   await runClockUntil(ctx.clock, () => fired, { maxMs: 10_000, idleMs: 200 });
+  await running;
 
   expect(performance.now() - startedAtMs).toBeGreaterThanOrEqual(240);
   expect(ctx.clock.now()).toBe(1010);
@@ -133,7 +135,7 @@ test('it waits out real file and process work between two sleeps', async () => {
   const file = join(createTempDir('clock-io').path, 'big.txt');
   const seen: number[] = [];
 
-  void (async () => {
+  const running = (async () => {
     await ctx.clock.sleep(100);
     await Bun.write(file, 'x'.repeat(4_000_000));
 
@@ -148,11 +150,12 @@ test('it waits out real file and process work between two sleeps', async () => {
   })();
 
   await runClockUntil(ctx.clock, () => seen.length === 2, { maxMs: 10_000 });
+  await running;
 
   expect(seen).toStrictEqual([4_000_000, 1200]);
 });
 
-test('it moves the clock to the limit, checks once more, and throws when the condition is false', () => {
+test('it moves the clock to the limit, checks once more, and throws when the condition is false', async () => {
   const ctx = setupTest();
   let fired = 0;
 
@@ -162,7 +165,8 @@ test('it moves the clock to the limit, checks once more, and throws when the con
 
   const outcome = runClockUntil(ctx.clock, () => false, { maxMs: 2000 });
 
-  expect(outcome).rejects.toThrow('the condition stayed false for 2000 ms of clock time');
+  await expect(outcome).rejects.toThrow('the condition stayed false for 2000 ms of clock time');
+
   expect(ctx.clock.now()).toBe(3000);
   expect(fired).toBe(0);
 });
@@ -200,7 +204,7 @@ test('it keeps up with work that needs two turns after each wake before it arms 
 
   tick();
 
-  void (async () => {
+  const running = (async () => {
     for (let index = 0; index < 10; index += 1) {
       await ctx.clock.sleep(100);
       await ctx.waitOneTurn();
@@ -215,6 +219,8 @@ test('it keeps up with work that needs two turns after each wake before it arms 
     stepMs: 100,
   });
 
+  await running;
+
   expect(wakes).toBe(10);
 });
 
@@ -222,7 +228,7 @@ test('it advances the clock in multiples of stepMs when stepMs is set', async ()
   const ctx = setupTest();
   const seen: number[] = [];
 
-  void (async () => {
+  const running = (async () => {
     for (let index = 0; index < 3; index += 1) {
       await ctx.clock.sleep(100);
       await ctx.waitOneTurn();
@@ -235,6 +241,8 @@ test('it advances the clock in multiples of stepMs when stepMs is set', async ()
     maxMs: 10_000,
     stepMs: 300,
   });
+
+  await running;
 
   expect(seen).toStrictEqual([300, 600, 900]);
 });

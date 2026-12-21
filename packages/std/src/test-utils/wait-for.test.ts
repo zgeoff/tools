@@ -14,6 +14,6 @@ test('it resolves once the condition holds', async () => {
   await expect(waiting).toResolve();
 });
 
-test('it rejects when the condition never holds', () => {
-  expect(waitFor(() => false, 20)).rejects.toThrow('the condition did not hold within 20 ms');
+test('it rejects when the condition never holds', async () => {
+  await expect(waitFor(() => false, 20)).rejects.toThrow('the condition did not hold within 20 ms');
 });

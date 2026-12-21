@@ -40,12 +40,12 @@ test.each<readonly [string, unknown]>([
   });
 });
 
-test('it fails to prepare when prepare yields no step', () => {
+test('it fails to prepare when prepare yields no step', async () => {
   const parsed = parseBenchDefinition({ name: 'boil', budgetMs: 5, prepare: () => 1 });
 
   invariant(parsed.kind === 'parsed');
 
-  expect(parsed.definition.prepare()).rejects.toThrow(
+  await expect(parsed.definition.prepare()).rejects.toThrow(
     'the benchmark "boil" prepared no step to measure',
   );
 });

@@ -159,7 +159,7 @@ test('it never reads again at a wake time that is not in the future', async () =
   const ctx = setupTest();
   let wakeCalls = 0;
 
-  void waitUntil({
+  const result = waitUntil({
     ...ctx.options,
     deadlineMs: 10_000,
     wakeAtMs: () => {
@@ -174,6 +174,10 @@ test('it never reads again at a wake time that is not in the future', async () =
   await waitFor(() => wakeCalls === 1);
 
   expect(ctx.clock.countPendingSleeps()).toBe(1);
+
+  ctx.clock.advance(10_000);
+
+  await result;
 });
 
 test('it reads again at once for a change that arrives while a read is in flight', async () => {
@@ -211,7 +215,7 @@ test('it discards a done value that a change made stale', async () => {
 test('it reads again for a change that fires inside wakeAtMs', async () => {
   const ctx = setupTest();
 
-  void waitUntil({
+  const result = waitUntil({
     ...ctx.options,
     wakeAtMs: () => {
       ctx.change();
@@ -225,6 +229,9 @@ test('it reads again for a change that fires inside wakeAtMs', async () => {
   await ctx.waitForRead(2);
 
   expect(ctx.reads).toHaveLength(2);
+  ctx.reads[1]?.resolve(10);
+
+  await result;
 });
 
 test('it gives up at the deadline when the value is not done', async () => {
@@ -370,7 +377,7 @@ test('it gives up at once for a deadline that has passed while a read is blocked
   expect(settled).toStrictEqual({ done: false });
 });
 
-test('it rejects with the reason of a signal that aborts during a wait', () => {
+test('it rejects with the reason of a signal that aborts during a wait', async () => {
   const ctx = setupTest();
 
   const reason = new Error('stopped');
@@ -380,10 +387,10 @@ test('it rejects with the reason of a signal that aborts during a wait', () => {
   ctx.reads[0]?.resolve(1);
   ctx.controller.abort(reason);
 
-  expect(result).rejects.toBe(reason);
+  await expect(result).rejects.toBe(reason);
 });
 
-test('it rejects with the reason of a signal that aborts during a read', () => {
+test('it rejects with the reason of a signal that aborts during a read', async () => {
   const ctx = setupTest();
 
   const reason = new Error('stopped');
@@ -392,10 +399,10 @@ test('it rejects with the reason of a signal that aborts during a read', () => {
 
   ctx.controller.abort(reason);
 
-  expect(result).rejects.toBe(reason);
+  await expect(result).rejects.toBe(reason);
 });
 
-test('it rejects with the reason of a signal that is already aborted', () => {
+test('it rejects with the reason of a signal that is already aborted', async () => {
   const ctx = setupTest();
 
   const reason = new Error('stopped');
@@ -404,10 +411,10 @@ test('it rejects with the reason of a signal that is already aborted', () => {
 
   const result = waitUntil({ ...ctx.options, signal: ctx.controller.signal });
 
-  expect(result).rejects.toBe(reason);
+  await expect(result).rejects.toBe(reason);
 });
 
-test('it makes no read for a signal that is already aborted', () => {
+test('it makes no read for a signal that is already aborted', async () => {
   const ctx = setupTest();
 
   ctx.controller.abort(new Error('stopped'));
@@ -415,10 +422,11 @@ test('it makes no read for a signal that is already aborted', () => {
   const result = waitUntil({ ...ctx.options, signal: ctx.controller.signal });
 
   expect(ctx.reads).toHaveLength(0);
-  expect(result).rejects.toThrow('stopped');
+
+  await expect(result).rejects.toThrow('stopped');
 });
 
-test('it rejects with the reason of a signal that aborts inside onChange', () => {
+test('it rejects with the reason of a signal that aborts inside onChange', async () => {
   const ctx = setupTest();
 
   const reason = new Error('stopped');
@@ -433,10 +441,10 @@ test('it rejects with the reason of a signal that aborts inside onChange', () =>
     },
   });
 
-  expect(result).rejects.toBe(reason);
+  await expect(result).rejects.toBe(reason);
 });
 
-test('it rejects with the reason of a signal that aborts inside isDone', () => {
+test('it rejects with the reason of a signal that aborts inside isDone', async () => {
   const ctx = setupTest();
 
   const reason = new Error('stopped');
@@ -452,10 +460,11 @@ test('it rejects with the reason of a signal that aborts inside isDone', () => {
   });
 
   ctx.reads[0]?.resolve(10);
-  expect(result).rejects.toBe(reason);
+
+  await expect(result).rejects.toBe(reason);
 });
 
-test('it rejects with the reason of a signal that aborts inside wakeAtMs', () => {
+test('it rejects with the reason of a signal that aborts inside wakeAtMs', async () => {
   const ctx = setupTest();
 
   const reason = new Error('stopped');
@@ -471,20 +480,21 @@ test('it rejects with the reason of a signal that aborts inside wakeAtMs', () =>
   });
 
   ctx.reads[0]?.resolve(1);
-  expect(result).rejects.toBe(reason);
+
+  await expect(result).rejects.toBe(reason);
 });
 
-test('it rejects with the error of a read that throws', () => {
+test('it rejects with the error of a read that throws', async () => {
   const ctx = setupTest();
 
   const failure = new Error('read failed');
 
   const result = waitUntil({ ...ctx.options, read: () => Promise.reject(failure) });
 
-  expect(result).rejects.toBe(failure);
+  await expect(result).rejects.toBe(failure);
 });
 
-test('it rejects with the error of a read that throws synchronously', () => {
+test('it rejects with the error of a read that throws synchronously', async () => {
   const ctx = setupTest();
 
   const failure = new Error('read failed');
@@ -496,10 +506,10 @@ test('it rejects with the error of a read that throws synchronously', () => {
     },
   });
 
-  expect(result).rejects.toBe(failure);
+  await expect(result).rejects.toBe(failure);
 });
 
-test('it rejects with the read error when the unsubscribe throws too', () => {
+test('it rejects with the read error when the unsubscribe throws too', async () => {
   const ctx = setupTest();
 
   const failure = new Error('read failed');
@@ -512,10 +522,10 @@ test('it rejects with the read error when the unsubscribe throws too', () => {
     },
   });
 
-  expect(result).rejects.toBe(failure);
+  await expect(result).rejects.toBe(failure);
 });
 
-test('it rejects with the unsubscribe error when only the cleanup throws', () => {
+test('it rejects with the unsubscribe error when only the cleanup throws', async () => {
   const ctx = setupTest();
 
   const failure = new Error('unsubscribe failed');
@@ -528,7 +538,8 @@ test('it rejects with the unsubscribe error when only the cleanup throws', () =>
   });
 
   ctx.reads[0]?.resolve(10);
-  expect(result).rejects.toBe(failure);
+
+  await expect(result).rejects.toBe(failure);
 });
 
 test('it removes its abort listener and sleeps when the unsubscribe throws', async () => {
@@ -649,17 +660,31 @@ test('it removes its abort listener when it resolves done', async () => {
 test('it keeps one abort listener and no extra sleeps over many changes', async () => {
   const ctx = setupTest();
 
-  void waitUntil({ ...ctx.options, ...ctx.sleepingOptions, signal: ctx.controller.signal });
+  const result = waitUntil({
+    ...ctx.options,
+    ...ctx.sleepingOptions,
+    signal: ctx.controller.signal,
+  });
 
   await ctx.changeRounds(0, 200);
 
   expect([ctx.countAbortListeners(), ctx.clock.countPendingSleeps()]).toStrictEqual([1, 1]);
+
+  const reason = new Error('stopped');
+
+  ctx.controller.abort(reason);
+
+  await expect(result).rejects.toBe(reason);
 });
 
 test('it holds no promise per round over many changes', async () => {
   const ctx = setupTest();
 
-  void waitUntil({ ...ctx.options, ...ctx.sleepingOptions, signal: ctx.controller.signal });
+  const result = waitUntil({
+    ...ctx.options,
+    ...ctx.sleepingOptions,
+    signal: ctx.controller.signal,
+  });
 
   await ctx.changeRounds(0, 50);
 
@@ -674,4 +699,10 @@ test('it holds no promise per round over many changes', async () => {
   const late = heapStats().objectTypeCounts['Promise'] ?? 0;
 
   expect(late - early).toBeLessThan(100);
+
+  const reason = new Error('stopped');
+
+  ctx.controller.abort(reason);
+
+  await expect(result).rejects.toBe(reason);
 });

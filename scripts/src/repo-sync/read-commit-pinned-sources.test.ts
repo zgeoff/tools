@@ -65,7 +65,7 @@ test('it fails with git error when the tree lists a file whose blob git cannot r
 
   const reading = ctx.read(commit);
 
-  expect(reading).rejects.toThrow(
+  await expect(reading).rejects.toThrow(
     `git -C tools show ${commit}:.github/workflows/bake.yml exited with 128: fatal:`,
   );
 });
@@ -78,5 +78,5 @@ test('it fails with git error when the commit is missing from the checkout', asy
   const missing = '0000000000000000000000000000000000000b01';
   const reading = ctx.read(missing);
 
-  expect(reading).rejects.toThrow(`git -C tools ls-tree -z --name-only ${missing}`);
+  await expect(reading).rejects.toThrow(`git -C tools ls-tree -z --name-only ${missing}`);
 });

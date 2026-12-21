@@ -182,7 +182,9 @@ test('it fails when GitHub refuses to open the pull request', async () => {
 
   await ctx.gh.writeResponses('creates', ['error']);
 
-  expect(ctx.runOpen('main', true)).rejects.toThrow('gh pr create --base main --head audit-fix');
+  await expect(ctx.runOpen('main', true)).rejects.toThrow(
+    'gh pr create --base main --head audit-fix',
+  );
 
   const calls = await ctx.gh.readCalls();
 

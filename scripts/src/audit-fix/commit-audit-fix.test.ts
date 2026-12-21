@@ -259,7 +259,9 @@ test('it fails and writes no output when the push of the fix branch fails', asyn
 
   await runGit(ctx.clone, ctx.gitEnv, ['remote', 'set-url', 'origin', join(ctx.clone, 'gone.git')]);
 
-  expect(ctx.runCommit()).rejects.toThrow('git push --force origin audit-fix exited with 128');
+  await expect(ctx.runCommit()).rejects.toThrow(
+    'git push --force origin audit-fix exited with 128',
+  );
 
   const output = await ctx.readOutput();
 

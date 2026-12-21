@@ -201,6 +201,11 @@
     // zgeoff/no-then-rejection-handler gives the path instead
     "promise/prefer-catch": "off",
 
+    // Bun 1.5's async matchers (`.rejects`, `.resolves`) return a promise, so
+    // this rule catches one that a test forgot to await; `void` does not
+    // silence it, since a floating matcher is a test that checks nothing
+    "typescript/no-floating-promises": ["error", { "ignoreVoid": false }],
+
     // a library or platform handle has no readonly form
     "typescript/prefer-readonly-parameter-types": "off",
 

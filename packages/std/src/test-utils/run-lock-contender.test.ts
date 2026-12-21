@@ -43,7 +43,7 @@ test('it reports busy for a lock this process holds', async () => {
 test('it throws when the contender process fails', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     runLockContender({
       lockPath: join(ctx.lockPath, 'missing', 'build.lock'),
       logPath: ctx.logPath,

@@ -66,11 +66,11 @@ test('it returns 128 plus the signal number when a signal kills the program', as
   expect(result.exitCode).toBe(143);
 });
 
-test('it kills the program and throws with its output when it runs past the time limit', () => {
+test('it kills the program and throws with its output when it runs past the time limit', async () => {
   const ctx = setupTest();
   const running = run(ctx.command, { args: ['fork'], timeoutMs: 1000 });
 
-  expect(running).rejects.toThrow(/did not exit in 1000 ms; its output:\nchild \d+\n$/u);
+  await expect(running).rejects.toThrow(/did not exit in 1000 ms; its output:\nchild \d+\n$/u);
 });
 
 test('it stops a child that the program forks when the time limit passes', async () => {

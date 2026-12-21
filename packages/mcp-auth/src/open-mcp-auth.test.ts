@@ -170,7 +170,7 @@ async function setupTest() {
   };
 }
 
-test('#openMCPAuth refuses a service token file that names another resource', () => {
+test('#openMCPAuth refuses a service token file that names another resource', async () => {
   const database = createTestDatabase();
 
   onTestFinished(() => {
@@ -193,7 +193,7 @@ test('#openMCPAuth refuses a service token file that names another resource', ()
     },
   });
 
-  expect(opened).rejects.toMatchObject({ code: 'invalid-setup' });
+  await expect(opened).rejects.toMatchObject({ code: 'invalid-setup' });
 });
 
 test('#verify gives a service token the access of its client', async () => {
@@ -449,12 +449,12 @@ test('#replaceServiceTokens throws when the server opened with no service tokens
 
 test.each([['svca_'], ['svca_x'], ['sv']])(
   '#openMCPAuth refuses the static prefix %p, which starts with the issued prefix or begins it',
-  (prefix) => {
+  async (prefix) => {
     const opened = openTestAuth({
       serviceTokens: { prefix, file: { resource: 'https://app.example/mcp', clients: [] } },
     });
 
-    expect(opened).rejects.toMatchObject({ code: 'invalid-setup' });
+    await expect(opened).rejects.toMatchObject({ code: 'invalid-setup' });
   },
 );
 

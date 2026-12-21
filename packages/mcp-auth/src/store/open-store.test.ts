@@ -73,37 +73,37 @@ test('#openStore opens a database it already migrated', async () => {
   expect(second.db).toBeDefined();
 });
 
-test('#openStore refuses a connection with foreign keys off, which a transaction leaves', () => {
+test('#openStore refuses a connection with foreign keys off, which a transaction leaves', async () => {
   const ctx = setupTest();
 
   ctx.database.run('begin');
 
   const opened = ctx.open({ passkey: 'app_passkey', enrollmentToken: 'app_enrollment_token' });
 
-  expect(opened).rejects.toMatchObject({ code: 'invalid-setup' });
+  await expect(opened).rejects.toMatchObject({ code: 'invalid-setup' });
 });
 
 test.each([['bad name'], ['a;drop table user'], ['1abc'], ['']])(
   '#openStore refuses the table name %p',
-  (name) => {
+  async (name) => {
     const ctx = setupTest();
     const opened = ctx.open({ passkey: name, enrollmentToken: 'app_enrollment_token' });
 
-    expect(opened).rejects.toMatchObject({ code: 'invalid-setup' });
+    await expect(opened).rejects.toMatchObject({ code: 'invalid-setup' });
   },
 );
 
-test('#openStore refuses a user table that lacks the grant columns', () => {
+test('#openStore refuses a user table that lacks the grant columns', async () => {
   const ctx = setupTest();
 
   ctx.database.run('create table "user" (id text primary key, name text, email text)');
 
   const opened = ctx.open({ passkey: 'app_passkey', enrollmentToken: 'app_enrollment_token' });
 
-  expect(opened).rejects.toMatchObject({ code: 'invalid-setup' });
+  await expect(opened).rejects.toMatchObject({ code: 'invalid-setup' });
 });
 
-test('#openStore refuses token tables whose user key does not cascade', () => {
+test('#openStore refuses token tables whose user key does not cascade', async () => {
   const ctx = setupTest();
 
   ctx.database.run(
@@ -116,17 +116,18 @@ test('#openStore refuses token tables whose user key does not cascade', () => {
 
   const opened = ctx.open({ passkey: 'app_passkey', enrollmentToken: 'app_enrollment_token' });
 
-  expect(opened).rejects.toMatchObject({ code: 'invalid-setup' });
+  await expect(opened).rejects.toMatchObject({ code: 'invalid-setup' });
 });
 
-test('#openStore refuses a passkey table that lacks a column and leaves it unchanged', () => {
+test('#openStore refuses a passkey table that lacks a column and leaves it unchanged', async () => {
   const ctx = setupTest();
 
   ctx.database.run('create table app_passkey (id text primary key not null)');
 
   const opened = ctx.open({ passkey: 'app_passkey', enrollmentToken: 'app_enrollment_token' });
 
-  expect(opened).rejects.toMatchObject({ code: 'invalid-setup' });
+  await expect(opened).rejects.toMatchObject({ code: 'invalid-setup' });
+
   expect(ctx.database.query('PRAGMA table_info(app_passkey)').all()).toHaveLength(1);
 });
 
@@ -150,7 +151,7 @@ test('#openStore adds a missing column to an enrollment table of the core', asyn
 
 test.each([['oauthAccessToken'], ['oauthRefreshToken'], ['session']])(
   '#openStore refuses a %s table whose cascading key references user(email)',
-  (table) => {
+  async (table) => {
     const ctx = setupTest();
 
     ctx.database.run(
@@ -163,7 +164,7 @@ test.each([['oauthAccessToken'], ['oauthRefreshToken'], ['session']])(
 
     const opened = ctx.open({ passkey: 'app_passkey', enrollmentToken: 'app_enrollment_token' });
 
-    expect(opened).rejects.toMatchObject({ code: 'invalid-setup' });
+    await expect(opened).rejects.toMatchObject({ code: 'invalid-setup' });
   },
 );
 

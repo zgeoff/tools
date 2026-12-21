@@ -142,7 +142,7 @@ test('it refuses a step script that imports a package, which no caller installs'
     writeFile: nodeFileSystem.writeText,
   });
 
-  expect(downloading).rejects.toThrow(
+  await expect(downloading).rejects.toThrow(
     'scripts/kettle/boil.ts imports the package ts-pattern, which a downloaded step script cannot install',
   );
 });
@@ -184,7 +184,7 @@ test('it reads each file at the tools URL and waits the retry delay after each p
   expect(waits).toStrictEqual([2000, 2000]);
 });
 
-test('it fails at once, with no wait, on a file the tools commit lacks', () => {
+test('it fails at once, with no wait, on a file the tools commit lacks', async () => {
   const waits: number[] = [];
 
   const readToolsFile = makeToolsFileReader({
@@ -199,14 +199,14 @@ test('it fails at once, with no wait, on a file the tools commit lacks', () => {
     },
   });
 
-  expect(readToolsFile('scripts/kettle/boil.ts')).rejects.toThrow(
+  await expect(readToolsFile('scripts/kettle/boil.ts')).rejects.toThrow(
     'could not download https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts: HTTP 404',
   );
 
   expect(waits).toStrictEqual([]);
 });
 
-test('it fails once every attempt meets a passing fault', () => {
+test('it fails once every attempt meets a passing fault', async () => {
   const urls: string[] = [];
 
   const readToolsFile = makeToolsFileReader({
@@ -221,7 +221,8 @@ test('it fails once every attempt meets a passing fault', () => {
     wait: () => Promise.resolve(),
   });
 
-  expect(readToolsFile('scripts/kettle/boil.ts')).rejects.toThrow('HTTP 502');
+  await expect(readToolsFile('scripts/kettle/boil.ts')).rejects.toThrow('HTTP 502');
+
   expect(urls).toHaveLength(2);
 });
 

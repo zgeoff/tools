@@ -31,7 +31,7 @@ test('it fails to read a file that holds no JSON', async () => {
 
   await writeFile(path, 'name = kettle');
 
-  expect(initFiles.readJSON(path)).rejects.toBeInstanceOf(SyntaxError);
+  await expect(initFiles.readJSON(path)).rejects.toBeInstanceOf(SyntaxError);
 });
 
 test('it writes the text to the file', async () => {

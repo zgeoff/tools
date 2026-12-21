@@ -1021,7 +1021,7 @@ test('it removes the checkout and the work folder and hands the error on when a 
     ...commands,
   });
 
-  expect(running).rejects.toThrow('the kiln cracked');
+  await expect(running).rejects.toThrow('the kiln cracked');
 
   await Promise.allSettled([running]);
 
@@ -1244,7 +1244,7 @@ test('it removes the work folder when a lane hook throws', async () => {
 
   const running = runBench([], config, ctx.run, { ...ctx.deps, ...commands });
 
-  expect(running).rejects.toThrow('the kiln cracked');
+  await expect(running).rejects.toThrow('the kiln cracked');
 
   await Promise.allSettled([running]);
 

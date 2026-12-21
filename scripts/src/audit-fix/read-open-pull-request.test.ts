@@ -50,7 +50,7 @@ test('it fails when gh cannot list the pull requests', async () => {
 
   await ctx.gh.writeResponses('prs', ['error']);
 
-  expect(ctx.readNumber()).rejects.toThrow(
+  await expect(ctx.readNumber()).rejects.toThrow(
     'gh pr list --head audit-fix --state open --json number exited with 1: HTTP 502',
   );
 });

@@ -20,11 +20,11 @@ test('it keeps the existing template key for overlapping globs and binary input'
   expect(hash).toBe('80cd8129ba6a6c86');
 });
 
-test('it rejects a negated exclusion that would silently discard every input', () => {
+test('it rejects a negated exclusion that would silently discard every input', async () => {
   const ctx = setupTest();
   const hashing = readInputsHash('planting', ctx.root, ['src/**'], ['!./src/generated/**']);
 
-  expect(hashing).rejects.toThrowWithMessage(TypeError, /negated exclusion/u);
+  await expect(hashing).rejects.toThrowWithMessage(TypeError, /negated exclusion/u);
 });
 
 test('it keeps the same key for a large binary file', async () => {

@@ -41,7 +41,7 @@ test('it answers a repo read only to a token minted for that repo', async () => 
   expect([own.status, other.status]).toStrictEqual([200, 404]);
 });
 
-test('it refuses a JWT signed with another key', () => {
+test('it refuses a JWT signed with another key', async () => {
   const ctx = setupTest();
   const stranger = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const privateKey = stranger.privateKey.export({ type: 'pkcs1', format: 'pem' });
@@ -53,7 +53,7 @@ test('it refuses a JWT signed with another key', () => {
     { repo: 'example/a', permissions: { contents: 'write' } },
   );
 
-  expect(minting).rejects.toThrow('answered 401');
+  await expect(minting).rejects.toThrow('answered 401');
 });
 
 test('it refuses a ref update that names a head the branch no longer has', async () => {
@@ -77,7 +77,7 @@ test('it refuses a ref update that names a head the branch no longer has', async
     },
   );
 
-  expect(updating).rejects.toThrow('is not at stale');
+  await expect(updating).rejects.toThrow('is not at stale');
 });
 
 test('it compares a branch with main by the commits that only the branch holds', async () => {
@@ -205,7 +205,7 @@ test('it refuses a GraphQL ref update on a repo the token was not minted for', a
     },
   );
 
-  expect(updating).rejects.toThrow('bad updateRefs input');
+  await expect(updating).rejects.toThrow('bad updateRefs input');
 });
 
 test('it refuses a GraphQL ref update from a token without the contents permission', async () => {
@@ -232,7 +232,7 @@ test('it refuses a GraphQL ref update from a token without the contents permissi
     },
   );
 
-  expect(updating).rejects.toThrow('contents write');
+  await expect(updating).rejects.toThrow('contents write');
 });
 
 test('it rewrites the title and body of a pull request by hand', () => {

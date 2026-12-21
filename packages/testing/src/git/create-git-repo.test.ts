@@ -209,13 +209,13 @@ test('it sets the author and committer date to the date of the commit, 2026-01-0
   );
 });
 
-test('it throws on an empty commit list', () => {
+test('it throws on an empty commit list', async () => {
   const ctx = setupTest();
 
-  expect(createGitRepo(ctx.env, [])).rejects.toThrow('at least one commit');
+  await expect(createGitRepo(ctx.env, [])).rejects.toThrow('at least one commit');
 });
 
-test('it removes the repo and rethrows when a commit fails', () => {
+test('it removes the repo and rethrows when a commit fails', async () => {
   const ctx = setupTest();
   const prefix = readRunFolderPrefix('repo');
   const before = readdirSync(tmpdir()).filter((entry) => entry.startsWith(prefix));
@@ -225,7 +225,7 @@ test('it removes the repo and rethrows when a commit fails', () => {
     { message: 'bad parent', files: {}, parent: 7 },
   ]);
 
-  expect(failure).rejects.toThrow('names parent 7');
+  await expect(failure).rejects.toThrow('names parent 7');
 
   const after = readdirSync(tmpdir()).filter((entry) => entry.startsWith(prefix));
 

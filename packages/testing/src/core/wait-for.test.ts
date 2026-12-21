@@ -26,7 +26,7 @@ test('it resolves after some failed attempts', async () => {
   expect(value).toBe(3);
 });
 
-test('it times out with the label and the last error as the cause', () => {
+test('it times out with the label and the last error as the cause', async () => {
   const lastError = new Error('kettle is cold');
 
   const failure = waitFor(
@@ -36,13 +36,13 @@ test('it times out with the label and the last error as the cause', () => {
     { intervalMs: 5, timeoutMs: 40, label: 'the kettle' },
   );
 
-  expect(failure).rejects.toMatchObject({
+  await expect(failure).rejects.toMatchObject({
     message: 'timed out after 40 ms waiting for the kettle: kettle is cold',
     cause: lastError,
   });
 });
 
-test('it times out without a label', () => {
+test('it times out without a label', async () => {
   const lastError = new Error('kettle is cold');
 
   const failure = waitFor(
@@ -52,7 +52,7 @@ test('it times out without a label', () => {
     { intervalMs: 5, timeoutMs: 40 },
   );
 
-  expect(failure).rejects.toMatchObject({
+  await expect(failure).rejects.toMatchObject({
     message: 'timed out after 40 ms: kettle is cold',
     cause: lastError,
   });
@@ -73,7 +73,7 @@ test('it retries a rejection like a throw', async () => {
   expect(value).toBe('steeped');
 });
 
-test('it times out on a rejection with the last error as the cause', () => {
+test('it times out on a rejection with the last error as the cause', async () => {
   const lastError = new Error('still cold');
 
   const failure = waitFor(() => Promise.reject(lastError), {
@@ -81,13 +81,13 @@ test('it times out on a rejection with the last error as the cause', () => {
     timeoutMs: 40,
   });
 
-  expect(failure).rejects.toMatchObject({
+  await expect(failure).rejects.toMatchObject({
     message: 'timed out after 40 ms: still cold',
     cause: lastError,
   });
 });
 
-test('it starts no retry after the deadline', () => {
+test('it starts no retry after the deadline', async () => {
   let calls = 0;
 
   const failure = waitFor(
@@ -103,17 +103,18 @@ test('it starts no retry after the deadline', () => {
     { intervalMs: 80, timeoutMs: 10 },
   );
 
-  expect(failure).rejects.toThrow('timed out after 10 ms: kettle is cold');
+  await expect(failure).rejects.toThrow('timed out after 10 ms: kettle is cold');
+
   expect(calls).toBe(1);
 });
 
-test('it times out while an attempt is still pending', () => {
+test('it times out while an attempt is still pending', async () => {
   const failure = waitFor(() => new Promise<string>(() => {}), {
     intervalMs: 5,
     timeoutMs: 30,
   });
 
-  expect(failure).rejects.toThrow('timed out after 30 ms: the attempt had not finished');
+  await expect(failure).rejects.toThrow('timed out after 30 ms: the attempt had not finished');
 });
 
 test.each([[false], [null], [undefined], [0], ['']])(
@@ -155,7 +156,7 @@ test('it keeps its deadline when the wall clock jumps forward', async () => {
   expect(value).toBe('steeped');
 });
 
-test('it measures the deadline with the now it is given', () => {
+test('it measures the deadline with the now it is given', async () => {
   const clock = { nowMs: 0 };
 
   const failure = waitFor(
@@ -174,7 +175,7 @@ test('it measures the deadline with the now it is given', () => {
     },
   );
 
-  expect(failure).rejects.toThrow('timed out after 100 ms: kettle is cold');
+  await expect(failure).rejects.toThrow('timed out after 100 ms: kettle is cold');
 });
 
 test('it makes the attempts that fit before a deadline of its own clock', async () => {
@@ -220,20 +221,21 @@ test('it rejects at the deadline while an attempt hangs, and ignores its result'
 
   hung.resolve('late');
 
-  expect(failure).rejects.toThrow('timed out after 30 ms: the attempt had not finished');
+  await expect(failure).rejects.toThrow('timed out after 30 ms: the attempt had not finished');
+
   expect(calls).toBe(1);
 });
 
-test('it races a hung attempt against the sleep it is given for the time left', () => {
+test('it races a hung attempt against the sleep it is given for the time left', async () => {
   const failure = waitFor(() => new Promise<string>(() => {}), {
     timeoutMs: 60_000,
     sleep: () => Promise.resolve(),
   });
 
-  expect(failure).rejects.toThrow('timed out after 60000 ms');
+  await expect(failure).rejects.toThrow('timed out after 60000 ms');
 });
 
-test('it times out when the progress value stays the same', () => {
+test('it times out when the progress value stays the same', async () => {
   const failure = waitFor(
     () => {
       throw new Error('kettle is cold');
@@ -241,7 +243,7 @@ test('it times out when the progress value stays the same', () => {
     { intervalMs: 5, timeoutMs: 40, progress: () => 'same' },
   );
 
-  expect(failure).rejects.toThrow('timed out after 40 ms: kettle is cold');
+  await expect(failure).rejects.toThrow('timed out after 40 ms: kettle is cold');
 });
 
 test('it starts the deadline again each time the progress value changes', async () => {
@@ -271,7 +273,7 @@ test('it starts the deadline again each time the progress value changes', async 
   expect([value, nowMs]).toStrictEqual([20, 190]);
 });
 
-test('it compares the progress value with Object.is', () => {
+test('it compares the progress value with Object.is', async () => {
   const failure = waitFor(
     () => {
       throw new Error('kettle is cold');
@@ -279,7 +281,7 @@ test('it compares the progress value with Object.is', () => {
     { intervalMs: 5, timeoutMs: 40, progress: () => Number.NaN },
   );
 
-  expect(failure).rejects.toThrow('timed out after 40 ms');
+  await expect(failure).rejects.toThrow('timed out after 40 ms');
 });
 
 test('it keeps waiting on a hung attempt while the progress value changes', async () => {
@@ -316,7 +318,7 @@ test('it keeps waiting on a hung attempt while the progress value changes', asyn
   expect([value, nowMs]).toStrictEqual(['done', 100]);
 });
 
-test('it rejects with the reason of the signal when it aborts', () => {
+test('it rejects with the reason of the signal when it aborts', async () => {
   const controller = new AbortController();
   const reason = new Error('the test gave up');
 
@@ -331,10 +333,10 @@ test('it rejects with the reason of the signal when it aborts', () => {
     { intervalMs: 5, timeoutMs: 5000, signal: controller.signal },
   );
 
-  expect(failure).rejects.toBe(reason);
+  await expect(failure).rejects.toBe(reason);
 });
 
-test('it rejects with the reason of the signal while an attempt hangs', () => {
+test('it rejects with the reason of the signal while an attempt hangs', async () => {
   const controller = new AbortController();
   const reason = new Error('the test gave up');
 
@@ -347,21 +349,22 @@ test('it rejects with the reason of the signal while an attempt hangs', () => {
     signal: controller.signal,
   });
 
-  expect(failure).rejects.toBe(reason);
+  await expect(failure).rejects.toBe(reason);
 });
 
-test('it starts no attempt when the signal has aborted already', () => {
+test('it starts no attempt when the signal has aborted already', async () => {
   const attempt = mock(() => 'steeped');
 
   const reason = new Error('too late');
 
   const failure = waitFor(attempt, { signal: AbortSignal.abort(reason) });
 
-  expect(failure).rejects.toBe(reason);
+  await expect(failure).rejects.toBe(reason);
+
   expect(attempt).not.toHaveBeenCalled();
 });
 
-test('it rejects when an attempt returns a value after the deadline', () => {
+test('it rejects when an attempt returns a value after the deadline', async () => {
   const clock = { nowMs: 0 };
 
   const failure = waitFor(
@@ -373,5 +376,5 @@ test('it rejects when an attempt returns a value after the deadline', () => {
     { timeoutMs: 100, now: () => clock.nowMs },
   );
 
-  expect(failure).rejects.toThrow('timed out after 100 ms');
+  await expect(failure).rejects.toThrow('timed out after 100 ms');
 });

@@ -129,7 +129,7 @@ test('it fails when the checkout lacks the base commit', async () => {
     patterns: 'docker/**\n',
   });
 
-  expect(matching).rejects.toThrow(
+  await expect(matching).rejects.toThrow(
     'git diff -z --name-only --no-renames HEAD^1 HEAD exited with 128',
   );
 });

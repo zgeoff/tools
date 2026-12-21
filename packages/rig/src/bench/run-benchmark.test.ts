@@ -199,7 +199,7 @@ test('it disposes of the setup result when a run throws', async () => {
 
   const running = runBenchmark(definition, () => 0);
 
-  expect(running).rejects.toThrow('the kettle cracked');
+  await expect(running).rejects.toThrow('the kettle cracked');
 
   await Promise.allSettled([running]);
 
@@ -268,7 +268,7 @@ test('it waits for every call of the round before it disposes of the setup resul
 
   slowCall.resolve();
 
-  expect(running).rejects.toThrow('the kettle cracked');
+  await expect(running).rejects.toThrow('the kettle cracked');
 
   await Promise.allSettled([running]);
 

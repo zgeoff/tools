@@ -124,7 +124,7 @@ test('#verifyOAuthAccess throws and leaves the grant when the check throws', asy
 
   const access = ctx.auth.verify(tokens.accessToken);
 
-  expect(access).rejects.toThrow('the imp token store is down');
+  await expect(access).rejects.toThrow('the imp token store is down');
 
   const grants = await ctx.auth.grants.list();
 

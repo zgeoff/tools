@@ -60,7 +60,7 @@ test('it returns the run of the script', async () => {
   expect(run).toStrictEqual({ exitCode: 1, output: 'kettle.ts: unused import\n' });
 });
 
-test('it throws for a job that lefthook.yml does not hold', () => {
+test('it throws for a job that lefthook.yml does not hold', async () => {
   const ctx = setupTest();
 
   const run = runBaselineJob(
@@ -70,7 +70,7 @@ test('it throws for a job that lefthook.yml does not hold', () => {
     {},
   );
 
-  expect(run).rejects.toThrow('lefthook.yml has no pre-commit job named spelling');
+  await expect(run).rejects.toThrow('lefthook.yml has no pre-commit job named spelling');
 });
 
 test("it expands the config's templates in the run script", async () => {
@@ -101,7 +101,7 @@ test("it runs the job's files command when asked for that part", async () => {
   expect(ctx.scripts.map((call) => call.script)).toStrictEqual(['git diff --name-only']);
 });
 
-test('it throws for a part that the job does not hold', () => {
+test('it throws for a part that the job does not hold', async () => {
   const ctx = setupTest();
 
   const run = runBaselineJob(
@@ -111,5 +111,7 @@ test('it throws for a part that the job does not hold', () => {
     {},
   );
 
-  expect(run).rejects.toThrow('lefthook.yml has no files command in the pre-push job named lint');
+  await expect(run).rejects.toThrow(
+    'lefthook.yml has no files command in the pre-push job named lint',
+  );
 });

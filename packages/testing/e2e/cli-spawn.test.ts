@@ -148,7 +148,7 @@ test('it throws with the screen text when a line never shows up', async () => {
 
   await cli.screen.waitForText('waiting');
 
-  expect(cli.screen.waitForText('never', { timeoutMs: 100 })).rejects.toThrow(
+  await expect(cli.screen.waitForText('never', { timeoutMs: 100 })).rejects.toThrow(
     'the screen:\nwaiting\n',
   );
 });
