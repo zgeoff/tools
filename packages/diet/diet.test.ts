@@ -29,7 +29,72 @@ function setupTest() {
   // process's environment, minus the two variables that change what diet does.
   const env = { ...process.env, DIET_MODE: '', GITHUB_ACTIONS: '' };
 
-  return { scriptPath, env, bun: process.execPath };
+  // Runs a command under diet, in an outer run whose cap stands in for a host that hot-plugs
+  // memory. The command raises the outer cap to capBytes, then holds until the test has seen its
+  // own cap follow, so no loop in the shell waits on it.
+  const runAfterCapRises = async (capBytes: number, allocBytes: number) => {
+    const folder = await mkdtemp(join(tmpdir(), readRunFolderPrefix('diet-cap-')));
+
+    onTestFinished(() => rm(folder, { recursive: true, force: true }));
+
+    const capPathFile = join(folder, 'cap-path');
+    const goFifo = join(folder, 'go');
+
+    await $`mkfifo ${goFifo}`;
+
+    const command = `
+      cap_file=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)/memory.max
+      { echo ${capBytes} > "$OUTER_CAP_FILE"; } 2> /dev/null || echo ${capBytes} | sudo -n tee "$OUTER_CAP_FILE" > /dev/null
+      echo "$cap_file" > "$CAP_PATH_FILE"
+      read -r -t 30 _ < "$GO_FIFO"
+      exec "$BUN" -e "Buffer.alloc(${allocBytes}, 1); console.log('done')"
+    `;
+
+    const outerCommand = `
+      export OUTER_CAP_FILE=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)/memory.max
+      exec bash "$DIET_SCRIPT" -- bash -c "$COMMAND"
+    `;
+
+    const running = Promise.resolve(
+      $`bash ${scriptPath} --budget 64M -- bash -c ${outerCommand}`
+        .env({
+          ...env,
+          BUN: process.execPath,
+          DIET_SCRIPT: scriptPath,
+          COMMAND: command,
+          CAP_PATH_FILE: capPathFile,
+          GO_FIFO: goFifo,
+        })
+        .nothrow()
+        .quiet(),
+    );
+
+    const capFile = await waitFor(
+      async () => {
+        const text = await readFile(capPathFile, 'utf8');
+
+        invariant(text.endsWith('\n'), 'the command has not named its cap file');
+
+        return text.trim();
+      },
+      { label: 'the command to name its cap file' },
+    );
+
+    await waitFor(
+      async () => {
+        const cap = await readFile(capFile, 'utf8');
+
+        invariant(cap.trim() === String(capBytes), `the cap is ${cap.trim()}`);
+      },
+      { label: 'the cap to follow the outer cap' },
+    );
+
+    await $`echo go > ${goFifo}`;
+
+    return running;
+  };
+
+  return { scriptPath, env, bun: process.execPath, runAfterCapRises };
 }
 
 test.skipIf(modesOutput === '')(
@@ -488,25 +553,7 @@ test.skipIf(modesOutput === '')(
     // The outer run's cap stands in for a host that hot-plugs memory. The inner command raises it
     // to 256 MiB, waits up to 3 s for its own cap to follow, then allocates 128 MiB, past the
     // 64 MiB it started under. A scope that sudo made belongs to root.
-    const command = `
-      cap_file=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)/memory.max
-      { echo 268435456 > "$OUTER_CAP_FILE"; } 2> /dev/null || echo 268435456 | sudo -n tee "$OUTER_CAP_FILE" > /dev/null
-      for _ in $(seq 60); do
-        [ "$(cat "$cap_file")" = 268435456 ] && break
-        sleep 0.05
-      done
-      exec "$BUN" -e "Buffer.alloc(128 * 1024 * 1024, 1); console.log('done')"
-    `;
-
-    const outerCommand = `
-      export OUTER_CAP_FILE=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)/memory.max
-      exec bash "$DIET_SCRIPT" -- bash -c "$COMMAND"
-    `;
-
-    const result = await $`bash ${ctx.scriptPath} --budget 64M -- bash -c ${outerCommand}`
-      .env({ ...ctx.env, BUN: ctx.bun, DIET_SCRIPT: ctx.scriptPath, COMMAND: command })
-      .nothrow()
-      .quiet();
+    const result = await ctx.runAfterCapRises(268_435_456, 128 * 1024 * 1024);
 
     expect({
       exitCode: result.exitCode,
@@ -527,25 +574,7 @@ test.skipIf(modesOutput === '' || !hasMemoryPeak)(
   async () => {
     const ctx = setupTest();
 
-    const command = `
-      cap_file=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)/memory.max
-      { echo 134217728 > "$OUTER_CAP_FILE"; } 2> /dev/null || echo 134217728 | sudo -n tee "$OUTER_CAP_FILE" > /dev/null
-      for _ in $(seq 60); do
-        [ "$(cat "$cap_file")" = 134217728 ] && break
-        sleep 0.05
-      done
-      exec "$BUN" -e "Buffer.alloc(256 * 1024 * 1024, 1); console.log('done')"
-    `;
-
-    const outerCommand = `
-      export OUTER_CAP_FILE=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)/memory.max
-      exec bash "$DIET_SCRIPT" -- bash -c "$COMMAND"
-    `;
-
-    const result = await $`bash ${ctx.scriptPath} --budget 64M -- bash -c ${outerCommand}`
-      .env({ ...ctx.env, BUN: ctx.bun, DIET_SCRIPT: ctx.scriptPath, COMMAND: command })
-      .nothrow()
-      .quiet();
+    const result = await ctx.runAfterCapRises(134_217_728, 256 * 1024 * 1024);
 
     expect({
       exitCode: result.exitCode,
