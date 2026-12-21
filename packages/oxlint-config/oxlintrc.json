@@ -197,6 +197,10 @@
     "no-await-in-loop": "off",
     "promise/avoid-new": "off",
 
+    // its fix, `.catch()`, also swallows a throw in the success handler;
+    // zgeoff/no-then-rejection-handler gives the path instead
+    "promise/prefer-catch": "off",
+
     // a library or platform handle has no readonly form
     "typescript/prefer-readonly-parameter-types": "off",
 

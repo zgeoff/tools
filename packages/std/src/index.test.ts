@@ -22,6 +22,7 @@ function setupTest() {
       'toExactOptional',
       'toReadonlyDeep',
       'toRows',
+      'toSettledResult',
       'toTagged',
       'waitUntil',
       'writeStdout',

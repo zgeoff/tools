@@ -52,6 +52,16 @@ toReadonlyDeep(parseConfig(text)); // ReadonlyDeep<Config>
 setup({ types: machineTypes<{ events: { type: 'open' } }>() }); // xstate types, with no cast
 ```
 
+Turn a promise's failure into a value, then branch on its `status` with an `if` instead of passing a
+second handler to `.then`:
+
+```ts
+import { toSettledResult } from '@zgeoff/std';
+
+const result = await toSettledResult(readConfig(path));
+// { status: 'fulfilled', value: config } or { status: 'rejected', reason: error }
+```
+
 Build a nested mock from paths:
 
 ```ts

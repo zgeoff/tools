@@ -23,6 +23,7 @@ import noRequire from './no-require.js';
 import noRestrictedWords from './no-restricted-words.js';
 import noRuleDisable from './no-rule-disable.js';
 import noTestSleep from './no-test-sleep.js';
+import noThenRejectionHandler from './no-then-rejection-handler.js';
 import noUnknownOverload from './no-unknown-overload.js';
 import noUnportedCall from './no-unported-call.js';
 import readFolderSources from './read-folder-sources.js';
@@ -134,6 +135,7 @@ const plugin = {
     'setup-test-only': setupTestOnly,
     'max-test-timeout': buildMaxTestTimeout(resolveRepoRoot, rigLanes),
     'no-test-sleep': noTestSleep,
+    'no-then-rejection-handler': noThenRejectionHandler,
     'use-testing-kit': useTestingKit,
     'no-require': noRequire,
     'no-domain-io': noDomainIO,
