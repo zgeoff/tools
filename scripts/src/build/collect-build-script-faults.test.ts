@@ -9,10 +9,11 @@ function setupTest() {
     'build:rig': 'bash scripts/src/build/build-if-missing.sh packages/rig @zgeoff/rig',
     'build:agent-hooks':
       'bash scripts/src/build/build-if-missing.sh packages/agent-hooks @zgeoff/agent-hooks',
-    typecheck: "bun run build && bun run --filter '*' typecheck && tsrs --fast -p .",
+    typecheck:
+      "chex ci-only typecheck -- bun run build && bun run --filter '*' typecheck && tsrs --fast -p .",
     'lint:full':
       'bun run build && TSRS_FAST=1 oxlint --type-aware --type-check --report-unused-disable-directives-severity error',
-    lint: 'bun run build:rig && oxlint',
+    lint: 'bun run build:rig && chex ci-only lint -- oxlint',
     'lint:fix': 'bun run build:rig && oxlint --fix',
     test: 'bun run build:rig && bun sweep.ts && rig unit',
     'test:related': 'bun run build:rig && bun sweep.ts && rig related',
@@ -61,7 +62,7 @@ test('it names a lint script whose build runs no linter', () => {
 
   expect(collectBuildScriptFaults({ manifest: { scripts }, lefthook: ctx.lefthook })).toStrictEqual(
     [
-      'the lint script must run `bun run build:rig` first and end with `oxlint`, because it reads built packages',
+      'the lint script must run `bun run build:rig` first and end with `chex ci-only lint -- oxlint`, because it reads built packages',
     ],
   );
 });
@@ -105,7 +106,7 @@ test('it names a lint script whose last command only starts like the linter', ()
 
   expect(collectBuildScriptFaults({ manifest: { scripts }, lefthook: ctx.lefthook })).toStrictEqual(
     [
-      'the lint script must run `bun run build:rig` first and end with `oxlint`, because it reads built packages',
+      'the lint script must run `bun run build:rig` first and end with `chex ci-only lint -- oxlint`, because it reads built packages',
     ],
   );
 });
