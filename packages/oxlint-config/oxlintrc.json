@@ -25,6 +25,7 @@
     "zgeoff/no-await-args": "error",
     "zgeoff/no-await-in-condition": "error",
     "zgeoff/no-await-in-logical": "error",
+    "zgeoff/no-then-rejection-handler": "error",
     "zgeoff/no-switch": "error",
     "zgeoff/no-class": "error",
     "zgeoff/no-hidden-cast": "error",
@@ -196,6 +197,14 @@
     "no-continue": "off",
     "no-await-in-loop": "off",
     "promise/avoid-new": "off",
+
+    // its fix, `.catch()`, swallows a throw in the success handler; the zgeoff rule gives the path
+    "promise/prefer-catch": "off",
+
+    // Bun 1.5's async matchers (`.rejects`, `.resolves`) return a promise, so
+    // this rule catches one that a test forgot to await; `void` does not
+    // silence it, since a floating matcher is a test that checks nothing
+    "typescript/no-floating-promises": ["error", { "ignoreVoid": false }],
 
     // a library or platform handle has no readonly form
     "typescript/prefer-readonly-parameter-types": "off",

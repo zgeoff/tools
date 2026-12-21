@@ -199,9 +199,7 @@ test('it disposes of the setup result when a run throws', async () => {
 
   const running = runBenchmark(definition, () => 0);
 
-  expect(running).rejects.toThrow('the kettle cracked');
-
-  await Promise.allSettled([running]);
+  await expect(running).rejects.toThrow('the kettle cracked');
 
   expect(disposals).toStrictEqual(['dispose']);
 });
@@ -219,12 +217,7 @@ test('it throws the run error and the dispose error together when a run throws a
     },
   });
 
-  const failure = await runBenchmark(definition, () => 0).then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(failure).toStrictEqual(
+  await expect(runBenchmark(definition, () => 0)).rejects.toStrictEqual(
     expect.objectContaining({
       constructor: AggregateError,
       message: 'the run failed, and its cleanup failed too',
@@ -268,9 +261,7 @@ test('it waits for every call of the round before it disposes of the setup resul
 
   slowCall.resolve();
 
-  expect(running).rejects.toThrow('the kettle cracked');
-
-  await Promise.allSettled([running]);
+  await expect(running).rejects.toThrow('the kettle cracked');
 
   expect(events).toStrictEqual(['poured', 'dispose']);
 });

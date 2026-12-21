@@ -1,15 +1,9 @@
+import { toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { LaneHooks } from './lane-hooks.ts';
 
-type LaneOutcome =
-  | { readonly kind: 'exited'; readonly exitCode: number }
-  | { readonly kind: 'failed'; readonly error: unknown };
-
 export async function runLaneHooks(testArgs: readonly string[], hooks: LaneHooks): Promise<number> {
-  const outcome = await runStartedLane(testArgs, hooks).then(
-    (exitCode): LaneOutcome => ({ kind: 'exited', exitCode }),
-    (error: unknown): LaneOutcome => ({ kind: 'failed', error }),
-  );
+  const outcome = await toSettledResult(runStartedLane(testArgs, hooks));
 
   try {
     await hooks.stop();
@@ -17,11 +11,11 @@ export async function runLaneHooks(testArgs: readonly string[], hooks: LaneHooks
     throw buildStopFailure(outcome, stopError);
   }
 
-  if (outcome.kind === 'failed') {
-    throw outcome.error;
+  if (outcome.status === 'rejected') {
+    throw outcome.reason;
   }
 
-  return outcome.exitCode;
+  return outcome.value;
 }
 
 async function runStartedLane(testArgs: readonly string[], hooks: LaneHooks): Promise<number> {
@@ -34,12 +28,12 @@ async function runStartedLane(testArgs: readonly string[], hooks: LaneHooks): Pr
   return hooks.run(testArgs, started.environment);
 }
 
-function buildStopFailure(outcome: LaneOutcome, stopError: unknown): unknown {
+function buildStopFailure(outcome: PromiseSettledResult<number>, stopError: unknown): unknown {
   return match(outcome)
-    .with({ kind: 'failed' }, (failed) => buildLaneAndStopFailure(failed.error, stopError))
-    .with({ kind: 'exited', exitCode: 0 }, () => stopError)
-    .with({ kind: 'exited' }, (exited) =>
-      buildLaneAndStopFailure(new Error(`the lane exited with code ${exited.exitCode}`), stopError),
+    .with({ status: 'rejected' }, (rejected) => buildLaneAndStopFailure(rejected.reason, stopError))
+    .with({ status: 'fulfilled', value: 0 }, () => stopError)
+    .with({ status: 'fulfilled' }, (fulfilled) =>
+      buildLaneAndStopFailure(new Error(`the lane exited with code ${fulfilled.value}`), stopError),
     )
     .exhaustive();
 }

@@ -1858,7 +1858,7 @@ test.each<{
     overrides: { search: { positionals: ['aisle'] } },
     message: /`search`.*The input schema has no field `aisle`/v,
   },
-])('it throws at start-up for $clash', (row) => {
+])('it throws at start-up for $clash', async (row) => {
   const input = z.object(Object.fromEntries(row.fields.map((field) => [field, z.string()])));
 
   const config: CLIConfig<AnyContractRouter> = {
@@ -1871,10 +1871,10 @@ test.each<{
   const client = createORPCClient(new RPCLink({ origin: 'https://library.test', url: '/rpc' }));
   const run = ctx.run({ ...config, client, argv: ['--help'] });
 
-  expect(run).rejects.toThrowWithMessage(Error, row.message);
+  await expect(run).rejects.toThrowWithMessage(Error, row.message);
 });
 
-test('it throws at start-up for two procedures that share their words', () => {
+test('it throws at start-up for two procedures that share their words', async () => {
   const input = z.object({ book: z.string() });
 
   const config: CLIConfig<AnyContractRouter> = {
@@ -1886,13 +1886,13 @@ test('it throws at start-up for two procedures that share their words', () => {
   const client = createORPCClient(new RPCLink({ origin: 'https://library.test', url: '/rpc' }));
   const run = ctx.run({ ...config, client, argv: ['--help'] });
 
-  expect(run).rejects.toThrowWithMessage(
+  await expect(run).rejects.toThrowWithMessage(
     Error,
     /Two commands share the words `book lend-out`: the procedure `book\.lendOut` and the procedure `book\.lend-out`/v,
   );
 });
 
-test('it throws at start-up for an input with no JSON Schema form', () => {
+test('it throws at start-up for an input with no JSON Schema form', async () => {
   const input = z.object({ since: z.date() });
 
   const config: CLIConfig<AnyContractRouter> = {
@@ -1904,7 +1904,7 @@ test('it throws at start-up for an input with no JSON Schema form', () => {
   const client = createORPCClient(new RPCLink({ origin: 'https://library.test', url: '/rpc' }));
   const run = ctx.run({ ...config, client, argv: ['--help'] });
 
-  expect(run).rejects.toThrowWithMessage(
+  await expect(run).rejects.toThrowWithMessage(
     Error,
     /The input of the procedure `search` has no JSON Schema form: Date cannot be/v,
   );
@@ -1927,7 +1927,7 @@ test.each([
     words: ' ',
     message: /An extra command has no words/v,
   },
-])('it throws at start-up for an extra command that $clash', (row) => {
+])('it throws at start-up for an extra command that $clash', async (row) => {
   const config: CLIConfig<typeof libraryContract> = {
     name: 'library',
     contract: libraryContract,
@@ -1943,7 +1943,7 @@ test.each([
   const ctx = setupTest();
   const run = ctx.run({ ...config, client: ctx.client, argv: ['--help'] });
 
-  expect(run).rejects.toThrowWithMessage(Error, row.message);
+  await expect(run).rejects.toThrowWithMessage(Error, row.message);
 });
 
 test.each<{ clash: string; args: Record<string, ArgSchema>; message: RegExp }>([
@@ -2001,7 +2001,7 @@ test.each<{ clash: string; args: Record<string, ArgSchema>; message: RegExp }>([
     args: { dryRun: { type: 'boolean' } },
     message: /The extra command `login` names the flag `dryRun`: name it `dry-run`/v,
   },
-])('it throws at start-up for an extra command that $clash', (row) => {
+])('it throws at start-up for an extra command that $clash', async (row) => {
   const config: CLIConfig<typeof libraryContract> = {
     name: 'library',
     contract: libraryContract,
@@ -2017,10 +2017,10 @@ test.each<{ clash: string; args: Record<string, ArgSchema>; message: RegExp }>([
   const ctx = setupTest();
   const run = ctx.run({ ...config, client: ctx.client, argv: ['--help'] });
 
-  expect(run).rejects.toThrowWithMessage(Error, row.message);
+  await expect(run).rejects.toThrowWithMessage(Error, row.message);
 });
 
-test('it throws at start-up for an input field that takes the negated form of a reserved flag', () => {
+test('it throws at start-up for an input field that takes the negated form of a reserved flag', async () => {
   const config: CLIConfig<AnyContractRouter> = {
     name: 'library',
     contract: { search: oc.input(z.object({ noHuman: z.string() })) },
@@ -2030,13 +2030,13 @@ test('it throws at start-up for an input field that takes the negated form of a 
   const client = createORPCClient(new RPCLink({ origin: 'https://library.test', url: '/rpc' }));
   const run = ctx.run({ ...config, client, argv: ['--help'] });
 
-  expect(run).rejects.toThrowWithMessage(
+  await expect(run).rejects.toThrowWithMessage(
     Error,
     /`search`.*takes the flag `--no-human`, the `no-` form of `--human`, which the CLI reserves/v,
   );
 });
 
-test('it throws at start-up for an override of a procedure whose output is an event iterator', () => {
+test('it throws at start-up for an override of a procedure whose output is an event iterator', async () => {
   const config: CLIConfig<typeof libraryContract> = {
     name: 'library',
     contract: libraryContract,
@@ -2046,7 +2046,7 @@ test('it throws at start-up for an override of a procedure whose output is an ev
   const ctx = setupTest();
   const run = ctx.run({ ...config, client: ctx.client, argv: ['--help'] });
 
-  expect(run).rejects.toThrowWithMessage(
+  await expect(run).rejects.toThrowWithMessage(
     Error,
     /An override names `book\.watch`, which gets no command/v,
   );
@@ -2178,7 +2178,7 @@ test.each([
     command: ['loans new'],
     message: /`book\.lendOut`.*its `command` holds the word `loans new`, which is not kebab case/v,
   },
-])('it throws at start-up for a command of an override with $fault', (row) => {
+])('it throws at start-up for a command of an override with $fault', async (row) => {
   const ctx = setupTest();
 
   const run = ctx.run({
@@ -2189,7 +2189,7 @@ test.each([
     argv: ['--help'],
   });
 
-  expect(run).rejects.toThrowWithMessage(Error, row.message);
+  await expect(run).rejects.toThrowWithMessage(Error, row.message);
 });
 
 test.each([
@@ -2217,7 +2217,7 @@ test.each([
     message:
       /The word `book remove` is both a command and a group: the procedure `book\.remove` takes it on its own, and the procedure `book\.lendOut` sits inside it/v,
   },
-])('it throws at start-up for a command of an override that takes $clash', (row) => {
+])('it throws at start-up for a command of an override that takes $clash', async (row) => {
   const ctx = setupTest();
 
   const run = ctx.run({
@@ -2235,10 +2235,10 @@ test.each([
     argv: ['--help'],
   });
 
-  expect(run).rejects.toThrowWithMessage(Error, row.message);
+  await expect(run).rejects.toThrowWithMessage(Error, row.message);
 });
 
-test('it throws at start-up for two overrides whose commands share their words', () => {
+test('it throws at start-up for two overrides whose commands share their words', async () => {
   const ctx = setupTest();
 
   const run = ctx.run({
@@ -2252,7 +2252,7 @@ test('it throws at start-up for two overrides whose commands share their words',
     argv: ['--help'],
   });
 
-  expect(run).rejects.toThrowWithMessage(
+  await expect(run).rejects.toThrowWithMessage(
     Error,
     /Two commands share the words `loans new`: the procedure `book\.lendOut` and the procedure `member\.join`/v,
   );

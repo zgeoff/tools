@@ -39,6 +39,6 @@ test('it reads no text from a path whose folder is a file', async () => {
   expect(text).toBeUndefined();
 });
 
-test('it throws for a path that names a folder', () => {
-  expect(readOptionalText(tmpdir())).rejects.toThrow('EISDIR');
+test('it throws for a path that names a folder', async () => {
+  await expect(readOptionalText(tmpdir())).rejects.toThrow('EISDIR');
 });

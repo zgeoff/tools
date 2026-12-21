@@ -124,7 +124,7 @@ test('it asks once for a package that the lockfile pins at two versions, and enc
   expect(ctx.requested).toStrictEqual(['https://registry.npmjs.org/@acme%2fpad']);
 });
 
-test('it fails with the package and URL when the registry cannot be reached', () => {
+test('it fails with the package and URL when the registry cannot be reached', async () => {
   const ctx = setupTest();
 
   network.use(http.get('https://registry.npmjs.org/left-pad', () => HttpResponse.error()));
@@ -135,12 +135,12 @@ test('it fails with the package and URL when the registry cannot be reached', ()
     nowMs: Date.parse('2026-03-09T12:00:00Z'),
   });
 
-  expect(reading).rejects.toThrow(
+  await expect(reading).rejects.toThrow(
     'could not read the publish times of left-pad from https://registry.npmjs.org/left-pad:',
   );
 });
 
-test('it fails when the registry answers an error status', () => {
+test('it fails when the registry answers an error status', async () => {
   const ctx = setupTest();
 
   const reading = ctx.readYoungLockedReleases({
@@ -149,7 +149,7 @@ test('it fails when the registry answers an error status', () => {
     nowMs: Date.parse('2026-03-09T12:00:00Z'),
   });
 
-  expect(reading).rejects.toThrowWithMessage(
+  await expect(reading).rejects.toThrowWithMessage(
     Error,
     'could not read the publish times of left-pad from https://registry.npmjs.org/left-pad: answered 404',
   );

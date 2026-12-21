@@ -145,7 +145,7 @@ function probeAncestor(
     env: options.env,
   });
 
-  if (result.exitCode > 1) {
+  if (result.exitCode !== null && result.exitCode > 1) {
     throw new Error(`git merge-base failed: ${result.stderr.trim()}`);
   }
 

@@ -622,7 +622,7 @@ test('it throws with the stderr of a failed merge-base lookup', async () => {
   const ctx = await setupTest();
   const base = await ctx.commitAPI('add(a, b)\n');
 
-  expect(
+  await expect(
     ctx.compare({
       AGAINST: 'base',
       BASE_SHA: base,

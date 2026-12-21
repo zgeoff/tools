@@ -150,7 +150,7 @@ test('it lets go of the lock when the callback throws', async () => {
 test('it rethrows the error of the callback', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     withFileLock(ctx.lockPath, () => {
       throw new Error('build failed');
     }),

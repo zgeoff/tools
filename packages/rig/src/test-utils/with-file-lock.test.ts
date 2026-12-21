@@ -100,12 +100,10 @@ test('it fails, and runs nothing, when a live holder keeps the lock past the dea
 
   await runClockUntil(clock, trackSettled(run).isSettled, { maxMs: 60_000 });
 
-  const outcome = await run.then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(run).rejects.toMatchObject({
+    message: `the lock ${ctx.lockPath} is still held after 50 ms`,
+  });
 
-  expect(outcome).toMatchObject({ message: `the lock ${ctx.lockPath} is still held after 50 ms` });
   expect(task).not.toHaveBeenCalled();
   expect(clock.delays).toHaveLength(10);
 });
@@ -121,16 +119,12 @@ test('it frees the lock when the task fails', async () => {
     makeRejectingStub(failure),
   );
 
-  const outcome = await failed.then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(failed).rejects.toBe(failure);
 
   const lockFile = await fileLocks.openLockFile(ctx.lockPath);
 
   onTestFinished(() => fileLocks.closeLockFile(lockFile));
 
-  expect(outcome).toBe(failure);
   expect(fileLocks.tryLock(lockFile)).toBeTrue();
 });
 
@@ -158,12 +152,10 @@ test('it fails at once, and runs nothing, when flock fails', async () => {
     task,
   );
 
-  const outcome = await locked.then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(locked).rejects.toMatchObject({
+    message: 'flock on descriptor -1 failed with errno 9',
+  });
 
-  expect(outcome).toMatchObject({ message: 'flock on descriptor -1 failed with errno 9' });
   expect(task).not.toHaveBeenCalled();
   expect(clock.delays).toBeEmpty();
 });

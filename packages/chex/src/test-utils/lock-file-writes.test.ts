@@ -42,7 +42,8 @@ test('it keeps the file readable and refuses a write while locked', async () => 
   const write = writeFile(path, '{"boiled":true}');
 
   expect(text).toBe('{"boiled":false}');
-  expect(write).rejects.toThrow();
+
+  await expect(write).rejects.toThrow();
 });
 
 test('it lets the file take a write after the unlock', async () => {
@@ -76,5 +77,5 @@ test('it unlocks a file that has gone since the lock', async () => {
 
   const unlocked = unlock();
 
-  expect(unlocked).resolves.toBeUndefined();
+  await expect(unlocked).resolves.toBeUndefined();
 });

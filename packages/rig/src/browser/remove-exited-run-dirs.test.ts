@@ -59,10 +59,5 @@ test('it fails when it cannot read the parent folder', async () => {
 
   const sweep = removeExitedRunDirs(parentDir, laneFiles, buildProbeRun([]));
 
-  const failure = await sweep.then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(failure).toMatchObject({ code: 'ENOTDIR' });
+  await expect(sweep).rejects.toMatchObject({ code: 'ENOTDIR' });
 });

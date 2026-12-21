@@ -41,7 +41,7 @@ test('it rejects a run in which a plugin rule throws', async () => {
     {},
   );
 
-  expect(runLintMessages(directory, 'crash/boom', ['a.ts'])).rejects.toThrow(
+  await expect(runLintMessages(directory, 'crash/boom', ['a.ts'])).rejects.toThrow(
     /names no rule.*Error running JS plugin.*boom inside the rule/u,
   );
 });

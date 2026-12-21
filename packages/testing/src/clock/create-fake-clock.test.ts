@@ -70,13 +70,19 @@ test('it resolves a sleep when advance reaches its due time, and counts it pendi
   expect(ctx.clock.countPending()).toBe(0);
 });
 
-test('it records each delay as the caller passed it', () => {
+test('it records each delay as the caller passed it', async () => {
   const ctx = setupTest();
 
   ctx.clock.schedule(() => {}, 500);
   ctx.clock.schedule(() => {}, -20);
-  void ctx.clock.sleep(1000);
+
+  const sleeping = ctx.clock.sleep(1000);
+
   expect(ctx.clock.delays).toStrictEqual([500, -20, 1000]);
+
+  ctx.clock.advance(1000);
+
+  await sleeping;
 });
 
 test('it treats a negative delay as 0 when it schedules', () => {

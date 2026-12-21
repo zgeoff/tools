@@ -125,12 +125,7 @@ test('it refuses a bound function, whose source the page cannot read as an expre
 
   const result = runInPage(ctx.view, notes.count.bind(notes), 'buy milk', z.number());
 
-  const failure = await result.then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(failure).toMatchObject({
+  await expect(result).rejects.toMatchObject({
     message:
       'runInPage takes an arrow function or a function expression, never a method or a bound function',
   });
@@ -152,12 +147,7 @@ test.each([
       z.string(),
     );
 
-    const failure = await result.then(
-      () => null,
-      (error: unknown) => error,
-    );
-
-    expect(failure).toMatchObject({
+    await expect(result).rejects.toMatchObject({
       message: 'runInPage takes an argument that JSON carries to the page unchanged',
     });
   },
@@ -173,12 +163,7 @@ test('it refuses a result that loses its fields on the way out of the page', asy
     z.object({ size: z.number() }),
   );
 
-  const failure = await result.then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(failure).toMatchObject({
+  await expect(result).rejects.toMatchObject({
     message: expect.stringMatching(/^the page's result fails its schema: size: /u),
     cause: [{ path: ['size'] }],
   });

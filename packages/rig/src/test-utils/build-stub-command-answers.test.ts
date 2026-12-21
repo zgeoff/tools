@@ -41,21 +41,21 @@ test('it aborts the controller before it gives an aborting exit code', async () 
   });
 });
 
-test('it answers a read with the output listed for its command', () => {
+test('it answers a read with the output listed for its command', async () => {
   const stub = buildStubCommandAnswers({
     exitCodes: [],
     outputs: { 'kettle --level': { exitCode: 0, stdout: 'full\n' } },
   });
 
-  expect(
+  await expect(
     stub.readCommandOutput(['kettle', '--level'], { cwd: '/galley', environment: {} }),
   ).resolves.toStrictEqual({ exitCode: 0, stdout: 'full\n' });
 });
 
-test('it answers a read of a command with no listed output with exit code 127', () => {
+test('it answers a read of a command with no listed output with exit code 127', async () => {
   const stub = buildStubCommandAnswers({ exitCodes: [], outputs: {} });
 
-  expect(
+  await expect(
     stub.readCommandOutput(['kettle', '--level'], { cwd: '/galley', environment: {} }),
   ).resolves.toStrictEqual({ exitCode: 127, stdout: '' });
 });

@@ -52,10 +52,10 @@ test('it runs a built artifact from the repo root', async () => {
   expect(launch.cwd).toBe('/repo');
 });
 
-test('it throws in CI when the program is not built', () => {
+test('it throws in CI when the program is not built', async () => {
   const ctx = setupTest({ CI: 'true' });
 
-  expect(resolveProgram('kettle-cli', ctx.sources)).rejects.toThrow(
+  await expect(resolveProgram('kettle-cli', ctx.sources)).rejects.toThrow(
     "program kettle-cli isn't built: run the e2e lane with rig e2e",
   );
 });
@@ -79,10 +79,10 @@ test('it runs the source when CI is empty', async () => {
   expect(launch.cwd).toBe('/repo');
 });
 
-test('it throws when the config declares no such program', () => {
+test('it throws when the config declares no such program', async () => {
   const ctx = setupTest({});
 
-  expect(resolveProgram('teapot', ctx.sources)).rejects.toThrow(
+  await expect(resolveProgram('teapot', ctx.sources)).rejects.toThrow(
     "program teapot isn't declared: add it to rig.config.ts programs",
   );
 });

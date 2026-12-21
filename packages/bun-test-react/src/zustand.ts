@@ -49,4 +49,4 @@ function registerStoreReset<T>(store: StoreApi<T>): void {
   storeResets.add(resetStore);
 }
 
-void mock.module('zustand/vanilla', () => ({ ...actualVanilla, createStore }));
+await mock.module('zustand/vanilla', () => ({ ...actualVanilla, createStore }));

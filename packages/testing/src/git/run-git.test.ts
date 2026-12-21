@@ -26,7 +26,7 @@ test('it runs git in the given directory', async () => {
 test('it throws with the command and git error output when git fails', async () => {
   const ctx = await setupTest();
 
-  expect(runGit(ctx.directory, ctx.env, ['rev-parse', 'HEAD'])).rejects.toThrow(
+  await expect(runGit(ctx.directory, ctx.env, ['rev-parse', 'HEAD'])).rejects.toThrow(
     /^git rev-parse HEAD failed: fatal: not a git repository/u,
   );
 });

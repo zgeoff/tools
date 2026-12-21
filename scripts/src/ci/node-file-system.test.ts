@@ -78,5 +78,5 @@ test('it resolves a path through a folder link to the absolute path of the real 
 test('it rejects a path that does not exist', async () => {
   const ctx = await setupTest();
 
-  expect(nodeFileSystem.resolveRealPath(join(ctx.directory, 'teapot'))).rejects.toThrow();
+  await expect(nodeFileSystem.resolveRealPath(join(ctx.directory, 'teapot'))).rejects.toThrow();
 });

@@ -12,11 +12,11 @@ test('it answers each check with its exit code and records the call with its arg
   expect(stub.calls).toStrictEqual(['prose docs/guide.md', 'links']);
 });
 
-test('it rejects with the error a check is given, as a check that cannot start throws', () => {
+test('it rejects with the error a check is given, as a check that cannot start throws', async () => {
   const stub = buildStubCheckRunner({ length: new Error('Executable not found in $PATH: "bash"') });
   const result = stub.runCheck('length', []);
 
-  expect(result).rejects.toThrow('Executable not found in $PATH: "bash"');
+  await expect(result).rejects.toThrow('Executable not found in $PATH: "bash"');
 });
 
 test('it fails on a check the test gave no answer for', () => {

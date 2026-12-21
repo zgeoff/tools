@@ -36,7 +36,7 @@ test('it throws for a package that declares no bin of the name', async () => {
 
   const binPath = readPackedBin(ctx.directory, 'kettle', initFiles);
 
-  expect(binPath).rejects.toThrow(
+  await expect(binPath).rejects.toThrow(
     `the packed ${join(ctx.directory, 'package.json')} declares no bin named kettle`,
   );
 });
@@ -50,7 +50,7 @@ test('it throws for a bin whose file the tarball lacks', async () => {
 
   const binPath = readPackedBin(ctx.directory, 'kettle', initFiles);
 
-  expect(binPath).rejects.toThrow(
+  await expect(binPath).rejects.toThrow(
     'the packed kettle declares the bin ./src/cli.ts, which its tarball lacks',
   );
 });

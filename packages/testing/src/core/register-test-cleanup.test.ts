@@ -50,7 +50,7 @@ test('it awaits an async release before it runs the next', async () => {
   expect(order).toStrictEqual(['first', 'second']);
 });
 
-test('it runs every release after one throws, then throws an AggregateError of the failures', () => {
+test('it runs every release after one throws, then throws an AggregateError of the failures', async () => {
   const ctx = setupTest();
   const order: string[] = [];
 
@@ -68,8 +68,9 @@ test('it runs every release after one throws, then throws an AggregateError of t
 
   const failure = ctx.finishTest();
 
-  expect(failure).rejects.toBeInstanceOf(AggregateError);
-  expect(failure).rejects.toMatchObject({ errors: [stuck, jammed] });
+  await expect(failure).rejects.toBeInstanceOf(AggregateError);
+  await expect(failure).rejects.toMatchObject({ errors: [stuck, jammed] });
+
   expect(order).toStrictEqual(['first', 'server']);
 });
 

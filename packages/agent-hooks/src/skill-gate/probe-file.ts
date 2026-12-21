@@ -10,10 +10,11 @@ export async function probeFile(filePath: string): Promise<boolean> {
     return false;
   }
 
-  const readable = await access(filePath, constants.R_OK).then(
-    () => true,
-    () => false,
-  );
+  try {
+    await access(filePath, constants.R_OK);
 
-  return readable;
+    return true;
+  } catch {
+    return false;
+  }
 }

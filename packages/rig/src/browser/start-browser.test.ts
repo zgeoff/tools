@@ -48,12 +48,7 @@ test('it fails the file, and starts no Chrome, when the lane set no run ID', asy
     openView,
   });
 
-  const failure = await start.then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(failure).toMatchObject({
+  await expect(start).rejects.toMatchObject({
     message:
       'the browser preload needs the run that the browser lane sets up, and RIG_BROWSER_RUN_ID names none; run the suites with `rig browser`',
   });
@@ -96,12 +91,7 @@ test('it fails the file, and starts no Chrome, when the build folder is missing'
     openView,
   });
 
-  const failure = await start.then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(failure).toMatchObject({
+  await expect(start).rejects.toMatchObject({
     message: `the browser run 4417 has no build in ${run.buildDir}; the build:browser script writes it to RIG_BROWSER_BUILD_DIR`,
   });
 
@@ -125,12 +115,7 @@ test('it fails the file, and starts no Chrome, when the build folder is empty', 
     openView,
   });
 
-  const failure = await start.then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(failure).toMatchObject({
+  await expect(start).rejects.toMatchObject({
     message: `the browser run 4417 has no build in ${run.buildDir}; the build:browser script writes it to RIG_BROWSER_BUILD_DIR`,
   });
 
@@ -154,11 +139,7 @@ test('it fails the file, and starts no Chrome, when it cannot read the build fol
     openView,
   });
 
-  const failure = await start.then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(start).rejects.toMatchObject({ code: 'ENOTDIR' });
 
-  expect(failure).toMatchObject({ code: 'ENOTDIR' });
   expect(openView).not.toHaveBeenCalled();
 });

@@ -6,11 +6,7 @@ test('it records each call and rejects with the failure', async () => {
 
   const runTests = makeRejectingStub(failure);
 
-  const rejection = await runTests(['.browser.test.ts']).then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(runTests(['.browser.test.ts'])).rejects.toBe(failure);
 
-  expect(rejection).toBe(failure);
   expect(runTests).toHaveBeenCalledExactlyOnceWith(['.browser.test.ts']);
 });

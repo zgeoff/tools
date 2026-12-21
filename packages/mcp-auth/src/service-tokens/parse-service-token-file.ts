@@ -39,7 +39,7 @@ export function parseServiceTokenFile<Scope extends string>(
           z
             .string()
             .refine((scope): scope is Scope => rules.scopes.some((known) => known === scope), {
-              message: 'a scope must be one the server knows',
+              error: 'a scope must be one the server knows',
             }),
         )
         .min(1, 'must name at least one scope'),

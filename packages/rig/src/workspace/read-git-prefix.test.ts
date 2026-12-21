@@ -36,7 +36,7 @@ test('it reads an empty prefix at the top level of the repo', async () => {
 
   await createTrackedRepo(ctx.repoRoot, { 'package.json': '{"name":"kettle"}' });
 
-  expect(ctx.readGitPrefix(ctx.repoRoot)).resolves.toBe('');
+  await expect(ctx.readGitPrefix(ctx.repoRoot)).resolves.toBe('');
 });
 
 test('it reads the path of a package folder inside the repo', async () => {
@@ -47,7 +47,7 @@ test('it reads the path of a package folder inside the repo', async () => {
     'packages/spout/package.json': '{"name":"spout"}',
   });
 
-  expect(ctx.readGitPrefix(join(ctx.repoRoot, 'packages', 'spout'))).resolves.toBe(
+  await expect(ctx.readGitPrefix(join(ctx.repoRoot, 'packages', 'spout'))).resolves.toBe(
     'packages/spout/',
   );
 });
@@ -59,7 +59,7 @@ test('it throws with the command and the exit code when the folder is in no git 
 
   const outside = dirname(ctx.repoRoot);
 
-  expect(ctx.readGitPrefix(outside)).rejects.toThrow(
+  await expect(ctx.readGitPrefix(outside)).rejects.toThrow(
     `git rev-parse --show-prefix failed in ${outside} with exit code 128`,
   );
 });

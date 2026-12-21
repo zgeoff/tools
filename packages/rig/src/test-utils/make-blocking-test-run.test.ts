@@ -22,11 +22,9 @@ test('it replaces the folder with a file, so a removal inside it fails with ENOT
 
   const exitCode = await makeBlockingTestRun(chromeDir)();
 
-  const removal = await rm(join(chromeDir, '4417'), { recursive: true, force: true }).then(
-    () => null,
-    (error: unknown) => error,
+  await expect(rm(join(chromeDir, '4417'), { recursive: true, force: true })).rejects.toMatchObject(
+    { code: 'ENOTDIR' },
   );
 
   expect(exitCode).toBe(0);
-  expect(removal).toMatchObject({ code: 'ENOTDIR' });
 });

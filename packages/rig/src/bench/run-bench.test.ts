@@ -1021,9 +1021,7 @@ test('it removes the checkout and the work folder and hands the error on when a 
     ...commands,
   });
 
-  expect(running).rejects.toThrow('the kiln cracked');
-
-  await Promise.allSettled([running]);
+  await expect(running).rejects.toThrow('the kiln cracked');
 
   expect({
     lastCommand: commands.runCommand.mock.calls.at(-1)?.[0],
@@ -1052,16 +1050,13 @@ test('it throws the comparison error and the cleanup error together when a compa
 
   ctx.startKiln.mockImplementation(makeRejectingStub(kilnError));
 
-  const failure = await runBench(['--base', 'main', 'boil'], config, ctx.run, {
-    ...ctx.deps,
-    ...commands,
-    removeFolder: makeRejectingStub(shelfError),
-  }).then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(failure).toStrictEqual(
+  await expect(
+    runBench(['--base', 'main', 'boil'], config, ctx.run, {
+      ...ctx.deps,
+      ...commands,
+      removeFolder: makeRejectingStub(shelfError),
+    }),
+  ).rejects.toStrictEqual(
     expect.objectContaining({
       constructor: AggregateError,
       message: 'the run failed, and its cleanup failed too',
@@ -1244,9 +1239,7 @@ test('it removes the work folder when a lane hook throws', async () => {
 
   const running = runBench([], config, ctx.run, { ...ctx.deps, ...commands });
 
-  expect(running).rejects.toThrow('the kiln cracked');
-
-  await Promise.allSettled([running]);
+  await expect(running).rejects.toThrow('the kiln cracked');
 
   expect(ctx.removeFolder).toHaveBeenCalledExactlyOnceWith('/repo/.git/rig-bench/run-1');
 });
@@ -1265,16 +1258,13 @@ test('it throws the head error and the cleanup error together when a lane hook t
 
   ctx.startKiln.mockImplementation(makeRejectingStub(kilnError));
 
-  const failure = await runBench([], config, ctx.run, {
-    ...ctx.deps,
-    ...commands,
-    removeFolder: makeRejectingStub(shelfError),
-  }).then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(failure).toStrictEqual(
+  await expect(
+    runBench([], config, ctx.run, {
+      ...ctx.deps,
+      ...commands,
+      removeFolder: makeRejectingStub(shelfError),
+    }),
+  ).rejects.toStrictEqual(
     expect.objectContaining({
       constructor: AggregateError,
       message: 'the run failed, and its cleanup failed too',

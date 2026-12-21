@@ -125,12 +125,8 @@ test('it fails when it cannot read the process ID file', async () => {
 
   await mkdir(join(ctx.repoRoot, 'build.pid'));
 
-  const failure = await repo.stop().then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(repo.stop()).rejects.toMatchObject({ code: 'EISDIR' });
 
-  expect(failure).toMatchObject({ code: 'EISDIR' });
   expect(ctx.processes.signalGroup).not.toHaveBeenCalled();
 });
 
@@ -144,14 +140,9 @@ test('it fails to read a start that the build never reports', async () => {
     templateFiles,
   );
 
-  const failure = await repo
-    .readStart(new Response('error: build failed\n').body ?? new ReadableStream())
-    .then(
-      () => null,
-      (error: unknown) => error,
-    );
-
-  expect(failure).toMatchObject({
+  await expect(
+    repo.readStart(new Response('error: build failed\n').body ?? new ReadableStream()),
+  ).rejects.toMatchObject({
     message: 'the stub build never reported its start:\nerror: build failed\n',
   });
 });

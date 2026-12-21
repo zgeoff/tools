@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { readBenchFileArgs } from './read-bench-file-args.ts';
 
-test('it reads the bench file and the report path', () => {
-  expect(
+test('it reads the bench file and the report path', async () => {
+  await expect(
     readBenchFileArgs(['/kettle/bench/boil.bench.ts', '--report', '/kettle/head.jsonl']),
   ).resolves.toStrictEqual({
     kind: 'parsed',
@@ -23,6 +23,6 @@ test.each([
     ['/kettle/bench/boil.bench.ts', '--report', '/kettle/head.jsonl', '--cup'],
     'Unknown option: --cup',
   ],
-])('it refuses %s', (_title, args, reason) => {
-  expect(readBenchFileArgs(args)).resolves.toStrictEqual({ kind: 'refused', reason });
+])('it refuses %s', async (_title, args, reason) => {
+  await expect(readBenchFileArgs(args)).resolves.toStrictEqual({ kind: 'refused', reason });
 });

@@ -120,7 +120,7 @@ test('it fails and pushes nothing when the sync command fails', async () => {
 
   const syncing = ctx.runSync(ctx.env, String.raw`printf 'half\n' >> README.md; exit 3`);
 
-  expect(syncing).rejects.toThrow('exited with 3');
+  await expect(syncing).rejects.toThrow('exited with 3');
 
   const after = await ctx.readRemote('%H');
 
@@ -133,5 +133,5 @@ test('it fails when git cannot read the working tree', async () => {
   await createGitCommit(ctx.clone, ctx.env, { 'README.md': 'kettle\n' });
   await writeFile(join(ctx.clone, '.git/index'), 'not an index');
 
-  expect(ctx.runSync(ctx.env, 'true')).rejects.toThrow('git diff failed: ');
+  await expect(ctx.runSync(ctx.env, 'true')).rejects.toThrow('git diff failed: ');
 });

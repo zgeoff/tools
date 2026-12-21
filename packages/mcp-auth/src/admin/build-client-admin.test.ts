@@ -42,7 +42,7 @@ test('#clients.add refuses a name that is empty after cleaning', async () => {
 
   const added = ctx.auth.clients.add(' \u0007 ', ['https://assistant.example/callback']);
 
-  expect(added).rejects.toMatchObject({ code: 'invalid-client-name' });
+  await expect(added).rejects.toMatchObject({ code: 'invalid-client-name' });
 });
 
 test('#clients.add refuses a name that is taken', async () => {
@@ -52,7 +52,7 @@ test('#clients.add refuses a name that is taken', async () => {
 
   const added = ctx.auth.clients.add(' Claude ', ['https://other.example/callback']);
 
-  expect(added).rejects.toMatchObject({ code: 'conflict' });
+  await expect(added).rejects.toMatchObject({ code: 'conflict' });
 });
 
 test.each([
@@ -65,7 +65,7 @@ test.each([
 
   const added = ctx.auth.clients.add('Claude', [uri]);
 
-  expect(added).rejects.toMatchObject({ code: 'invalid-redirect-uri' });
+  await expect(added).rejects.toMatchObject({ code: 'invalid-redirect-uri' });
 });
 
 test('#clients.add refuses a client with no redirect URI', async () => {
@@ -73,7 +73,7 @@ test('#clients.add refuses a client with no redirect URI', async () => {
 
   const added = ctx.auth.clients.add('Claude', []);
 
-  expect(added).rejects.toMatchObject({ code: 'invalid-redirect-uri' });
+  await expect(added).rejects.toMatchObject({ code: 'invalid-redirect-uri' });
 });
 
 test('#clients.add accepts an http redirect URI on a loopback host', async () => {
@@ -100,7 +100,7 @@ test('#clients.update refuses an ID no client has', async () => {
     'https://assistant.example/callback',
   ]);
 
-  expect(updated).rejects.toMatchObject({ code: 'not-found' });
+  await expect(updated).rejects.toMatchObject({ code: 'not-found' });
 });
 
 test('#clients.update refuses a redirect URI that is not allowed', async () => {
@@ -109,7 +109,7 @@ test('#clients.update refuses a redirect URI that is not allowed', async () => {
 
   const updated = ctx.auth.clients.update(added.clientID, ['http://assistant.example/callback']);
 
-  expect(updated).rejects.toMatchObject({ code: 'invalid-redirect-uri' });
+  await expect(updated).rejects.toMatchObject({ code: 'invalid-redirect-uri' });
 });
 
 test('#clients.remove revokes each grant of the client and reports how many', async () => {
@@ -131,7 +131,7 @@ test('#clients.remove refuses an ID no client has', async () => {
 
   const removed = ctx.auth.clients.remove(toTagged<OAuthClientID>('nobody'));
 
-  expect(removed).rejects.toMatchObject({ code: 'not-found' });
+  await expect(removed).rejects.toMatchObject({ code: 'not-found' });
 });
 
 test('#clients.remove leaves a client whose name cleans to the same text', async () => {

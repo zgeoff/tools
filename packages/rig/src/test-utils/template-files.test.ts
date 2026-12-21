@@ -57,7 +57,7 @@ test('it removes a folder with its files, and a path that does not exist', async
 test('it fails to move a folder that does not exist', async () => {
   const ctx = await setupTest();
 
-  expect(
+  await expect(
     templateFiles.moveDirectory(
       join(ctx.directory, 'missing'),
       join(ctx.directory, 'notes-bundle'),
