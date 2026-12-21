@@ -79,7 +79,9 @@ test('it stops a child that the program forks when the time limit passes', async
 
   const settled = await toSettledResult(run(ctx.command, { args: ['fork'], timeoutMs: 1000 }));
 
-  const outcome = settled.status === 'rejected' ? settled.reason : settled.value;
+  expect(settled.status).toBe('rejected');
+
+  const outcome = settled.status === 'rejected' ? settled.reason : undefined;
   const childPid = Number(/child (?<pid>\d+)/u.exec(String(outcome))?.groups?.['pid']);
 
   expect(childPid).toBeGreaterThan(0);

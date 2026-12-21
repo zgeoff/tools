@@ -201,8 +201,6 @@ test('it disposes of the setup result when a run throws', async () => {
 
   await expect(running).rejects.toThrow('the kettle cracked');
 
-  await Promise.allSettled([running]);
-
   expect(disposals).toStrictEqual(['dispose']);
 });
 
@@ -264,8 +262,6 @@ test('it waits for every call of the round before it disposes of the setup resul
   slowCall.resolve();
 
   await expect(running).rejects.toThrow('the kettle cracked');
-
-  await Promise.allSettled([running]);
 
   expect(events).toStrictEqual(['poured', 'dispose']);
 });

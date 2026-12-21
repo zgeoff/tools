@@ -1023,8 +1023,6 @@ test('it removes the checkout and the work folder and hands the error on when a 
 
   await expect(running).rejects.toThrow('the kiln cracked');
 
-  await Promise.allSettled([running]);
-
   expect({
     lastCommand: commands.runCommand.mock.calls.at(-1)?.[0],
     removed: ctx.removeFolder.mock.calls,
@@ -1242,8 +1240,6 @@ test('it removes the work folder when a lane hook throws', async () => {
   const running = runBench([], config, ctx.run, { ...ctx.deps, ...commands });
 
   await expect(running).rejects.toThrow('the kiln cracked');
-
-  await Promise.allSettled([running]);
 
   expect(ctx.removeFolder).toHaveBeenCalledExactlyOnceWith('/repo/.git/rig-bench/run-1');
 });
