@@ -69,7 +69,7 @@ test('it runs commitlint again when a NODE_ variable differs', () => {
   expect(commitlint.readCalls()).toHaveLength(2);
 });
 
-test('it runs commitlint again after a run that failed to lint', () => {
+test('it runs commitlint again after a run that exited above 1', () => {
   const ctx = setupTest();
 
   const commitlint = createStubBin(ctx.bin, 'commitlint', {
@@ -80,6 +80,32 @@ test('it runs commitlint again after a run that failed to lint', () => {
 
   ctx.runProgram([commitlint.path], options);
   ctx.runProgram([commitlint.path], options);
+
+  expect(commitlint.readCalls()).toHaveLength(2);
+});
+
+test('it runs commitlint again after an exit of 1 with no problem line', () => {
+  const ctx = setupTest();
+
+  const commitlint = createStubBin(ctx.bin, 'commitlint', {
+    answers: [{ args: [], exitCode: 1, stderr: 'node: cannot load the preload\n' }],
+  });
+
+  const options = { cwd: ctx.directory, env: {}, stdin: 'feat: add a retry' };
+
+  ctx.runProgram([commitlint.path], options);
+  ctx.runProgram([commitlint.path], options);
+
+  expect(commitlint.readCalls()).toHaveLength(2);
+});
+
+test('it runs commitlint again from another folder when a NODE_ variable is set', () => {
+  const ctx = setupTest();
+  const commitlint = createStubBin(ctx.bin, 'commitlint');
+  const env = { NODE_OPTIONS: '--require ./preload.cjs' };
+
+  ctx.runProgram([commitlint.path], { cwd: ctx.directory, env, stdin: 'feat: add a retry' });
+  ctx.runProgram([commitlint.path], { cwd: ctx.bin, env, stdin: 'feat: add a retry' });
 
   expect(commitlint.readCalls()).toHaveLength(2);
 });
