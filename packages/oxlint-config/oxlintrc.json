@@ -196,6 +196,8 @@
     "no-continue": "off",
     "no-await-in-loop": "off",
     "promise/avoid-new": "off",
+    "promise/prefer-catch": "off",
+    "typescript/no-floating-promises": ["error", { "ignoreVoid": false }],
 
     // a library or platform handle has no readonly form
     "typescript/prefer-readonly-parameter-types": "off",

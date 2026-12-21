@@ -31,7 +31,7 @@ export function runProgram(
   });
 
   return {
-    exitCode: result.exitCode,
+    exitCode: result.exitCode ?? 1,
     stdout: result.stdout.toString(),
     stderr: result.stderr.toString(),
   };
