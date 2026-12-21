@@ -26,6 +26,10 @@ minimumReleaseAgeExcludes = [
   "@tsrs/linux-arm64-gnu",
   # @tsrs/linux-arm64-musl 7.1.0 (published 2026-12-18) ages past the gate on 2026-12-26 — remove then (audit-fix)
   "@tsrs/linux-arm64-musl",
+  # bun-types 1.5.0 (published 2026-12-18) ages past the gate on 2026-12-26 — remove then (audit-fix)
+  "bun-types",
+  # @types/bun 1.5.0 (published 2026-12-19) ages past the gate on 2026-12-26 — remove then (audit-fix)
+  "@types/bun",
 ]
 
 [test]
