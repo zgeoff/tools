@@ -98,21 +98,27 @@ changes every repo that takes it. Change skill text in zgeoff/skills, as
   `bun run check:build-scripts` fails when one of those package scripts or hooks loses its build,
   and CI runs it. The pack job builds every package once before it packs the first one, and its own
   tests cover that build.
-- Run `bun run test:related` from the repo root. It runs the unit tests that the branch's changes
-  reach. Rerun the test files you're working on with `bun run test <file>`. Outside CI, rig refuses
-  to run a folder, a lane or the whole suite (`bun run test` with no file), because a wide run on a
-  small host is slow and can time out tests your change didn't break. CI runs them on every push.
-  Expect a related run to take seconds to a minute or two. When one runs longer, stop it and report
-  it as friction. `bun run test` runs `rig unit`, which refuses a run with no file outside CI. With
-  a file, it hands `bun test` this host's worker count and leaves out every lane in `rig.config.ts`
-  and its built-in table. The other lanes have their own scripts: `bun run test:host`,
-  `bun run test:e2e` and `bun run test:browser`, which need no ignore list. Run tests from the repo
-  root: the jest-extended preload is in the root `bunfig.toml`, so a run from a package folder lacks
-  the extra matchers. The workflow-lint tests run `actionlint`, so put it on the `PATH` first: the
-  pinned build lands in `<dir>/actionlint-bin` after
+- Rerun the test files you're working on by naming them: `bun run test <file>`, after `git add` on a
+  new test file. The pre-push hook runs the related tests of the files you push, so don't run
+  `bun run test:related` by hand first. Leave folders, lanes and whole suites to CI, because on a
+  small host they are slow and can time out tests your change didn't break. Outside CI, rig refuses
+  to run a folder, a lane or the whole suite (`bun run test` with no file). Expect a related run to
+  take seconds to a minute or two. When one runs longer, stop it and report it as friction.
+  `bun run test` runs `rig unit`, which refuses a run with no file outside CI. With a file, it hands
+  `bun test` this host's worker count and leaves out every lane in `rig.config.ts` and its built-in
+  table. The other lanes have their own scripts: `bun run test:host`, `bun run test:e2e` and
+  `bun run test:browser`, which need no ignore list. Run tests from the repo root: the jest-extended
+  preload is in the root `bunfig.toml`, so a run from a package folder lacks the extra matchers. The
+  workflow-lint tests run `actionlint`, so put it on the `PATH` first: the pinned build lands in
+  `<dir>/actionlint-bin` after
   `PART=all RUNNER_TEMP=<dir> GITHUB_PATH=<dir>/path bun run ci:install-tool actionlint`.
-- `bun run format` fixes formatting. lefthook runs the light checks before a commit and a push, and
-  CI runs the rest.
+- `bun run format` fixes formatting.
+- lefthook fixes the staged files before a commit. Before a push, it runs the chex baseline, which
+  lints the files you changed, typechecks, runs their related tests and runs the docs checks, and
+  then this repo's own checks. Fix what it reports. Run the docs checks when a skill you load says
+  to. CI runs the rest.
+- Run `bun run lint` and `bun run typecheck` over the whole repo before a push. Both finish in
+  seconds on a small host.
 - `bun run lint` is plain oxlint. `bun run lint:full` adds the type-aware pass and its type check.
   oxlint runs those two through `tsrs-lint`, which the `tsrs` package ships and oxlint finds on its
   own, in tsgolint's place, because stock tsgolint runs out of memory under 2 GiB on impz. The
