@@ -38,11 +38,9 @@ test('it fails, naming the groups, when a group still runs at the deadline', asy
 
   await runClockUntil(clock, trackSettled(run).isSettled, { maxMs: 60_000 });
 
-  const failure = await run.then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(run).rejects.toMatchObject({
+    message: 'the process groups 5120 still run after SIGKILL',
+  });
 
-  expect(failure).toMatchObject({ message: 'the process groups 5120 still run after SIGKILL' });
   expect(clock.now()).toBeGreaterThanOrEqual(5000);
 });

@@ -33,11 +33,8 @@ test('it reads the commit HEAD names', async () => {
 test('it throws with git error text in a repo with no commit', async () => {
   const ctx = await setupTest();
 
-  const rejection = await readGitHead(ctx.directory, ctx.env).then(
-    () => null,
-    (error: unknown) => error,
-  );
+  const reading = readGitHead(ctx.directory, ctx.env);
 
-  expect(rejection).toBeInstanceOf(Error);
-  expect(String(rejection)).toContain('git rev-parse HEAD failed');
+  await expect(reading).rejects.toBeInstanceOf(Error);
+  await expect(reading).rejects.toThrow('git rev-parse HEAD failed');
 });

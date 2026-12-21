@@ -183,14 +183,12 @@ test('it fails, runs no tests and removes the run folder when it cannot create i
     }),
   );
 
-  const failure = await lane.then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(lane).rejects.toMatchObject({
+    message: 'the browser lane could not create its folders',
+  });
 
   const runs = await readdir(ctx.run.runsDir);
 
-  expect(failure).toMatchObject({ message: 'the browser lane could not create its folders' });
   expect(runTests).not.toHaveBeenCalled();
   expect(runs).toStrictEqual([]);
 });
@@ -429,16 +427,11 @@ test("it fails, and runs no build or tests, when another user owns the Chrome fo
     }),
   );
 
-  const failure = await lane.then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  const chromeTmpdirs = await readdir(ctx.chromeDir);
-
-  expect(failure).toMatchObject({
+  await expect(lane).rejects.toMatchObject({
     message: `the browser lane's temp folder ${ctx.chromeDir} belongs to user ${ctx.userID}, not to user ${ctx.userID + 1}`,
   });
+
+  const chromeTmpdirs = await readdir(ctx.chromeDir);
 
   expect(runBuild).not.toHaveBeenCalled();
   expect(runTests).not.toHaveBeenCalled();
@@ -472,16 +465,11 @@ test("it fails, and runs no build or tests, when other users can open the Chrome
     }),
   );
 
-  const failure = await lane.then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  const chromeTmpdirs = await readdir(ctx.chromeDir);
-
-  expect(failure).toMatchObject({
+  await expect(lane).rejects.toMatchObject({
     message: `the browser lane's temp folder ${ctx.chromeDir} is open to other users, with mode 755`,
   });
+
+  const chromeTmpdirs = await readdir(ctx.chromeDir);
 
   expect(runBuild).not.toHaveBeenCalled();
   expect(runTests).not.toHaveBeenCalled();
@@ -519,17 +507,12 @@ test("it leaves every folder in place, and runs no build or tests, when the Chro
     }),
   );
 
-  const failure = await lane.then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(lane).rejects.toMatchObject({
+    message: `the browser lane's temp folder ${ctx.chromeDir} is no folder of its own`,
+  });
 
   const otherEntryExists = await Bun.file(otherEntry).exists();
   const otherEntries = await readdir(otherDir);
-
-  expect(failure).toMatchObject({
-    message: `the browser lane's temp folder ${ctx.chromeDir} is no folder of its own`,
-  });
 
   expect(otherEntryExists).toBeTrue();
   expect(otherEntries).toStrictEqual(['4417']);
@@ -706,18 +689,13 @@ test.each([
     }),
   );
 
-  const failure = await lane.then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  const runs = await readdir(ctx.run.runsDir);
-  const chromeTmpdirs = await readdir(ctx.chromeDirs.runsDir);
-
-  expect(failure).toMatchObject({
+  await expect(lane).rejects.toMatchObject({
     message: 'the browser lane keeps its run folders, because it could not stop a process group',
     cause: row.stopError,
   });
+
+  const runs = await readdir(ctx.run.runsDir);
+  const chromeTmpdirs = await readdir(ctx.chromeDirs.runsDir);
 
   expect(reportCleanupError).not.toHaveBeenCalled();
   expect(runs).toStrictEqual([ctx.run.runID]);

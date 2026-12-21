@@ -219,12 +219,7 @@ test('it throws the run error and the dispose error together when a run throws a
     },
   });
 
-  const failure = await runBenchmark(definition, () => 0).then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(failure).toStrictEqual(
+  await expect(runBenchmark(definition, () => 0)).rejects.toStrictEqual(
     expect.objectContaining({
       constructor: AggregateError,
       message: 'the run failed, and its cleanup failed too',

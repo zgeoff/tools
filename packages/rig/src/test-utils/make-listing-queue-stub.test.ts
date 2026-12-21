@@ -16,12 +16,7 @@ test('it fails a read past the last listing', async () => {
 
   await readDirNames('/runs/4417/groups');
 
-  const failure = await readDirNames('/runs/4417/groups').then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(failure).toMatchObject({
+  await expect(readDirNames('/runs/4417/groups')).rejects.toMatchObject({
     message: 'an unexpected read of /runs/4417/groups, after the 1 planned reads',
   });
 });

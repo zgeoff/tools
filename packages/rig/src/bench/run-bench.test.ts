@@ -1052,16 +1052,13 @@ test('it throws the comparison error and the cleanup error together when a compa
 
   ctx.startKiln.mockImplementation(makeRejectingStub(kilnError));
 
-  const failure = await runBench(['--base', 'main', 'boil'], config, ctx.run, {
-    ...ctx.deps,
-    ...commands,
-    removeFolder: makeRejectingStub(shelfError),
-  }).then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(failure).toStrictEqual(
+  await expect(
+    runBench(['--base', 'main', 'boil'], config, ctx.run, {
+      ...ctx.deps,
+      ...commands,
+      removeFolder: makeRejectingStub(shelfError),
+    }),
+  ).rejects.toStrictEqual(
     expect.objectContaining({
       constructor: AggregateError,
       message: 'the run failed, and its cleanup failed too',
@@ -1265,16 +1262,13 @@ test('it throws the head error and the cleanup error together when a lane hook t
 
   ctx.startKiln.mockImplementation(makeRejectingStub(kilnError));
 
-  const failure = await runBench([], config, ctx.run, {
-    ...ctx.deps,
-    ...commands,
-    removeFolder: makeRejectingStub(shelfError),
-  }).then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(failure).toStrictEqual(
+  await expect(
+    runBench([], config, ctx.run, {
+      ...ctx.deps,
+      ...commands,
+      removeFolder: makeRejectingStub(shelfError),
+    }),
+  ).rejects.toStrictEqual(
     expect.objectContaining({
       constructor: AggregateError,
       message: 'the run failed, and its cleanup failed too',

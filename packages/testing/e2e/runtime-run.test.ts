@@ -1,4 +1,5 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
+import { toSettledResult } from '@zgeoff/std';
 import { removeEnvOverrides } from '../src/core/remove-env-overrides.ts';
 import { updateEnv } from '../src/core/update-env.ts';
 import { run } from '../src/process/index.ts';
@@ -76,12 +77,10 @@ test('it kills the program and throws with its output when it runs past the time
 test('it stops a child that the program forks when the time limit passes', async () => {
   const ctx = setupTest();
 
-  const failure: unknown = await run(ctx.command, { args: ['fork'], timeoutMs: 1000 }).then(
-    () => null,
-    (error: unknown) => error,
-  );
+  const settled = await toSettledResult(run(ctx.command, { args: ['fork'], timeoutMs: 1000 }));
 
-  const childPid = Number(/child (?<pid>\d+)/u.exec(String(failure))?.groups?.['pid']);
+  const outcome = settled.status === 'rejected' ? settled.reason : settled.value;
+  const childPid = Number(/child (?<pid>\d+)/u.exec(String(outcome))?.groups?.['pid']);
 
   expect(childPid).toBeGreaterThan(0);
   expect(probeProcess(childPid)).toBeFalse();
@@ -91,12 +90,8 @@ test('it fails at the time limit when a descendant holds the output pipes after 
   const startedAt = Date.now();
   const running = run(['sh', '-c', 'sleep 5 & echo parent-exited'], { timeoutMs: 300 });
 
-  const failure = await running.then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(running).rejects.toThrow(/did not exit in 300 ms; its output:\nparent-exited\n$/u);
 
-  expect(String(failure)).toMatch(/did not exit in 300 ms; its output:\nparent-exited\n$/u);
   expect(Date.now() - startedAt).toBeLessThan(2000);
 });
 

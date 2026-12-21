@@ -291,12 +291,7 @@ test('it throws at the time limit when ready.check never settles', async () => {
     readyTimeoutMs: 100,
   });
 
-  const failure = await started.then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(String(failure)).toMatch(/was not ready after 100 ms/u);
+  await expect(started).rejects.toThrow(/was not ready after 100 ms/u);
 });
 
 test('it throws when a slow ready.check answers true after the time limit', async () => {
@@ -320,12 +315,7 @@ test('it throws when a slow ready.check answers true after the time limit', asyn
     readyTimeoutMs: 50,
   });
 
-  const failure = await started.then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(String(failure)).toMatch(/was not ready after 50 ms/u);
+  await expect(started).rejects.toThrow(/was not ready after 50 ms/u);
 });
 
 test('it passes the program the env that updateEnv changed after this process started', async () => {

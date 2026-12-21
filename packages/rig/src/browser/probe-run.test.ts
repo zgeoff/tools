@@ -144,14 +144,11 @@ test.skipIf(isRoot)('it fails when it cannot remove a pending record', async () 
 
   ctx.stack.defer(() => chmod(ctx.groupsDir, 0o700));
 
-  const failure = await probeRun('4417', ctx.groupsDir, {
-    files: laneFiles,
-    probeProcess: ctx.probeProcess,
-    groups: ctx.groups,
-  }).then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(failure).toMatchObject({ code: 'EACCES' });
+  await expect(
+    probeRun('4417', ctx.groupsDir, {
+      files: laneFiles,
+      probeProcess: ctx.probeProcess,
+      groups: ctx.groups,
+    }),
+  ).rejects.toMatchObject({ code: 'EACCES' });
 });

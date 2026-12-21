@@ -25,6 +25,7 @@
     "zgeoff/no-await-args": "error",
     "zgeoff/no-await-in-condition": "error",
     "zgeoff/no-await-in-logical": "error",
+    "zgeoff/no-then-rejection-handler": "error",
     "zgeoff/no-switch": "error",
     "zgeoff/no-class": "error",
     "zgeoff/no-hidden-cast": "error",

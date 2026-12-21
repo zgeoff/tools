@@ -38,14 +38,9 @@ test('it rejects, after SIGTERM and SIGKILL, when the group still runs once its 
 
   await runClockUntil(fake.clock, trackSettled(run).isSettled, { maxMs: 60_000 });
 
-  const failure = await run.then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(run).rejects.toBeInstanceOf(ProcessGroupStillRunningError);
 
-  expect(failure).toBeInstanceOf(ProcessGroupStillRunningError);
-
-  expect(failure).toMatchObject({
+  await expect(run).rejects.toMatchObject({
     message: `the process group ${group.pid} still runs after SIGKILL`,
     groupID: group.pid,
   });
@@ -74,13 +69,8 @@ test('it rejects on abort when the leader itself outlives SIGKILL and never exit
 
   await runClockUntil(fake.clock, trackSettled(run).isSettled, { maxMs: 60_000 });
 
-  const failure = await run.then(
-    () => null,
-    (error: unknown) => error,
-  );
-
-  expect(failure).toBeInstanceOf(ProcessGroupStillRunningError);
-  expect(failure).toMatchObject({ groupID: 4417 });
+  await expect(run).rejects.toBeInstanceOf(ProcessGroupStillRunningError);
+  await expect(run).rejects.toMatchObject({ groupID: 4417 });
 
   expect(groups.signalGroup.mock.calls).toStrictEqual([
     [4417, 'SIGTERM'],
@@ -112,14 +102,9 @@ test('it rejects with the cause when a signal to the group fails', async () => {
 
   await runClockUntil(fake.clock, trackSettled(run).isSettled, { maxMs: 60_000 });
 
-  const failure = await run.then(
-    () => null,
-    (error: unknown) => error,
-  );
+  await expect(run).rejects.toBeInstanceOf(ProcessGroupStopError);
 
-  expect(failure).toBeInstanceOf(ProcessGroupStopError);
-
-  expect(failure).toMatchObject({
+  await expect(run).rejects.toMatchObject({
     message: 'rig could not stop the process group 4417',
     groupID: 4417,
     cause: denied,
