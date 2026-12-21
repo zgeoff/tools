@@ -177,21 +177,27 @@ function isESLintPlugin(value: unknown): value is ESLint.Plugin {
 }
 
 function toRulesRecord(rules: RuleSettings): Linter.RulesRecord {
-  return Object.fromEntries(
-    Object.entries(rules).map(([name, setting]) => {
-      if (isSeverity(setting)) {
-        return [name, setting];
-      }
+  const record: Linter.RulesRecord = {};
 
-      const [severity, ...options]: unknown[] = Array.isArray(setting) ? setting : [];
+  for (const [name, setting] of Object.entries(rules)) {
+    record[name] = toRuleEntry(name, setting);
+  }
 
-      if (!isSeverity(severity)) {
-        throw new TypeError(`the setting of ${name} names no severity: ${JSON.stringify(setting)}`);
-      }
+  return record;
+}
 
-      return [name, [severity, ...options]];
-    }),
-  );
+function toRuleEntry(name: string, setting: unknown): Linter.RuleEntry {
+  if (isSeverity(setting)) {
+    return setting;
+  }
+
+  const [severity, ...options]: readonly unknown[] = isList(setting) ? setting : [];
+
+  if (!isSeverity(severity)) {
+    throw new TypeError(`the setting of ${name} names no severity: ${JSON.stringify(setting)}`);
+  }
+
+  return [severity, ...options];
 }
 
 function isSeverity(value: unknown): value is Linter.Severity | Linter.StringSeverity {
@@ -203,4 +209,8 @@ function isSeverity(value: unknown): value is Linter.Severity | Linter.StringSev
     value === 1 ||
     value === 2
   );
+}
+
+function isList(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value);
 }
