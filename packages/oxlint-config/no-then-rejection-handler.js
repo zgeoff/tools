@@ -1,3 +1,4 @@
+import findStaticKey from './find-static-key.js';
 import isTestPath from './is-test-path.js';
 import resolveRepoPath from './resolve-repo-path.js';
 
@@ -18,8 +19,10 @@ const noThenRejectionHandler = {
 
     return {
       CallExpression(node) {
-        if (isThenWithTwoHandlers(node)) {
-          context.report({ node: node.callee.property, messageId });
+        const callee = unwrapTypeWrappers(node.callee);
+
+        if (isThenWithTwoHandlers(callee, node.arguments)) {
+          context.report({ node: callee.property, messageId });
         }
       },
     };
@@ -28,30 +31,31 @@ const noThenRejectionHandler = {
 
 export default noThenRejectionHandler;
 
-function isThenWithTwoHandlers(call) {
-  const callee = call.callee;
+const typeWrappers = new Set([
+  'ChainExpression',
+  'ParenthesizedExpression',
+  'TSAsExpression',
+  'TSNonNullExpression',
+  'TSSatisfiesExpression',
+  'TSTypeAssertion',
+]);
 
-  return (
-    callee.type === 'MemberExpression' &&
-    findPropertyName(callee) === 'then' &&
-    call.arguments.length >= 2
-  );
+function unwrapTypeWrappers(node) {
+  let current = node;
+
+  while (typeWrappers.has(current.type)) {
+    current = current.expression;
+  }
+
+  return current;
 }
 
-function findPropertyName(member) {
-  const property = member.property;
-
-  if (!member.computed) {
-    return property.name;
-  }
-
-  if (property.type === 'Literal') {
-    return property.value;
-  }
-
-  if (property.type === 'TemplateLiteral' && property.expressions.length === 0) {
-    return property.quasis[0].value.cooked;
-  }
-
-  return null;
+// `(job.then satisfies typeof job.then)(a, b)` calls `then` like `job.then(a, b)` does, and a spread
+// can supply the second argument, so either form counts
+function isThenWithTwoHandlers(callee, args) {
+  return (
+    callee.type === 'MemberExpression' &&
+    findStaticKey(callee) === 'then' &&
+    (args.length >= 2 || args.some((argument) => argument.type === 'SpreadElement'))
+  );
 }

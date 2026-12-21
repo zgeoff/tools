@@ -22,6 +22,14 @@ test.each([
     'a two-argument then through a template key',
     'export const run = (job: Promise<number>) => job[`then`]((n) => n, () => 0);\n',
   ],
+  [
+    'a then called through a satisfies wrapper',
+    'export const run = (job: Promise<number>) => (job.then satisfies typeof job.then)(undefined, () => 0);\n',
+  ],
+  [
+    'a then called with a spread of the handlers',
+    'export const run = (job: Promise<number>) => job.then(...([undefined, () => 0] as const));\n',
+  ],
 ])('it reports %s in a source file and names toSettledResult', async (_, source) => {
   const result = await runLintTree({ 'brew.ts': source }, 'brew.ts', {
     'zgeoff/no-then-rejection-handler': 'error',

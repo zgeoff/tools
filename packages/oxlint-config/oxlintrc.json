@@ -198,8 +198,7 @@
     "no-await-in-loop": "off",
     "promise/avoid-new": "off",
 
-    // its fix, `.catch()`, also swallows a throw in the success handler;
-    // zgeoff/no-then-rejection-handler gives the path instead
+    // its fix, `.catch()`, swallows a throw in the success handler; the zgeoff rule gives the path
     "promise/prefer-catch": "off",
 
     // Bun 1.5's async matchers (`.rejects`, `.resolves`) return a promise, so
