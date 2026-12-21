@@ -287,8 +287,8 @@ test.each([
   ['the word asleep', "const script = 'echo fell aSLEEP 1';\n"],
   ['the word sleeping', "const script = 'SLEEPing 1';\n"],
   ['sleep as an argument', "const script = 'echo SLEEP 1';\n"],
-  ['prose in a test title', "test('it does not SLEEP 1 second', () => {});\n"],
-  ['prose in a template title', 'test(`it does not SLEEP 1 second`, () => {});\n'],
+  ['prose in a test title', "test('SLEEP 1 second is not run', () => {});\n"],
+  ['prose in a template title', 'test(`SLEEP 1 second is not run`, () => {});\n'],
   ['prose in an each title', "test.each([1])('SLEEP 1 for %s', () => {});\n"],
 ])('it accepts %s in a test file', async (_, body) => {
   const source = `import { test } from 'bun:test';\n${body.replaceAll('SLEEP', 'sleep')}`;
@@ -306,6 +306,31 @@ test('it accepts shell sleep text in a file that is not a test file', async () =
     'kettle.ts',
     { 'zgeoff/no-test-sleep': 'error' },
   );
+
+  expect(result.exitCode).toBe(0);
+});
+
+test('it accepts a shell sleep with a rate comment above it in an e2e test', async () => {
+  const source =
+    "import { test } from 'bun:test';\n\ntest('it survives', async () => {\n  // rate: one job per second\n  const script = 'sleep 1';\n});\n";
+
+  const result = await runLintTree(
+    { 'e2e/journey-kettle.test.ts': source },
+    'e2e/journey-kettle.test.ts',
+    { 'zgeoff/no-test-sleep': 'error' },
+  );
+
+  expect(result.exitCode).toBe(0);
+});
+
+test('it accepts a duration that continues into an interpolation', async () => {
+  const source =
+    "import { test } from 'bun:test';\n\ntest('it brews', async () => {\n  const count = 0;\n  const script = `sleep 1$" +
+    '{count}`;\n});\n';
+
+  const result = await runLintTree({ 'kettle.test.ts': source }, 'kettle.test.ts', {
+    'zgeoff/no-test-sleep': 'error',
+  });
 
   expect(result.exitCode).toBe(0);
 });

@@ -48,9 +48,9 @@ const noTestSleep = {
         if (
           typeof node.value === 'string' &&
           !isTestTitle(node) &&
-          hasShellSleep(node.value, true)
+          hasShellSleep(node.value, true, true)
         ) {
-          context.report({ node, messageId: 'shellSleep' });
+          reportShellSleep(context, node);
         }
       },
       TemplateLiteral(node) {
@@ -58,12 +58,13 @@ const noTestSleep = {
           return;
         }
 
+        const lastIndex = node.quasis.length - 1;
         const hasSleep = node.quasis.some((quasi, index) =>
-          hasShellSleep(quasi.value.cooked ?? quasi.value.raw, index === 0),
+          hasShellSleep(quasi.value.cooked ?? quasi.value.raw, index === 0, index === lastIndex),
         );
 
         if (hasSleep) {
-          context.report({ node, messageId: 'shellSleep' });
+          reportShellSleep(context, node);
         }
       },
     };
@@ -249,12 +250,23 @@ const secondsPerUnit = new Map([
 ]);
 const maxWaitSeconds = 5;
 
-function hasShellSleep(text, isStart) {
+function hasShellSleep(text, isStart, isEnd) {
   const subject = isStart ? text : `x${text}`;
 
   return [...subject.matchAll(shellSleepPattern)].some((match) => {
+    // a duration that ends the text of a quasi continues into the next expression: `sleep 1${0}`
+    if (!isEnd && match.index + match[0].length === subject.length) {
+      return false;
+    }
+
     const seconds = Number(match.groups.amount) * (secondsPerUnit.get(match.groups.unit) ?? 1);
 
     return seconds > 0 && seconds < maxWaitSeconds;
   });
+}
+
+function reportShellSleep(context, node) {
+  if (!isScenarioDelay(context, node)) {
+    context.report({ node, messageId: 'shellSleep' });
+  }
 }
