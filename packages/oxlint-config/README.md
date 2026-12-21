@@ -60,10 +60,10 @@ Load the `zgeoff/*` plugin, then enable the rules you want in `rules`.
   `src/start-*.ts` for an app or a service, `src/index.ts` for a plugin. Test code,
   `new Date(value)` and everything under the top-level `testing/` folder pass. You can exempt a
   released file from `zgeoff/no-unported-call`.
-- **Async failures:** `zgeoff/no-then-rejection-handler` reports a `.then` with two handlers. A test
-  asserts the rejection with `await expect(promise).rejects…`, and other code uses `toSettledResult`
-  from `@zgeoff/std`. `promise/prefer-catch` is off, since `.catch()` also catches a throw in the
-  success handler.
+- **Async failures:** `zgeoff/no-then-rejection-handler` reports a `.then` with two handlers. In a
+  test, assert a rejection with `await expect(promise).rejects…`. Everywhere else, use
+  `toSettledResult` from `@zgeoff/std`. `promise/prefer-catch` is off because `.catch()` also
+  catches a throw in the success handler.
 - **Boundaries:** import zones, feature folders and seeding rules, with `require` and CommonJS
   banned.
 

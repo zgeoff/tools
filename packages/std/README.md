@@ -52,8 +52,7 @@ toReadonlyDeep(parseConfig(text)); // ReadonlyDeep<Config>
 setup({ types: machineTypes<{ events: { type: 'open' } }>() }); // xstate types, with no cast
 ```
 
-Turn a promise's failure into a value, then branch on its `status` with an `if` instead of passing a
-second handler to `.then`:
+Turn a promise's failure into a value, then branch on its `status` with an `if`:
 
 ```ts
 import { toSettledResult } from '@zgeoff/std';
