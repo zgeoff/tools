@@ -5,6 +5,17 @@ export interface OxlintRun {
   stdout: string;
 }
 
+const compileCacheDir = join(
+  import.meta.dir,
+  '..',
+  '..',
+  '..',
+  '..',
+  'node_modules',
+  '.cache',
+  'oxlint-config-node-compile-cache',
+);
+
 export async function runOxlint(args: readonly string[], cwd: string): Promise<OxlintRun> {
   const oxlintBin = join(import.meta.dir, '..', '..', '..', '..', 'node_modules', '.bin', 'oxlint');
 
@@ -19,6 +30,10 @@ export async function runOxlint(args: readonly string[], cwd: string): Promise<O
 
   const subprocess = Bun.spawn([oxlintBin, '--threads=1', ...formatArgs, ...args], {
     cwd,
+
+    // Node compiles oxlint's 1 MB of JS and the plugin's modules again in every run; its compile
+    // cache cut a run with the plugin from 134 ms to 113 ms, and these tests start one per case.
+    env: { ...process.env, NODE_COMPILE_CACHE: compileCacheDir },
     stdout: 'pipe',
     stderr: 'pipe',
   });
