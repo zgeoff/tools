@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.16.15](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.14...@zgeoff/oxlint-config@0.16.15) (2026-12-21)
+
+
+### Features
+
+* **oxlint-config:** flag shell sleep in test files ([#973](https://github.com/zgeoff/tools/issues/973)) ([a8ca8d1](https://github.com/zgeoff/tools/commit/a8ca8d1eceb8105f2f375c2b2cecdb83e965fc00))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/rig bumped to 0.3.23
+
 ## [0.16.14](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.13...@zgeoff/oxlint-config@0.16.14) (2026-12-21)
 
 
