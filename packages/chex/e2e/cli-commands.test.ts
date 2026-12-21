@@ -70,6 +70,39 @@ test('it prints each check of a list on its own line and exits 1 when one bounce
   });
 });
 
+test('it runs gh for pr and passes its output and exit code through', async () => {
+  const ctx = await setupTest();
+
+  const gh = createStubBin(join(ctx.repo, '..', 'gh-bin'), 'gh', {
+    answers: [
+      {
+        args: ['pr', 'create'],
+        exitCode: 3,
+        stdout: 'https://github.com/example/repo/pull/7\n',
+        stderr: 'a note on stderr\n',
+      },
+    ],
+  });
+
+  const body = '## Description\n\nA retry budget for uploads.\n';
+
+  const result = await ctx.runChex(['pr', 'create', '-t', 'feat: add a retry', '-b', body], {
+    PATH: `${join(ctx.repo, '..', 'gh-bin')}:${ctx.env['PATH']}`,
+  });
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout,
+    stderr: result.stderr,
+    calls: gh.readCalls().map((call) => call.argv),
+  }).toStrictEqual({
+    exitCode: 3,
+    stdout: 'https://github.com/example/repo/pull/7\n',
+    stderr: 'a note on stderr\n',
+    calls: [['pr', 'create', '-t', 'feat: add a retry', '-b', body]],
+  });
+});
+
 test('it writes lefthook.yml and the check:docs script to disk for init', async () => {
   const ctx = await setupTest();
 
