@@ -34,8 +34,17 @@ async function setupTest() {
   return {
     repo,
     env,
-    runChex: async (args: readonly string[], stepEnv: Readonly<Record<string, string>> = {}) => {
-      const result = await run(chex.command, { args, cwd: repo, env: { ...env, ...stepEnv } });
+    runChex: async (
+      args: readonly string[],
+      stepEnv: Readonly<Record<string, string>> = {},
+      input?: string,
+    ) => {
+      const result = await run(chex.command, {
+        args,
+        cwd: repo,
+        env: { ...env, ...stepEnv },
+        ...(input === undefined ? {} : { input }),
+      });
 
       return { ...result, lastLine: result.stdout.trimEnd().split('\n').at(-1) };
     },
@@ -100,6 +109,27 @@ test('it runs gh for pr and passes its output and exit code through', async () =
     stdout: 'https://github.com/example/repo/pull/7\n',
     stderr: 'a note on stderr\n',
     calls: [['pr', 'create', '-t', 'feat: add a retry', '-b', body]],
+  });
+});
+
+test('it reads the body for pr from stdin once and gives gh the same bytes', async () => {
+  const ctx = await setupTest();
+
+  const gh = createStubBin(join(ctx.repo, '..', 'gh-bin'), 'gh', { recordStdin: true });
+  const body = '## Description\n\nA retry budget for uploads.\n';
+
+  const result = await ctx.runChex(
+    ['pr', 'create', '-t', 'feat: add a retry', '--body-file', '-'],
+    { PATH: `${join(ctx.repo, '..', 'gh-bin')}:${ctx.env['PATH']}` },
+    body,
+  );
+
+  expect({
+    exitCode: result.exitCode,
+    calls: gh.readCalls().map((call) => ({ argv: call.argv, stdin: call.stdin })),
+  }).toStrictEqual({
+    exitCode: 0,
+    calls: [{ argv: ['pr', 'create', '-t', 'feat: add a retry', '--body-file', '-'], stdin: body }],
   });
 });
 

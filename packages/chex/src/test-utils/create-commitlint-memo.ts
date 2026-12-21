@@ -1,13 +1,13 @@
 import { realpathSync } from 'node:fs';
 import { basename } from 'node:path';
-import type { ProgramResult, RunProgram } from '../program/run-program.ts';
+import type { ProgramOptions, ProgramResult, RunProgram } from '../program/run-program.ts';
 import { runProgram } from '../program/run-program.ts';
 
 const results = new Map<string, ProgramResult>();
 
-// Runs commitlint once per binary, arguments and message in this test process, and answers a repeat
-// from memory, because one start takes about 430 ms of CPU and its answer depends on nothing else.
-// Runs any other program each time.
+// Runs commitlint once per binary, node, NODE_ variables, arguments and message in this test
+// process, and answers a repeat from memory: one start takes about 430 ms of CPU. It never keeps a
+// run that failed to lint, exit above 1, and runs any other program each time.
 export function createCommitlintMemo(): RunProgram {
   return (argv, options) => {
     const [program, ...args] = argv;
@@ -16,7 +16,13 @@ export function createCommitlintMemo(): RunProgram {
       return runProgram(argv, options);
     }
 
-    const key = JSON.stringify([realpathSync(program), args, options.stdin ?? '']);
+    const key = JSON.stringify([
+      realpathSync(program),
+      readNodeInputs(options),
+      args,
+      options.stdin ?? '',
+    ]);
+
     const known = results.get(key);
 
     if (known !== undefined) {
@@ -25,8 +31,21 @@ export function createCommitlintMemo(): RunProgram {
 
     const result = runProgram(argv, options);
 
-    results.set(key, result);
+    if (result.exitCode <= 1) {
+      results.set(key, result);
+    }
 
     return result;
   };
+}
+
+function readNodeInputs(options: Readonly<ProgramOptions>): readonly unknown[] {
+  const node = Bun.which('node', { PATH: options.env['PATH'] ?? '' });
+
+  return [
+    node === null ? null : realpathSync(node),
+    Object.entries(options.env)
+      .filter(([name]) => name.startsWith('NODE_'))
+      .toSorted(([left], [right]) => left.localeCompare(right)),
+  ];
 }

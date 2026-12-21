@@ -4,7 +4,6 @@ import type { ParsedRigConfig, ResolvedLane } from '@zgeoff/rig';
 import readRigLanes from './read-rig-lanes.js';
 import { buildRigConfigSource } from './src/test-utils/build-rig-config-source.ts';
 import { buildTimeoutSource } from './src/test-utils/build-timeout-source.ts';
-import { runLintTree } from './src/test-utils/run-lint-tree.ts';
 import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test('it reads the limit of a lane that rig.config.ts declares', async () => {
@@ -106,7 +105,7 @@ test.each(['zgeoff/max-test-timeout', 'zgeoff/test-beside-module'])(
       'oven.ts': 'export const heat = 1;\n',
     };
 
-    const result = await runLintTree(files, 'oven.test.ts', {
+    const result = await runOxlintTree(files, 'oven.test.ts', {
       [rule]: ['error', { lanes: ['kiln'] }],
     });
 

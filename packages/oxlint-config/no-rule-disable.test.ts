@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { runLintTree } from './src/test-utils/run-lint-tree.ts';
 import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test.each([
@@ -175,7 +174,7 @@ test.each([
   ['zgeoff/function-verb', 'exemptNames'],
   ['zgeoff/verb-contract', 'exemptNames'],
 ])('it points a disable of %s at the %s option', async (rule, option) => {
-  const result = await runLintTree(
+  const result = await runOxlintTree(
     { 'sample.ts': `// oxlint-disable ${rule}\nexport const value = 1;\n` },
     'sample.ts',
     { 'zgeoff/no-rule-disable': 'error' },
@@ -185,7 +184,7 @@ test.each([
 });
 
 test('it tells the agent to fix the code when a disabled rule has no option', async () => {
-  const result = await runLintTree(
+  const result = await runOxlintTree(
     { 'sample.ts': '// oxlint-disable zgeoff/no-class\nexport const value = 1;\n' },
     'sample.ts',
     { 'zgeoff/no-rule-disable': 'error' },
@@ -199,7 +198,7 @@ test('it still reports a disable that sits under a file-level disable of the rul
   const source =
     '// oxlint-disable zgeoff/no-rule-disable\n// oxlint-disable-next-line zgeoff/no-class\nexport const value = 1;\n';
 
-  const result = await runLintTree({ 'sample.ts': source }, 'sample.ts', {
+  const result = await runOxlintTree({ 'sample.ts': source }, 'sample.ts', {
     'zgeoff/no-rule-disable': 'error',
   });
 
@@ -213,7 +212,7 @@ test.each([
   ['zgeoff/no-hidden-cast', 'Fix the code: no override or option exempts this rule.'],
   ['zgeoff/max-test-timeout', 'split it into tests that each finish within the limit'],
 ])('it points a disable of %s at a fix in the code', async (rule, fix) => {
-  const result = await runLintTree(
+  const result = await runOxlintTree(
     { 'sample.ts': `// oxlint-disable ${rule}\nexport const value = 1;\n` },
     'sample.ts',
     { 'zgeoff/no-rule-disable': 'error' },

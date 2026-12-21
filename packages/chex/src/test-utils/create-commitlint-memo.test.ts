@@ -53,3 +53,33 @@ test('it runs any other program on every call', () => {
 
   expect(git.readCalls()).toHaveLength(2);
 });
+
+test('it runs commitlint again when a NODE_ variable differs', () => {
+  const ctx = setupTest();
+  const commitlint = createStubBin(ctx.bin, 'commitlint');
+
+  ctx.runProgram([commitlint.path], { cwd: ctx.directory, env: {}, stdin: 'feat: add a retry' });
+
+  ctx.runProgram([commitlint.path], {
+    cwd: ctx.directory,
+    env: { NODE_OPTIONS: '--max-old-space-size=64' },
+    stdin: 'feat: add a retry',
+  });
+
+  expect(commitlint.readCalls()).toHaveLength(2);
+});
+
+test('it runs commitlint again after a run that failed to lint', () => {
+  const ctx = setupTest();
+
+  const commitlint = createStubBin(ctx.bin, 'commitlint', {
+    answers: [{ args: [], exitCode: 9, stderr: 'commitlint: no rules\n' }],
+  });
+
+  const options = { cwd: ctx.directory, env: {}, stdin: 'feat: add a retry' };
+
+  ctx.runProgram([commitlint.path], options);
+  ctx.runProgram([commitlint.path], options);
+
+  expect(commitlint.readCalls()).toHaveLength(2);
+});

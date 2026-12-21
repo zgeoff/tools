@@ -80,6 +80,7 @@ function parseWithOxc(code: string, options: ParserOptions) {
   const result = parseSync(options.filePath ?? 'sample.ts', code, {
     range: true,
     preserveParens: false,
+    astType: 'ts',
   });
 
   const [error] = result.errors;

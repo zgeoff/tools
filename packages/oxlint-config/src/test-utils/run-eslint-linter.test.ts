@@ -1,60 +1,90 @@
 import { expect, test } from 'bun:test';
 import { createLintTree } from './create-lint-tree.ts';
+import type { FileTree, RuleSettings } from './create-lint-tree.ts';
 import { runESLintLinter } from './run-eslint-linter.ts';
 import { runLintIn } from './run-lint-in.ts';
 
-test('it prints what oxlint prints for the same file and rules, and exits as oxlint does', async () => {
+function setupTest() {
+  return {
+    lintInProcess: async (files: FileTree, target: string, rules: RuleSettings) => {
+      const directory = await createLintTree(files, rules);
+
+      return runESLintLinter(directory, target, rules);
+    },
+    lintWithOxlint: async (files: FileTree, target: string, rules: RuleSettings) => {
+      const directory = await createLintTree(files, rules);
+
+      return runLintIn(directory, directory, target);
+    },
+  };
+}
+
+test('it prints what oxlint prints for errors and warnings in a TypeScript file, and exits as oxlint does', async () => {
+  const ctx = setupTest();
   const rules = { 'zgeoff/function-verb': 'error', 'zgeoff/no-class': 'warn' };
 
-  const directory = await createLintTree(
-    {
-      'src/kettle.ts':
-        '// Pours.\nexport function fetchCup(): number {\n  return 1;\n}\n\nexport class Pot {}\n',
-    },
-    rules,
-  );
+  const files = {
+    'src/kettle.ts':
+      '// Pours.\nexport function fetchCup(): number {\n  return 1;\n}\n\nexport class Pot {}\n',
+  };
 
-  const inProcess = await runESLintLinter(directory, 'src/kettle.ts', rules);
-  const oxlint = await runLintIn(directory, directory, 'src/kettle.ts');
+  const inProcess = await ctx.lintInProcess(files, 'src/kettle.ts', rules);
+  const oxlint = await ctx.lintWithOxlint(files, 'src/kettle.ts', rules);
 
   expect(inProcess).toStrictEqual(oxlint);
 });
 
-test('it exits 0 and prints nothing for a file the rules accept', async () => {
-  const rules = { 'zgeoff/no-class': 'error' };
+test('it prints what oxlint prints for a JavaScript file with parameters', async () => {
+  const ctx = setupTest();
+  const rules = { 'zgeoff/no-restricted-words': ['error', { words: ['kettle'] }] };
+  const files = { 'brew.js': "export function brew(cups) {\n  return 'kettle' + cups;\n}\n" };
 
-  const directory = await createLintTree({ 'kettle.ts': 'export const cups = 2;\n' }, rules);
-  const result = await runESLintLinter(directory, 'kettle.ts', rules);
+  const inProcess = await ctx.lintInProcess(files, 'brew.js', rules);
+  const oxlint = await ctx.lintWithOxlint(files, 'brew.js', rules);
 
-  expect(result).toStrictEqual({
+  expect(inProcess).toStrictEqual(oxlint);
+});
+
+test('it prints what oxlint prints, and exits 0, for a file with only warnings', async () => {
+  const ctx = setupTest();
+  const rules = { 'zgeoff/no-class': 'warn' };
+  const files = { 'kettle.ts': 'export class Pot {}\n' };
+
+  const inProcess = await ctx.lintInProcess(files, 'kettle.ts', rules);
+  const oxlint = await ctx.lintWithOxlint(files, 'kettle.ts', rules);
+
+  expect({ inProcess, exitCode: inProcess.exitCode }).toStrictEqual({
+    inProcess: oxlint,
     exitCode: 0,
-    stdout: '',
   });
 });
 
-test('it exits 0 for a file with only warnings', async () => {
-  const rules = { 'zgeoff/no-class': 'warn' };
+test('it exits 0 and prints nothing for a file the rules accept', async () => {
+  const ctx = setupTest();
 
-  const directory = await createLintTree({ 'kettle.ts': 'export class Pot {}\n' }, rules);
-  const result = await runESLintLinter(directory, 'kettle.ts', rules);
+  const result = await ctx.lintInProcess({ 'kettle.ts': 'export const cups = 2;\n' }, 'kettle.ts', {
+    'zgeoff/no-class': 'error',
+  });
 
-  expect(result.exitCode).toBe(0);
+  expect(result).toStrictEqual({ exitCode: 0, stdout: '' });
 });
 
-test('it throws for a file that does not parse', async () => {
-  const rules = { 'zgeoff/no-class': 'error' };
+test('it throws for a file that does not parse', () => {
+  const ctx = setupTest();
 
-  const directory = await createLintTree({ 'kettle.ts': 'export const = ;\n' }, rules);
-
-  expect(runESLintLinter(directory, 'kettle.ts', rules)).rejects.toThrow(
-    'ESLint could not parse kettle.ts',
-  );
+  expect(
+    ctx.lintInProcess({ 'kettle.ts': 'export const = ;\n' }, 'kettle.ts', {
+      'zgeoff/no-class': 'error',
+    }),
+  ).rejects.toThrow('ESLint could not parse kettle.ts');
 });
 
-test('it throws for a rule setting that names no severity', async () => {
-  const rules = { 'zgeoff/no-class': ['loud'] };
+test('it throws for a rule setting that names no severity', () => {
+  const ctx = setupTest();
 
-  const directory = await createLintTree({ 'kettle.ts': 'export const cups = 2;\n' }, rules);
-
-  expect(runESLintLinter(directory, 'kettle.ts', rules)).rejects.toThrow('names no severity');
+  expect(
+    ctx.lintInProcess({ 'kettle.ts': 'export const cups = 2;\n' }, 'kettle.ts', {
+      'zgeoff/no-class': ['loud'],
+    }),
+  ).rejects.toThrow('names no severity');
 });

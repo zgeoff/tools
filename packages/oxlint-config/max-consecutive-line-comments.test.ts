@@ -59,7 +59,7 @@ test('it neither counts a tool directive nor joins the prose around it', async (
     '',
   ].join('\n');
 
-  const result = await runLint(source, { 'zgeoff/max-consecutive-line-comments': 'error' });
+  const result = await runOxlintSource(source, { 'zgeoff/max-consecutive-line-comments': 'error' });
 
   expect(result.exitCode).toBe(0);
 });
