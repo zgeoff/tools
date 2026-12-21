@@ -25,8 +25,8 @@ const sourceFiles = [
 ];
 
 // Prints what oxlint's agent format prints. An oxlint run costs about 220 ms of CPU, mostly starting
-// node and loading the plugin; this costs a few. It knows no oxlint-only feature, such as an
-// oxlint-disable comment or the config's own checks.
+// node and loading the plugin; this costs a few. It knows no feature of oxlint's own, such as its
+// disable comments or the config's own checks.
 export async function runESLintLinter(
   directory: string,
   target: string,
