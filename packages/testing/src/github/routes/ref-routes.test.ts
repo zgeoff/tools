@@ -252,3 +252,26 @@ test('it answers 422 to a branch name that git rejects', async () => {
   expect(response.status).toBe(422);
   expect(ctx.github.branches.list()).toHaveLength(1);
 });
+
+test.each([
+  ['under a branch', 'topic', 'topic/nested'],
+  ['above a branch', 'topic/nested', 'topic'],
+])('it answers 422 to a new branch %s', async (_title, existing, name) => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+  ctx.github.collaborators.seed({ repo: 'acme/kiln', login: 'mira', permission: 'write' });
+  ctx.github.tokens.seed({ token: 'ghp_mira', user: 'mira' });
+  ctx.github.branches.seed({ repo: 'acme/kiln', name: existing });
+
+  const sha = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha;
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/git/refs', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghp_mira' },
+    body: JSON.stringify({ ref: `refs/heads/${name}`, sha }),
+  });
+
+  expect(response.status).toBe(422);
+  expect(ctx.github.branches.read({ repo: 'acme/kiln', name })).toBeUndefined();
+});

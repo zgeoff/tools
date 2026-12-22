@@ -1,4 +1,6 @@
 import { collectAncestors } from '../git/collect-ancestors.ts';
+import { hasClashingBranch } from '../git/has-clashing-branch.ts';
+import { isClashingBranchName } from '../git/is-clashing-branch-name.ts';
 import { isRefName } from '../git/is-ref-name.ts';
 import { removeBranch } from '../git/remove-branch.ts';
 import { toNodeID } from '../render/to-node-id.ts';
@@ -30,6 +32,8 @@ export interface RefUpdatePayload {
   readonly clientMutationId: string | null;
 }
 
+const zeroOid = '0'.repeat(40);
+
 // Moves, creates and deletes branches, all or none.
 export function resolveRefUpdate(call: GraphQLCall, args: RefUpdateArgs): RefUpdatePayload {
   const input = args.input;
@@ -50,8 +54,13 @@ export function resolveRefUpdate(call: GraphQLCall, args: RefUpdateArgs): RefUpd
 
   const updates = input.refUpdates.map((update) => toRefChange(update));
 
+  // The refs the request writes, which must fit beside each other too.
+  const written = updates
+    .filter((update) => update.afterOid !== zeroOid)
+    .map((change) => change.name);
+
   for (const update of updates) {
-    const message = pickUpdateRefusal(call, repo, update);
+    const message = pickUpdateRefusal(call, repo, update, written);
 
     if (message !== null) {
       throw new GraphQLRefusalError({ type: 'UNPROCESSABLE', message });
@@ -92,11 +101,15 @@ function requireString(field: string, value: unknown): string {
   return value;
 }
 
-const zeroOid = '0'.repeat(40);
 const branchPrefix = 'refs/heads/';
 
 // Why GitHub would refuse the update, or null when it would not.
-function pickUpdateRefusal(call: GraphQLCall, repo: RepoRecord, update: RefChange): string | null {
+function pickUpdateRefusal(
+  call: GraphQLCall,
+  repo: RepoRecord,
+  update: RefChange,
+  written: readonly string[],
+): string | null {
   const name = update.name.slice(branchPrefix.length);
 
   if (!update.name.startsWith(branchPrefix) || name === '') {
@@ -124,6 +137,14 @@ function pickUpdateRefusal(call: GraphQLCall, repo: RepoRecord, update: RefChang
 
   if (current === undefined && !isRefName(name)) {
     return `${update.name} is not a valid ref name.`;
+  }
+
+  if (
+    current === undefined &&
+    (hasClashingBranch(call.state, { repo: repo.fullName, name }) ||
+      written.some((other) => isClashingBranchName(update.name, other)))
+  ) {
+    return 'Reference update failed';
   }
 
   const commits = call.state.commits.get(repo.fullName);

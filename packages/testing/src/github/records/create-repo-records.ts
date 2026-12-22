@@ -10,6 +10,7 @@ import { buildChanged } from './build-changed.ts';
 import { createRecords } from './create-records.ts';
 import { createRepo, writeBranchCommit } from './create-repo.ts';
 import { createUser } from './create-user.ts';
+import { requireFreeBranchName } from './require-free-branch-name.ts';
 
 export function createRepoRecords(
   state: FakeState,
@@ -98,6 +99,8 @@ function createBranchRecords(state: FakeState): FakeGitHubRecords['branches'] {
       if (repo === undefined) {
         throw new Error(`no repo has the key ${JSON.stringify(input.repo)}`);
       }
+
+      requireFreeBranchName(state, { repo: repo.fullName, name: input.name });
 
       const start = state.branches.get(buildKey(repo.fullName, repo.defaultBranch))?.sha;
 

@@ -7,6 +7,7 @@ import type { FakeState } from '../state/types.ts';
 import type { RepoRecord, RepoSeed } from '../types.ts';
 import { addRecord } from './add-record.ts';
 import { createUser } from './create-user.ts';
+import { requireFreeBranchName } from './require-free-branch-name.ts';
 
 export function createRepo(state: FakeState, input: RepoSeed): RepoRecord {
   const [owner = '', name = ''] = input.fullName.split('/');
@@ -70,6 +71,10 @@ export function writeBranchCommit(state: FakeState, change: BranchChange): strin
   const key = buildKey(repo, branch);
   const current = state.branches.get(key);
   const parent = state.commits.get(repo)?.get(current?.sha ?? '');
+
+  if (current === undefined) {
+    requireFreeBranchName(state, { repo, name: branch });
+  }
 
   const commit = writeCommit(state, repo, {
     tree: writeChangedTree(state, parent?.tree ?? null, change.files),

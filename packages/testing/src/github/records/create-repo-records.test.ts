@@ -89,3 +89,24 @@ test('#update keeps the id of a repo', () => {
 
   expect(ctx.github.repos.update('acme/kiln', { id: 4 }).id).toBe(3);
 });
+
+test.each([
+  [
+    'a branch seed',
+    (github: ReturnType<typeof createFakeGitHub>) =>
+      github.branches.seed({ repo: 'acme/kiln', name: 'topic/nested' }),
+  ],
+  [
+    'a pull request seed',
+    (github: ReturnType<typeof createFakeGitHub>) =>
+      github.pulls.seed({ repo: 'acme/kiln', head: 'topic/nested', files: { 'a.txt': 'b' } }),
+  ],
+])('it refuses %s of a branch that git cannot hold beside another', (_title, seedNested) => {
+  const github = createFakeGitHub();
+
+  github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'a' } });
+  github.branches.seed({ repo: 'acme/kiln', name: 'topic' });
+
+  expect(() => seedNested(github)).toThrow();
+  expect(github.branches.list().map((branch) => branch.name)).toStrictEqual(['main', 'topic']);
+});

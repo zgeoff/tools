@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { collectAncestors } from '../git/collect-ancestors.ts';
+import { hasClashingBranch } from '../git/has-clashing-branch.ts';
 import { isRefName } from '../git/is-ref-name.ts';
 import { removeBranch } from '../git/remove-branch.ts';
 import { answerError } from '../http/answer-error.ts';
@@ -104,6 +105,10 @@ function answerNewRef(call: RepoCall): Response {
 
   if (call.state.commits.get(call.repo.fullName)?.has(sha) !== true) {
     return answerError(422, 'Object does not exist');
+  }
+
+  if (hasClashingBranch(call.state, { repo: call.repo.fullName, name })) {
+    return answerError(422, 'Reference update failed');
   }
 
   const branch = { repo: call.repo.fullName, name, sha, requiredChecks: [] };

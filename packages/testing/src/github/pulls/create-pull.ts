@@ -1,5 +1,6 @@
 import { createRepo, writeBranchCommit } from '../records/create-repo.ts';
 import { createUser } from '../records/create-user.ts';
+import { requireFreeBranchName } from '../records/require-free-branch-name.ts';
 import { buildKey } from '../state/build-key.ts';
 import { createID } from '../state/create-id.ts';
 import { formatTimestamp } from '../state/format-timestamp.ts';
@@ -107,6 +108,8 @@ function writeHead(state: FakeState, repo: RepoRecord, seed: HeadSeed): string {
   const start = state.branches.get(buildKey(repo.fullName, seed.base))?.sha;
 
   if (!state.branches.has(key) && start !== undefined) {
+    requireFreeBranchName(state, { repo: seed.headRepo, name: seed.head });
+
     const commits = new Map([
       ...(state.commits.get(repo.fullName) ?? []),
       ...(state.commits.get(seed.headRepo) ?? []),
