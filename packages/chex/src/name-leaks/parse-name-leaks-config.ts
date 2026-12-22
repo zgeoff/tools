@@ -1,5 +1,6 @@
-import { posix } from 'node:path';
 import { isRecord } from '@zgeoff/std';
+import { isPlainObject } from '../config/is-plain-object.ts';
+import { toRepoPath } from '../config/to-repo-path.ts';
 import type { NameException, NameLeaksConfig } from './types.ts';
 
 export type ParsedNameLeaksConfig =
@@ -132,34 +133,8 @@ function parseOwned(value: unknown): readonly (readonly [string, readonly string
   return owned;
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (!isRecord(value)) {
-    return false;
-  }
-
-  const prototype: unknown = Object.getPrototypeOf(value);
-
-  return prototype === Object.prototype || prototype === null;
-}
-
 function toStrings(value: unknown): readonly string[] {
   return isStrings(value) ? value : [];
-}
-
-// The path as git lists it, or undefined for an empty or absolute path or one that leaves the repo.
-// The repo root is `.`.
-function toRepoPath(path: string): string | undefined {
-  if (path === '') {
-    return undefined;
-  }
-
-  const normal = posix.normalize(path).replace(/(?<=.)\/$/u, '');
-
-  if (posix.isAbsolute(normal) || normal === '..' || normal.startsWith('../')) {
-    return undefined;
-  }
-
-  return normal;
 }
 
 function toGitPath(path: string): string {

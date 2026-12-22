@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { readChexConfig } from '../config/read-chex-config.ts';
-import { runProgram } from '../program/run-program.ts';
+import { readTrackedPaths } from '../program/read-tracked-paths.ts';
 import type { OxcParserModule } from '../test-layout/oxc-parser-module.ts';
 import { readOxcParser } from '../test-layout/read-oxc-parser.ts';
 import { findMember } from '../workflows/find-member.ts';
@@ -95,15 +95,7 @@ export function runNameLeaksCommand(): Promise<number> {
   const cwd = process.cwd();
 
   return runNameLeaksCheck({
-    readTrackedPaths: () => {
-      const listing = runProgram(['git', 'ls-files', '-z'], { cwd, env: process.env });
-
-      if (listing.exitCode !== 0) {
-        return Promise.reject(new Error(`git ls-files failed: ${listing.stderr.trim()}`));
-      }
-
-      return Promise.resolve(listing.stdout.split('\0').filter((path) => path !== ''));
-    },
+    readTrackedPaths: () => readTrackedPaths(cwd, process.env),
     readText: (path) => Bun.file(join(cwd, path)).text(),
     readChexConfig: () => readChexConfig(cwd),
     readParser: readOxcParser,
