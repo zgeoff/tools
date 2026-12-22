@@ -31,6 +31,8 @@ function isMatcherChain(node) {
       current = current.expression;
     } else if (current.type === 'MemberExpression') {
       current = current.object;
+    } else if (current.type === 'TaggedTemplateExpression') {
+      current = current.tag;
     } else if (current.type === 'CallExpression') {
       if (isExpect(current.callee)) {
         return true;

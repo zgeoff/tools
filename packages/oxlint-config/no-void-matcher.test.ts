@@ -8,6 +8,7 @@ test.each([
   ['a resolves matcher', 'expect(job).resolves.toBe(1)'],
   ['a negated rejects matcher', 'expect(job).rejects.not.toThrow()'],
   ['a toResolve matcher', 'expect(job).toResolve()'],
+  ['a matcher called as a template tag', 'expect(job).rejects.toStrictEqual`failure`'],
   ['a matcher through a string key', "expect(job)['rejects'].toThrow()"],
   ['a matcher called through an optional chain', 'expect(job)?.rejects.toThrow()'],
   ['a matcher under an as wrapper', '(expect(job).rejects.toThrow() as unknown)'],
