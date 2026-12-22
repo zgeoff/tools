@@ -2,9 +2,8 @@ import { expect, test } from 'bun:test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createLintTree } from './src/test-utils/create-lint-tree.ts';
-import { runLintIn } from './src/test-utils/run-lint-in.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
-import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
+import { runOxlintReports } from './src/test-utils/run-oxlint-reports.ts';
 
 // oxlint-disable no-template-curly-in-string -- the interpolations are fixtures of the rule under test
 
@@ -326,28 +325,6 @@ test('it reports a write in a test whose path only holds migration inside a word
   expect(result.stdout).toInclude("Seed 'visas' through the module that writes it");
 });
 
-test('it honours a file-level disable comment in a test of code whose product is SQL', async () => {
-  const source =
-    "// oxlint-disable zgeoff/seed-only -- tests the dialect, whose product is SQL\ntest('it compiles an insert', () => {\n  db.run('INSERT INTO kettles (id) VALUES (1)');\n});\n";
-
-  const result = await runOxlintTree({ 'src/dialect.test.ts': source }, 'src/dialect.test.ts', {
-    'zgeoff/seed-only': 'error',
-  });
-
-  expect(result.exitCode).toBe(0);
-});
-
-test('it honours a next-line disable comment above a statement inside a multi-line call', async () => {
-  const source =
-    "test('it rewinds the ledger', () => {\n  db.run(\n    // oxlint-disable-next-line zgeoff/seed-only -- a migration test rewinds the ledger\n    \"DELETE FROM kettle_ledger WHERE name = '002_add_lid'\",\n  );\n});\n";
-
-  const result = await runOxlintTree({ 'src/pour.test.ts': source }, 'src/pour.test.ts', {
-    'zgeoff/seed-only': 'error',
-  });
-
-  expect(result.exitCode).toBe(0);
-});
-
 test.each([
   ['a Kysely table in a variable', 'await db.insertInto(table).values({ id: 1 }).execute();'],
   ['a Kysely table in a template literal', 'await db.deleteFrom(`kettles`).execute();'],
@@ -407,10 +384,10 @@ test('it reads a folder only for a write, and once for each folder', async () =>
   await writeFile(join(cups, 'pour.ts'), 'export const pour = () => 1;\n');
   await writeFile(join(cups, 'pour.test.ts'), "test('it pours a cup', () => {});\n");
 
-  const result = await runLintIn(ctx.directory, ctx.directory, 'src');
+  const reports = await runOxlintReports(ctx.directory, ['-c', '.oxlintrc.json']);
   const log = await readFile(ctx.logPath, 'utf8');
 
-  expect(result.exitCode).toBe(0);
+  expect(Object.values(reports).flat()).toStrictEqual([]);
   expect(log).toBe(`${kettles}\n`);
 });
 

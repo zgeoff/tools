@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
-import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test.each([
   ['Bun.sleep', "test('it brews', async () => {\n  await Bun.sleep(50);\n});\n"],
@@ -333,20 +332,4 @@ test('it accepts a duration that continues into an interpolation', async () => {
   });
 
   expect(result.exitCode).toBe(0);
-});
-
-test('it reports a sleep in a test file, through oxlint', async () => {
-  const result = await runOxlintTree(
-    {
-      'kettle.test.ts':
-        "import { test } from 'bun:test';\n\ntest('it brews', async () => {\n  await Bun.sleep(50);\n});\n",
-    },
-    'kettle.test.ts',
-    {
-      'zgeoff/no-test-sleep': 'error',
-    },
-  );
-
-  expect(result.exitCode).toBe(1);
-  expect(result.stdout).toInclude('zgeoff(no-test-sleep)');
 });

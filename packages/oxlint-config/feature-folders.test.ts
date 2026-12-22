@@ -440,7 +440,7 @@ test('it reports a stale pending entry on one file of the run', async () => {
     { 'zgeoff/feature-folders': ['error', { pending: ['packages/billing'] }] },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', ['packages/web']);
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', ['packages/web']);
 
   expect(messages).toStrictEqual([
     {

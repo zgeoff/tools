@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
 import { runLint } from './src/test-utils/run-lint.ts';
-import { runOxlintSource } from './src/test-utils/run-oxlint-source.ts';
 
 // the rule's names sit in rows rather than object keys, so this file passes
 // the rule
@@ -493,7 +492,7 @@ test.each([
 });
 
 test('it keeps the banned names when a config sets only allowedKeys', async () => {
-  const result = await runOxlintSource('export const mgr = 1;\n', {
+  const result = await runLint('export const mgr = 1;\n', {
     'zgeoff/no-abbreviated-names': ['error', { allowedKeys: [{ key: 'src', module: 'xstate' }] }],
   });
 

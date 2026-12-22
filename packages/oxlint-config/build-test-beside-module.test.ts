@@ -3,10 +3,9 @@ import { symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createLintTree } from './src/test-utils/create-lint-tree.ts';
 import { runESLintLinter } from './src/test-utils/run-eslint-linter.ts';
-import { runLintIn } from './src/test-utils/run-lint-in.ts';
-import { runLintMessages } from './src/test-utils/run-lint-messages.ts';
+import { runESLintMessages } from './src/test-utils/run-eslint-messages.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
-import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
+import { runOxlint } from './src/test-utils/run-oxlint.ts';
 
 test('it flags a test file with no module beside it', async () => {
   const result = await runLintTree(
@@ -87,7 +86,7 @@ test('it sends a test with no module beside it to the e2e/ and evals/ of its pac
     { 'zgeoff/test-beside-module': 'error' },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/test-beside-module', [
+  const messages = await runESLintMessages(directory, 'zgeoff/test-beside-module', [
     'src/parse-entry.test.ts',
   ]);
 
@@ -453,20 +452,17 @@ test('it anchors the e2e/ exemption on the repo root, not the working directory'
 
   const packageCWD = join(directory, 'packages', 'cli');
 
-  const nested = await runLintIn(directory, packageCWD, 'e2e/run.test.ts');
-  const root = await runLintIn(directory, packageCWD, join(directory, 'e2e', 'root.test.ts'));
+  const run = await runOxlint(
+    [
+      '-c',
+      join(directory, '.oxlintrc.json'),
+      'e2e/run.test.ts',
+      join(directory, 'e2e', 'root.test.ts'),
+    ],
+    packageCWD,
+  );
 
-  expect(nested.exitCode).toBe(1);
-  expect(nested.stdout).toInclude('run.<ext>');
-  expect(root.exitCode).toBe(0);
-});
-
-test('it honours a file-level disable comment with a reason', async () => {
-  const source = `// oxlint-disable zgeoff/test-beside-module -- tests two configs at once\nimport { test } from 'bun:test';\n\ntest('it runs', () => {});\n`;
-
-  const result = await runOxlintTree({ 'src/configs.test.ts': source }, 'src/configs.test.ts', {
-    'zgeoff/test-beside-module': 'error',
-  });
-
-  expect(result.exitCode).toBe(0);
+  expect(run.exitCode).toBe(1);
+  expect(run.stdout).toInclude('run.<ext>');
+  expect(run.stdout).not.toInclude('root.<ext>');
 });

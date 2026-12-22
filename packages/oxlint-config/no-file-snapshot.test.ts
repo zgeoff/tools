@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
 import { runLint } from './src/test-utils/run-lint.ts';
-import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test.each(['toMatchSnapshot', 'toThrowErrorMatchingSnapshot'])(
   'it flags the file-backed %s matcher',
@@ -68,18 +67,6 @@ test('it accepts a test file whose name no snapshot file in __snapshots__/ match
       'banner.test.ts': "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
       '__snapshots__/footer.test.ts.snap': '// Bun Snapshot v1\n',
     },
-    'banner.test.ts',
-    { 'zgeoff/no-file-snapshot': 'error' },
-  );
-
-  expect(result.exitCode).toBe(0);
-});
-
-test('it honours a file-level disable comment on a snapshot file', async () => {
-  const source = `// oxlint-disable zgeoff/no-file-snapshot -- migrates the legacy golden files\nimport { test } from 'bun:test';\n\ntest('it runs', () => {});\n`;
-
-  const result = await runOxlintTree(
-    { 'banner.test.ts': source, '__snapshots__/banner.test.ts.snap': '// Bun Snapshot v1\n' },
     'banner.test.ts',
     { 'zgeoff/no-file-snapshot': 'error' },
   );

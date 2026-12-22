@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
-import { runLintExtendingShared } from './src/test-utils/run-lint-extending-shared.ts';
+import { join } from 'node:path';
+import { createLintTree } from './src/test-utils/create-lint-tree.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
-import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
+import { runOxlintReports } from './src/test-utils/run-oxlint-reports.ts';
 
 test.each([
   [
@@ -248,7 +249,7 @@ test.each([
 });
 
 test('it reports a Date read in a lib', async () => {
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     { 'libs/steep/src/steep.ts': 'export const steepedAtMs = Date.now();\n' },
     'libs/steep/src/steep.ts',
     { 'zgeoff/no-domain-io': 'error' },
@@ -416,27 +417,33 @@ test.each([
 });
 
 test('it keeps the ban when the repo sets its own restricted globals and imports', async () => {
-  const result = await runLintExtendingShared(
+  const directory = await createLintTree(
     {
+      '.oxlintrc.json': JSON.stringify({
+        extends: [join(import.meta.dir, 'oxlintrc.json')],
+        rules: {
+          'no-restricted-globals': [
+            'error',
+            { name: 'event', message: 'Take the event as an argument.' },
+          ],
+          'no-restricted-imports': [
+            'error',
+            { paths: [{ name: 'lodash', message: 'Use the platform.' }] },
+          ],
+        },
+      }),
       'modules/tea/src/brew.ts':
         "import { readFile } from 'node:fs';\n\nexport const read = readFile;\n",
     },
-    'modules/tea/src/brew.ts',
-    {
-      'no-restricted-globals': [
-        'error',
-        { name: 'event', message: 'Take the event as an argument.' },
-      ],
-      'no-restricted-imports': [
-        'error',
-        { paths: [{ name: 'lodash', message: 'Use the platform.' }] },
-      ],
-    },
+    {},
   );
 
-  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
-    exitCode: 1,
-    stdout: expect.stringContaining('zgeoff(no-domain-io)'),
+  const reports = await runOxlintReports(directory, ['-c', '.oxlintrc.json']);
+
+  expect(reports).toStrictEqual({
+    'modules/tea/src/brew.ts': expect.arrayContaining([
+      expect.stringContaining('zgeoff(no-domain-io)'),
+    ]),
   });
 });
 

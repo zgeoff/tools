@@ -1,6 +1,6 @@
 import { createLintTree } from './create-lint-tree.ts';
 import type { FileTree, RuleSettings } from './create-lint-tree.ts';
-import { runLintIn } from './run-lint-in.ts';
+import { runOxlint } from './run-oxlint.ts';
 import type { OxlintRun } from './run-oxlint.ts';
 
 export async function runOxlintTree(
@@ -10,5 +10,8 @@ export async function runOxlintTree(
 ): Promise<OxlintRun> {
   const directory = await createLintTree(files, rules);
 
-  return runLintIn(directory, directory, target);
+  return runOxlint(
+    ['-c', '.oxlintrc.json', '--report-unused-disable-directives-severity', 'error', target],
+    directory,
+  );
 }

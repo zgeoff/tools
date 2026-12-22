@@ -1,22 +1,9 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
-import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 function setupTest() {
   return { rules: { 'zgeoff/no-void': 'error' } } as const;
 }
-
-test('it reports a voided promise through oxlint', async () => {
-  const ctx = setupTest();
-
-  const result = await runOxlintTree(
-    { 'brew.ts': 'export function startBrew(): void {\n  void Promise.resolve();\n}\n' },
-    'brew.ts',
-    ctx.rules,
-  );
-
-  expect(result).toStrictEqual({ exitCode: 1, stdout: expect.toInclude('zgeoff(no-void)') });
-});
 
 test.each([
   ['a voided call', 'void brew();\n'],

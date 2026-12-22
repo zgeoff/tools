@@ -1,61 +1,11 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { expect, test } from 'bun:test';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createLintTree } from './src/test-utils/create-lint-tree.ts';
+import { runLintFix } from './src/test-utils/run-lint-fix.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
-
-async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), 'module-order-test-'));
-
-  onTestFinished(() => rm(directory, { recursive: true, force: true }));
-
-  const config = {
-    jsPlugins: [join(import.meta.dir, 'plugin.js')],
-    rules: { 'zgeoff/module-order': 'error' },
-  };
-
-  await writeFile(join(directory, '.oxlintrc.json'), JSON.stringify(config));
-
-  const oxlintBin = join(import.meta.dir, '..', '..', 'node_modules', '.bin', 'oxlint');
-  const samplePath = join(directory, 'brew-tea.ts');
-
-  const runOxlint = async (args: string[]) => {
-    const subprocess = Bun.spawn(
-      [oxlintBin, '--threads=1', '-c', '.oxlintrc.json', ...args, 'brew-tea.ts'],
-      {
-        cwd: directory,
-        stdout: 'pipe',
-        stderr: 'pipe',
-      },
-    );
-
-    const [exitCode, stdout] = await Promise.all([
-      subprocess.exited,
-      new Response(subprocess.stdout).text(),
-    ]);
-
-    return { exitCode, stdout };
-  };
-
-  const lint = async (source: string) => {
-    await writeFile(samplePath, source);
-
-    return runOxlint([]);
-  };
-
-  // oxlint runs one fix pass, so a second lint shows what that pass left
-  const fix = async (source: string) => {
-    await writeFile(samplePath, source);
-    await runOxlint(['--fix']);
-
-    const fixed = await readFile(samplePath, 'utf8');
-    const after = await runOxlint([]);
-
-    return { fixed, stdout: after.stdout };
-  };
-
-  return { lint, fix };
-}
+import { runOxlintReports } from './src/test-utils/run-oxlint-reports.ts';
+import { runOxlint } from './src/test-utils/run-oxlint.ts';
 
 test.each([
   [
@@ -619,8 +569,7 @@ function pickSize(): number {
 `,
   ],
 ])('it fixes %s', async (_, source, expected) => {
-  const ctx = await setupTest();
-  const result = await ctx.fix(source);
+  const result = await runLintFix(source, 'brew-tea.ts', { 'zgeoff/module-order': 'error' });
 
   expect(result.fixed).toBe(expected);
   expect(result.stdout).not.toInclude('zgeoff(module-order)');
@@ -982,8 +931,7 @@ function readPhase(): string {
     ],
   ],
 ])('it fixes what it can and leaves reported %s', async (_, source, expected, messages) => {
-  const ctx = await setupTest();
-  const result = await ctx.fix(source);
+  const result = await runLintFix(source, 'brew-tea.ts', { 'zgeoff/module-order': 'error' });
 
   const reported = messages.filter((message) => result.stdout.includes(message));
 
@@ -992,13 +940,46 @@ function readPhase(): string {
   expect(result.stdout.split('zgeoff(module-order)')).toHaveLength(messages.length + 1);
 });
 
-test('it reports a helper above the primary export, through oxlint', async () => {
-  const ctx = await setupTest();
+test('it fixes in one oxlint pass what the test process fixes, and leaves the same reports', async () => {
+  const rules = { 'zgeoff/module-order': 'error' };
 
-  const result = await ctx.lint(
-    "function pourCup(): string {\n  return 'cup';\n}\n\nexport function brewTea(): string {\n  return pourCup();\n}\n",
+  const helperFirst =
+    "function pourCup(): string {\n  return 'cup';\n}\n\nexport function brewTea(): string {\n  return pourCup();\n}\n";
+
+  const pinnedConsts =
+    'const sizes = [250, 500];\n\nconst largest = Math.max(...sizes);\n\nfunction pourCup(): number {\n  return largest;\n}\n\nexport function brewTea(): number {\n  return pourCup();\n}\n';
+
+  const directory = await createLintTree(
+    { 'whole/brew-tea.ts': helperFirst, 'part/brew-tea.ts': pinnedConsts },
+    rules,
   );
 
-  expect(result.exitCode).toBe(1);
-  expect(result.stdout).toInclude('zgeoff(module-order)');
+  await runOxlint(['-c', '.oxlintrc.json', '--fix', '.'], directory);
+
+  const reports = await runOxlintReports(directory, ['-c', '.oxlintrc.json']);
+  const fixedWhole = await readFile(join(directory, 'whole', 'brew-tea.ts'), 'utf8');
+  const fixedPart = await readFile(join(directory, 'part', 'brew-tea.ts'), 'utf8');
+  const whole = await runLintFix(helperFirst, 'brew-tea.ts', rules);
+  const part = await runLintFix(pinnedConsts, 'brew-tea.ts', rules);
+
+  expect(fixedWhole).toBe(
+    "export function brewTea(): string {\n  return pourCup();\n}\n\nfunction pourCup(): string {\n  return 'cup';\n}\n",
+  );
+
+  expect(fixedPart).toBe(
+    'const sizes = [250, 500];\n\nconst largest = Math.max(...sizes);\n\nexport function brewTea(): number {\n  return pourCup();\n}\n\nfunction pourCup(): number {\n  return largest;\n}\n',
+  );
+
+  expect({ whole: whole.fixed, part: part.fixed }).toStrictEqual({
+    whole: fixedWhole,
+    part: fixedPart,
+  });
+
+  expect(reports).toStrictEqual({
+    'whole/brew-tea.ts': [],
+    'part/brew-tea.ts': [
+      expect.stringContaining("'largest' leads the file"),
+      expect.stringContaining("'sizes' leads the file"),
+    ],
+  });
 });

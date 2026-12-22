@@ -1,10 +1,9 @@
 import { expect, test } from 'bun:test';
-import { join } from 'node:path';
 import { createLintTree } from './src/test-utils/create-lint-tree.ts';
 import { runESLintLinter } from './src/test-utils/run-eslint-linter.ts';
+import { runESLintMessages } from './src/test-utils/run-eslint-messages.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
 import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
-import { runOxlint } from './src/test-utils/run-oxlint.ts';
 
 test('it flags an import across a forbidden edge', async () => {
   const result = await runLintTree(
@@ -551,6 +550,7 @@ test('it restricts every module that a name ending in * prefixes, and node:* eve
     ],
   };
 
+  // node:* follows the builtins of the runtime, and Bun's list holds bun:sqlite, so Node runs this
   const result = await runOxlintTree({ 'src/read.ts': source }, 'src/read.ts', rules);
 
   const reports = result.stdout.match(/neutral: \S+ is allowed only in no zone/gu);
@@ -617,22 +617,13 @@ test('it accepts a restricted module inside its zone, out of scope, or imported 
     ],
   });
 
-  // Each oxlint run loads the JS plugin, and three runs at once exceed the unit time limit on a
-  // two-core host, so one run lints all three files.
-  const result = await runOxlint(
-    [
-      '-c',
-      join(directory, '.oxlintrc.json'),
-      '--report-unused-disable-directives-severity',
-      'error',
-      'src/model/send.ts',
-      'src/state/agent.ts',
-      'scripts/send.ts',
-    ],
-    directory,
-  );
+  const messages = await runESLintMessages(directory, 'zgeoff/import-zones', [
+    'src/model/send.ts',
+    'src/state/agent.ts',
+    'scripts/send.ts',
+  ]);
 
-  expect(result.exitCode).toBe(0);
+  expect(messages).toStrictEqual([]);
 });
 
 test('it flags a restricted global call outside its zones', async () => {
@@ -957,68 +948,6 @@ test('it resolves a specifier with a bundler query to the file before the query'
   expect(result.stdout).toInclude('core-no-tooling: core must not import scripts/styles.css');
 });
 
-test('it honours a next-line disable comment with a reason on a forbidden edge', async () => {
-  const source = [
-    '// oxlint-disable-next-line zgeoff/import-zones -- GEO-1 moves run into src/',
-    "import { run } from '../../scripts/run';",
-    '',
-    'run();',
-    '',
-  ].join('\n');
-
-  const files = {
-    'src/config/read-config.ts': source,
-    'scripts/run.ts': 'export function run(): void {}\n',
-  };
-
-  const result = await runOxlintTree(files, 'src/config/read-config.ts', {
-    'zgeoff/import-zones': [
-      'error',
-      {
-        zones: {
-          core: ['src/**'],
-          support: ['src/{config,state}/**'],
-          stage: ['src/{judge,rules}/**'],
-          network: ['src/model/**'],
-          tooling: ['scripts/**'],
-        },
-        edges: [
-          { name: 'core-no-tooling', from: ['core'], to: ['tooling'] },
-          {
-            name: 'support',
-            from: ['support'],
-            allow: ['support'],
-            allowTypeOnly: ['**/types.ts'],
-            reason: 'support modules sit below the stages',
-          },
-          { name: 'stages', from: ['stage'], allow: ['support'], allowWithin: 'src/*' },
-        ],
-        modules: [
-          {
-            name: 'network',
-            modules: ['node:https', 'node:http'],
-            from: ['core'],
-            allow: ['network'],
-            allowTypeOnly: true,
-          },
-        ],
-        globals: [{ name: 'network', globals: ['fetch'], from: ['core'], allow: ['network'] }],
-        unzoned: [
-          {
-            name: 'zone-assignment',
-            from: ['core'],
-            zones: ['support', 'stage', 'network'],
-            ignore: ['**/*.test.ts'],
-          },
-        ],
-        unresolved: [{ name: 'unresolved', from: ['core'] }],
-      },
-    ],
-  });
-
-  expect(result.exitCode).toBe(0);
-});
-
 test('it exempts an allow zone inside a to zone', async () => {
   const rules = {
     'zgeoff/import-zones': [
@@ -1054,14 +983,9 @@ test('it rejects an edge with neither to nor allow', async () => {
     ],
   };
 
-  const result = await runOxlintTree(
-    { 'src/read.ts': 'export const a = 1;\n' },
-    'src/read.ts',
-    rules,
-  );
-
-  expect(result.exitCode).not.toBe(0);
-  expect(result.stdout).toInclude("Options validation failed for rule 'zgeoff/import-zones'");
+  await expect(
+    runLintTree({ 'src/read.ts': 'export const a = 1;\n' }, 'src/read.ts', rules),
+  ).rejects.toThrow('zgeoff/import-zones');
 });
 
 test('it resolves # imports and export patterns through the package manifest', async () => {

@@ -1,26 +1,7 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { expect, test } from 'bun:test';
 import type { ImportZonesOptions } from '@zgeoff/oxlint-config/import-zones';
 import { collectRefusingEdges, importZonesSchema } from '@zgeoff/oxlint-config/import-zones';
-import { readRunFolderPrefix } from '@zgeoff/testing/fs';
-
-async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), readRunFolderPrefix('import-zones-index-test-')));
-
-  onTestFinished(() => rm(directory, { recursive: true, force: true }));
-
-  // The plugin takes the nearest folder with a .git entry as the repo root, and the temp folder
-  // may sit inside a repo.
-  await mkdir(join(directory, '.git'));
-
-  return {
-    directory,
-    oxlintBin: join(import.meta.dir, '..', '..', '..', 'node_modules', '.bin', 'oxlint'),
-    pluginPath: join(import.meta.dir, '..', 'plugin.js'),
-  };
-}
+import { runLintTree } from '../src/test-utils/run-lint-tree.ts';
 
 test('it gives a schema that names every option and refuses any other', () => {
   expect(importZonesSchema).toMatchObject({ type: 'object', additionalProperties: false });
@@ -152,8 +133,6 @@ test('it returns no edge for an importer outside every from zone', () => {
 });
 
 test('it returns the edges that the rule reports for the same import', async () => {
-  const ctx = await setupTest();
-
   const options: ImportZonesOptions = {
     zones: { app: ['src/**'], shared: ['src/shared/**'], scripts: ['scripts/**'] },
     edges: [
@@ -163,48 +142,25 @@ test('it returns the edges that the rule reports for the same import', async () 
     ],
   };
 
-  const config = {
-    jsPlugins: [ctx.pluginPath],
-    rules: { 'zgeoff/import-zones': ['error', options] },
-  };
-
-  await mkdir(join(ctx.directory, 'src'));
-  await mkdir(join(ctx.directory, 'scripts'));
-  await writeFile(join(ctx.directory, '.oxlintrc.json'), JSON.stringify(config));
-
-  await writeFile(
-    join(ctx.directory, 'src', 'main.ts'),
-    "import { seed } from '../scripts/seed';\n\nseed();\n",
-  );
-
-  await writeFile(join(ctx.directory, 'scripts', 'seed.ts'), 'export function seed(): void {}\n');
-
-  const subprocess = Bun.spawn(
-    [ctx.oxlintBin, '--threads=1', '-c', '.oxlintrc.json', 'src/main.ts'],
+  const result = await runLintTree(
     {
-      cwd: ctx.directory,
-      stdout: 'pipe',
-      stderr: 'pipe',
+      'src/main.ts': "import { seed } from '../scripts/seed';\n\nseed();\n",
+      'scripts/seed.ts': 'export function seed(): void {}\n',
     },
+    'src/main.ts',
+    { 'zgeoff/import-zones': ['error', options] },
   );
-
-  const [exitCode, stdout] = await Promise.all([
-    subprocess.exited,
-    new Response(subprocess.stdout).text(),
-  ]);
 
   const refusing = collectRefusingEdges(options, { from: 'src/main.ts', to: 'scripts/seed.ts' });
 
-  expect(exitCode).toBe(1);
+  expect(result.exitCode).toBe(1);
   expect(refusing.map((edge) => edge.name)).toStrictEqual(['app-no-scripts', 'app-shared-only']);
-  expect(stdout).toInclude('app-no-scripts: app must not import scripts/seed.ts (scripts)');
-  expect(stdout).toInclude('app-shared-only: app must not import scripts/seed.ts (scripts)');
-  expect(stdout).not.toInclude('app-to-app');
+  expect(result.stdout).toInclude('app-no-scripts: app must not import scripts/seed.ts (scripts)');
+  expect(result.stdout).toInclude('app-shared-only: app must not import scripts/seed.ts (scripts)');
+  expect(result.stdout).not.toInclude('app-to-app');
 });
 
 test('it accepts every option that the types name in the rule', async () => {
-  const ctx = await setupTest();
-
   const options: ImportZonesOptions = {
     zones: { app: ['src/**'], shared: ['src/shared/**'] },
     extensions: ['.ts'],
@@ -237,28 +193,11 @@ test('it accepts every option that the types name in the rule', async () => {
     selfImports: [{ name: 'self', from: ['app'] }],
   };
 
-  const config = {
-    jsPlugins: [ctx.pluginPath],
-    rules: { 'zgeoff/import-zones': ['error', options] },
-  };
-
-  await mkdir(join(ctx.directory, 'src', 'shared'), { recursive: true });
-  await writeFile(join(ctx.directory, '.oxlintrc.json'), JSON.stringify(config));
-  await writeFile(join(ctx.directory, 'src', 'shared', 'clock.ts'), 'export const tick = 1;\n');
-
-  const subprocess = Bun.spawn(
-    [ctx.oxlintBin, '--threads=1', '-c', '.oxlintrc.json', 'src/shared/clock.ts'],
-    {
-      cwd: ctx.directory,
-      stdout: 'pipe',
-      stderr: 'pipe',
-    },
+  const result = await runLintTree(
+    { 'src/shared/clock.ts': 'export const tick = 1;\n' },
+    'src/shared/clock.ts',
+    { 'zgeoff/import-zones': ['error', options] },
   );
 
-  const [exitCode, stderr] = await Promise.all([
-    subprocess.exited,
-    new Response(subprocess.stderr).text(),
-  ]);
-
-  expect({ exitCode, stderr }).toStrictEqual({ exitCode: 0, stderr: '' });
+  expect(result).toStrictEqual({ exitCode: 0, stdout: '' });
 });

@@ -1,71 +1,57 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { readRunFolderPrefix } from '@zgeoff/testing/fs';
-import { runOxlint } from './src/test-utils/run-oxlint.ts';
-
-async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), readRunFolderPrefix('react-overlay-test-')));
-
-  onTestFinished(() => rm(directory, { recursive: true, force: true }));
-
-  return { directory };
-}
+import { createLintTree } from './src/test-utils/create-lint-tree.ts';
+import { runOxlintReports } from './src/test-utils/run-oxlint-reports.ts';
 
 test.each([
-  ['react-in-jsx-scope', 'export function Panel() {\n  return <div />;\n}\n'],
   [
-    'jsx-props-no-spreading',
-    'export function Panel(props: Readonly<Record<string, string>>) {\n  return <div {...props} />;\n}\n',
+    'reports every file through the react plugin without the overlay',
+    { extends: [join(import.meta.dir, 'oxlintrc.json')], plugins: ['react'] },
+    {
+      'panel.tsx': [expect.stringContaining('react(react-in-jsx-scope)')],
+      'spread.tsx': [
+        expect.stringContaining('react(jsx-props-no-spreading)'),
+        expect.stringContaining('react(react-in-jsx-scope)'),
+      ],
+      'nested.tsx': [
+        expect.stringContaining('react(jsx-max-depth)'),
+        expect.stringContaining('react(react-in-jsx-scope)'),
+        expect.stringContaining('react(react-in-jsx-scope)'),
+        expect.stringContaining('react(react-in-jsx-scope)'),
+        expect.stringContaining('react(react-in-jsx-scope)'),
+      ],
+      'list.tsx': [
+        expect.stringContaining('react(jsx-key)'),
+        expect.stringContaining('react(react-in-jsx-scope)'),
+      ],
+    },
   ],
   [
-    'jsx-max-depth',
-    'export function Panel() {\n  return (\n    <div>\n      <div>\n        <div>\n          <span />\n        </div>\n      </div>\n    </div>\n  );\n}\n',
+    'reports only a missing key with the overlay, which turns three react rules off',
+    { extends: [join(import.meta.dir, 'oxlintrc.json'), join(import.meta.dir, 'react.json')] },
+    {
+      'panel.tsx': [],
+      'spread.tsx': [],
+      'nested.tsx': [],
+      'list.tsx': [expect.stringContaining('react(jsx-key)')],
+    },
   ],
-])(
-  'it turns off react/%s, which the react plugin reports without the overlay',
-  async (rule, source) => {
-    const ctx = await setupTest();
-
-    const baseConfig = join(import.meta.dir, 'oxlintrc.json');
-
-    await writeFile(
-      join(ctx.directory, 'bare.json'),
-      JSON.stringify({ extends: [baseConfig], plugins: ['react'] }),
-    );
-
-    await writeFile(
-      join(ctx.directory, 'layered.json'),
-      JSON.stringify({ extends: [baseConfig, join(import.meta.dir, 'react.json')] }),
-    );
-
-    await writeFile(join(ctx.directory, 'panel.tsx'), source);
-
-    const bareRun = await runOxlint(['-c', 'bare.json', 'panel.tsx'], ctx.directory);
-    const layeredRun = await runOxlint(['-c', 'layered.json', 'panel.tsx'], ctx.directory);
-
-    expect(bareRun.stdout).toInclude(`react(${rule})`);
-    expect(layeredRun.stdout).not.toInclude(`react(${rule})`);
-  },
-);
-
-test('it turns on the react plugin', async () => {
-  const source =
-    "export function Panel() {\n  return ['tea', 'milk'].map((name) => <span>{name}</span>);\n}\n";
-
-  const ctx = await setupTest();
-
-  await writeFile(
-    join(ctx.directory, 'layered.json'),
-    JSON.stringify({
-      extends: [join(import.meta.dir, 'oxlintrc.json'), join(import.meta.dir, 'react.json')],
-    }),
+])('it %s', async (_, config, expected) => {
+  const directory = await createLintTree(
+    {
+      '.oxlintrc.json': JSON.stringify(config),
+      'panel.tsx': 'export function Panel() {\n  return <div />;\n}\n',
+      'spread.tsx':
+        'export function Spread(props: Readonly<Record<string, string>>) {\n  return <div {...props} />;\n}\n',
+      'nested.tsx':
+        'export function Nested() {\n  return (\n    <div>\n      <div>\n        <div>\n          <span />\n        </div>\n      </div>\n    </div>\n  );\n}\n',
+      'list.tsx':
+        "export function List() {\n  return ['tea', 'milk'].map((name) => <span>{name}</span>);\n}\n",
+    },
+    {},
   );
 
-  await writeFile(join(ctx.directory, 'panel.tsx'), source);
+  const reports = await runOxlintReports(directory, ['-c', '.oxlintrc.json']);
 
-  const run = await runOxlint(['-c', 'layered.json', 'panel.tsx'], ctx.directory);
-
-  expect(run.stdout).toInclude('react(jsx-key)');
+  expect(reports).toStrictEqual(expected);
 });

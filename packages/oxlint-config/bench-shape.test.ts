@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
-import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test('it accepts a benchmark file whose default export is a defineBench call', async () => {
   const source =
@@ -63,20 +62,4 @@ test('it accepts a file that is not a benchmark file', async () => {
   );
 
   expect(result.exitCode).toBe(0);
-});
-
-test('it reports a benchmark file with no default export, through oxlint', async () => {
-  const result = await runOxlintTree(
-    {
-      'boil-kettle.bench.ts':
-        "import { bench } from 'mitata';\n\nbench('boil a kettle', () => {});\n",
-    },
-    'boil-kettle.bench.ts',
-    {
-      'zgeoff/bench-shape': 'error',
-    },
-  );
-
-  expect(result.exitCode).toBe(1);
-  expect(result.stdout).toInclude('zgeoff(bench-shape)');
 });

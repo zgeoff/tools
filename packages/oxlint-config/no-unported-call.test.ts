@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
-import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test.each([
   ['Date.now()', 'export const brewedAtMs = Date.now();\n', 'such as `deps.clock.now()`'],
@@ -284,14 +283,11 @@ test.each([
   ['an empty entry', { ignore: [''] }],
   ['a string in place of the list', { ignore: 'services/api/src/migrations/013-add-brews.ts' }],
 ])('it refuses an ignore option with %s', async (_, option) => {
-  const result = await runOxlintTree(
-    { 'services/api/src/migrations/013-add-brews.ts': 'export const brewedAt = 1;\n' },
-    'services/api/src/migrations/013-add-brews.ts',
-    { 'zgeoff/no-unported-call': ['error', option] },
-  );
-
-  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
-    exitCode: 1,
-    stdout: expect.stringContaining("Options validation failed for rule 'zgeoff/no-unported-call'"),
-  });
+  await expect(
+    runLintTree(
+      { 'services/api/src/migrations/013-add-brews.ts': 'export const brewedAt = 1;\n' },
+      'services/api/src/migrations/013-add-brews.ts',
+      { 'zgeoff/no-unported-call': ['error', option] },
+    ),
+  ).rejects.toThrow('zgeoff/no-unported-call');
 });

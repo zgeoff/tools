@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
-import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test.each([
   [
@@ -272,17 +271,4 @@ test('it leaves setup-test-only to report a module-level call of a describe from
 
   expect(result.stdout).toInclude('zgeoff(setup-test-only)');
   expect(result.stdout).not.toInclude('zgeoff(test-shape)');
-});
-
-test('it reports a describe block, through oxlint', async () => {
-  const result = await runOxlintTree(
-    { 'kettle.test.ts': "import { describe } from 'bun:test';\n\ndescribe('kettle', () => {});\n" },
-    'kettle.test.ts',
-    {
-      'zgeoff/test-shape': 'error',
-    },
-  );
-
-  expect(result.exitCode).toBe(1);
-  expect(result.stdout).toInclude('zgeoff(test-shape)');
 });

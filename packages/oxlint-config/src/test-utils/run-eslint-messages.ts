@@ -1,7 +1,8 @@
-import { readFile, stat } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { isRecord } from '@zgeoff/std';
 import type { RuleSettings } from './create-lint-tree.ts';
+import { readSourcePaths } from './read-source-paths.ts';
 import { runESLintVerify } from './run-eslint-verify.ts';
 import type { LintMessage } from './run-lint-messages.ts';
 
@@ -41,23 +42,4 @@ async function readRules(directory: string): Promise<RuleSettings> {
   }
 
   return rules;
-}
-
-const sourcePattern = '**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
-
-async function readSourcePaths(directory: string, target: string): Promise<string[]> {
-  const path = join(directory, target);
-
-  const info = await stat(path);
-
-  if (!info.isDirectory()) {
-    return [relative(directory, path)];
-  }
-
-  const names = await Array.fromAsync(new Bun.Glob(sourcePattern).scan({ cwd: path }));
-
-  return names
-    .filter((name) => !name.split('/').includes('node_modules'))
-    .map((name) => relative(directory, join(path, name)))
-    .toSorted();
 }
