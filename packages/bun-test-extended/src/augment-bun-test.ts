@@ -27,8 +27,10 @@ declare module 'bun:test' {
     ) => never;
     anything: () => never;
     arrayContaining: (array: readonly unknown[]) => never;
+    closeTo: (value: number, digits?: number) => never;
     objectContaining: (object: object) => never;
     stringContaining: (text: string) => never;
     stringMatching: (pattern: string | RegExp) => never;
+    toSatisfy: (predicate: (value: never) => unknown, message?: string) => never;
   }
 }
