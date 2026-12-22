@@ -37,7 +37,8 @@ github.pulls.read({ repo: 'acme/kiln', number: pull.number })?.merged; // true
 ```
 
 The fake checks access on every request, as GitHub does, and answers 401 to a token it doesn't know.
-When a test sends a made-up token, seed it first for a user or an installation:
+When a test sends a made-up token, seed it first, with the `user` or the `installationID` it belongs
+to:
 
 ```ts
 github.tokens.seed({ token: 'ghp_kiln', user: 'mira' });
@@ -76,8 +77,9 @@ github.pulls.seed({ repo: 'acme/kiln', head: 'glaze' }); // its headSHA is head
 ```
 
 To check what your client sent, read `github.requests`. It lists the method, path, headers and body
-of each request that reached the fake, refused ones included. It leaves out a request that another
-msw handler answered, and one to a route that the fake lacks.
+of each request that reached the fake, including one that the fake refused or that `intercept`
+answered. It leaves out a request that another msw handler answered, and one to a route that the
+fake lacks.
 
 ## Change what it does
 
@@ -86,7 +88,7 @@ msw handler answered, and one to a route that the fake lacks.
 
   ```ts
   github.intercept((request, answer) =>
-    request.method === 'POST' ? new Response(null, { status: 429 }) : answer(),
+    request.url.endsWith('/pulls/1/merge') ? new Response(null, { status: 429 }) : answer(),
   );
   ```
 
@@ -97,7 +99,7 @@ msw handler answered, and one to a route that the fake lacks.
   and its key to serve HTTPS.
 - For a GitHub Enterprise client, make a second fake, such as
   `createFakeGitHub({ apiURL: 'https://ghe.example/api/v3' })`, and add its handlers with
-  `network.use`.
+  `network.use`. Make it inside the test, because the `afterEach` above resets only the first fake.
 
 ## Keep the diffed files small
 
