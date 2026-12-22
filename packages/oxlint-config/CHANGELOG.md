@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.19](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.18...@zgeoff/oxlint-config@0.16.19) (2026-12-22)
+
+
+### Features
+
+* **oxlint-config:** refuse a void promise by default ([#992](https://github.com/zgeoff/tools/issues/992)) ([8485fcc](https://github.com/zgeoff/tools/commit/8485fcc3f840c15a55cd0ad8f4104bc225ac8f33))
+
 ## [0.16.18](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.17...@zgeoff/oxlint-config@0.16.18) (2026-12-22)
 
 
