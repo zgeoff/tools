@@ -33,7 +33,7 @@ export function collectRequiredChecks(
 
   const unique = new Map(
     [...classic, ...ruled].map((check: RequiredCheck) => [
-      `${check.context.toLowerCase()}\0${check.appID}`,
+      `${check.context}\0${check.appID}`,
       check,
     ]),
   );

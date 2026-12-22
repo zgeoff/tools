@@ -326,8 +326,8 @@ test.each([
 });
 
 test.each([
-  ['?sort=updated', [1, 2]],
-  ['?sort=updated&direction=desc', [2, 1]],
+  ['?sort=updated', [2, 1]],
+  ['?sort=updated&direction=desc', [1, 2]],
   ['?sort=created', [2, 1]],
   ['?head=ACME:glaze', [1]],
 ])('it orders and filters the pull requests of "%s"', async (query, numbers) => {
@@ -339,6 +339,8 @@ test.each([
   github.pulls.seed({ repo: 'acme/kiln', head: 'glaze', files: { 'b.txt': 'b' } });
   clock.advance(60_000);
   github.pulls.seed({ repo: 'acme/kiln', head: 'fire', files: { 'c.txt': 'c' } });
+  clock.advance(60_000);
+  github.pulls.update({ repo: 'acme/kiln', number: 1 }, { title: 'Reglaze' });
 
   const response = await fetch(`https://api.github.com/repos/acme/kiln/pulls${query}`);
   const bodyJSON = await response.json();

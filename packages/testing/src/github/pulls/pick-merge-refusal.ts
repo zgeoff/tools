@@ -57,7 +57,7 @@ function isPassed(state: FakeState, pull: PullRecord, check: RequiredCheck): boo
 
   const run = [...state.checkRuns.values()].findLast(
     (candidate) =>
-      isSameName(candidate.name, check.context) &&
+      candidate.name === check.context &&
       (appID === undefined || candidate.appID === appID) &&
       candidate.sha === pull.headSHA &&
       repos.has(candidate.repo),

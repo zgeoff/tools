@@ -297,11 +297,11 @@ test('it needs contents: write to merge', async () => {
 });
 
 test.each([
-  ['another app', 'success', 405],
-  ['the app it names', 'success', 200],
-] as const)('it takes a required check from %s', async (from, conclusion, status) => {
+  ['another app', 41, 405],
+  ['the app it names', 40, 200],
+])('it takes a required check from %s', async (_title, appID, status) => {
   const ctx = setupTest();
-  const app = ctx.github.apps.seed({ slug: 'potter' });
+  const app = ctx.github.apps.seed({ id: 40, slug: 'potter' });
 
   ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
 
@@ -327,8 +327,8 @@ test.each([
     repo: 'acme/kiln',
     sha: pull.headSHA,
     name: 'unit',
-    conclusion,
-    appID: from === 'another app' ? app.id + 1 : app.id,
+    conclusion: 'success',
+    appID,
   });
 
   const response = await fetch('https://api.github.com/repos/acme/kiln/pulls/1/merge', {

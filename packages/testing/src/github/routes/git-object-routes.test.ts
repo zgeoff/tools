@@ -211,7 +211,21 @@ test.each([
   expect(response.status).toBe(422);
 });
 
-test.each(['blobs', 'trees'])('it answers 404 for git/%s of another repo', async (kind) => {
+test('it answers 404 for a blob of another repo', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'a' } });
+  ctx.github.repos.seed({ fullName: 'acme/shed', private: true, files: { secret: 's' } });
+
+  // git hash-object gives this sha for "s".
+  const response = await fetch(
+    'https://api.github.com/repos/acme/kiln/git/blobs/2f259b79aa7e263f5829bb6e98096e7ec976d998',
+  );
+
+  expect(response.status).toBe(404);
+});
+
+test('it answers 404 for a tree of another repo', async () => {
   const ctx = setupTest();
 
   ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'a' } });
@@ -220,12 +234,7 @@ test.each(['blobs', 'trees'])('it answers 404 for git/%s of another repo', async
   const sha = ctx.github.branches.read({ repo: 'acme/shed', name: 'main' })?.sha ?? '';
   const tree = ctx.github.commits.read({ repo: 'acme/shed', sha })?.tree ?? '';
 
-  // git hash-object gives this sha for "s".
-  const blob = '2f259b79aa7e263f5829bb6e98096e7ec976d998';
-
-  const response = await fetch(
-    `https://api.github.com/repos/acme/kiln/git/${kind}/${kind === 'trees' ? tree : blob}`,
-  );
+  const response = await fetch(`https://api.github.com/repos/acme/kiln/git/trees/${tree}`);
 
   expect(response.status).toBe(404);
 });
@@ -334,9 +343,7 @@ test('it keeps a blob when the bytes that a commit read gave change', () => {
   const sha = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
   const read = ctx.github.commits.read({ repo: 'acme/kiln', sha })?.files['a.bin'];
 
-  if (read instanceof Uint8Array) {
-    read[1] = 1;
-  }
+  z.instanceof(Uint8Array).parse(read)[1] = 1;
 
   expect(ctx.github.commits.read({ repo: 'acme/kiln', sha })?.files).toStrictEqual({
     'a.bin': new Uint8Array([0, 255]),

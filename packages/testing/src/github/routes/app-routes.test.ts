@@ -232,9 +232,9 @@ test.each(['/repos/ACME/Kiln/installation', '/users/ACME/installation'])(
 );
 
 test.each([
-  ['a seeded string that a counted one repeats', ['ghs_1']],
-  ['a counted string that a seeded one repeats', []],
-])('it mints two different tokens with %s', async (_title, seeded) => {
+  ['a seeded string that a counted one repeats', ['ghs_1'], 7],
+  ['a counted string that a seeded one repeats', [], 8],
+])('it mints two different tokens with %s', async (_title, seeded, next) => {
   const ctx = setupTest();
   const app = ctx.github.apps.seed({ clientID: 'Iv1.kiln' });
   const now = Math.floor(Date.now() / 1000);
@@ -249,10 +249,10 @@ test.each([
     headers: { authorization: `Bearer ${jwt}` },
   });
 
-  const second = await fetch(
-    `https://api.github.com/app/installations/${seeded.length === 0 ? 8 : 7}/access_tokens`,
-    { method: 'POST', headers: { authorization: `Bearer ${jwt}` } },
-  );
+  const second = await fetch(`https://api.github.com/app/installations/${next}/access_tokens`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${jwt}` },
+  });
 
   const firstJSON = await first.json();
   const secondJSON = await second.json();
