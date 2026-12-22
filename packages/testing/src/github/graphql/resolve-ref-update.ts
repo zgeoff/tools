@@ -72,16 +72,24 @@ interface RefChange {
   readonly force: boolean;
 }
 
-// A value that is not a string names no ref and no object, so it is refused like a wrong one.
 function toRefChange(update: RefUpdate): RefChange {
   const before = update.beforeOid ?? undefined;
 
   return {
-    name: String(update.name),
-    beforeOid: before === undefined ? undefined : String(before),
-    afterOid: String(update.afterOid),
+    name: requireString('name', update.name),
+    beforeOid: before === undefined ? undefined : requireString('beforeOid', before),
+    afterOid: requireString('afterOid', update.afterOid),
     force: update.force === true,
   };
+}
+
+// A value that is not a string names no ref and no object, so it is refused like a wrong one.
+function requireString(field: string, value: unknown): string {
+  if (typeof value !== 'string') {
+    throw new GraphQLRefusalError({ type: 'UNPROCESSABLE', message: `${field} must be a string` });
+  }
+
+  return value;
 }
 
 const zeroOid = '0'.repeat(40);
