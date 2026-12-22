@@ -28,7 +28,7 @@ test('it fires a scheduled callback after the delay', async () => {
 
   expect(count).toBe(0);
 
-  await expect(fired.promise).toResolve();
+  await fired.promise;
 
   expect(count).toBe(1);
 });
@@ -130,57 +130,64 @@ test('it removes its abort listener when the sleep ends by time', async () => {
   expect(remove.mock.calls[0]?.[1]).toBe(add.mock.calls[0]?.[1]);
 });
 
-test('it ends a sleep longer than a timer can count only once the full delay passes', () => {
+test('it ends a sleep of 2 ** 31 ms after a sleep of 2 ** 31 - 1 ms that started with it', async () => {
   jest.useFakeTimers();
 
   onTestFinished(() => {
     jest.useRealTimers();
   });
 
-  const nap = systemClock.sleep(2 ** 31);
-  const statuses: string[] = [];
+  const endedSleeps: string[] = [];
 
-  jest.advanceTimersByTime(2 ** 31 - 1);
-  statuses.push(Bun.peek.status(nap));
-  jest.advanceTimersByTime(1);
-  statuses.push(Bun.peek.status(nap));
+  const longNap = (async () => {
+    await systemClock.sleep(2 ** 31);
 
-  expect(statuses).toStrictEqual(['pending', 'fulfilled']);
+    endedSleeps.push('2 ** 31 ms');
+  })();
+
+  const shortNap = (async () => {
+    await systemClock.sleep(2 ** 31 - 1);
+
+    endedSleeps.push('2 ** 31 - 1 ms');
+  })();
+
+  jest.advanceTimersByTime(2 ** 31);
+
+  await Promise.all([longNap, shortNap]);
+
+  expect(endedSleeps).toStrictEqual(['2 ** 31 - 1 ms', '2 ** 31 ms']);
 });
 
-test('it fires a callback scheduled longer than a timer can count only once the full delay passes', () => {
+test('it fires a callback scheduled for 2 ** 31 ms exactly 2 ** 31 ms after it is scheduled', () => {
   jest.useFakeTimers();
 
   onTestFinished(() => {
     jest.useRealTimers();
   });
 
-  const counts: number[] = [];
-  let fired = 0;
+  const startedAtMs = Date.now();
+  const firedAfterMs: number[] = [];
 
   systemClock.schedule(() => {
-    fired += 1;
+    firedAfterMs.push(Date.now() - startedAtMs);
   }, 2 ** 31);
 
-  jest.advanceTimersByTime(2 ** 31 - 1);
-  counts.push(fired);
-  jest.advanceTimersByTime(1);
-  counts.push(fired);
+  jest.advanceTimersByTime(2 ** 31 + 1000);
 
-  expect(counts).toStrictEqual([0, 1]);
+  expect(firedAfterMs).toStrictEqual([2 ** 31]);
 });
 
-test('it does not fire a callback scheduled longer than a timer can count when cancelled after the first timer', () => {
+test('it does not fire a callback scheduled for 2 ** 31 ms when cancelled 1 ms before it is due', () => {
   jest.useFakeTimers();
 
   onTestFinished(() => {
     jest.useRealTimers();
   });
 
-  let fired = 0;
+  let fireCount = 0;
 
   const cancel = systemClock.schedule(() => {
-    fired += 1;
+    fireCount += 1;
   }, 2 ** 31);
 
   jest.advanceTimersByTime(2 ** 31 - 1);
@@ -189,5 +196,21 @@ test('it does not fire a callback scheduled longer than a timer can count when c
 
   jest.advanceTimersByTime(1);
 
-  expect(fired).toBe(0);
+  expect(fireCount).toBe(0);
+});
+
+test('it resolves a sleep of 2 ** 31 ms when the signal aborts during it', async () => {
+  const ctx = setupTest();
+
+  const nap = (async () => {
+    await systemClock.sleep(2 ** 31, ctx.controller.signal);
+
+    return 'ended';
+  })();
+
+  ctx.controller.abort();
+
+  const outcome = await nap;
+
+  expect(outcome).toBe('ended');
 });
