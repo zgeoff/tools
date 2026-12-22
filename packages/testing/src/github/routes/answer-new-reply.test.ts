@@ -43,7 +43,7 @@ test('it replies in the thread of a comment', async () => {
   expect(ctx.github.reviewThreads.list()).toHaveLength(1);
 });
 
-test('it answers 422 to a reply to a reply, and writes nothing', async () => {
+test('it answers 404 to a reply to a reply, and writes nothing', async () => {
   const ctx = setupTest();
 
   ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'glaze.ts': 'blue' } });
@@ -62,6 +62,6 @@ test('it answers 422 to a reply to a reply, and writes nothing', async () => {
     },
   );
 
-  expect(response.status).toBe(422);
+  expect(response.status).toBe(404);
   expect(ctx.github.reviewComments.list()).toHaveLength(2);
 });

@@ -54,10 +54,7 @@ test('it leaves line out of an outdated comment', async () => {
     originalLine: 4,
   });
 
-  const response = await fetch(
-    'https://api.github.com/repos/acme/kiln/pulls/1/comments?direction=desc',
-  );
-
+  const response = await fetch('https://api.github.com/repos/acme/kiln/pulls/1/comments');
   const body = await response.json();
 
   expect(body).toMatchObject([{ original_line: 4 }]);
@@ -176,4 +173,24 @@ test('it sorts review comments by when they were updated', async () => {
   const body = await response.json();
 
   expect(body).toMatchObject([{ id: 2 }, { id: 1 }]);
+});
+
+test.each([
+  ['?direction=desc', [1, 2]],
+  ['?sort=created&direction=desc', [2, 1]],
+])('it lists the review comments of "%s"', async (query, ids) => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'glaze.ts': 'blue' } });
+  ctx.github.pulls.seed({ repo: 'acme/kiln', head: 'fire', files: { 'glaze.ts': 'red' } });
+
+  const place = { repo: 'acme/kiln', number: 1, path: 'glaze.ts' };
+
+  ctx.github.reviewComments.seed({ ...place, createdAt: '2026-05-01T00:00:00Z' });
+  ctx.github.reviewComments.seed({ ...place, createdAt: '2026-05-02T00:00:00Z' });
+
+  const response = await fetch(`https://api.github.com/repos/acme/kiln/pulls/1/comments${query}`);
+  const body = await response.json();
+
+  expect(body).toMatchObject(ids.map((id) => ({ id })));
 });

@@ -60,7 +60,7 @@ function answerReviewComments(call: RepoCall): Response {
       Date.parse(comment.updatedAt) >= since,
   );
 
-  // With no sort the comments are in the order of their ids.
+  // With no sort the comments are in the order of their ids, and GitHub ignores direction.
   const sort = call.url.searchParams.get('sort');
 
   const ascending =
@@ -70,8 +70,8 @@ function answerReviewComments(call: RepoCall): Response {
           sort === 'updated' ? comment.updatedAt : comment.createdAt,
         );
 
-  const sorted =
-    call.url.searchParams.get('direction') === 'desc' ? ascending.toReversed() : ascending;
+  const isDescending = sort !== null && call.url.searchParams.get('direction') === 'desc';
+  const sorted = isDescending ? ascending.toReversed() : ascending;
 
   return answerPage(call, sorted, (comment) => renderReviewComment(call, comment));
 }

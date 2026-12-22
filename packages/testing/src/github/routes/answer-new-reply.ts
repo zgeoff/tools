@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { answerError } from '../http/answer-error.ts';
 import { answerJSON } from '../http/answer-json.ts';
 import { answerNotFound } from '../http/answer-not-found.ts';
 import { parseBody } from '../http/parse-body.ts';
@@ -16,16 +15,18 @@ export function answerNewReply(call: RepoCall): Response {
   const parent = call.state.reviewComments.get(Number(call.params['id']));
   const body = parseBody(bodySchema, call.body);
 
-  if (pull === undefined || parent?.repo !== pull.repo || parent.number !== pull.number) {
+  // GitHub takes the id of a top-level comment alone, so a reply's id names none.
+  if (
+    pull === undefined ||
+    parent?.repo !== pull.repo ||
+    parent.number !== pull.number ||
+    parent.inReplyTo !== null
+  ) {
     return answerNotFound();
   }
 
   if (!body.isValid) {
     return body.refusal;
-  }
-
-  if (parent.inReplyTo !== null) {
-    return answerError(422, 'Validation Failed: a reply cannot be replied to');
   }
 
   const comment = createReviewComment(call.state, {
