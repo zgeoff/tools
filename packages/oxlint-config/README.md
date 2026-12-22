@@ -40,11 +40,19 @@ Run the type-aware rules with tsrs installed:
 TSRS_FAST=1 oxlint --type-aware
 ```
 
-Load the `zgeoff/*` plugin, then enable the rules you want in `rules`.
+When you extend the config, oxlint loads the `zgeoff/*` plugin and runs its rules.
+`zgeoff/no-restricted-words` and `zgeoff/import-zones` stay off until you enable them, as
+[Configuration](#configuration) says.
+
+To use single rules without the config, load the plugin alone, then enable the rules you want in
+`rules`.
 
 ```jsonc
 { "jsPlugins": ["@zgeoff/oxlint-config/plugin"] }
 ```
+
+When you enable `zgeoff/test-shape`, enable `zgeoff/no-void` too. Only `zgeoff/no-void` reports
+`void expect(promise).resolves…`, an assertion that can fail after its test passes.
 
 ## Features
 
@@ -64,8 +72,9 @@ Load the `zgeoff/*` plugin, then enable the rules you want in `rules`.
   test, assert a rejection with `await expect(promise).rejects…`. Everywhere else, use
   `toSettledResult` from `@zgeoff/std`. `promise/prefer-catch` is off because `.catch()` also
   catches a throw in the success handler.
-- **[Background work](../../docs/design/background-work.md):** `zgeoff/no-void`, off by default,
-  reports every `void` expression, and an `expect` chain passed to `ignoreRejection`.
+- **[Background work](../../docs/design/background-work.md):** `zgeoff/no-void` reports every `void`
+  expression, and an `expect` chain passed to `ignoreRejection`. `no-floating-promises` still
+  accepts a bare call to a TanStack function on its list, such as `queryClient.invalidateQueries()`.
 - **Boundaries:** import zones, feature folders and seeding rules, with `require` and CommonJS
   banned.
 
