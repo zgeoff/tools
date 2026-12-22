@@ -60,6 +60,20 @@ test('it collects a slash command whose message tag comes first', () => {
   });
 });
 
+test('it names a skill from the atc plugin without the prefix, however the session loaded it', () => {
+  const transcript = [
+    '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Skill","input":{"skill":"atc-skills:testing"}}]}}',
+    '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"Launching skill: atc-skills:testing"}]}}',
+    String.raw`{"type":"user","message":{"role":"user","content":"<command-message>atc-skills:docs-writing</command-message>\n<command-name>/atc-skills:docs-writing</command-name>"}}`,
+  ].join('\n');
+
+  expect(collectSessionLoads(transcript)).toStrictEqual({
+    skills: ['testing', 'docs-writing'],
+    readPaths: [],
+    compacted: false,
+  });
+});
+
 test('it ignores a load that a compaction boundary summarized away', () => {
   const transcript = [
     '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Skill","input":{"skill":"testing"}}]}}',

@@ -52,6 +52,11 @@ export interface SessionLoads {
   readonly compacted: boolean;
 }
 
+export interface SessionSkills extends SessionLoads {
+  // The skills Claude Code listed to the session from the plugin that atc makes, loaded or not.
+  readonly atcSkills: readonly string[];
+}
+
 export interface SkillGateInput {
   readonly rules: SkillGateRules;
   readonly relativePath: string;
