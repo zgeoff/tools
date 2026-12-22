@@ -29,7 +29,6 @@ const typeWrappers = new Set([
   'TSTypeAssertion',
 ]);
 
-// walks from the outermost call or member towards the root, looking for the `expect(…)` call
 function isMatcherChain(node) {
   let current = node;
 
