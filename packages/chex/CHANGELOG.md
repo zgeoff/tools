@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.15](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.14...@zgeoff/chex@0.10.15) (2026-12-22)
+
+
+### Bug Fixes
+
+* **chex:** check shebang scripts on the shell job ([#984](https://github.com/zgeoff/tools/issues/984)) ([aae28c5](https://github.com/zgeoff/tools/commit/aae28c587163ab1da2aa8056e3f5917b7d822ee3))
+* **chex:** fail the prose check when it can't list files ([#980](https://github.com/zgeoff/tools/issues/980)) ([91ac50d](https://github.com/zgeoff/tools/commit/91ac50db48ac200c24e1aeb15014cc6c7323e1c7))
+
 ## [0.10.14](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.13...@zgeoff/chex@0.10.14) (2026-12-22)
 
 
