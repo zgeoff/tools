@@ -2,8 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runBashScript } from '@zgeoff/testing/bin';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
-import { runBashScript } from '../test-utils/run-bash-script.ts';
 
 interface MockPackage {
   readonly folder: string;
@@ -54,6 +54,8 @@ fi
       script: fileURLToPath(new URL('pack-npm-tarballs.sh', import.meta.url)),
       args: [],
       stubDirectory: stubs,
+      tempDirectory: directory,
+      commands: ['basename', 'bash', 'cut', 'dirname', 'jq', 'ls', 'mkdir', 'sha256sum'],
       env: { TARBALLS: join(directory, 'tarballs'), GITHUB_OUTPUT: outputPath },
       cwd: root,
     });

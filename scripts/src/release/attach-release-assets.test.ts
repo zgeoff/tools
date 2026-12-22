@@ -2,10 +2,9 @@ import { expect, test } from 'bun:test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createStubBin } from '@zgeoff/testing/bin';
+import { createStubBin, runBashScript } from '@zgeoff/testing/bin';
 import type { StubAnswer, StubBin } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { runBashScript } from '../test-utils/run-bash-script.ts';
 
 interface TagNode {
   readonly name: string;
@@ -53,6 +52,8 @@ function setupTest() {
       script: fileURLToPath(new URL('attach-release-assets.sh', import.meta.url)),
       args: [],
       stubDirectory,
+      tempDirectory: directory,
+      commands: ['basename', 'cut', 'jq', 'sha256sum', 'tr', 'wc'],
       env: {
         ASSETS: assets,
         SUMS_SHA256: sumsSHA256,
