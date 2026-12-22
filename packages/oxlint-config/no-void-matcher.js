@@ -1,3 +1,4 @@
+import findStaticKey from './find-static-key.js';
 import typeWrappers from './type-wrappers.js';
 import unwrapTypeWrappers from './unwrap-type-wrappers.js';
 
@@ -45,8 +46,17 @@ function isMatcherChain(node) {
   }
 }
 
+// `expect(…)`, or Playwright's and Vitest's `expect.poll(…)`, which returns a promise too
 function isExpect(node) {
   const callee = unwrapTypeWrappers(node);
 
-  return callee.type === 'Identifier' && callee.name === 'expect';
+  if (callee.type === 'MemberExpression') {
+    return findStaticKey(callee) === 'poll' && isExpectName(unwrapTypeWrappers(callee.object));
+  }
+
+  return isExpectName(callee);
+}
+
+function isExpectName(node) {
+  return node.type === 'Identifier' && node.name === 'expect';
 }
