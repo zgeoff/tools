@@ -1,8 +1,8 @@
 # Test a GitHub client against the fake
 
 `createFakeGitHub` from `@zgeoff/testing/github` is a small GitHub that holds state. Seed it, run
-your client against it, and read back what changed. Install the `msw` and `zod` peers beside the
-testing package.
+your client against it, and read back what changed. Install the `graphql`, `msw` and `zod` peers
+beside the testing package.
 
 ## Set it up
 
@@ -72,10 +72,17 @@ Over GraphQL, it answers:
 - `updateRefs`;
 - `enablePullRequestAutoMerge` and `disablePullRequestAutoMerge`.
 
-A request for any other route or root field, or for any other object on `repository` or on its
-`pullRequest`, fails the test through msw, and gets 501 from the server. A value that the fake
-doesn't hold on an object it answers, such as `repository { diskUsage }`, is left out of the answer
-with no error. Auto-merge is only recorded: the fake never merges a pull request by itself.
+The fake parses, validates and runs a GraphQL request with the `graphql` package, against the part
+of GitHub's schema that it answers, so an answer holds only the fields that you select:
+
+- A route, a field or a fragment type that the fake lacks fails the test through msw, and gets 501
+  from the server with its name. A field that GitHub lacks too, such as a typo, fails the same way,
+  and `@skip` doesn't hide it.
+- Any other invalid request gets 200 with `errors`, in the words of the `graphql` package. An
+  argument that the fake doesn't take, such as `reviewThreads(last:)`, is one.
+- A refusal, such as a missing permission, gets 200 with GitHub's `type` and `path` in `errors`.
+
+Auto-merge is only recorded: the fake never merges a pull request by itself.
 
 A root review comment that you seed opens a thread, so seed the comment and then change the thread
 with `github.reviewThreads.update`. A delivery's ID is a string, which keeps every digit of an ID

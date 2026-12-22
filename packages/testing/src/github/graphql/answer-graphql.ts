@@ -1,9 +1,12 @@
+import { GraphQLError, execute, validate } from 'graphql';
 import { answerError } from '../http/answer-error.ts';
 import { answerJSON } from '../http/answer-json.ts';
-import { collectUnknownFields } from './collect-unknown-fields.ts';
+import { buildRootValue } from './build-root-value.ts';
+import { collectUnanswered } from './collect-unanswered.ts';
+import { GraphQLRefusalError } from './graphql-refusal-error.ts';
+import { graphqlSchema } from './graphql-schema.ts';
 import { parseGraphQLRequest } from './parse-graphql-request.ts';
-import { resolvers } from './resolvers.ts';
-import type { GraphQLCall, GraphQLError, Operation } from './types.ts';
+import type { GraphQLCall } from './types.ts';
 
 export interface GraphQLRequest {
   readonly method: string;
@@ -12,46 +15,57 @@ export interface GraphQLRequest {
 }
 
 // The answer to a GraphQL request: 200 with the data, and with errors for what was refused.
-export function answerGraphQL(call: GraphQLCall, request: GraphQLRequest): Response {
-  const operation = parseGraphQLRequest(request.text);
+export async function answerGraphQL(call: GraphQLCall, request: GraphQLRequest): Promise<Response> {
+  const body = parseGraphQLRequest(request.text);
 
-  if (operation === null) {
-    return answerJSON({ errors: [{ message: 'A query attribute must be a GraphQL document' }] });
+  if (!body.isValid) {
+    return answerJSON({ errors: [body.error] });
   }
 
-  if ('refusal' in operation) {
-    return answerJSON({ errors: [{ message: operation.refusal }] });
-  }
+  const unanswered = collectUnanswered(body.document);
 
-  const unknown = collectUnknownFields(operation);
-
-  if (unknown.length > 0) {
+  if (unanswered.length > 0) {
     return answerError(
       501,
-      `The fake GitHub has no route for ${request.method} ${request.path} naming ${unknown.join(', ')}`,
+      `The fake GitHub has no route for ${request.method} ${request.path} naming ${unanswered.join(', ')}`,
     );
   }
 
-  return call.caller.kind === 'anonymous' || call.caller.kind === 'app'
-    ? answerError(401, 'This endpoint requires you to be authenticated.')
-    : answerOperation(call, operation);
-}
-
-function answerOperation(call: GraphQLCall, operation: Operation): Response {
-  const data: Record<string, unknown> = {};
-  const errors: (GraphQLError & { readonly path: readonly string[] })[] = [];
-
-  for (const field of operation.fields) {
-    const resolved = resolvers[operation.type]?.get(field.name)?.(call, field);
-
-    data[field.key] = resolved?.isValid === true ? resolved.value : null;
-
-    if (resolved?.isValid === false) {
-      errors.push({ ...resolved.error, path: [field.key] });
-    }
+  if (call.caller.kind === 'anonymous' || call.caller.kind === 'app') {
+    return answerError(401, 'This endpoint requires you to be authenticated.');
   }
 
-  const body = errors.length === 0 ? { data } : { data, errors };
+  const invalid = validate(graphqlSchema, body.document);
 
-  return answerJSON(body);
+  if (invalid.length > 0) {
+    return answerJSON({ errors: invalid });
+  }
+
+  const result = await execute({
+    schema: graphqlSchema,
+    document: body.document,
+    rootValue: buildRootValue(call),
+    variableValues: body.variables,
+    operationName: body.operationName,
+  });
+
+  return result.errors === undefined
+    ? answerJSON(result)
+    : answerJSON({ ...result, errors: result.errors.map((error) => toResponseError(error)) });
+}
+
+// GitHub names the type of a refusal beside its message. Anything a resolver threw that is no
+// refusal is a fault in the fake, and is thrown on.
+function toResponseError(error: GraphQLError): object {
+  const cause = error.originalError;
+
+  if (cause instanceof GraphQLRefusalError) {
+    return { type: cause.type, ...error.toJSON() };
+  }
+
+  if (cause !== undefined && !(cause instanceof GraphQLError)) {
+    throw cause;
+  }
+
+  return error.toJSON();
 }

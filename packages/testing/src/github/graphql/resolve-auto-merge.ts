@@ -1,81 +1,76 @@
-import { z } from 'zod';
 import { readPull } from '../pulls/read-pull.ts';
 import { writePull } from '../pulls/write-pull.ts';
 import { toNodeID } from '../render/to-node-id.ts';
 import { createCallerUser } from '../routes/create-caller-user.ts';
 import type { StoredPull } from '../state/types.ts';
 import type { PullAutoMerge, PullRecord } from '../types.ts';
+import { GraphQLRefusalError } from './graphql-refusal-error.ts';
 import { pickGraphQLRefusal } from './pick-graphql-refusal.ts';
+import { renderGraphQLPull } from './render-graphql-pull.ts';
 import { toNodeError } from './to-node-error.ts';
-import type { Field, GraphQLCall, Resolved } from './types.ts';
+import type { GraphQLCall, PullPayload } from './types.ts';
 
-const inputSchema = z.object({
-  pullRequestId: z.string(),
-  mergeMethod: z.enum(['MERGE', 'SQUASH', 'REBASE']).nullish(),
-  commitHeadline: z.string().nullish(),
-  commitBody: z.string().nullish(),
-  expectedHeadOid: z.string().nullish(),
-  clientMutationId: z.string().nullish(),
-});
+export interface AutoMergeArgs {
+  readonly input: {
+    readonly pullRequestId: string;
+    readonly mergeMethod?: 'MERGE' | 'SQUASH' | 'REBASE' | null;
+    readonly commitHeadline?: string | null;
+    readonly commitBody?: string | null;
 
-interface AutoMergePayload {
-  readonly pullRequest: {
-    readonly id: string;
-    readonly number: number;
-    readonly autoMergeRequest: { readonly mergeMethod: 'MERGE' | 'SQUASH' | 'REBASE' } | null;
+    // A custom scalar, which GraphQL passes through as it came.
+    readonly expectedHeadOid?: unknown;
+    readonly clientMutationId?: string | null;
   };
+}
+
+export interface AutoMergePayload {
+  readonly pullRequest: PullPayload;
   readonly clientMutationId: string | null;
 }
 
 // enablePullRequestAutoMerge and disablePullRequestAutoMerge. The fake records the wish and never
 // merges by itself.
-export function resolveAutoMerge(call: GraphQLCall, field: Field): Resolved {
-  const input = inputSchema.safeParse(field.args['input']);
+export function resolveAutoMerge(
+  call: GraphQLCall,
+  isEnabling: boolean,
+  args: AutoMergeArgs,
+): AutoMergePayload {
+  const input = args.input;
 
   const stored = [...call.state.pulls.values()].find(
-    (candidate) => toNodeID('PullRequest', candidate.id) === input.data?.pullRequestId,
+    (candidate) => toNodeID('PullRequest', candidate.id) === input.pullRequestId,
   );
 
   const repo = call.state.repos.get(stored?.repo ?? '');
 
-  if (!input.success || stored === undefined || repo === undefined) {
-    return toNodeError(input.data?.pullRequestId);
+  if (stored === undefined || repo === undefined) {
+    throw toNodeError(input.pullRequestId);
   }
 
   const refusal = pickGraphQLRefusal(call, repo, { name: 'pull_requests', level: 'write' });
 
   if (refusal !== null) {
-    return { isValid: false, error: refusal };
+    throw new GraphQLRefusalError(refusal);
   }
 
-  const isEnabling = field.name === 'enablePullRequestAutoMerge';
   const pull = readPull(call.state, stored);
-  const message = isEnabling ? pickEnableRefusal(pull, input.data) : null;
+  const message = isEnabling ? pickEnableRefusal(pull, input) : null;
 
   if (message !== null) {
-    return { isValid: false, error: { type: 'UNPROCESSABLE', message } };
+    throw new GraphQLRefusalError({ type: 'UNPROCESSABLE', message });
   }
 
-  const autoMerge = isEnabling ? buildAutoMerge(createCallerUser(call), stored, input.data) : null;
+  const autoMerge = isEnabling ? buildAutoMerge(createCallerUser(call), stored, input) : null;
 
   writePull(call.state, stored, { autoMerge });
 
-  const value: AutoMergePayload = {
-    pullRequest: {
-      id: input.data.pullRequestId,
-      number: stored.number,
-      autoMergeRequest:
-        autoMerge === null ? null : { mergeMethod: input.data.mergeMethod ?? 'MERGE' },
-    },
-    clientMutationId: input.data.clientMutationId ?? null,
+  return {
+    pullRequest: renderGraphQLPull(call.state, { ...stored, autoMerge }),
+    clientMutationId: input.clientMutationId ?? null,
   };
-
-  return { isValid: true, value };
 }
 
-type Input = z.infer<typeof inputSchema>;
-
-function pickEnableRefusal(pull: PullRecord, input: Input): string | null {
+function pickEnableRefusal(pull: PullRecord, input: AutoMergeArgs['input']): string | null {
   if (pull.state !== 'open') {
     return 'Pull request is closed';
   }
@@ -91,7 +86,11 @@ function pickEnableRefusal(pull: PullRecord, input: Input): string | null {
 
 const methods = { MERGE: 'merge', SQUASH: 'squash', REBASE: 'rebase' } as const;
 
-function buildAutoMerge(enabledBy: string, stored: StoredPull, input: Input): PullAutoMerge {
+function buildAutoMerge(
+  enabledBy: string,
+  stored: StoredPull,
+  input: AutoMergeArgs['input'],
+): PullAutoMerge {
   return {
     enabledBy,
     mergeMethod: methods[input.mergeMethod ?? 'MERGE'],

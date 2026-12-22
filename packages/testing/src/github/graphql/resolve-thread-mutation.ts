@@ -1,39 +1,44 @@
-import { z } from 'zod';
+import { GraphQLRefusalError } from './graphql-refusal-error.ts';
 import { pickGraphQLRefusal } from './pick-graphql-refusal.ts';
+import { renderThread } from './render-thread.ts';
 import { toNodeError } from './to-node-error.ts';
-import type { Field, GraphQLCall, Resolved } from './types.ts';
+import type { GraphQLCall, ThreadPayload } from './types.ts';
 
-const inputSchema = z.object({ threadId: z.string(), clientMutationId: z.string().nullish() });
+export interface ThreadMutationArgs {
+  readonly input: { readonly threadId: string; readonly clientMutationId?: string | null };
+}
 
-interface ThreadMutationPayload {
-  readonly thread: { readonly id: string; readonly isResolved: boolean };
+export interface ThreadMutationPayload {
+  readonly thread: ThreadPayload;
   readonly clientMutationId: string | null;
 }
 
 // resolveReviewThread and unresolveReviewThread.
-export function resolveThreadMutation(call: GraphQLCall, field: Field): Resolved {
-  const input = inputSchema.safeParse(field.args['input']);
-  const thread = call.state.reviewThreads.get(input.data?.threadId ?? '');
+export function resolveThreadMutation(
+  call: GraphQLCall,
+  isResolved: boolean,
+  args: ThreadMutationArgs,
+): ThreadMutationPayload {
+  const input = args.input;
+  const thread = call.state.reviewThreads.get(input.threadId);
   const repo = call.state.repos.get(thread?.repo ?? '');
 
   if (thread === undefined || repo === undefined) {
-    return toNodeError(input.data?.threadId);
+    throw toNodeError(input.threadId);
   }
 
   const refusal = pickGraphQLRefusal(call, repo, { name: 'pull_requests', level: 'write' });
 
   if (refusal !== null) {
-    return { isValid: false, error: refusal };
+    throw new GraphQLRefusalError(refusal);
   }
 
-  const isResolved = field.name === 'resolveReviewThread';
+  const changed = { ...thread, isResolved };
 
-  call.state.reviewThreads.set(thread.id, { ...thread, isResolved });
+  call.state.reviewThreads.set(thread.id, changed);
 
-  const value: ThreadMutationPayload = {
-    thread: { id: thread.id, isResolved },
-    clientMutationId: input.data?.clientMutationId ?? null,
+  return {
+    thread: renderThread(call.state, changed),
+    clientMutationId: input.clientMutationId ?? null,
   };
-
-  return { isValid: true, value };
 }

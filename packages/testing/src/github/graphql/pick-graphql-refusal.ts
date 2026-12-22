@@ -1,14 +1,14 @@
 import { pickRepoRefusal } from '../http/pick-repo-refusal.ts';
 import type { Permission } from '../http/types.ts';
 import type { RepoRecord } from '../types.ts';
-import type { GraphQLCall, GraphQLError } from './types.ts';
+import type { GraphQLCall, Refusal } from './types.ts';
 
 // The error that refuses the caller, or null when the caller may go on.
 export function pickGraphQLRefusal(
   call: GraphQLCall,
   repo: RepoRecord,
   permission: Permission,
-): GraphQLError | null {
+): Refusal | null {
   const refusal = pickRepoRefusal(call.state, {
     caller: call.caller,
     repo,

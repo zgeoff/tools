@@ -1,12 +1,10 @@
-import { collectUnknownFields } from './collect-unknown-fields.ts';
+import { collectUnanswered } from './collect-unanswered.ts';
 import { parseGraphQLRequest } from './parse-graphql-request.ts';
 
-// Whether the fake has an answer for every field the request names. A body that names none is
+// Whether the fake has an answer for every field the request names. A body that holds no document is
 // answered too, with an error.
 export function isRoutedRequest(text: string): boolean {
-  const operation = parseGraphQLRequest(text);
+  const body = parseGraphQLRequest(text);
 
-  return (
-    operation === null || 'refusal' in operation || collectUnknownFields(operation).length === 0
-  );
+  return !body.isValid || collectUnanswered(body.document).length === 0;
 }

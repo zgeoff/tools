@@ -1,6 +1,6 @@
+import { GraphQLError, parse } from 'graphql';
+import type { DocumentNode } from 'graphql';
 import { z } from 'zod';
-import { parseOperation } from './parse-operation.ts';
-import type { Operation, OperationRefusal } from './types.ts';
 
 const bodySchema = z.object({
   query: z.string(),
@@ -8,17 +8,38 @@ const bodySchema = z.object({
   operationName: z.string().nullish(),
 });
 
-// The operation the body of a request runs, or null when it holds none.
-export function parseGraphQLRequest(text: string): Operation | OperationRefusal | null {
+export type GraphQLBody =
+  | {
+      readonly isValid: true;
+      readonly document: DocumentNode;
+      readonly variables: Readonly<Record<string, unknown>>;
+      readonly operationName: string | null;
+    }
+  | { readonly isValid: false; readonly error: GraphQLError | { readonly message: string } };
+
+// The document the body of a request holds, with what it runs it with.
+export function parseGraphQLRequest(text: string): GraphQLBody {
   const body = bodySchema.safeParse(parseJSON(text));
 
-  return body.success
-    ? parseOperation(
-        body.data.query,
-        body.data.variables ?? {},
-        body.data.operationName ?? undefined,
-      )
-    : null;
+  if (!body.success) {
+    return { isValid: false, error: { message: 'A query attribute must be a GraphQL document' } };
+  }
+
+  try {
+    return {
+      isValid: true,
+      document: parse(body.data.query),
+      variables: body.data.variables ?? {},
+      operationName: body.data.operationName ?? null,
+    };
+  } catch (error) {
+    // Anything else is a failure of the parser itself.
+    if (error instanceof GraphQLError) {
+      return { isValid: false, error };
+    }
+
+    throw error;
+  }
 }
 
 function parseJSON(text: string): unknown {

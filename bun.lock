@@ -388,6 +388,7 @@
         "@mswjs/interceptors": "catalog:",
         "@octokit/openapi-types": "catalog:",
         "@types/bun": "catalog:",
+        "graphql": "catalog:",
         "msw": "catalog:",
         "tsrs": "catalog:",
         "typescript": "catalog:",
@@ -396,12 +397,14 @@
       "peerDependencies": {
         "@mswjs/interceptors": ">=0.45.11 <0.46",
         "@octokit/openapi-types": ">=28.0.0 <29",
+        "graphql": ">=16.0.0 <18",
         "msw": ">=3.0.4 <4",
         "zod": ">=4.0.0 <5",
       },
       "optionalPeers": [
         "@mswjs/interceptors",
         "@octokit/openapi-types",
+        "graphql",
         "msw",
         "zod",
       ],
@@ -483,6 +486,7 @@
     "bun-pty": "0.6.3",
     "elysia": "2.0.0-rc.9",
     "eslint": "10.17.0",
+    "graphql": "17.1.0",
     "gunshi": "1.0.0-rc.13",
     "happy-dom": "21.0.4",
     "jest-extended": "7.0.0",
@@ -1189,6 +1193,8 @@
     "global-directory": ["global-directory@5.0.0", "", { "dependencies": { "ini": "6.0.0" } }, "sha512-1pgFdhK3J2LeM+dVf2Pd424yHx2ou338lC0ErNP2hPx4j8eW1Sp0XqSjNxtk6Tc4Kr5wlWtSvz8cn2yb7/SG/w=="],
 
     "globster": ["globster@1.0.1", "", { "dependencies": { "picomatch": "^4.0.7" } }, "sha512-vQKXkjX2W/gG5tm4ONpQTQe/7kDnij4Zb7M+QD7px80jVo9xZLwep2jz3UuYvY18WrsJkzKPGafp1nvwshe/0w=="],
+
+    "graphql": ["graphql@17.1.0", "", {}, "sha512-JKCOa7rSQNrket/JFhuua86hljUO+IIpyUHfKxlKD6FEfbrLX8jc1FDrA0KPKI+s8OspBCF/5npYccAICHXPpQ=="],
 
     "gunshi": ["gunshi@1.0.0-rc.13", "", {}, "sha512-lwf4PoTV9eCEYOnZuL4YTG3gbmdA109u26TKNWOyRv5s/Db3vODZ7pfuxRPfRakHAzpm/eNYR7K1rUo9LCTCCw=="],
 
