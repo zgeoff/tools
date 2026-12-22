@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { network } from '../../test-utils/mocks/network.ts';
-import { seedInstalledRepo } from '../../test-utils/seed-installed-repo.ts';
 import { createFakeGitHub } from '../create-fake-github.ts';
 
 function setupTest() {
@@ -14,8 +13,7 @@ function setupTest() {
 test('it compares two commits that parted, with their files and patches', async () => {
   const ctx = setupTest();
 
-  seedInstalledRepo(ctx.github);
-
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
   ctx.github.branches.seed({ repo: 'acme/kiln', name: 'glaze', files: { 'glaze.ts': 'blue\n' } });
   ctx.github.branches.update({ repo: 'acme/kiln', name: 'main' }, { files: { 'fire.ts': '' } });
 
@@ -34,7 +32,7 @@ test('it compares two commits that parted, with their files and patches', async 
 test('it compares a branch of a fork by its owner', async () => {
   const ctx = setupTest();
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
 
   ctx.github.pulls.seed({
     repo: 'acme/kiln',
@@ -52,7 +50,7 @@ test('it compares a branch of a fork by its owner', async () => {
 test('it answers 404 to a comparison with a ref it does not have', async () => {
   const ctx = setupTest();
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
 
   const response = await fetch('https://api.github.com/repos/acme/kiln/compare/main...nope');
 
@@ -61,11 +59,14 @@ test('it answers 404 to a comparison with a ref it does not have', async () => {
 
 test('it reads a commit by branch name, with its files and its author', async () => {
   const ctx = setupTest();
-  const seeded = seedInstalledRepo(ctx.github);
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  const head = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
 
   const commit = ctx.github.commits.seed({
     repo: 'acme/kiln',
-    parents: [seeded.head],
+    parents: [head],
     files: { 'README.md': null },
     authorLogin: 'mira',
     verified: true,
@@ -88,7 +89,7 @@ test('it reads a commit by branch name, with its files and its author', async ()
 test('it answers 422 for a commit it does not have', async () => {
   const ctx = setupTest();
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
 
   const response = await fetch('https://api.github.com/repos/acme/kiln/commits/nope');
 
@@ -97,8 +98,11 @@ test('it answers 422 for a commit it does not have', async () => {
 
 test('it lists the newest check run of each name, for a branch', async () => {
   const ctx = setupTest();
-  const seeded = seedInstalledRepo(ctx.github);
-  const run = { repo: 'acme/kiln', sha: seeded.head, name: 'unit' };
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  const head = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
+  const run = { repo: 'acme/kiln', sha: head, name: 'unit' };
 
   ctx.github.checkRuns.seed({ ...run, conclusion: 'failure' });
   ctx.github.checkRuns.seed({ ...run, conclusion: 'success' });
@@ -118,14 +122,14 @@ test.each([
   ['success', 'success'],
 ] as const)('it combines a %s status into %s', async (state, combined) => {
   const ctx = setupTest();
-  const seeded = seedInstalledRepo(ctx.github);
 
-  ctx.github.statuses.seed({ repo: 'acme/kiln', sha: seeded.head, context: 'unit', state });
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
 
-  const response = await fetch(
-    `https://api.github.com/repos/acme/kiln/commits/${seeded.head}/status`,
-  );
+  const head = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
 
+  ctx.github.statuses.seed({ repo: 'acme/kiln', sha: head, context: 'unit', state });
+
+  const response = await fetch(`https://api.github.com/repos/acme/kiln/commits/${head}/status`);
   const body = await response.json();
 
   expect(body).toMatchObject({ state: combined, total_count: 1, statuses: [{ context: 'unit' }] });

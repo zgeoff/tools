@@ -1,8 +1,6 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
 import { network } from '../../test-utils/mocks/network.ts';
-import { seedDivergedPull } from '../../test-utils/seed-diverged-pull.ts';
-import { seedInstalledRepo } from '../../test-utils/seed-installed-repo.ts';
 import { createFakeGitHub } from '../create-fake-github.ts';
 
 function setupTest() {
@@ -19,13 +17,37 @@ test.each([
   ['rebase', ['base']],
 ])('it moves the base branch on a %s, with the parents %p', async (method, parents) => {
   const ctx = setupTest();
-  const seeded = seedDivergedPull(ctx.github);
-  const known: Readonly<Record<string, string>> = { base: seeded.base, head: seeded.pull.headSHA };
+  const app = ctx.github.apps.seed({ slug: 'potter' });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+
+  const pull = ctx.github.pulls.seed({
+    repo: 'acme/kiln',
+    head: 'glaze',
+    files: { 'glaze.ts': 'blue\n' },
+  });
+
+  ctx.github.branches.update(
+    { repo: 'acme/kiln', name: 'main' },
+    { files: { 'fire.ts': 'hot\n' } },
+  );
+
+  const base = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
+  const known: Readonly<Record<string, string>> = { base, head: pull.headSHA };
 
   const response = await fetch('https://api.github.com/repos/acme/kiln/pulls/1/merge', {
     method: 'PUT',
     headers: { authorization: 'Bearer ghs_potter' },
-    body: JSON.stringify({ merge_method: method, sha: seeded.pull.headSHA }),
+    body: JSON.stringify({ merge_method: method, sha: pull.headSHA }),
   });
 
   const bodyJSON = await response.json();
@@ -46,14 +68,24 @@ test.each([
     state: 'closed',
     mergeCommitSHA: body.sha,
     mergedBy: 'potter[bot]',
-    baseSHA: seeded.base,
+    baseSHA: base,
   });
 });
 
 test('it merges a pull request from a fork', async () => {
   const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
 
   ctx.github.pulls.seed({
     repo: 'acme/kiln',
@@ -74,8 +106,24 @@ test('it merges a pull request from a fork', async () => {
 
 test('it answers 409 when the head moved', async () => {
   const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
 
-  seedDivergedPull(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+  ctx.github.pulls.seed({ repo: 'acme/kiln', head: 'glaze', files: { 'glaze.ts': 'blue\n' } });
+
+  ctx.github.branches.update(
+    { repo: 'acme/kiln', name: 'main' },
+    { files: { 'fire.ts': 'hot\n' } },
+  );
 
   const response = await fetch('https://api.github.com/repos/acme/kiln/pulls/1/merge', {
     method: 'PUT',
@@ -92,8 +140,24 @@ test.each([
   ['one that is not mergeable', { mergeable: false }],
 ] as const)('it answers 405 to %s', async (_title, changes) => {
   const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
 
-  seedDivergedPull(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+  ctx.github.pulls.seed({ repo: 'acme/kiln', head: 'glaze', files: { 'glaze.ts': 'blue\n' } });
+
+  ctx.github.branches.update(
+    { repo: 'acme/kiln', name: 'main' },
+    { files: { 'fire.ts': 'hot\n' } },
+  );
 
   ctx.github.pulls.update({ repo: 'acme/kiln', number: 1 }, changes);
 
@@ -107,8 +171,24 @@ test.each([
 
 test('it answers 405 when both sides changed a path to different content', async () => {
   const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
 
-  seedDivergedPull(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+  ctx.github.pulls.seed({ repo: 'acme/kiln', head: 'glaze', files: { 'glaze.ts': 'blue\n' } });
+
+  ctx.github.branches.update(
+    { repo: 'acme/kiln', name: 'main' },
+    { files: { 'fire.ts': 'hot\n' } },
+  );
 
   ctx.github.branches.update({ repo: 'acme/kiln', name: 'main' }, { files: { 'glaze.ts': 'red' } });
 
@@ -123,8 +203,31 @@ test('it answers 405 when both sides changed a path to different content', async
 
 test('it waits for the checks that protection and rules require', async () => {
   const ctx = setupTest();
-  const seeded = seedDivergedPull(ctx.github);
-  const head = { repo: 'acme/kiln', sha: seeded.pull.headSHA };
+  const app = ctx.github.apps.seed({ slug: 'potter' });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+
+  const pull = ctx.github.pulls.seed({
+    repo: 'acme/kiln',
+    head: 'glaze',
+    files: { 'glaze.ts': 'blue\n' },
+  });
+
+  ctx.github.branches.update(
+    { repo: 'acme/kiln', name: 'main' },
+    { files: { 'fire.ts': 'hot\n' } },
+  );
+
+  const head = { repo: 'acme/kiln', sha: pull.headSHA };
 
   ctx.github.branches.update({ repo: 'acme/kiln', name: 'main' }, { requiredChecks: ['unit'] });
 
@@ -161,8 +264,24 @@ test('it waits for the checks that protection and rules require', async () => {
 
 test('it needs contents: write to merge', async () => {
   const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
 
-  seedDivergedPull(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+  ctx.github.pulls.seed({ repo: 'acme/kiln', head: 'glaze', files: { 'glaze.ts': 'blue\n' } });
+
+  ctx.github.branches.update(
+    { repo: 'acme/kiln', name: 'main' },
+    { files: { 'fire.ts': 'hot\n' } },
+  );
 
   ctx.github.installations.update(7, { permissions: { pull_requests: 'write' } });
 

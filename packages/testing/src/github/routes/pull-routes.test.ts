@@ -1,8 +1,6 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
 import { network } from '../../test-utils/mocks/network.ts';
-import { seedGlazePull } from '../../test-utils/seed-glaze-pull.ts';
-import { seedInstalledRepo } from '../../test-utils/seed-installed-repo.ts';
 import { createFakeGitHub } from '../create-fake-github.ts';
 
 function setupTest() {
@@ -16,9 +14,15 @@ function setupTest() {
 test('it reads a pull request with its counts', async () => {
   const ctx = setupTest();
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
 
-  const pull = seedGlazePull(ctx.github);
+  const pull = ctx.github.pulls.seed({
+    repo: 'acme/kiln',
+    head: 'glaze',
+    files: { 'glaze.ts': 'blue\n' },
+    title: 'Glaze',
+    labels: ['wet'],
+  });
 
   const response = await fetch('https://api.github.com/repos/acme/kiln/pulls/1');
   const responseAnswer = await response.json();
@@ -49,8 +53,15 @@ test.each([
 ])('it lists the pull requests of "%s"', async (query, numbers) => {
   const ctx = setupTest();
 
-  seedInstalledRepo(ctx.github);
-  seedGlazePull(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.pulls.seed({
+    repo: 'acme/kiln',
+    head: 'glaze',
+    files: { 'glaze.ts': 'blue\n' },
+    title: 'Glaze',
+    labels: ['wet'],
+  });
 
   ctx.github.pulls.seed({
     repo: 'acme/kiln',
@@ -70,9 +81,15 @@ test.each([
 test('it lists the files and the commits of a pull request', async () => {
   const ctx = setupTest();
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
 
-  const pull = seedGlazePull(ctx.github);
+  const pull = ctx.github.pulls.seed({
+    repo: 'acme/kiln',
+    head: 'glaze',
+    files: { 'glaze.ts': 'blue\n' },
+    title: 'Glaze',
+    labels: ['wet'],
+  });
 
   const changed = await fetch('https://api.github.com/repos/acme/kiln/pulls/1/files');
   const commits = await fetch('https://api.github.com/repos/acme/kiln/pulls/1/commits');
@@ -90,7 +107,7 @@ test('it lists the files and the commits of a pull request', async () => {
 test('it gives the patch that a seed names, and none for a binary file', async () => {
   const ctx = setupTest();
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
 
   ctx.github.pulls.seed({
     repo: 'acme/kiln',
@@ -110,7 +127,7 @@ test('it gives the patch that a seed names, and none for a binary file', async (
 test.each(['1', '1/files', '1/commits'])('it answers 404 for the missing pull %s', async (path) => {
   const ctx = setupTest();
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
 
   const response = await fetch(`https://api.github.com/repos/acme/kiln/pulls/${path}`);
 
@@ -119,9 +136,18 @@ test.each(['1', '1/files', '1/commits'])('it answers 404 for the missing pull %s
 
 test('it opens a pull request as the app', async () => {
   const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
 
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { pull_requests: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
   ctx.github.branches.seed({ repo: 'acme/kiln', name: 'glaze', files: { 'a.txt': 'a' } });
 
   const response = await fetch('https://api.github.com/repos/acme/kiln/pulls', {
@@ -144,9 +170,18 @@ test.each([
   ['one open already', 'taken', 'main'],
 ])('it answers 422 to a pull request with %s', async (_title, head, base) => {
   const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
 
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { pull_requests: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
   ctx.github.branches.seed({ repo: 'acme/kiln', name: 'glaze', files: { 'a.txt': 'a' } });
   ctx.github.pulls.seed({ repo: 'acme/kiln', head: 'taken', files: { 'b.txt': 'b' } });
 
@@ -161,10 +196,26 @@ test.each([
 
 test('it edits a pull request, and keeps the head it closed with', async () => {
   const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
 
-  const pull = seedGlazePull(ctx.github);
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { pull_requests: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+
+  const pull = ctx.github.pulls.seed({
+    repo: 'acme/kiln',
+    head: 'glaze',
+    files: { 'glaze.ts': 'blue\n' },
+    title: 'Glaze',
+    labels: ['wet'],
+  });
 
   const response = await fetch('https://api.github.com/repos/acme/kiln/pulls/1', {
     method: 'PATCH',
@@ -189,8 +240,18 @@ test.each([
   ['a missing base', { base: 'nope' }],
 ])('it answers 422 to %s', async (_title, request) => {
   const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { pull_requests: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
 
   ctx.github.pulls.seed({
     repo: 'acme/kiln',
@@ -211,7 +272,7 @@ test.each([
 test('it shows a renamed file as a removal and an addition', async () => {
   const ctx = setupTest();
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
 
   ctx.github.pulls.seed({
     repo: 'acme/kiln',

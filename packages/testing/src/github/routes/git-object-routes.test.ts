@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
 import { network } from '../../test-utils/mocks/network.ts';
-import { seedInstalledRepo } from '../../test-utils/seed-installed-repo.ts';
 import { createFakeGitHub } from '../create-fake-github.ts';
 
 function setupTest() {
@@ -14,8 +13,21 @@ function setupTest() {
 
 test('it commits through blobs, a tree and a commit, with the shas git gives', async () => {
   const ctx = setupTest();
-  const seeded = seedInstalledRepo(ctx.github);
-  const base = ctx.github.commits.read({ repo: 'acme/kiln', sha: seeded.head })?.tree;
+  const app = ctx.github.apps.seed({ slug: 'potter' });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+
+  const head = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
+  const base = ctx.github.commits.read({ repo: 'acme/kiln', sha: head })?.tree;
 
   const blob = await fetch('https://api.github.com/repos/acme/kiln/git/blobs', {
     method: 'POST',
@@ -43,7 +55,7 @@ test('it commits through blobs, a tree and a commit, with the shas git gives', a
   const commit = await fetch('https://api.github.com/repos/acme/kiln/git/commits', {
     method: 'POST',
     headers: { authorization: 'Bearer ghs_potter' },
-    body: JSON.stringify({ message: 'glaze it', tree: tree.sha, parents: [seeded.head] }),
+    body: JSON.stringify({ message: 'glaze it', tree: tree.sha, parents: [head] }),
   });
 
   const commitBody = await commit.json();
@@ -64,7 +76,10 @@ test('it commits through blobs, a tree and a commit, with the shas git gives', a
 
 test('it reads a commit, its tree and a blob of it', async () => {
   const ctx = setupTest();
-  const seeded = seedInstalledRepo(ctx.github);
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  const start = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
 
   ctx.github.branches.update({ repo: 'acme/kiln', name: 'main' }, { files: { 'a/b.txt': 'b' } });
 
@@ -81,7 +96,7 @@ test('it reads a commit, its tree and a blob of it', async () => {
   const content = await fetch(`https://api.github.com/repos/acme/kiln/git/blobs/${blob}`);
   const commitAnswer = await commit.json();
 
-  expect(commitAnswer).toMatchObject({ sha: head, parents: [{ sha: seeded.head }] });
+  expect(commitAnswer).toMatchObject({ sha: head, parents: [{ sha: start }] });
 
   expect(listing).toMatchObject({
     truncated: false,
@@ -99,8 +114,18 @@ test('it reads a commit, its tree and a blob of it', async () => {
 
 test('it gives a blob as bytes to the raw media type', async () => {
   const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
 
   const made = await fetch('https://api.github.com/repos/acme/kiln/git/blobs', {
     method: 'POST',
@@ -140,7 +165,7 @@ test.each([
 ])('it answers 404 for git/%s', async (path) => {
   const ctx = setupTest();
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
 
   const response = await fetch(`https://api.github.com/repos/acme/kiln/git/${path}`);
 
@@ -164,8 +189,18 @@ test.each([
   ['trees', { tree: [{ path: 'a.txt', mode: '100644', sha: 'f'.repeat(40) }] }],
 ])('it answers 422 to a bad new object at git/%s', async (path, request) => {
   const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
 
   const response = await fetch(`https://api.github.com/repos/acme/kiln/git/${path}`, {
     method: 'POST',

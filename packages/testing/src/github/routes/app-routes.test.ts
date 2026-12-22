@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { createFakeClock } from '../../clock/create-fake-clock.ts';
 import { buildAppJWT } from '../../test-utils/build-app-jwt.ts';
 import { network } from '../../test-utils/mocks/network.ts';
-import { seedApp } from '../../test-utils/seed-app.ts';
 import { createFakeGitHub } from '../create-fake-github.ts';
 
 function setupTest() {
@@ -15,9 +14,17 @@ function setupTest() {
 
 test('it reads the app of the JWT', async () => {
   const ctx = setupTest();
-  const app = seedApp(ctx.github);
+  const app = ctx.github.apps.seed({ clientID: 'Iv1.kiln', slug: 'potter' });
+  const now = Math.floor(Date.now() / 1000);
+  const jwt = buildAppJWT(app.privateKey, { iss: 'Iv1.kiln', iat: now - 30, exp: now + 300 });
 
-  const response = await fetch('https://api.github.com/app', app);
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+  ctx.github.installations.seed({ id: 7, appID: app.id, repos: ['acme/kiln'] });
+
+  const response = await fetch('https://api.github.com/app', {
+    headers: { authorization: `Bearer ${jwt}` },
+  });
+
   const body = await response.json();
 
   expect(body).toMatchObject({ slug: 'potter', client_id: 'Iv1.kiln' });
@@ -25,9 +32,17 @@ test('it reads the app of the JWT', async () => {
 
 test('it lists the installations of the app', async () => {
   const ctx = setupTest();
-  const app = seedApp(ctx.github);
+  const app = ctx.github.apps.seed({ clientID: 'Iv1.kiln', slug: 'potter' });
+  const now = Math.floor(Date.now() / 1000);
+  const jwt = buildAppJWT(app.privateKey, { iss: 'Iv1.kiln', iat: now - 30, exp: now + 300 });
 
-  const response = await fetch('https://api.github.com/app/installations', app);
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+  ctx.github.installations.seed({ id: 7, appID: app.id, repos: ['acme/kiln'] });
+
+  const response = await fetch('https://api.github.com/app/installations', {
+    headers: { authorization: `Bearer ${jwt}` },
+  });
+
   const body = await response.json();
 
   expect(body).toMatchObject([{ id: 7, account: { login: 'acme' }, app_slug: 'potter' }]);
@@ -41,9 +56,17 @@ test.each([
   ['/orgs/acme/installation', 404],
 ])('it answers the installation lookup %s with %i', async (path, status) => {
   const ctx = setupTest();
-  const app = seedApp(ctx.github);
+  const app = ctx.github.apps.seed({ clientID: 'Iv1.kiln', slug: 'potter' });
+  const now = Math.floor(Date.now() / 1000);
+  const jwt = buildAppJWT(app.privateKey, { iss: 'Iv1.kiln', iat: now - 30, exp: now + 300 });
 
-  const response = await fetch(`https://api.github.com${path}`, app);
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+  ctx.github.repos.seed({ fullName: 'acme/shed' });
+  ctx.github.installations.seed({ id: 7, appID: app.id, repos: ['acme/kiln'] });
+
+  const response = await fetch(`https://api.github.com${path}`, {
+    headers: { authorization: `Bearer ${jwt}` },
+  });
 
   expect(response.status).toBe(status);
 });
@@ -53,9 +76,17 @@ test('it finds the installation of an organization', async () => {
 
   ctx.github.users.seed({ login: 'acme', type: 'Organization' });
 
-  const app = seedApp(ctx.github);
+  const app = ctx.github.apps.seed({ clientID: 'Iv1.kiln', slug: 'potter' });
+  const now = Math.floor(Date.now() / 1000);
+  const jwt = buildAppJWT(app.privateKey, { iss: 'Iv1.kiln', iat: now - 30, exp: now + 300 });
 
-  const response = await fetch('https://api.github.com/orgs/acme/installation', app);
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+  ctx.github.installations.seed({ id: 7, appID: app.id, repos: ['acme/kiln'] });
+
+  const response = await fetch('https://api.github.com/orgs/acme/installation', {
+    headers: { authorization: `Bearer ${jwt}` },
+  });
+
   const body = await response.json();
 
   expect(body).toMatchObject({ id: 7 });
@@ -63,9 +94,10 @@ test('it finds the installation of an organization', async () => {
 
 test('it answers 401 to an installation token on an app route', async () => {
   const ctx = setupTest();
+  const app = ctx.github.apps.seed({ clientID: 'Iv1.kiln', slug: 'potter' });
 
-  seedApp(ctx.github);
-
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+  ctx.github.installations.seed({ id: 7, appID: app.id, repos: ['acme/kiln'] });
   ctx.github.tokens.seed({ token: 'ghs_x', installationID: 7 });
 
   const response = await fetch('https://api.github.com/app', {
@@ -132,11 +164,17 @@ test.each([
   ['a permission the installation lacks', '7', { permissions: { contents: 'write' } }, 422],
 ])('it refuses to mint for %s', async (_title, id, request, status) => {
   const ctx = setupTest();
-  const app = seedApp(ctx.github);
+  const app = ctx.github.apps.seed({ clientID: 'Iv1.kiln', slug: 'potter' });
+  const now = Math.floor(Date.now() / 1000);
+  const jwt = buildAppJWT(app.privateKey, { iss: 'Iv1.kiln', iat: now - 30, exp: now + 300 });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+  ctx.github.repos.seed({ fullName: 'acme/shed' });
+  ctx.github.installations.seed({ id: 7, appID: app.id, repos: ['acme/kiln'] });
 
   const response = await fetch(`https://api.github.com/app/installations/${id}/access_tokens`, {
     method: 'POST',
-    headers: app.headers,
+    headers: { authorization: `Bearer ${jwt}` },
     body: JSON.stringify(request),
   });
 
@@ -145,9 +183,10 @@ test.each([
 
 test('it lists the repositories of an installation token', async () => {
   const ctx = setupTest();
+  const app = ctx.github.apps.seed({ clientID: 'Iv1.kiln', slug: 'potter' });
 
-  seedApp(ctx.github);
-
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+  ctx.github.installations.seed({ id: 7, appID: app.id, repos: ['acme/kiln'] });
   ctx.github.tokens.seed({ token: 'ghs_x', installationID: 7 });
 
   const response = await fetch('https://api.github.com/installation/repositories', {

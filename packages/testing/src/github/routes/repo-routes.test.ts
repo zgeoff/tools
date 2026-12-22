@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { network } from '../../test-utils/mocks/network.ts';
-import { seedInstalledRepo } from '../../test-utils/seed-installed-repo.ts';
 import { createFakeGitHub } from '../create-fake-github.ts';
 
 function setupTest() {
@@ -14,7 +13,7 @@ function setupTest() {
 test('it reads a repo', async () => {
   const ctx = setupTest();
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
 
   const response = await fetch('https://api.github.com/repos/acme/kiln');
   const body = await response.json();
@@ -30,7 +29,10 @@ test('it reads a repo', async () => {
 
 test('it reads a branch with its classic protection', async () => {
   const ctx = setupTest();
-  const seeded = seedInstalledRepo(ctx.github);
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  const head = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
 
   ctx.github.branches.update({ repo: 'acme/kiln', name: 'main' }, { requiredChecks: ['unit'] });
 
@@ -38,7 +40,7 @@ test('it reads a branch with its classic protection', async () => {
   const body = await response.json();
 
   expect(body).toMatchObject({
-    commit: { sha: seeded.head },
+    commit: { sha: head },
     protected: true,
     protection: { required_status_checks: { contexts: ['unit'], checks: [{ context: 'unit' }] } },
   });
@@ -47,8 +49,7 @@ test('it reads a branch with its classic protection', async () => {
 test('it reads a branch whose name holds a slash', async () => {
   const ctx = setupTest();
 
-  seedInstalledRepo(ctx.github);
-
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
   ctx.github.branches.seed({ repo: 'acme/kiln', name: 'glaze/blue' });
 
   const response = await fetch('https://api.github.com/repos/acme/kiln/branches/glaze%2Fblue');
@@ -60,7 +61,7 @@ test('it reads a branch whose name holds a slash', async () => {
 test('it answers 404 for a branch it does not have', async () => {
   const ctx = setupTest();
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
 
   const response = await fetch('https://api.github.com/repos/acme/kiln/branches/nope');
 
@@ -70,8 +71,7 @@ test('it answers 404 for a branch it does not have', async () => {
 test('it lists the rules of a branch', async () => {
   const ctx = setupTest();
 
-  seedInstalledRepo(ctx.github);
-
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
   ctx.github.branchRules.seed({ repo: 'acme/kiln', branch: 'main', type: 'deletion' });
 
   const response = await fetch('https://api.github.com/repos/acme/kiln/rules/branches/main');
@@ -94,9 +94,18 @@ test.each([
   ['admin', 'admin'],
 ] as const)('it answers a %s collaborator with the permission %s', async (role, permission) => {
   const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
 
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'read' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
   ctx.github.collaborators.seed({ repo: 'acme/kiln', login: 'mira', permission: role });
 
   const response = await fetch(
@@ -114,8 +123,18 @@ test.each([
   ['a caller with no token', {}, 401],
 ])('it refuses a collaborator lookup for %s', async (_title, sent, status) => {
   const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'read' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
 
   const response = await fetch(
     'https://api.github.com/repos/acme/kiln/collaborators/nobody/permission',

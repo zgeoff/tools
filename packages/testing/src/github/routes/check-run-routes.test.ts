@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { network } from '../../test-utils/mocks/network.ts';
-import { seedInstalledRepo } from '../../test-utils/seed-installed-repo.ts';
 import { createFakeGitHub } from '../create-fake-github.ts';
 
 function setupTest() {
@@ -13,14 +12,27 @@ function setupTest() {
 
 test('it creates a check run of the app', async () => {
   const ctx = setupTest();
-  const seeded = seedInstalledRepo(ctx.github);
+  const app = ctx.github.apps.seed({ slug: 'potter' });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { checks: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+
+  const head = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
 
   const response = await fetch('https://api.github.com/repos/acme/kiln/check-runs', {
     method: 'POST',
     headers: { authorization: 'Bearer ghs_potter' },
     body: JSON.stringify({
       name: 'review',
-      head_sha: seeded.head,
+      head_sha: head,
       conclusion: 'neutral',
       output: { title: 'One note', summary: 'see it' },
     }),
@@ -34,7 +46,7 @@ test('it creates a check run of the app', async () => {
   ]);
 
   expect(ctx.github.checkRuns.list({ repo: 'acme/kiln' })).toMatchObject([
-    { appID: seeded.app.id, conclusion: 'neutral', title: 'One note' },
+    { appID: app.id, conclusion: 'neutral', title: 'One note' },
   ]);
 });
 
@@ -43,8 +55,18 @@ test.each([
   ['no name', { head_sha: 'f'.repeat(40) }],
 ])('it answers 422 for a check run with %s', async (_title, request) => {
   const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { checks: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
 
   const response = await fetch('https://api.github.com/repos/acme/kiln/check-runs', {
     method: 'POST',
@@ -58,8 +80,7 @@ test.each([
 test('it lets no user create a check run', async () => {
   const ctx = setupTest();
 
-  seedInstalledRepo(ctx.github);
-
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
   ctx.github.collaborators.seed({ repo: 'acme/kiln', login: 'mira', permission: 'admin' });
   ctx.github.tokens.seed({ token: 'ghp_mira', user: 'mira' });
 

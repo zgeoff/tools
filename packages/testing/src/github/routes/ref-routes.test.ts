@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { network } from '../../test-utils/mocks/network.ts';
-import { seedInstalledRepo } from '../../test-utils/seed-installed-repo.ts';
 import { createFakeGitHub } from '../create-fake-github.ts';
 
 function setupTest() {
@@ -13,12 +12,15 @@ function setupTest() {
 
 test('it reads the ref of a branch', async () => {
   const ctx = setupTest();
-  const seeded = seedInstalledRepo(ctx.github);
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  const head = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
 
   const response = await fetch('https://api.github.com/repos/acme/kiln/git/ref/heads/main');
   const body = await response.json();
 
-  expect(body).toMatchObject({ ref: 'refs/heads/main', object: { sha: seeded.head } });
+  expect(body).toMatchObject({ ref: 'refs/heads/main', object: { sha: head } });
 });
 
 test.each([
@@ -37,8 +39,7 @@ test.each([
 test('it lists the refs that start with a prefix', async () => {
   const ctx = setupTest();
 
-  seedInstalledRepo(ctx.github);
-
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
   ctx.github.branches.seed({ repo: 'acme/kiln', name: 'try/two' });
   ctx.github.branches.seed({ repo: 'acme/kiln', name: 'try/one' });
 
@@ -53,16 +54,29 @@ test('it lists the refs that start with a prefix', async () => {
 
 test('it creates a branch from a ref', async () => {
   const ctx = setupTest();
-  const seeded = seedInstalledRepo(ctx.github);
+  const app = ctx.github.apps.seed({ slug: 'potter' });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+
+  const head = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
 
   const response = await fetch('https://api.github.com/repos/acme/kiln/git/refs', {
     method: 'POST',
     headers: { authorization: 'Bearer ghs_potter' },
-    body: JSON.stringify({ ref: 'refs/heads/glaze', sha: seeded.head }),
+    body: JSON.stringify({ ref: 'refs/heads/glaze', sha: head }),
   });
 
   expect(response.status).toBe(201);
-  expect(ctx.github.branches.read({ repo: 'acme/kiln', name: 'glaze' })?.sha).toBe(seeded.head);
+  expect(ctx.github.branches.read({ repo: 'acme/kiln', name: 'glaze' })?.sha).toBe(head);
 });
 
 test.each([
@@ -71,12 +85,25 @@ test.each([
   ['Reference name must start with refs/heads/', 'refs/tags/v1', null],
 ])('it refuses a new ref with 422 %s', async (message, ref, sha) => {
   const ctx = setupTest();
-  const seeded = seedInstalledRepo(ctx.github);
+  const app = ctx.github.apps.seed({ slug: 'potter' });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+
+  const head = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
 
   const response = await fetch('https://api.github.com/repos/acme/kiln/git/refs', {
     method: 'POST',
     headers: { authorization: 'Bearer ghs_potter' },
-    body: JSON.stringify({ ref, sha: sha ?? seeded.head }),
+    body: JSON.stringify({ ref, sha: sha ?? head }),
   });
 
   const body = await response.json();
@@ -89,14 +116,27 @@ test.each([
   ['takes', true, 200],
 ])('it %s an update that is not a fast forward when force is %p', async (_verb, force, status) => {
   const ctx = setupTest();
-  const seeded = seedInstalledRepo(ctx.github);
+  const app = ctx.github.apps.seed({ slug: 'potter' });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+
+  const head = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
 
   ctx.github.branches.update({ repo: 'acme/kiln', name: 'main' }, { files: { 'a.txt': 'a' } });
 
   const response = await fetch('https://api.github.com/repos/acme/kiln/git/refs/heads/main', {
     method: 'PATCH',
     headers: { authorization: 'Bearer ghs_potter' },
-    body: JSON.stringify({ sha: seeded.head, force }),
+    body: JSON.stringify({ sha: head, force }),
   });
 
   expect(response.status).toBe(status);
@@ -104,9 +144,18 @@ test.each([
 
 test('it deletes a branch, and closes its pull request', async () => {
   const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
 
-  seedInstalledRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
 
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
   ctx.github.pulls.seed({ repo: 'acme/kiln', head: 'glaze', files: { 'a.txt': 'a' } });
 
   const response = await fetch('https://api.github.com/repos/acme/kiln/git/refs/heads/glaze', {

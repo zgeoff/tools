@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { network } from '../../test-utils/mocks/network.ts';
-import { seedPrivateRepo } from '../../test-utils/seed-private-repo.ts';
 import { createFakeGitHub } from '../create-fake-github.ts';
 
 function setupTest() {
@@ -17,7 +16,8 @@ test.each([
 ])('it answers 404 on a private repo to %s', async (_title, headers) => {
   const ctx = setupTest();
 
-  seedPrivateRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', private: true, files: { 'a.txt': 'a' } });
+  ctx.github.tokens.seed({ token: 'ghp_stranger', user: 'sol' });
 
   const response = await fetch('https://api.github.com/repos/acme/kiln', { headers });
 
@@ -26,8 +26,19 @@ test.each([
 
 test('it answers 404 to an installation token for a repo outside the installation', async () => {
   const ctx = setupTest();
+  const app = ctx.github.apps.seed({});
 
-  seedPrivateRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', private: true, files: { 'a.txt': 'a' } });
+  ctx.github.repos.seed({ fullName: 'acme/shed', private: true });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'read' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_reader', installationID: 7 });
 
   const response = await fetch('https://api.github.com/repos/acme/shed', {
     headers: { authorization: 'Bearer ghs_reader' },
@@ -38,8 +49,18 @@ test('it answers 404 to an installation token for a repo outside the installatio
 
 test('it answers 403, naming the permission, to a token that lacks it', async () => {
   const ctx = setupTest();
+  const app = ctx.github.apps.seed({});
 
-  seedPrivateRepo(ctx.github);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', private: true, files: { 'a.txt': 'a' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'read' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_reader', installationID: 7 });
 
   const response = await fetch('https://api.github.com/repos/acme/kiln/pulls', {
     headers: { authorization: 'Bearer ghs_reader' },
