@@ -233,7 +233,7 @@
     },
     "packages/orpc-cli": {
       "name": "@zgeoff/orpc-cli",
-      "version": "0.5.4",
+      "version": "0.5.5",
       "dependencies": {
         "@zgeoff/gunshi-schema": "workspace:*",
         "@zgeoff/std": "workspace:*",
