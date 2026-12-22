@@ -399,14 +399,40 @@ test('it reads the then of a thenable once and sends its rejection to onError', 
     background.run('brew', () => ({
       get then() {
         reads += 1;
-        return reads === 1 ? (_, reject) => reject(new Error('cold')) : undefined;
+        return reads === 1 ? (_, reject) => {
+          console.log('then called');
+          reject(new Error('cold'));
+        } : undefined;
       },
     }));
+    console.log('run returned');
     await background.stop(1000);
     console.log('reads:', reads);
   `);
 
-  expect(result).toStrictEqual({ exitCode: 0, stdout: 'brew failed: cold\nreads: 1\n' });
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: 'run returned\nthen called\nbrew failed: cold\nreads: 1\n',
+  });
+});
+
+test('it reports the rejection of a promise subclass whose then cannot be read', async () => {
+  const ctx = setupTest();
+
+  const result = await runBunScript(`
+    const { createBackgroundWork } = await import(${ctx.modulePath});
+    class Brew extends Promise {}
+    const background = createBackgroundWork({
+      onError: (error, label) => console.log(label, 'failed:', error.message),
+    });
+    const brew = Object.defineProperty(Brew.reject(new Error('cold')), 'then', {
+      get() { throw new Error('no then'); },
+    });
+    background.run('brew', () => brew);
+    await background.stop(1000);
+  `);
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: 'brew failed: cold\n' });
 });
 
 test('it ends a stop and tells onError when the clock cannot schedule the limit', async () => {

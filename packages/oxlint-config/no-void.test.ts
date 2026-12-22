@@ -54,7 +54,10 @@ test.each([
 
   expect(result).toStrictEqual({
     exitCode: 1,
-    stdout: expect.toInclude('Write `await expect(…)…`, never `void expect(…)…`'),
+    stdout: expect.toIncludeMultiple([
+      'Write `await expect(…)…`, never `void expect(…)…`',
+      'Where the result is used, keep it `undefined`.',
+    ]),
   });
 });
 
@@ -117,5 +120,5 @@ test.each([
 
   const result = await runLintTree({ 'brew.ts': source }, 'brew.ts', ctx.rules);
 
-  expect(result.exitCode).toBe(0);
+  expect(result).toStrictEqual({ exitCode: 0, stdout: '' });
 });

@@ -20,6 +20,10 @@ test.each([
     'a rejected promise whose then cannot be read',
     "Object.defineProperty(Promise.reject(new Error('cold')), 'then', { get() { throw new Error('no then'); } })",
   ],
+  [
+    'a rejected promise subclass whose then cannot be read',
+    "Object.defineProperty((class extends Promise {}).reject(new Error('cold')), 'then', { get() { throw new Error('no then'); } })",
+  ],
 ])('it leaves no unhandled rejection in a process for %s', async (_, promise) => {
   const ctx = setupTest();
 

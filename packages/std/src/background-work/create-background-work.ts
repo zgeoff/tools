@@ -2,6 +2,7 @@ import { systemClock } from '../clock/system-clock.ts';
 import type { Clock } from '../clock/system-clock.ts';
 import { isRecord } from '../guards/is-record.ts';
 import { ignoreRejection } from '../promises/ignore-rejection.ts';
+import { toPendingPromise } from '../promises/to-pending-promise.ts';
 
 export interface BackgroundWorkOptions {
   // Times the limit of `stop`. The default is `systemClock`.
@@ -112,25 +113,6 @@ export function createBackgroundWork(options: BackgroundWorkOptions): Background
       return stopped;
     },
   };
-}
-
-// Reads `then` at most once, because a getter can answer differently the next time. An await never
-// reads it on a native promise, so a getter that throws there can't lose the rejection.
-function toPendingPromise(value: unknown): Promise<unknown> | undefined {
-  if (value instanceof Promise) {
-    return value;
-  }
-
-  const canHoldThen = (typeof value === 'object' && value !== null) || typeof value === 'function';
-  const then = canHoldThen && 'then' in value ? value.then : undefined;
-
-  if (typeof then !== 'function') {
-    return undefined;
-  }
-
-  return new Promise((resolve, reject) => {
-    Reflect.apply(then, value, [resolve, reject]);
-  });
 }
 
 // Work that the abort ended rejects with the signal's reason, as `fetch` does, or with an error
