@@ -419,23 +419,61 @@ test.each([
   },
 );
 
-test('it reports a bare floating promise in a source file and a test file, but not a voided one', async () => {
+test('it reports a void call, a voided matcher and a floating promise in a repo that extends the shared config', async () => {
   const ctx = setupTest();
 
-  const source =
-    'async function brew(): Promise<void> {\n  await Promise.resolve();\n}\n\nvoid brew();\nbrew();\n';
-
   const directory = await createLintTree(
-    { 'tsconfig.json': '{ "include": ["*"] }\n', 'brew.ts': source, 'brew.test.ts': source },
+    {
+      '.oxlintrc.json': JSON.stringify({ extends: [ctx.configPath] }),
+      'tsconfig.json': '{ "compilerOptions": { "strict": true }, "include": ["*"] }\n',
+      'brew.ts':
+        'export async function brew(): Promise<void> {\n  await Promise.resolve();\n}\n\nvoid brew();\nbrew();\n',
+      'brew.test.ts':
+        "import { expect, test } from 'bun:test';\nimport { brew } from './brew';\n\ntest('it brews', () => {\n  void expect(brew()).resolves.toBeUndefined();\n  brew();\n});\n",
+    },
     {},
   );
 
-  const run = await runOxlint(['--type-aware', '-c', ctx.configPath, '.'], directory);
+  const run = await runOxlint(['--type-aware', '-c', '.oxlintrc.json', '.'], directory);
+
+  const reports = run.stdout
+    .split('\n')
+    .filter((line) => /no-void|no-floating-promises/u.test(line));
+
+  expect(reports.toSorted()).toStrictEqual([
+    expect.toStartWith('brew.test.ts:5:3: error zgeoff(no-void): Write `await expect(…)…`'),
+    expect.toStartWith('brew.test.ts:6:3: error typescript(no-floating-promises)'),
+    expect.toStartWith('brew.ts:5:1: error zgeoff(no-void): `void` hides'),
+    expect.toStartWith('brew.ts:5:6: error typescript(no-floating-promises)'),
+    expect.toStartWith('brew.ts:6:1: error typescript(no-floating-promises)'),
+  ]);
+});
+
+test('it accepts a bare call that a query client keeps the errors of, but not its fetchQuery', async () => {
+  const ctx = setupTest();
+
+  const directory = await createLintTree(
+    {
+      '.oxlintrc.json': JSON.stringify({ extends: [ctx.configPath] }),
+      'tsconfig.json':
+        '{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler" }, "include": ["*"] }\n',
+
+      // oxlint would lint a node_modules inside the repo, so the package sits in the folder above it
+      '../node_modules/@tanstack/query-core/package.json':
+        '{ "name": "@tanstack/query-core", "version": "5.0.0", "types": "index.d.ts" }\n',
+      '../node_modules/@tanstack/query-core/index.d.ts':
+        'export declare class QueryClient {\n  invalidateQueries(): Promise<void>;\n  fetchQuery(): Promise<number>;\n}\n',
+      'refresh-cups.ts':
+        "import type { QueryClient } from '@tanstack/query-core';\n\nexport function refreshCups(queryClient: QueryClient): void {\n  queryClient.invalidateQueries();\n  queryClient.fetchQuery();\n}\n",
+    },
+    {},
+  );
+
+  const run = await runOxlint(['--type-aware', '-c', '.oxlintrc.json', '.'], directory);
 
   const reports = run.stdout.split('\n').filter((line) => line.includes('no-floating-promises'));
 
-  expect(reports.toSorted()).toStrictEqual([
-    expect.stringContaining('brew.test.ts:6:1'),
-    expect.stringContaining('brew.ts:6:1'),
+  expect(reports).toStrictEqual([
+    expect.toStartWith('refresh-cups.ts:5:3: error typescript(no-floating-promises)'),
   ]);
 });

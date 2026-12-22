@@ -26,6 +26,7 @@
     "zgeoff/no-await-in-condition": "error",
     "zgeoff/no-await-in-logical": "error",
     "zgeoff/no-then-rejection-handler": "error",
+    "zgeoff/no-void": "error",
     "zgeoff/no-switch": "error",
     "zgeoff/no-class": "error",
     "zgeoff/no-hidden-cast": "error",
@@ -201,9 +202,33 @@
     // its fix, `.catch()`, swallows a throw in the success handler; the zgeoff rule gives the path
     "promise/prefer-catch": "off",
 
-    // `void` marks a background task that nothing awaits on purpose;
-    // zgeoff/test-shape refuses it on a matcher
-    "typescript/no-floating-promises": ["error", { "ignoreVoid": true }],
+    // a UI library call that keeps its own errors is written bare; each entry
+    // names the package that declares the type, because a bare name also
+    // matches another package's function
+    "typescript/no-floating-promises": [
+      "error",
+      {
+        "ignoreVoid": false,
+        "allowForKnownSafeCalls": [
+          {
+            "from": "package",
+            "package": "@tanstack/router-core",
+            "name": ["NavigateFn", "UseNavigateResult", "InvalidateFn"]
+          },
+          {
+            "from": "package",
+            "package": "@tanstack/query-core",
+            "name": [
+              "invalidateQueries",
+              "resetQueries",
+              "refetchQueries",
+              "cancelQueries",
+              "prefetchQuery"
+            ]
+          }
+        ]
+      }
+    ],
 
     // a library or platform handle has no readonly form
     "typescript/prefer-readonly-parameter-types": "off",

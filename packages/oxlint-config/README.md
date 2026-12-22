@@ -64,8 +64,9 @@ Load the `zgeoff/*` plugin, then enable the rules you want in `rules`.
   test, assert a rejection with `await expect(promise).rejects…`. Everywhere else, use
   `toSettledResult` from `@zgeoff/std`. `promise/prefer-catch` is off because `.catch()` also
   catches a throw in the success handler.
-- **[Background work](../../docs/design/background-work.md):** `zgeoff/no-void`, off by default,
-  reports every `void` expression, and an `expect` chain passed to `ignoreRejection`.
+- **[Background work](../../docs/design/background-work.md):** `zgeoff/no-void` reports every `void`
+  expression, and an `expect` chain passed to `ignoreRejection`. `no-floating-promises` still
+  accepts a bare call to a TanStack function on its list, such as `queryClient.invalidateQueries()`.
 - **Boundaries:** import zones, feature folders and seeding rules, with `require` and CommonJS
   banned.
 
