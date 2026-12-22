@@ -11,10 +11,7 @@ function setupTest() {
     asksHelp: false,
   };
 
-  const reason =
-    'pr-gate: gh would open or edit the PR without checking its title and body, and CI fails the PR when either is wrong.';
-
-  return { command, reason };
+  return { command };
 }
 
 test('it prints the same command with gh pr create replaced, keeping every argument', () => {
@@ -27,7 +24,7 @@ test('it prints the same command with gh pr create replaced, keeping every argum
   );
 
   expect(message).toBe(
-    `${ctx.reason} Run this instead, which checks them first and then runs gh with the same flags:\n\ngit push && bun x @zgeoff/chex pr create --title 'feat: add x' --body-file /tmp/b.md`,
+    "pr-gate: run the whole command below, not only its `chex pr` call. No part of your command ran. `chex pr` checks the title and body before gh runs, because CI fails a PR when either is wrong.\n\ngit push && bun x @zgeoff/chex pr create --title 'feat: add x' --body-file /tmp/b.md",
   );
 });
 
@@ -67,7 +64,7 @@ test('it names the replacement without a command to copy when a heredoc line loo
   const text = "cat <<'EOF'\ngh pr create\nEOF\ngh pr create -t x -F b.md";
 
   expect(buildPrGateMessage(text, [ctx.command], new Set([0]))).toBe(
-    `${ctx.reason} Run the same command with \`gh pr create\` or \`gh pr edit\` replaced by \`bun x @zgeoff/chex pr create\` or \`bun x @zgeoff/chex pr edit\`, and keep every argument.`,
+    'pr-gate: run your command again with `gh pr create` or `gh pr edit` replaced by `bun x @zgeoff/chex pr create` or `bun x @zgeoff/chex pr edit`, and keep every argument. No part of it ran, so run the rest of it again too. `chex pr` checks the title and body before gh runs, because CI fails a PR when either is wrong.',
   );
 });
 
@@ -83,7 +80,9 @@ test('it names the replacement without a command to copy when the pattern matche
     new Set([1]),
   );
 
-  expect(message).toStartWith(`${ctx.reason} Run the same command with`);
+  expect(message).toBe(
+    'pr-gate: run your command again with `gh pr create` or `gh pr edit` replaced by `bun x @zgeoff/chex pr create` or `bun x @zgeoff/chex pr edit`, and keep every argument. No part of it ran, so run the rest of it again too. `chex pr` checks the title and body before gh runs, because CI fails a PR when either is wrong.',
+  );
 });
 
 test('it keeps the variables set before gh', () => {
@@ -97,7 +96,34 @@ test('it names the replacement without a command to copy when a heredoc line loo
   const ctx = setupTest();
   const text = 'cat <<\'EOF\'\ngh pr create is a command\nEOF\n"gh" pr create -t x -b y';
 
-  expect(buildPrGateMessage(text, [ctx.command], new Set([0]))).toStartWith(
-    `${ctx.reason} Run the same command with`,
+  expect(buildPrGateMessage(text, [ctx.command], new Set([0]))).toBe(
+    'pr-gate: run your command again with `gh pr create` or `gh pr edit` replaced by `bun x @zgeoff/chex pr create` or `bun x @zgeoff/chex pr edit`, and keep every argument. No part of it ran, so run the rest of it again too. `chex pr` checks the title and body before gh runs, because CI fails a PR when either is wrong.',
+  );
+});
+
+test('it says no part of a lone gh call ran, and names nothing else to run again', () => {
+  const ctx = setupTest();
+  const message = buildPrGateMessage('gh pr create -t x -b y\n', [ctx.command], new Set([0]));
+
+  expect(message).toBe(
+    'pr-gate: run the command below instead. No part of your command ran. `chex pr` checks the title and body before gh runs, because CI fails a PR when either is wrong.\n\nbun x @zgeoff/chex pr create -t x -b y\n',
+  );
+});
+
+test('it says to run the rest again when the call writes the body file first', () => {
+  const ctx = setupTest();
+  const text = "printf 'body' > b.md; gh pr create -t x -F b.md";
+
+  expect(buildPrGateMessage(text, [ctx.command], new Set([0]))).toBe(
+    "pr-gate: run the whole command below, not only its `chex pr` call. No part of your command ran. `chex pr` checks the title and body before gh runs, because CI fails a PR when either is wrong.\n\nprintf 'body' > b.md; bun x @zgeoff/chex pr create -t x -F b.md",
+  );
+});
+
+test('it says no part of a lone gh call ran when it has no command to print', () => {
+  const ctx = setupTest();
+  const message = buildPrGateMessage('"gh" pr create -t x -b y', [ctx.command], new Set([0]));
+
+  expect(message).toBe(
+    'pr-gate: run your command again with `gh pr create` or `gh pr edit` replaced by `bun x @zgeoff/chex pr create` or `bun x @zgeoff/chex pr edit`, and keep every argument. No part of it ran. `chex pr` checks the title and body before gh runs, because CI fails a PR when either is wrong.',
   );
 });

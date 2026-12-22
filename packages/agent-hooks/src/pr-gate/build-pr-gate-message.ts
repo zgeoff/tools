@@ -8,6 +8,9 @@ import type { GhPrCommand } from './types.ts';
 const ghPrCommand =
   /(?<=^|[\n;&|({])(?<lead>[ \t]*(?:[A-Za-z_]\w*=\S*[ \t]+)*)gh[ \t]+pr[ \t]+(?<subcommand>create|edit)\b/gu;
 
+const reason =
+  '`chex pr` checks the title and body before gh runs, because CI fails a PR when either is wrong.';
+
 // The text the agent reads. `bun x @zgeoff/chex` runs the chex that the repo installs: Bun looks in
 // node_modules, from the folder and each folder above it, before it asks npm, and the hook only
 // refuses a repo that installs a chex with `chex pr`.
@@ -16,15 +19,15 @@ export function buildPrGateMessage(
   commands: readonly GhPrCommand[],
   refused: ReadonlySet<number>,
 ): string {
-  const reason =
-    'pr-gate: gh would open or edit the PR without checking its title and body, and CI fails the PR when either is wrong.';
-
+  // An agent that wrote the body file earlier in the same call takes it as written, unless the
+  // refusal says otherwise.
+  const holdsMore = parseShellCommands(commandText)?.length !== 1;
   const matches = [...commandText.matchAll(ghPrCommand)];
 
   // A match that is no gh command, such as a line of a heredoc, shifts the count, and then the
   // replacement could change the wrong text.
   if (matches.length !== commands.length) {
-    return fallback(reason);
+    return fallback(holdsMore);
   }
 
   let rewritten = '';
@@ -43,14 +46,20 @@ export function buildPrGateMessage(
   rewritten += commandText.slice(copied);
 
   if (!isRewriteFaithful(commandText, rewritten, refused)) {
-    return fallback(reason);
+    return fallback(holdsMore);
   }
 
-  return `${reason} Run this instead, which checks them first and then runs gh with the same flags:\n\n${rewritten}`;
+  const action = holdsMore
+    ? 'run the whole command below, not only its `chex pr` call. No part of your command ran.'
+    : 'run the command below instead. No part of your command ran.';
+
+  return `pr-gate: ${action} ${reason}\n\n${rewritten}`;
 }
 
-function fallback(reason: string): string {
-  return `${reason} Run the same command with \`gh pr create\` or \`gh pr edit\` replaced by \`bun x @zgeoff/chex pr create\` or \`bun x @zgeoff/chex pr edit\`, and keep every argument.`;
+function fallback(holdsMore: boolean): string {
+  const rest = holdsMore ? ', so run the rest of it again too' : '';
+
+  return `pr-gate: run your command again with \`gh pr create\` or \`gh pr edit\` replaced by \`bun x @zgeoff/chex pr create\` or \`bun x @zgeoff/chex pr edit\`, and keep every argument. No part of it ran${rest}. ${reason}`;
 }
 
 // Reads both texts as a shell would: the refused gh commands must have become chex commands, and
