@@ -1,9 +1,8 @@
 # Background work
 
-Code often starts a promise that nothing waits for, such as a log write or a reconnect loop. Today
-it writes `void promise`, which hides whether a failure is handled, and a shutdown can't wait for
-the work. Where a caller can't await, two helpers in `@zgeoff/std` replace `void` in every repo, and
-the shared lint then rejects it.
+Code often starts a promise that nothing waits for, such as a log write or a reconnect loop. Writing
+`void promise` there hides whether a failure is handled, and a shutdown can't wait for the work. The
+shared lint rejects `void`. Where a caller can't await, use one of two helpers in `@zgeoff/std`.
 
 To call the helpers, see the [std README](../../packages/std/README.md). To load the `zgeoff/*`
 rules, see the [oxlint-config README](../../packages/oxlint-config/README.md).
@@ -89,7 +88,7 @@ await database.close();
 ```
 
 ```jsonc
-// @zgeoff/oxlint-config, once every repo has moved
+// @zgeoff/oxlint-config
 "zgeoff/no-void": "error",
 "typescript/no-floating-promises": [
   "error",
@@ -112,9 +111,6 @@ await database.close();
           "refetchQueries",
           "cancelQueries",
           "prefetchQuery",
-          "refetch",
-          "fetchNextPage",
-          "fetchPreviousPage",
         ],
       },
     ],
@@ -157,7 +153,6 @@ await database.close();
   assertion would pass the test.
 - The rule goes by the names `expect` and `ignoreRejection`, in any file, so it also covers
   Playwright's `expect` and a repo's own copy of the helper.
-- `zgeoff/test-shape` keeps its own check for `void` on a matcher until the last rollout step.
 
 ### At a call site
 
@@ -170,34 +165,28 @@ await database.close();
 - Whoever creates an owner stops it: a process in its shutdown, a module in its own `stop` or
   `dispose`, and a component when it unmounts.
 - At shutdown, log each unfinished label before you close anything.
-- Destructure `refetch`, `fetchNextPage` and `fetchPreviousPage` from a query's result under their
-  own names. The linter matches `queryClient.invalidateQueries()`, a method of a class, but not
-  `query.refetch()`, a function in an object type, nor a renamed copy. When two queries in one
-  component would clash, use `ignoreRejection`.
+- Wrap `refetch`, `fetchNextPage` and `fetchPreviousPage` on a query's result:
+  `ignoreRejection(query.refetch(), 'the query keeps its own error')`. The linter can't match the
+  bare call. It matches `queryClient.invalidateQueries()` because that is a method of a class, but
+  `query.refetch` is a function in an object type, which matches only when it is called through a
+  variable named `refetch`. `zgeoff/no-pick-destructuring` refuses the destructuring that would make
+  one.
 
 Both helpers run in a browser, a worker and Bun, and add no dependency to `@zgeoff/std`.
 
 ## Rollout
 
-1. `@zgeoff/oxlint-config` lifts the ban on `void` that 0.16.14 brought in, except on a test
-   matcher. The ban came before the helpers, so it left background work no allowed form.
-2. `@zgeoff/std` releases both helpers, and `@zgeoff/oxlint-config` releases `zgeoff/no-void`,
-   turned off.
-3. Move each of noslop, boxxy, atc, impz, nixie, vers, cloud, pepys, mindbutter, wringer and osrs in
-   one pull request per repo. In it, replace the repo's `void` sites, tests included, delete the
-   repo's own copies of these helpers, and turn on the final settings in the repo's own
-   `.oxlintrc.json`. CI's type-aware lint then proves the move, and blocks a new `void`.
-4. Once all 11 repos have moved, `@zgeoff/oxlint-config` turns the final settings on for everyone,
-   and each repo drops its own lines.
+`@zgeoff/oxlint-config` holds the settings above, so every repo that extends it refuses `void`. When
+a repo takes that release, delete its own `zgeoff/no-void` and `typescript/no-floating-promises`
+lines from its `.oxlintrc.json`.
 
 nixie-definitions doesn't take the shared config, and its own lint already bans `void`. tools has no
 `void` to move.
 
 ## Designer's calls and assumptions
 
-- **`void` is banned once every repo has moved.** Agents follow lint messages to the letter, so the
-  lint leaves them one path. Allowing `void` for good was turned down, because it hides a promise
-  that nobody handles.
+- **`void` is banned.** Agents follow lint messages to the letter, so the lint leaves them one path.
+  Allowing `void` for good was turned down, because it hides a promise that nobody handles.
 - **One owner holds the error handler, and each call gives only a label.** 637 of the 727 product
   sites can't reject today, so an `onError` at each call would be noise. A one-off
   `runInBackground(work, onError)` was turned down, because it would give two ways to start work and
@@ -209,7 +198,8 @@ nixie-definitions doesn't take the shared config, and its own lint already bans 
   author has to say why the failure doesn't matter.
 - **UI library calls stay bare.** About 130 sites call a router or a query client that keeps its own
   errors. A wrapper would catch only the rare rejections listed under Accepted risks, which isn't
-  worth the noise at every call.
+  worth the noise at every call. The functions on a query's result are the exception, because the
+  linter can't match them.
 - **`fetchQuery` and `router.load` stay off the list.** `fetchQuery` rejects when its query fails,
   and `router.load` is unproven.
 
