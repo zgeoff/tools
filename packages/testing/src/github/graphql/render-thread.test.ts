@@ -99,3 +99,42 @@ test('it names the kind of account that wrote a comment', async () => {
     },
   });
 });
+
+test.each([0, -1, 101])('it refuses a page of %p threads or comments', async (first) => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'glaze.ts': 'blue\n' } });
+  ctx.github.collaborators.seed({ repo: 'acme/kiln', login: 'mira', permission: 'write' });
+  ctx.github.tokens.seed({ token: 'ghp_mira', user: 'mira' });
+  ctx.github.pulls.seed({ repo: 'acme/kiln', head: 'fire', files: { 'glaze.ts': 'red\n' } });
+  ctx.github.reviewComments.seed({ repo: 'acme/kiln', number: 1, path: 'glaze.ts' });
+
+  const response = await fetch('https://api.github.com/graphql', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghp_mira' },
+    body: JSON.stringify({
+      query: `query($first: Int) { repository(owner: "acme", name: "kiln") { pullRequest(number: 1) {
+        refused: reviewThreads(first: $first) { totalCount }
+      } } }`,
+      variables: { first },
+    }),
+  });
+
+  const comments = await fetch('https://api.github.com/graphql', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghp_mira' },
+    body: JSON.stringify({
+      query: `query($first: Int) { repository(owner: "acme", name: "kiln") { pullRequest(number: 1) {
+        reviewThreads { nodes { comments(first: $first) { totalCount } } }
+      } } }`,
+      variables: { first },
+    }),
+  });
+
+  const bodies = await Promise.all([response.json(), comments.json()]);
+
+  expect(bodies).toMatchObject([
+    { errors: [{ type: 'UNPROCESSABLE' }] },
+    { errors: [{ type: 'UNPROCESSABLE' }] },
+  ]);
+});
