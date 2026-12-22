@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.16.17](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.16...@zgeoff/oxlint-config@0.16.17) (2026-12-22)
+
+
+### Features
+
+* add background-work helpers and a rule that bans void ([#982](https://github.com/zgeoff/tools/issues/982)) ([fe291cc](https://github.com/zgeoff/tools/commit/fe291cc6b0e40336da454a0dfe01f98a4adb3ee7))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/rig bumped to 0.3.24
+    * @zgeoff/std bumped to 0.8.4
+    * @zgeoff/testing bumped to 0.5.10
+
 ## [0.16.16](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.15...@zgeoff/oxlint-config@0.16.16) (2026-12-22)
 
 
