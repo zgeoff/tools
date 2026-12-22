@@ -34,7 +34,7 @@ function parseEntries(
 }
 
 // A literal or a variable. An enum value reads as its name.
-function parseValue(reader: Reader, variables: Readonly<Record<string, unknown>>): unknown {
+export function parseValue(reader: Reader, variables: Readonly<Record<string, unknown>>): unknown {
   const kind = reader.peekKind();
   const text = reader.read();
 

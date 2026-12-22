@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parseOperation } from './parse-operation.ts';
-import type { Operation } from './types.ts';
+import type { Operation, OperationRefusal } from './types.ts';
 
 const bodySchema = z.object({
   query: z.string(),
@@ -9,7 +9,7 @@ const bodySchema = z.object({
 });
 
 // The operation the body of a request runs, or null when it holds none.
-export function parseGraphQLRequest(text: string): Operation | null {
+export function parseGraphQLRequest(text: string): Operation | OperationRefusal | null {
   const body = bodySchema.safeParse(parseJSON(text));
 
   return body.success

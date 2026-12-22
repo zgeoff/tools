@@ -19,6 +19,10 @@ export function answerGraphQL(call: GraphQLCall, request: GraphQLRequest): Respo
     return answerJSON({ errors: [{ message: 'A query attribute must be a GraphQL document' }] });
   }
 
+  if ('refusal' in operation) {
+    return answerJSON({ errors: [{ message: operation.refusal }] });
+  }
+
   const unknown = collectUnknownFields(operation);
 
   if (unknown.length > 0) {

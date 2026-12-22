@@ -6,6 +6,12 @@ import { pickGraphQLRefusal } from './pick-graphql-refusal.ts';
 import { renderThreadConnection } from './render-thread-connection.ts';
 import type { Field, GraphQLCall, Resolved } from './types.ts';
 
+interface RepositoryPayload {
+  readonly id: string;
+  readonly name: string;
+  readonly nameWithOwner: string;
+}
+
 export function resolveRepository(call: GraphQLCall, field: Field): Resolved {
   const name = `${String(field.args['owner'])}/${String(field.args['name'])}`;
   const repo = findRepo(call.state, name);
@@ -28,11 +34,14 @@ export function resolveRepository(call: GraphQLCall, field: Field): Resolved {
     return { isValid: false, error: refusal };
   }
 
-  const value: Record<string, unknown> = {
+  const own: RepositoryPayload = {
     id: toNodeID('Repository', repo.id),
-    name: repo.fullName.split('/')[1],
+    name: repo.fullName.slice(repo.fullName.indexOf('/') + 1),
     nameWithOwner: repo.fullName,
   };
+
+  // The nested objects go under the keys the request names them by.
+  const value: Record<string, unknown> = { ...own };
 
   for (const inner of field.fields) {
     const resolved = resolveRepositoryField(call, repo, inner);
@@ -62,6 +71,11 @@ function resolveRepositoryField(call: GraphQLCall, repo: RepoRecord, field: Fiel
   return { isValid: true, value: undefined };
 }
 
+interface PullPayload {
+  readonly id: string;
+  readonly number: number;
+}
+
 function resolvePull(call: GraphQLCall, repo: RepoRecord, field: Field): Resolved {
   const refusal = pickGraphQLRefusal(call, repo, { name: 'pull_requests', level: 'read' });
   const number = Number(field.args['number']);
@@ -81,16 +95,24 @@ function resolvePull(call: GraphQLCall, repo: RepoRecord, field: Field): Resolve
     };
   }
 
-  const value: Record<string, unknown> = {
-    id: toNodeID('PullRequest', pull.id),
-    number: pull.number,
-  };
+  const own: PullPayload = { id: toNodeID('PullRequest', pull.id), number: pull.number };
+  const value: Record<string, unknown> = { ...own };
 
   for (const inner of field.fields.filter((each) => each.name === 'reviewThreads')) {
     value[inner.key] = renderThreadConnection(call.state, pull, inner);
   }
 
   return { isValid: true, value };
+}
+
+interface ReleasePayload {
+  readonly id: string;
+  readonly databaseId: number;
+  readonly tagName: string;
+  readonly name: string | null;
+  readonly isDraft: boolean;
+  readonly isPrerelease: boolean;
+  readonly publishedAt: string | null;
 }
 
 // null for a tag with no release, as GitHub answers, and for a draft.
@@ -108,7 +130,7 @@ function resolveRelease(call: GraphQLCall, repo: RepoRecord, field: Field): Reso
       !candidate.draft,
   );
 
-  const value =
+  const value: ReleasePayload | null =
     release === undefined
       ? null
       : {

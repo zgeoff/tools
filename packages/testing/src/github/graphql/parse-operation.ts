@@ -1,14 +1,10 @@
 import { buildReader } from './build-reader.ts';
 import { collectTokens } from './collect-tokens.ts';
+import type { Token } from './collect-tokens.ts';
 import { parseSelections } from './parse-selections.ts';
 import type { Selection } from './parse-selections.ts';
-import type { Field, Operation } from './types.ts';
-
-interface ParsedOperation {
-  readonly type: Operation['type'];
-  readonly name: string;
-  readonly selections: readonly Selection[];
-}
+import { parseVariableDefaults } from './parse-variable-defaults.ts';
+import type { Field, Operation, OperationRefusal } from './types.ts';
 
 // The operation a request runs: the one operationName names, or the document's only one. Fragments
 // are put in place. null for a document that is not GraphQL.
@@ -16,13 +12,54 @@ export function parseOperation(
   query: string,
   variables: Readonly<Record<string, unknown>>,
   operationName?: string,
-): Operation | null {
+): Operation | OperationRefusal | null {
   const tokens = collectTokens(query);
 
   if (tokens === null) {
     return null;
   }
 
+  const read = parseDocument(tokens, variables);
+
+  if (read === null) {
+    return null;
+  }
+
+  const picked = pickOperation(read.operations, operationName);
+
+  if ('refusal' in picked) {
+    return picked;
+  }
+
+  // A default stands for a variable the request leaves out, so the document is read again with it.
+  const filled = parseDocument(tokens, { ...picked.defaults, ...variables });
+  const operation = filled?.operations[read.operations.indexOf(picked)];
+
+  return filled === null || operation === undefined
+    ? null
+    : {
+        type: operation.type,
+        fields: collectFields(operation.selections, filled.fragments, new Set()),
+      };
+}
+
+interface ParsedOperation {
+  readonly type: Operation['type'];
+  readonly name: string;
+  readonly defaults: Readonly<Record<string, unknown>>;
+  readonly selections: readonly Selection[];
+}
+
+interface ParsedDocument {
+  readonly operations: readonly ParsedOperation[];
+  readonly fragments: ReadonlyMap<string, readonly Selection[]>;
+}
+
+// null for a document that is not GraphQL, or that holds no operation.
+function parseDocument(
+  tokens: readonly Token[],
+  variables: Readonly<Record<string, unknown>>,
+): ParsedDocument | null {
   const reader = buildReader(tokens);
 
   const fragments = new Map<string, readonly Selection[]>();
@@ -39,20 +76,36 @@ export function parseOperation(
       fragments.set(name, parseSelections(reader, variables));
     } else if (head === 'query' || head === 'mutation' || head === 'subscription') {
       const name = reader.peek() === '{' || reader.peek() === '(' ? '' : reader.read();
+      const defaults = parseVariableDefaults(reader);
 
       reader.skipTo('{');
-      operations.push({ type: head, name, selections: parseSelections(reader, variables) });
+
+      const selections = parseSelections(reader, variables);
+
+      operations.push({ type: head, name, defaults, selections });
     } else {
       return null;
     }
   }
 
-  const operation =
-    operations.find((candidate) => candidate.name === operationName) ?? operations[0];
+  return operations.length === 0 || reader.isBroken() ? null : { operations, fragments };
+}
 
-  return operation === undefined || reader.isBroken()
-    ? null
-    : { type: operation.type, fields: collectFields(operation.selections, fragments, new Set()) };
+function pickOperation(
+  operations: readonly ParsedOperation[],
+  operationName: string | undefined,
+): ParsedOperation | OperationRefusal {
+  if (operationName !== undefined) {
+    const named = operations.find((candidate) => candidate.name === operationName);
+
+    return named ?? { refusal: `No operation named "${operationName}"` };
+  }
+
+  const [only, ...others] = operations;
+
+  return only !== undefined && others.length === 0
+    ? only
+    : { refusal: 'An operation name is required' };
 }
 
 function collectFields(

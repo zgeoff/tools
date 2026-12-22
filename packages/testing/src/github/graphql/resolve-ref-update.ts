@@ -23,6 +23,10 @@ const inputSchema = z.object({
   clientMutationId: z.string().nullish(),
 });
 
+interface RefUpdatePayload {
+  readonly clientMutationId: string | null;
+}
+
 // Moves, creates and deletes branches, all or none.
 export function resolveRefUpdate(call: GraphQLCall, field: Field): Resolved {
   const input = inputSchema.safeParse(field.args['input']);
@@ -53,7 +57,9 @@ export function resolveRefUpdate(call: GraphQLCall, field: Field): Resolved {
     writeUpdate(call, repo, update);
   }
 
-  return { isValid: true, value: { clientMutationId: input.data.clientMutationId ?? null } };
+  const value: RefUpdatePayload = { clientMutationId: input.data.clientMutationId ?? null };
+
+  return { isValid: true, value };
 }
 
 type RefUpdate = z.infer<typeof updateSchema>;

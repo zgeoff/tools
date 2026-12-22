@@ -12,7 +12,7 @@ export type Selection =
   | { readonly kind: 'spread'; readonly name: string }
   | { readonly kind: 'inline'; readonly selections: readonly Selection[] };
 
-// The selection set that starts at the next brace.
+// The selection set that starts at the next brace, without what @skip and @include leave out.
 export function parseSelections(
   reader: Reader,
   variables: Readonly<Record<string, unknown>>,
@@ -22,7 +22,11 @@ export function parseSelections(
   reader.read();
 
   while (!reader.isDone() && reader.peek() !== '}') {
-    selections.push(parseSelection(reader, variables));
+    const selection = parseSelection(reader, variables);
+
+    if (selection !== null) {
+      selections.push(selection);
+    }
   }
 
   reader.read();
@@ -30,21 +34,15 @@ export function parseSelections(
   return selections;
 }
 
-function parseSelection(reader: Reader, variables: Readonly<Record<string, unknown>>): Selection {
+// null for a selection that a directive leaves out.
+function parseSelection(
+  reader: Reader,
+  variables: Readonly<Record<string, unknown>>,
+): Selection | null {
   const first = reader.read();
 
   if (first === '...') {
-    if (reader.peek() !== 'on' && reader.peekKind() === 'name') {
-      const name = reader.read();
-
-      parseDirectives(reader, variables);
-
-      return { kind: 'spread', name };
-    }
-
-    reader.skipTo('{');
-
-    return { kind: 'inline', selections: parseSelections(reader, variables) };
+    return parseSpread(reader, variables);
   }
 
   const isAliased = reader.peek() === ':';
@@ -55,20 +53,48 @@ function parseSelection(reader: Reader, variables: Readonly<Record<string, unkno
 
   const name = isAliased ? reader.read() : first;
   const args = parseArguments(reader, variables);
-
-  parseDirectives(reader, variables);
-
+  const isSelected = isIncluded(reader, variables);
   const selections = reader.peek() === '{' ? parseSelections(reader, variables) : [];
 
-  return { kind: 'field', name, key: first, args, selections };
+  return isSelected ? { kind: 'field', name, key: first, args, selections } : null;
 }
 
-// The fake selects every field a resolver answers, so a directive changes nothing.
-function parseDirectives(reader: Reader, variables: Readonly<Record<string, unknown>>): void {
+// A named fragment spread, or a fragment written in place.
+function parseSpread(
+  reader: Reader,
+  variables: Readonly<Record<string, unknown>>,
+): Selection | null {
+  if (reader.peek() !== 'on' && reader.peekKind() === 'name') {
+    const name = reader.read();
+
+    return isIncluded(reader, variables) ? { kind: 'spread', name } : null;
+  }
+
+  if (reader.peek() === 'on') {
+    reader.read();
+    reader.read();
+  }
+
+  const isSelected = isIncluded(reader, variables);
+  const selections = parseSelections(reader, variables);
+
+  return isSelected ? { kind: 'inline', selections } : null;
+}
+
+// Reads the directives here, and answers whether they leave the selection in.
+function isIncluded(reader: Reader, variables: Readonly<Record<string, unknown>>): boolean {
+  let isSelected = true;
+
   while (reader.peek() === '@') {
     reader.read();
-    reader.read();
 
-    parseArguments(reader, variables);
+    const name = reader.read();
+    const condition = parseArguments(reader, variables)['if'];
+
+    if ((name === 'skip' && condition === true) || (name === 'include' && condition !== true)) {
+      isSelected = false;
+    }
   }
+
+  return isSelected;
 }

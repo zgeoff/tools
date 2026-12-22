@@ -5,6 +5,11 @@ import type { Field, GraphQLCall, Resolved } from './types.ts';
 
 const inputSchema = z.object({ threadId: z.string(), clientMutationId: z.string().nullish() });
 
+interface ThreadMutationPayload {
+  readonly thread: { readonly id: string; readonly isResolved: boolean };
+  readonly clientMutationId: string | null;
+}
+
 // resolveReviewThread and unresolveReviewThread.
 export function resolveThreadMutation(call: GraphQLCall, field: Field): Resolved {
   const input = inputSchema.safeParse(field.args['input']);
@@ -25,11 +30,10 @@ export function resolveThreadMutation(call: GraphQLCall, field: Field): Resolved
 
   call.state.reviewThreads.set(thread.id, { ...thread, isResolved });
 
-  return {
-    isValid: true,
-    value: {
-      thread: { id: thread.id, isResolved },
-      clientMutationId: input.data?.clientMutationId ?? null,
-    },
+  const value: ThreadMutationPayload = {
+    thread: { id: thread.id, isResolved },
+    clientMutationId: input.data?.clientMutationId ?? null,
   };
+
+  return { isValid: true, value };
 }

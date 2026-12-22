@@ -17,6 +17,11 @@ export interface Operation {
   readonly fields: readonly Field[];
 }
 
+// Why no operation of a document runs.
+export interface OperationRefusal {
+  readonly refusal: string;
+}
+
 export interface GraphQLCall {
   readonly state: FakeState;
   readonly caller: Caller;

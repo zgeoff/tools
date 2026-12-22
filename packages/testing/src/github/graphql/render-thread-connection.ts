@@ -3,8 +3,46 @@ import type { FakeState } from '../state/types.ts';
 import type { PullKey, ReviewThreadRecord } from '../types.ts';
 import type { Field } from './types.ts';
 
+interface PageInfoPayload {
+  readonly hasNextPage: boolean;
+  readonly endCursor: string | null;
+}
+
+interface CommentPayload {
+  readonly id: string;
+  readonly databaseId: number;
+  readonly fullDatabaseId: string;
+  readonly body: string;
+  readonly path: string;
+  readonly createdAt: string;
+  readonly author: { readonly login: string };
+}
+
+interface ThreadPayload {
+  readonly id: string;
+  readonly isResolved: boolean;
+  readonly isOutdated: boolean;
+  readonly path: string;
+  readonly line: number | null;
+  readonly comments: {
+    readonly totalCount: number;
+    readonly nodes: readonly CommentPayload[];
+    readonly pageInfo: PageInfoPayload;
+  };
+}
+
+interface ThreadConnectionPayload {
+  readonly totalCount: number;
+  readonly nodes: readonly ThreadPayload[];
+  readonly pageInfo: PageInfoPayload;
+}
+
 // A page of the pull request's review threads, oldest first, after the cursor.
-export function renderThreadConnection(state: FakeState, pull: PullKey, field: Field) {
+export function renderThreadConnection(
+  state: FakeState,
+  pull: PullKey,
+  field: Field,
+): ThreadConnectionPayload {
   const threads = [...state.reviewThreads.values()].filter(
     (thread) => thread.repo === pull.repo && thread.number === pull.number,
   );
@@ -46,7 +84,11 @@ function toCursor(index: number): string {
   return Buffer.from(`cursor:${index}`).toString('base64url');
 }
 
-function renderThread(state: FakeState, thread: ReviewThreadRecord, field: Field | undefined) {
+function renderThread(
+  state: FakeState,
+  thread: ReviewThreadRecord,
+  field: Field | undefined,
+): ThreadPayload {
   const comments = [...state.reviewComments.values()].filter(
     (comment) => comment.id === thread.rootCommentID || comment.inReplyTo === thread.rootCommentID,
   );
@@ -64,7 +106,7 @@ function renderThread(state: FakeState, thread: ReviewThreadRecord, field: Field
     line: root?.line ?? null,
     comments: {
       totalCount: comments.length,
-      nodes: comments.slice(0, count).map((comment) => ({
+      nodes: comments.slice(0, count).map((comment): CommentPayload => ({
         id: toNodeID('PullRequestReviewComment', comment.id),
         databaseId: comment.id,
 

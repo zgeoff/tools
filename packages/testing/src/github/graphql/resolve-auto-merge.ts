@@ -18,6 +18,15 @@ const inputSchema = z.object({
   clientMutationId: z.string().nullish(),
 });
 
+interface AutoMergePayload {
+  readonly pullRequest: {
+    readonly id: string;
+    readonly number: number;
+    readonly autoMergeRequest: { readonly mergeMethod: 'MERGE' | 'SQUASH' | 'REBASE' } | null;
+  };
+  readonly clientMutationId: string | null;
+}
+
 // enablePullRequestAutoMerge and disablePullRequestAutoMerge. The fake records the wish and never
 // merges by itself.
 export function resolveAutoMerge(call: GraphQLCall, field: Field): Resolved {
@@ -51,18 +60,17 @@ export function resolveAutoMerge(call: GraphQLCall, field: Field): Resolved {
 
   writePull(call.state, stored, { autoMerge });
 
-  return {
-    isValid: true,
-    value: {
-      pullRequest: {
-        id: input.data.pullRequestId,
-        number: stored.number,
-        autoMergeRequest:
-          autoMerge === null ? null : { mergeMethod: input.data.mergeMethod ?? 'MERGE' },
-      },
-      clientMutationId: input.data.clientMutationId ?? null,
+  const value: AutoMergePayload = {
+    pullRequest: {
+      id: input.data.pullRequestId,
+      number: stored.number,
+      autoMergeRequest:
+        autoMerge === null ? null : { mergeMethod: input.data.mergeMethod ?? 'MERGE' },
     },
+    clientMutationId: input.data.clientMutationId ?? null,
   };
+
+  return { isValid: true, value };
 }
 
 type Input = z.infer<typeof inputSchema>;

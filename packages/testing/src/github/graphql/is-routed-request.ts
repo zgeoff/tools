@@ -6,5 +6,7 @@ import { parseGraphQLRequest } from './parse-graphql-request.ts';
 export function isRoutedRequest(text: string): boolean {
   const operation = parseGraphQLRequest(text);
 
-  return operation === null || collectUnknownFields(operation).length === 0;
+  return (
+    operation === null || 'refusal' in operation || collectUnknownFields(operation).length === 0
+  );
 }
