@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import { collectRepoObjects } from '../git/collect-repo-objects.ts';
 import { collectTreeFiles } from '../git/collect-tree-files.ts';
 import { folderMode, submoduleMode } from '../git/constants.ts';
 import { resolveRef } from '../git/resolve-ref.ts';
+import { writeUpload } from '../git/write-upload.ts';
 import { answerError } from '../http/answer-error.ts';
 import { answerJSON } from '../http/answer-json.ts';
 import { answerNotFound } from '../http/answer-not-found.ts';
@@ -31,7 +33,7 @@ export function answerTree(call: RepoCall): Response {
   const commit = resolveRef(call.state, call.repo.fullName, ref)?.sha ?? '';
   const sha = call.state.commits.get(call.repo.fullName)?.get(commit)?.tree ?? ref;
 
-  if (!call.state.trees.has(sha)) {
+  if (!call.state.trees.has(sha) || !collectRepoObjects(call.state, call.repo.fullName).has(sha)) {
     return answerNotFound();
   }
 
@@ -47,16 +49,24 @@ export function answerNewTree(call: RepoCall): Response {
 
   const base = body.data.base_tree;
   const tree = body.data.tree;
+  const held = collectRepoObjects(call.state, call.repo.fullName);
 
-  if (base !== undefined && !call.state.trees.has(base)) {
+  if (base !== undefined && !(call.state.trees.has(base) && held.has(base))) {
     return answerError(422, 'base_tree is not a tree');
+  }
+
+  if (tree.some((change) => change.sha !== undefined && change.content !== undefined)) {
+    return answerError(422, 'tree.sha and tree.content cannot both be given');
   }
 
   const isMissing = tree.some(
     (change) =>
       typeof change.sha === 'string' &&
       change.mode !== submoduleMode &&
-      !(change.mode === folderMode ? call.state.trees : call.state.blobs).has(change.sha),
+      !(
+        (change.mode === folderMode ? call.state.trees : call.state.blobs).has(change.sha) &&
+        held.has(change.sha)
+      ),
   );
 
   if (isMissing) {
@@ -66,5 +76,13 @@ export function answerNewTree(call: RepoCall): Response {
   const files =
     base === undefined ? new Map<string, TreeEntry>() : collectTreeFiles(call.state, base);
 
-  return answerJSON(renderTree(call, writeRequestedTree(call.state, files, tree), false), 201);
+  const written = writeRequestedTree(call.state, files, tree);
+
+  if (written === null) {
+    return answerError(422, 'GitRPC::BadObjectState');
+  }
+
+  writeUpload(call.state, call.repo.fullName, written);
+
+  return answerJSON(renderTree(call, written, false), 201);
 }

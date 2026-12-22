@@ -11,6 +11,7 @@ export function createFakeState(settings: FakeSettings): FakeState {
     collaborators: new Map(),
     blobs: new Map(),
     trees: new Map(),
+    uploads: new Map(),
     commits: new Map(),
     branches: new Map(),
     branchRules: new Map(),

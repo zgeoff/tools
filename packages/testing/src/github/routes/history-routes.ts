@@ -8,6 +8,7 @@ import { answerJSON } from '../http/answer-json.ts';
 import { answerNotFound } from '../http/answer-not-found.ts';
 import { pickPage } from '../http/answer-page.ts';
 import type { RepoCall, Route } from '../http/types.ts';
+import { encodePath } from '../render/encode-path.ts';
 import { renderCommit } from '../render/render-commit.ts';
 import { renderDiffEntry } from '../render/render-diff-entry.ts';
 import type { StoredCommit } from '../state/types.ts';
@@ -85,8 +86,9 @@ function answerComparison(call: RepoCall): Response {
     collectTreeFiles(call.state, commits.get(head.sha)?.tree ?? ''),
   ).slice(0, listed);
 
-  const html = `${call.htmlBase}/${call.repo.fullName}/compare/${baseRef}...${headRef}`;
-  const url = `${call.apiBase}/repos/${call.repo.fullName}/compare/${baseRef}...${headRef}`;
+  const spec = `${encodePath(baseRef)}...${encodePath(headRef)}`;
+  const html = `${call.htmlBase}/${call.repo.fullName}/compare/${spec}`;
+  const url = `${call.apiBase}/repos/${call.repo.fullName}/compare/${spec}`;
 
   const answer: components['schemas']['commit-comparison'] = {
     url,

@@ -4,9 +4,10 @@ import { collectTreeFiles } from '../git/collect-tree-files.ts';
 import { writeCommit } from '../git/write-commit.ts';
 import { writeTree } from '../git/write-tree.ts';
 import { buildKey } from '../state/build-key.ts';
-import type { FakeState, StoredCommit, TreeEntry } from '../state/types.ts';
+import type { FakeState, StoredCommit } from '../state/types.ts';
 import type { PullRecord } from '../types.ts';
 import { collectPullCommits } from './collect-pull-commits.ts';
+import { collectRebase } from './collect-rebase.ts';
 import { writePull } from './write-pull.ts';
 
 export interface Merge {
@@ -55,34 +56,31 @@ function writeMergeCommits(
   const pull = merge.pull;
   const base = merge.base;
   const method = merge.method;
-  const range = collectRange(commits, base, pull.headSHA);
   const getFiles = (sha: string) => collectTreeFiles(state, commits.get(sha)?.tree ?? '');
 
   if (method === 'rebase') {
     let head = base;
-    let files = getFiles(base);
 
-    // A rebase replays each commit but the merges, on top of the one before.
-    for (const commit of range.ahead.filter((candidate) => candidate.parents.length < 2)) {
-      files = applyChanges(getFiles(commit.parents[0] ?? ''), files, getFiles(commit.sha));
-
+    for (const step of collectRebase(state, commits, base, pull.headSHA).steps) {
       head = writeCommit(state, pull.repo, {
-        ...commit,
+        ...step.commit,
         sha: undefined,
         verified: false,
         parents: [head],
-        tree: writeTree(state, files),
+        tree: writeTree(state, step.files),
       }).sha;
     }
 
     return head;
   }
 
-  const files = applyChanges(
-    getFiles(range.mergeBase ?? ''),
+  const mergeBase = collectRange(commits, base, pull.headSHA).mergeBase;
+
+  const files = buildMergedFiles(
+    getFiles(mergeBase ?? ''),
     getFiles(base),
     getFiles(pull.headSHA),
-  );
+  ).files;
 
   const [owner = ''] = pull.headRepo.split('/');
 
@@ -104,27 +102,4 @@ function writeMergeCommits(
     authorLogin: method === 'squash' ? pull.user : merge.login,
     verified: true,
   }).sha;
-}
-
-// The change from one set of files to another, on top of ours. Theirs wins a conflict, which only a
-// pull request seeded as mergeable can hold.
-function applyChanges(
-  from: ReadonlyMap<string, TreeEntry>,
-  ours: ReadonlyMap<string, TreeEntry>,
-  theirs: ReadonlyMap<string, TreeEntry>,
-): Map<string, TreeEntry> {
-  const merged = buildMergedFiles(from, ours, theirs);
-  const files = merged.files;
-
-  for (const path of merged.conflicts) {
-    const entry = theirs.get(path);
-
-    if (entry === undefined) {
-      files.delete(path);
-    } else {
-      files.set(path, entry);
-    }
-  }
-
-  return files;
 }

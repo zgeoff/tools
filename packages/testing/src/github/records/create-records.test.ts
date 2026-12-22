@@ -99,3 +99,31 @@ test('#seed refuses a pull request whose head is missing and has no files', () =
 
   expect(() => github.pulls.seed({ repo: 'acme/kiln', head: 'nope' })).toThrow('needs files');
 });
+
+test('#seed throws for a commit whose computed sha exists', () => {
+  const github = createFakeGitHub();
+
+  github.repos.seed({ fullName: 'acme/kiln' });
+  github.commits.seed({ repo: 'acme/kiln', authorLogin: 'mira' });
+
+  expect(() => github.commits.seed({ repo: 'acme/kiln', authorLogin: 'finch' })).toThrow(
+    'exists already',
+  );
+});
+
+test('it keeps the base of a pull request that is seeded closed', () => {
+  const github = createFakeGitHub();
+
+  github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'a' } });
+
+  const pull = github.pulls.seed({
+    repo: 'acme/kiln',
+    head: 'glaze',
+    files: { 'b.txt': 'b' },
+    state: 'closed',
+  });
+
+  github.branches.update({ repo: 'acme/kiln', name: 'main' }, { files: { 'c.txt': 'c' } });
+
+  expect(github.pulls.read({ repo: 'acme/kiln', number: 1 })?.baseSHA).toBe(pull.baseSHA);
+});

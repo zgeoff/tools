@@ -9,6 +9,8 @@ import type { AppCall } from '../http/types.ts';
 import { renderRepo } from '../render/render-repo.ts';
 import { createID } from '../state/create-id.ts';
 import { formatTimestamp } from '../state/format-timestamp.ts';
+import { isSameName } from '../state/is-same-name.ts';
+import type { FakeState } from '../state/types.ts';
 import type { FakePermissions, InstallationRecord } from '../types.ts';
 
 const bodySchema = z.object({
@@ -43,7 +45,7 @@ export function answerNewToken(call: AppCall): Response {
 
   const named = installed.filter(
     (repo) =>
-      repositories?.includes(repo.fullName.split('/')[1] ?? '') === true ||
+      repositories?.some((name) => isSameName(name, repo.fullName.split('/')[1] ?? '')) === true ||
       ids?.includes(repo.id) === true,
   );
 
@@ -100,10 +102,23 @@ function createInstallationToken(call: AppCall, installation: InstallationRecord
   const [seeded, ...rest] = installation.tokens;
 
   if (seeded === undefined) {
-    return `ghs_${createID(call.state, 'token')}`;
+    return createCountedToken(call.state);
   }
 
   call.state.installations.set(installation.id, { ...installation, tokens: rest });
 
   return seeded;
+}
+
+// Skips a string that a token holds already, or that an installation is still to hand out.
+function createCountedToken(state: FakeState): string {
+  const seeded = new Set([...state.installations.values()].flatMap((each) => each.tokens));
+
+  let token = `ghs_${createID(state, 'token')}`;
+
+  while (state.tokens.has(token) || seeded.has(token)) {
+    token = `ghs_${createID(state, 'token')}`;
+  }
+
+  return token;
 }

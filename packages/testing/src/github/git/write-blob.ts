@@ -5,7 +5,8 @@ export function writeBlob(state: FakeState, content: string | Uint8Array): strin
   const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content;
   const sha = buildObjectSHA('blob', bytes);
 
-  state.blobs.set(sha, bytes);
+  // A copy, so a caller that changes its buffer leaves the object as its sha says.
+  state.blobs.set(sha, new Uint8Array(bytes));
 
   return sha;
 }

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { z } from 'zod';
 import { network } from '../../test-utils/mocks/network.ts';
 import { createFakeGitHub } from '../create-fake-github.ts';
 
@@ -136,4 +137,56 @@ test.each([
   const response = await fetch(`https://api.github.com/repos/acme/kiln/contents/${path}`);
 
   expect(response.status).toBe(404);
+});
+
+test('it gives a url that reads back a file whose name and branch hold a #', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', defaultBranch: 'try#1', files: { 'a#b': 'x' } });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/contents/a%23b');
+  const bodyJSON = await response.json();
+
+  const body = z.object({ url: z.string(), download_url: z.string() }).parse(bodyJSON);
+
+  const followed = await fetch(body.url);
+  const downloaded = await fetch(body.download_url);
+  const downloadedText = await downloaded.text();
+
+  expect([followed.status, downloadedText]).toStrictEqual([200, 'x']);
+});
+
+test('it lists a folder with the sha and the url of its tree', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'folder/a': 'a' } });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/contents');
+  const bodyJSON = await response.json();
+
+  const [folder] = z.array(z.object({ sha: z.string(), git_url: z.string() })).parse(bodyJSON);
+
+  const tree = await fetch(folder?.git_url ?? '');
+  const treeBody = await tree.json();
+
+  expect(treeBody).toMatchObject({ sha: folder?.sha, tree: [{ path: 'a' }] });
+});
+
+test('it gives a folder as an object with entries to the object media type', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'folder/a': 'a' } });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/contents/folder', {
+    headers: { accept: 'application/vnd.github.object+json' },
+  });
+
+  const body = await response.json();
+
+  expect(body).toMatchObject({
+    type: 'dir',
+    name: 'folder',
+    path: 'folder',
+    entries: [{ name: 'a', path: 'folder/a', type: 'file' }],
+  });
 });

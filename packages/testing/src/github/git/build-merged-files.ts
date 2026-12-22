@@ -3,7 +3,8 @@ import type { TreeEntry } from '../state/types.ts';
 export interface MergedFiles {
   readonly files: Map<string, TreeEntry>;
 
-  // The paths that both sides changed to different content.
+  // The paths that both sides changed to different content, and those where one side has a file and
+  // the other a folder.
   readonly conflicts: readonly string[];
 }
 
@@ -35,9 +36,19 @@ export function buildMergedFiles(
     }
   }
 
-  return { files, conflicts };
+  return { files, conflicts: [...conflicts, ...collectFileFolderClashes(files)] };
 }
 
 function isSameEntry(left: TreeEntry | undefined, right: TreeEntry | undefined): boolean {
   return left?.sha === right?.sha && left?.mode === right?.mode;
+}
+
+// The paths that stand below a file, so that one path is a file on one side and a folder on the
+// other.
+function collectFileFolderClashes(files: ReadonlyMap<string, TreeEntry>): readonly string[] {
+  return [...files.keys()].filter((path) => {
+    const segments = path.split('/');
+
+    return segments.slice(1).some((_, index) => files.has(segments.slice(0, index + 1).join('/')));
+  });
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { collectRepoObjects } from '../git/collect-repo-objects.ts';
 import { writeCommit } from '../git/write-commit.ts';
 import { answerError } from '../http/answer-error.ts';
 import { answerJSON } from '../http/answer-json.ts';
@@ -35,7 +36,10 @@ export function answerNewCommit(call: RepoCall): Response {
   const committer = body.data.committer;
   const commits = call.state.commits.get(call.repo.fullName);
 
-  if (!call.state.trees.has(tree)) {
+  if (
+    !call.state.trees.has(tree) ||
+    !collectRepoObjects(call.state, call.repo.fullName).has(tree)
+  ) {
     return answerError(422, 'Tree SHA does not exist');
   }
 

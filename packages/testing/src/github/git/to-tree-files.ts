@@ -16,7 +16,7 @@ export function toTreeFiles(state: FakeState, tree: string): TreeFiles {
 
     const isText = !bytes.includes(0) && Buffer.from(text).equals(bytes);
 
-    return [path, isText ? text : bytes] as const;
+    return [path, isText ? text : new Uint8Array(bytes)] as const;
   });
 
   return Object.fromEntries<TreeFiles[string]>(files);

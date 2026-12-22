@@ -2,6 +2,7 @@ import type { components } from '@octokit/openapi-types';
 import type { RepoCall } from '../http/types.ts';
 import { collectRequiredChecks } from '../pulls/collect-required-checks.ts';
 import type { BranchRecord } from '../types.ts';
+import { encodePath } from './encode-path.ts';
 import { renderCommit } from './render-commit.ts';
 
 export function renderBranch(
@@ -9,7 +10,7 @@ export function renderBranch(
   branch: BranchRecord,
 ): components['schemas']['branch-with-protection'] {
   const commit = call.state.commits.get(branch.repo)?.get(branch.sha);
-  const url = `${call.apiBase}/repos/${branch.repo}/branches/${branch.name}`;
+  const url = `${call.apiBase}/repos/${branch.repo}/branches/${encodePath(branch.name)}`;
   const contexts = [...branch.requiredChecks];
   const isProtected = collectRequiredChecks(call.state, branch.repo, branch.name).length > 0;
 
@@ -20,7 +21,7 @@ export function renderBranch(
   return {
     name: branch.name,
     commit: renderCommit(call, commit),
-    _links: { html: `${call.htmlBase}/${branch.repo}/tree/${branch.name}`, self: url },
+    _links: { html: `${call.htmlBase}/${branch.repo}/tree/${encodePath(branch.name)}`, self: url },
     protected: isProtected,
     protection: {
       enabled: contexts.length > 0,

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { z } from 'zod';
 import { createFakeClock } from '../../clock/create-fake-clock.ts';
 import { buildAppJWT } from '../../test-utils/build-app-jwt.ts';
 import { network } from '../../test-utils/mocks/network.ts';
@@ -209,4 +210,54 @@ test.each([
   const response = await fetch('https://api.github.com/installation/repositories', { headers });
 
   expect(response.status).toBe(status);
+});
+
+test.each(['/repos/ACME/Kiln/installation', '/users/ACME/installation'])(
+  'it answers the installation lookup %s whatever its case',
+  async (path) => {
+    const ctx = setupTest();
+    const app = ctx.github.apps.seed({ clientID: 'Iv1.kiln' });
+    const now = Math.floor(Date.now() / 1000);
+    const jwt = buildAppJWT(app.privateKey, { iss: 'Iv1.kiln', iat: now - 30, exp: now + 300 });
+
+    ctx.github.repos.seed({ fullName: 'acme/kiln' });
+    ctx.github.installations.seed({ id: 7, appID: app.id, repos: ['acme/kiln'] });
+
+    const response = await fetch(`https://api.github.com${path}`, {
+      headers: { authorization: `Bearer ${jwt}` },
+    });
+
+    expect(response.status).toBe(200);
+  },
+);
+
+test.each([
+  ['a seeded string that a counted one repeats', ['ghs_1']],
+  ['a counted string that a seeded one repeats', []],
+])('it mints two different tokens with %s', async (_title, seeded) => {
+  const ctx = setupTest();
+  const app = ctx.github.apps.seed({ clientID: 'Iv1.kiln' });
+  const now = Math.floor(Date.now() / 1000);
+  const jwt = buildAppJWT(app.privateKey, { iss: 'Iv1.kiln', iat: now - 30, exp: now + 300 });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+  ctx.github.installations.seed({ id: 7, appID: app.id, repos: ['acme/kiln'], tokens: seeded });
+  ctx.github.installations.seed({ id: 8, appID: app.id, repos: ['acme/kiln'], tokens: ['ghs_1'] });
+
+  const first = await fetch('https://api.github.com/app/installations/7/access_tokens', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${jwt}` },
+  });
+
+  const second = await fetch(
+    `https://api.github.com/app/installations/${seeded.length === 0 ? 8 : 7}/access_tokens`,
+    { method: 'POST', headers: { authorization: `Bearer ${jwt}` } },
+  );
+
+  const firstJSON = await first.json();
+  const secondJSON = await second.json();
+
+  const minted = z.object({ token: z.string() });
+
+  expect(minted.parse(secondJSON).token).not.toBe(minted.parse(firstJSON).token);
 });

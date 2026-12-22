@@ -7,6 +7,7 @@ import { renderBranch } from '../render/render-branch.ts';
 import { renderRepo } from '../render/render-repo.ts';
 import { renderUser } from '../render/render-user.ts';
 import { buildKey } from '../state/build-key.ts';
+import { isSameName } from '../state/is-same-name.ts';
 
 const metadataRead = { name: 'metadata', level: 'read' } as const;
 const contentsRead = { name: 'contents', level: 'read' } as const;
@@ -71,10 +72,11 @@ export const repoRoutes: readonly Route[] = [
 ];
 
 function answerCollaboratorPermission(call: RepoCall): Response {
-  const login = call.params['login'] ?? '';
+  const asked = call.params['login'] ?? '';
+  const login = [...call.state.users.keys()].find((known) => isSameName(known, asked));
 
-  if (!call.state.users.has(login)) {
-    return answerError(404, `${login} is not a user`);
+  if (login === undefined) {
+    return answerError(404, `${asked} is not a user`);
   }
 
   const collaborator = call.state.collaborators.get(buildKey(call.repo.fullName, login));

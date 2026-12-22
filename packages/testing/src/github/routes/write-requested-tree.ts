@@ -6,17 +6,22 @@ import { writeTree } from '../git/write-tree.ts';
 import type { FakeState, TreeEntry } from '../state/types.ts';
 import type { TreeChange } from './answer-tree.ts';
 
-// Applies the entries of a create-tree request to the files, writes the tree and returns its sha.
+// Applies the entries of a create-tree request to the files, writes the tree and returns its sha,
+// or null when an entry deletes a path that holds nothing.
 export function writeRequestedTree(
   state: FakeState,
   files: Map<string, TreeEntry>,
   changes: readonly TreeChange[],
-): string {
+): string | null {
   for (const change of changes) {
     const path = change.path;
     const mode = change.mode;
     const sha = change.sha;
     const content = change.content;
+
+    if (sha === null && content === undefined && !hasPath(files, path)) {
+      return null;
+    }
 
     dropPath(files, path);
 
@@ -32,4 +37,9 @@ export function writeRequestedTree(
   }
 
   return writeTree(state, files);
+}
+
+// Whether the path is a file, or a folder that holds one.
+function hasPath(files: ReadonlyMap<string, TreeEntry>, path: string): boolean {
+  return files.has(path) || [...files.keys()].some((candidate) => candidate.startsWith(`${path}/`));
 }

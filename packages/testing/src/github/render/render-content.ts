@@ -1,7 +1,9 @@
 import type { components } from '@octokit/openapi-types';
 import { symlinkMode } from '../git/constants.ts';
+import { getTreeSHA } from '../git/get-tree-sha.ts';
 import type { RepoCall } from '../http/types.ts';
 import type { TreeEntry } from '../state/types.ts';
+import { encodePath } from './encode-path.ts';
 import { formatBase64 } from './format-base64.ts';
 
 type FileContent = components['schemas']['content-file'];
@@ -25,7 +27,13 @@ export function renderContent(call: RepoCall, file: ContentFile): FileContent | 
   const ref = file.ref;
   const entry = file.entry;
   const bytes = call.state.blobs.get(entry.sha) ?? new Uint8Array();
-  const shared = { ...buildContentLinks(call, ref, path, entry.sha), sha: entry.sha, path };
+
+  const shared = {
+    ...buildContentLinks(call, { ref, path, sha: entry.sha, kind: 'blob' }),
+    sha: entry.sha,
+    path,
+  };
+
   const name = path.slice(path.lastIndexOf('/') + 1);
 
   if (entry.mode === symlinkMode) {
@@ -50,6 +58,9 @@ export interface ContentFolder {
   readonly path: string;
   readonly ref: string;
   readonly files: ReadonlyMap<string, TreeEntry>;
+
+  // The sha of the commit's tree.
+  readonly tree: string;
 }
 
 // The entries of the folder, by name. Empty when there is no such folder.
@@ -71,8 +82,9 @@ export function renderFolder(call: RepoCall, folder: ContentFolder): FolderItem[
 
   return sorted.slice(0, maxFolderEntries).map(([name, entry]) => {
     const path = `${prefix}${name}`;
-    const sha = entry?.sha ?? '';
-    const links = buildContentLinks(call, folder.ref, path, sha);
+    const sha = entry?.sha ?? getTreeSHA(call.state, folder.tree, path);
+    const kind = entry === null ? 'tree' : 'blob';
+    const links = buildContentLinks(call, { ref: folder.ref, path, sha, kind });
     const size = call.state.blobs.get(sha)?.length ?? 0;
     const item = Object.assign(links, { size, name, path, sha });
 
@@ -86,17 +98,50 @@ export function renderFolder(call: RepoCall, folder: ContentFolder): FolderItem[
   });
 }
 
-function buildContentLinks(call: RepoCall, ref: string, path: string, sha: string) {
+// The folder as one object, which the object media type asks for.
+export function renderFolderObject(
+  call: RepoCall,
+  folder: ContentFolder,
+): components['schemas']['content-tree'] {
+  const path = folder.path;
+  const sha = getTreeSHA(call.state, folder.tree, path);
+
+  return {
+    ...buildContentLinks(call, { ref: folder.ref, path, sha, kind: 'tree' }),
+    type: 'dir',
+    name: path.slice(path.lastIndexOf('/') + 1),
+    path,
+    sha,
+    size: 0,
+    download_url: null,
+    entries: renderFolder(call, folder),
+  };
+}
+
+interface LinkTarget {
+  readonly ref: string;
+  readonly path: string;
+  readonly sha: string;
+  readonly kind: 'blob' | 'tree';
+}
+
+function buildContentLinks(call: RepoCall, target: LinkTarget) {
+  const ref = target.ref;
+  const path = target.path;
+  const sha = target.sha;
+  const kind = target.kind;
   const repoURL = `${call.apiBase}/repos/${call.repo.fullName}`;
-  const url = `${repoURL}/contents/${path}?ref=${ref}`;
-  const gitURL = `${repoURL}/git/blobs/${sha}`;
-  const html = `${call.htmlBase}/${call.repo.fullName}/blob/${ref}/${path}`;
+  const file = encodePath(path);
+  const at = encodePath(ref);
+  const url = `${repoURL}/contents/${file}?ref=${at}`;
+  const gitURL = `${repoURL}/git/${kind}s/${sha}`;
+  const html = `${call.htmlBase}/${call.repo.fullName}/${kind}/${at}/${file}`;
 
   return {
     url,
     git_url: gitURL,
     html_url: html,
-    download_url: `${call.rawBase}/${call.repo.fullName}/${ref}/${path}`,
+    download_url: `${call.rawBase}/${call.repo.fullName}/${at}/${file}`,
     _links: { self: url, git: gitURL, html },
   };
 }

@@ -171,3 +171,46 @@ test('it deletes a branch, and closes its pull request', async () => {
   expect([response.status, again.status]).toStrictEqual([204, 422]);
   expect(ctx.github.pulls.read({ repo: 'acme/kiln', number: 1 })?.state).toBe('closed');
 });
+
+test('it answers 422 to a delete of the default branch', async () => {
+  const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/git/refs/heads/main', {
+    method: 'DELETE',
+    headers: { authorization: 'Bearer ghs_potter' },
+  });
+
+  expect(response.status).toBe(422);
+  expect(ctx.github.branches.list({ repo: 'acme/kiln' })).toMatchObject([{ name: 'main' }]);
+});
+
+test.each(['PATCH', 'DELETE'])(
+  'it answers 409 to a %s of a ref of an empty repo',
+  async (method) => {
+    const ctx = setupTest();
+
+    ctx.github.repos.seed({ fullName: 'acme/kiln' });
+    ctx.github.collaborators.seed({ repo: 'acme/kiln', login: 'mira', permission: 'write' });
+    ctx.github.tokens.seed({ token: 'ghp_mira', user: 'mira' });
+
+    const response = await fetch('https://api.github.com/repos/acme/kiln/git/refs/heads/main', {
+      method,
+      headers: { authorization: 'Bearer ghp_mira' },
+      body: JSON.stringify({ sha: 'f'.repeat(40) }),
+    });
+
+    expect(response.status).toBe(409);
+  },
+);

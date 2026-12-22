@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
+import { createFakeClock } from '../../clock/create-fake-clock.ts';
 import { network } from '../../test-utils/mocks/network.ts';
 import { createFakeGitHub } from '../create-fake-github.ts';
 
@@ -287,4 +288,62 @@ test('it shows a renamed file as a removal and an addition', async () => {
     { filename: 'NOTES.md', status: 'added' },
     { filename: 'README.md', status: 'removed' },
   ]);
+});
+
+test.each([
+  ['fork', 'acme/within'],
+  ['acme/fork', 'acme/within'],
+])('it opens a pull request from the head_repo %s of the same owner', async (headRepo, head) => {
+  const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { pull_requests: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+  ctx.github.repos.seed({ fullName: 'acme/fork', parent: 'acme/kiln' });
+  ctx.github.branches.seed({ repo: 'acme/fork', name: 'within', files: { 'a.txt': 'a' } });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/pulls', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghs_potter' },
+    body: JSON.stringify({
+      title: 'Glaze',
+      head: head.replace('/', ':'),
+      head_repo: headRepo,
+      base: 'main',
+    }),
+  });
+
+  expect(response.status).toBe(201);
+  expect(ctx.github.pulls.read({ repo: 'acme/kiln', number: 1 })?.headRepo).toBe('acme/fork');
+});
+
+test.each([
+  ['?sort=updated', [1, 2]],
+  ['?sort=updated&direction=desc', [2, 1]],
+  ['?sort=created', [2, 1]],
+  ['?head=ACME:glaze', [1]],
+])('it orders and filters the pull requests of "%s"', async (query, numbers) => {
+  const clock = createFakeClock({ startMs: Date.parse('2026-05-01T00:00:00Z') });
+  const github = createFakeGitHub({ clock });
+
+  network.use(...github.handlers);
+  github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'a' } });
+  github.pulls.seed({ repo: 'acme/kiln', head: 'glaze', files: { 'b.txt': 'b' } });
+  clock.advance(60_000);
+  github.pulls.seed({ repo: 'acme/kiln', head: 'fire', files: { 'c.txt': 'c' } });
+
+  const response = await fetch(`https://api.github.com/repos/acme/kiln/pulls${query}`);
+  const bodyJSON = await response.json();
+
+  const body = z.array(z.object({ number: z.number() })).parse(bodyJSON);
+
+  expect(body.map((pull) => pull.number)).toStrictEqual(numbers);
 });

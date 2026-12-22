@@ -1,3 +1,4 @@
+import { findRepo } from '../state/find-repo.ts';
 import { answerError } from './answer-error.ts';
 import { answerNotFound } from './answer-not-found.ts';
 import { pickRepoRefusal } from './pick-repo-refusal.ts';
@@ -26,7 +27,7 @@ export function answerRoute(route: Route, call: Call): Response {
       : answerError(403, 'You must authenticate with an installation access token.');
   }
 
-  const repo = state.repos.get(`${call.params['owner']}/${call.params['repo']}`);
+  const repo = findRepo(state, `${call.params['owner']}/${call.params['repo']}`);
 
   if (repo === undefined) {
     return caller.kind === 'anonymous' && route.auth.level === 'write'

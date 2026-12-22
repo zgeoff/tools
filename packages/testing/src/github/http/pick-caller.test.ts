@@ -106,3 +106,50 @@ test('it takes a JWT signed with a PKCS#1 key, issued by the app ID', async () =
 
   expect(response.status).toBe(200);
 });
+
+test('it gives a seeded token no permission that its installation lacks', async () => {
+  const ctx = setupTest();
+  const app = ctx.github.apps.seed({});
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', private: true, files: { 'a.txt': 'a' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'read' },
+  });
+
+  ctx.github.tokens.seed({
+    token: 'ghs_wide',
+    installationID: 7,
+    permissions: { contents: 'write', pull_requests: 'write' },
+  });
+
+  const read = await fetch('https://api.github.com/repos/acme/kiln/contents/a.txt', {
+    headers: { authorization: 'Bearer ghs_wide' },
+  });
+
+  const write = await fetch('https://api.github.com/repos/acme/kiln/git/blobs', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghs_wide' },
+    body: '{"content":"b"}',
+  });
+
+  const pulls = await fetch('https://api.github.com/repos/acme/kiln/pulls', {
+    headers: { authorization: 'Bearer ghs_wide' },
+  });
+
+  expect([read.status, write.status, pulls.status]).toStrictEqual([200, 403, 403]);
+});
+
+test('it finds a repo whatever the case of its owner and name', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+
+  const response = await fetch('https://api.github.com/repos/ACME/Kiln');
+  const body = await response.json();
+
+  expect([response.status, body]).toMatchObject([200, { full_name: 'acme/kiln' }]);
+});

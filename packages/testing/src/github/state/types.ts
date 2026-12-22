@@ -59,6 +59,9 @@ export interface FakeState {
   readonly blobs: Map<string, Uint8Array>;
   readonly trees: Map<string, ReadonlyMap<string, TreeEntry>>;
 
+  // By repo, the shas of the trees and blobs posted to it.
+  readonly uploads: Map<string, Set<string>>;
+
   // By repo, then by sha.
   readonly commits: Map<string, Map<string, StoredCommit>>;
   readonly branches: Map<string, BranchRecord>;

@@ -19,7 +19,18 @@ export function collectRange(
 ): CommitRange {
   const fromBase = collectAncestors(commits, base);
   const fromHead = collectAncestors(commits, head);
-  const mergeBase = [...fromHead].find((sha) => fromBase.has(sha)) ?? null;
+  const common = [...fromHead].filter((sha) => fromBase.has(sha));
+
+  // The best common ancestor is one that no other common ancestor reaches.
+  const beaten = new Set(common.flatMap((sha) => commits.get(sha)?.parents ?? []));
+
+  for (const sha of beaten) {
+    for (const parent of commits.get(sha)?.parents ?? []) {
+      beaten.add(parent);
+    }
+  }
+
+  const mergeBase = common.find((sha) => !beaten.has(sha)) ?? null;
   const ahead: StoredCommit[] = [];
 
   const seen = new Set(fromBase);

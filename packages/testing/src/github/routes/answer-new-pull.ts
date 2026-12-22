@@ -8,6 +8,7 @@ import { collectPullCommits } from '../pulls/collect-pull-commits.ts';
 import { createPull } from '../pulls/create-pull.ts';
 import { renderPull } from '../render/render-pull.ts';
 import { buildKey } from '../state/build-key.ts';
+import { isSameName } from '../state/is-same-name.ts';
 import { createCallerUser } from './create-caller-user.ts';
 
 const createSchema = z.object({
@@ -17,6 +18,7 @@ const createSchema = z.object({
   body: z.string().nullable().optional(),
   draft: z.boolean().optional(),
   maintainer_can_modify: z.boolean().optional(),
+  head_repo: z.string().optional(),
 });
 
 export function answerNewPull(call: RepoCall): Response {
@@ -33,13 +35,7 @@ export function answerNewPull(call: RepoCall): Response {
   const colon = head.indexOf(':');
   const ref = head.slice(colon + 1);
   const owner = colon === -1 ? call.repo.fullName.split('/')[0] : head.slice(0, colon);
-
-  const headRepo = [...call.state.repos.values()].find(
-    (repo) =>
-      (repo.fullName === call.repo.fullName || repo.parent === call.repo.fullName) &&
-      repo.fullName.split('/')[0] === owner,
-  )?.fullName;
-
+  const headRepo = findHeadRepo(call, owner ?? '', body.data.head_repo);
   const headBranch = call.state.branches.get(buildKey(headRepo ?? '', ref));
   const baseBranch = call.state.branches.get(buildKey(call.repo.fullName, base));
 
@@ -83,4 +79,22 @@ export function answerNewPull(call: RepoCall): Response {
   });
 
   return answerJSON(renderPull(call, pull), 201);
+}
+
+// The base repo or a fork of it, by its owner, and by head_repo when one owner holds several. The
+// request gives head_repo as a name or as owner/name.
+function findHeadRepo(
+  call: RepoCall,
+  owner: string,
+  wanted: string | undefined,
+): string | undefined {
+  return [...call.state.repos.values()].find((repo) => {
+    const [repoOwner = '', name = ''] = repo.fullName.split('/');
+
+    return (
+      (repo.fullName === call.repo.fullName || repo.parent === call.repo.fullName) &&
+      isSameName(repoOwner, owner) &&
+      (wanted === undefined || isSameName(wanted, name) || isSameName(wanted, repo.fullName))
+    );
+  })?.fullName;
 }

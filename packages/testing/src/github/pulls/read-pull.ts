@@ -1,9 +1,7 @@
-import { buildMergedFiles } from '../git/build-merged-files.ts';
-import { collectRange } from '../git/collect-range.ts';
-import { collectTreeFiles } from '../git/collect-tree-files.ts';
 import { buildKey } from '../state/build-key.ts';
 import type { FakeState, StoredPull } from '../state/types.ts';
 import type { PullRecord } from '../types.ts';
+import { collectMergedHead } from './collect-merged-head.ts';
 import { collectPullCommits } from './collect-pull-commits.ts';
 
 // The pull request as GitHub sees it now: its head and base follow their branches while it is open.
@@ -38,15 +36,6 @@ function pickMergeable(
   }
 
   const commits = collectPullCommits(state, stored);
-  const mergeBase = collectRange(commits, base, head).mergeBase;
 
-  if (mergeBase === null) {
-    return false;
-  }
-
-  const getFiles = (sha: string) => collectTreeFiles(state, commits.get(sha)?.tree ?? '');
-
-  return (
-    buildMergedFiles(getFiles(mergeBase), getFiles(base), getFiles(head)).conflicts.length === 0
-  );
+  return collectMergedHead(state, commits, base, head)?.conflicts.length === 0;
 }

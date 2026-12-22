@@ -1,6 +1,8 @@
 import type { components } from '@octokit/openapi-types';
 import { z } from 'zod';
+import { collectRepoObjects } from '../git/collect-repo-objects.ts';
 import { writeBlob } from '../git/write-blob.ts';
+import { writeUpload } from '../git/write-upload.ts';
 import { answerError } from '../http/answer-error.ts';
 import { answerJSON } from '../http/answer-json.ts';
 import { answerNotFound } from '../http/answer-not-found.ts';
@@ -60,7 +62,7 @@ function answerBlob(call: RepoCall): Response {
   const sha = call.params['sha'] ?? '';
   const bytes = call.state.blobs.get(sha);
 
-  if (bytes === undefined) {
+  if (bytes === undefined || !collectRepoObjects(call.state, call.repo.fullName).has(sha)) {
     return answerNotFound();
   }
 
@@ -104,6 +106,8 @@ function answerNewBlob(call: RepoCall): Response {
 
   const bytes = encoding === 'base64' ? new Uint8Array(Buffer.from(content, 'base64')) : content;
   const sha = writeBlob(call.state, bytes);
+
+  writeUpload(call.state, call.repo.fullName, sha);
 
   const answer: components['schemas']['short-blob'] = {
     sha,

@@ -5,7 +5,7 @@ import { answerJSON } from '../http/answer-json.ts';
 import { answerNotFound } from '../http/answer-not-found.ts';
 import type { RepoCall, Route } from '../http/types.ts';
 import { answerBlobBytes } from '../render/answer-blob-bytes.ts';
-import { renderContent, renderFolder } from '../render/render-content.ts';
+import { renderContent, renderFolder, renderFolderObject } from '../render/render-content.ts';
 import { findLinkTarget } from './find-link-target.ts';
 
 export const contentRoutes: readonly Route[] = [
@@ -45,7 +45,17 @@ function answerContent(call: RepoCall): Response {
       : answerJSON(renderContent(call, { path, ref, entry }));
   }
 
-  const listing = renderFolder(call, { path, ref, files });
+  const folder = { path, ref, files, tree: commit.tree };
+  const listing = renderFolder(call, folder);
 
-  return listing.length === 0 ? answerNotFound() : answerJSON(listing);
+  if (listing.length === 0) {
+    return answerNotFound();
+  }
+
+  // Matches application/vnd.github.object and its +json form.
+  if (call.headers.get('accept')?.includes('vnd.github.object') !== true) {
+    return answerJSON(listing);
+  }
+
+  return answerJSON(renderFolderObject(call, folder));
 }

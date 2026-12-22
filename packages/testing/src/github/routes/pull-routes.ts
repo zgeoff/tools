@@ -8,6 +8,7 @@ import { readPull } from '../pulls/read-pull.ts';
 import { renderCommit } from '../render/render-commit.ts';
 import { renderDiffEntry } from '../render/render-diff-entry.ts';
 import { renderPull, renderPullSummary } from '../render/render-pull.ts';
+import { isSameName } from '../state/is-same-name.ts';
 import type { PullRecord } from '../types.ts';
 import { answerEditedPull } from './answer-edited-pull.ts';
 import { answerMerge } from './answer-merge.ts';
@@ -87,11 +88,21 @@ function answerPulls(call: RepoCall): Response {
       (state === 'all' || pull.state === state) &&
       (base === null || pull.base === base) &&
       (head === null ||
-        (pull.head === headRef.join(':') && pull.headRepo.split('/')[0] === headOwner)),
+        (pull.head === headRef.join(':') &&
+          isSameName(pull.headRepo.split('/')[0] ?? '', headOwner ?? ''))),
   );
 
-  const oldestFirst = matching.toSorted((left, right) => left.number - right.number);
-  const sorted = query.get('direction') === 'asc' ? oldestFirst : oldestFirst.toReversed();
+  const sort = query.get('sort') ?? 'created';
+  const direction = query.get('direction') ?? (sort === 'created' ? 'desc' : 'asc');
+
+  // A timestamp of the fake has one fixed width, so the strings sort by time.
+  const ascending = matching.toSorted(
+    (left, right) =>
+      (sort === 'updated' ? left.updatedAt.localeCompare(right.updatedAt) : 0) ||
+      left.number - right.number,
+  );
+
+  const sorted = direction === 'asc' ? ascending : ascending.toReversed();
 
   return answerPage(call, sorted, (stored) =>
     renderPullSummary(call, readPull(call.state, stored)),

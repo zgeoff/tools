@@ -49,7 +49,11 @@ export function createPull(state: FakeState, input: PullSeed): PullRecord {
     headRepo,
     headSHA,
     base,
-    baseSHA: input.baseSHA ?? null,
+
+    // A closed pull request keeps the base it had when it closed.
+    baseSHA:
+      input.baseSHA ??
+      (isClosed ? (state.branches.get(buildKey(repo.fullName, base))?.sha ?? null) : null),
     mergeable: input.mergeable,
     user,
     createdAt,

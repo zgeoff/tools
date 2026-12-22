@@ -1,4 +1,5 @@
 import { buildKey } from '../state/build-key.ts';
+import { isSameName } from '../state/is-same-name.ts';
 import type { FakeState } from '../state/types.ts';
 
 export interface ResolvedRef {
@@ -46,5 +47,6 @@ function findFork(state: FakeState, repo: string, owner: string): string | undef
     (candidate) => candidate.fullName === root || candidate.parent === root,
   );
 
-  return family.find((candidate) => candidate.fullName.startsWith(`${owner}/`))?.fullName;
+  return family.find((candidate) => isSameName(candidate.fullName.split('/')[0] ?? '', owner))
+    ?.fullName;
 }

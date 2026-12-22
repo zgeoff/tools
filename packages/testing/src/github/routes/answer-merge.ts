@@ -36,7 +36,7 @@ export function answerMerge(call: RepoCall): Response {
     return answerError(409, 'Head branch was modified. Review and try the merge again.');
   }
 
-  const refusal = pickMergeRefusal(call.state, pull);
+  const refusal = pickMergeRefusal(call.state, pull, method);
 
   if (refusal !== null) {
     return answerError(405, refusal);

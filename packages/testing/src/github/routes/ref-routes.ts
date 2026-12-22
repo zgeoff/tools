@@ -105,10 +105,11 @@ function answerNewRef(call: RepoCall): Response {
 }
 
 function answerMovedRef(call: RepoCall): Response {
+  const empty = pickEmptyRefusal(call);
   const body = parseBody(updateSchema, call.body);
 
-  if (!body.isValid) {
-    return body.refusal;
+  if (empty !== null || !body.isValid) {
+    return empty ?? (body.isValid ? answerNotFound() : body.refusal);
   }
 
   const branch = readBranch(call);
@@ -137,10 +138,15 @@ function answerMovedRef(call: RepoCall): Response {
 
 // Deleting a branch closes the open pull requests of it.
 function answerRemovedRef(call: RepoCall): Response {
+  const empty = pickEmptyRefusal(call);
   const branch = readBranch(call);
 
-  if (branch === undefined) {
-    return answerError(422, 'Reference does not exist');
+  if (empty !== null || branch === undefined) {
+    return empty ?? answerError(422, 'Reference does not exist');
+  }
+
+  if (branch.name === call.repo.defaultBranch) {
+    return answerError(422, 'Cannot delete the default branch');
   }
 
   const open = [...call.state.pulls.values()].filter(

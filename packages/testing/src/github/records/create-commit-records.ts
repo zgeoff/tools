@@ -1,3 +1,4 @@
+import { buildCommit } from '../git/build-commit.ts';
 import { toTreeFiles } from '../git/to-tree-files.ts';
 import { writeChangedTree } from '../git/write-changed-tree.ts';
 import { writeCommit } from '../git/write-commit.ts';
@@ -27,16 +28,24 @@ export function createCommitRecords(state: FakeState): FakeGitHubRecords['commit
       throw new Error(`${input.repo} has no commit ${unknown} to be a parent`);
     }
 
-    if (input.authorLogin !== undefined && input.authorLogin !== null) {
-      createUser(state, input.authorLogin);
-    }
-
-    const stored = writeCommit(state, input.repo, {
+    const commit = {
       ...input,
       parents,
       message: input.message ?? 'change',
       tree: writeChangedTree(state, first?.tree ?? null, input.files ?? {}),
-    });
+    };
+
+    const sha = buildCommit(commit).sha;
+
+    if (state.commits.get(input.repo)?.has(sha) === true) {
+      throw new Error(`a commit with the sha ${sha} exists already in ${input.repo}`);
+    }
+
+    if (input.authorLogin !== undefined && input.authorLogin !== null) {
+      createUser(state, input.authorLogin);
+    }
+
+    const stored = writeCommit(state, input.repo, commit);
 
     return toRecord(input.repo, stored);
   };
@@ -52,13 +61,7 @@ export function createCommitRecords(state: FakeState): FakeGitHubRecords['commit
 
       return commit === undefined ? undefined : toRecord(key.repo, commit);
     },
-    add: (input) => {
-      if (input.sha !== undefined && state.commits.get(input.repo)?.has(input.sha) === true) {
-        throw new Error(`a commit with the sha ${input.sha} exists already in ${input.repo}`);
-      }
-
-      return writeSeed(input);
-    },
+    add: writeSeed,
 
     // The commit keeps its sha, so what points at it still does. Changed files are applied on top
     // of the files it has.

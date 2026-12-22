@@ -210,3 +210,135 @@ test.each([
 
   expect(response.status).toBe(422);
 });
+
+test.each(['blobs', 'trees'])('it answers 404 for git/%s of another repo', async (kind) => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'a' } });
+  ctx.github.repos.seed({ fullName: 'acme/shed', private: true, files: { secret: 's' } });
+
+  const sha = ctx.github.branches.read({ repo: 'acme/shed', name: 'main' })?.sha ?? '';
+  const tree = ctx.github.commits.read({ repo: 'acme/shed', sha })?.tree ?? '';
+
+  // git hash-object gives this sha for "s".
+  const blob = '2f259b79aa7e263f5829bb6e98096e7ec976d998';
+
+  const response = await fetch(
+    `https://api.github.com/repos/acme/kiln/git/${kind}/${kind === 'trees' ? tree : blob}`,
+  );
+
+  expect(response.status).toBe(404);
+});
+
+test.each([
+  ['a tree from another repo as base_tree', 'trees', 'base_tree'],
+  ['a tree from another repo in an entry', 'trees', 'entry'],
+  ['a commit of a tree from another repo', 'commits', 'commit'],
+])('it answers 422 to %s', async (_title, path, use) => {
+  const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+  ctx.github.repos.seed({ fullName: 'acme/shed', private: true, files: { secret: 's' } });
+
+  const sha = ctx.github.branches.read({ repo: 'acme/shed', name: 'main' })?.sha ?? '';
+  const tree = ctx.github.commits.read({ repo: 'acme/shed', sha })?.tree ?? '';
+
+  const requests: Readonly<Record<string, unknown>> = {
+    base_tree: { base_tree: tree, tree: [] },
+    entry: { tree: [{ path: 'taken', mode: '040000', sha: tree }] },
+    commit: { message: 'm', tree },
+  };
+
+  const response = await fetch(`https://api.github.com/repos/acme/kiln/git/${path}`, {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghs_potter' },
+    body: JSON.stringify(requests[use]),
+  });
+
+  expect(response.status).toBe(422);
+});
+
+test.each([
+  ['deletes a path that does not exist', { path: 'nope', mode: '100644', sha: null }],
+  [
+    'gives both a sha and content',
+    {
+      path: 'b.txt',
+      mode: '100644',
+
+      // git hash-object gives this sha for "# kiln" and a newline.
+      sha: 'dcf5b9fb0bb0aeb48c6540e25a9a99b5c2916c4f',
+      content: 'b',
+    },
+  ],
+])('it answers 422 to a tree entry that %s', async (_title, entry) => {
+  const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+
+  const head = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
+  const base = ctx.github.commits.read({ repo: 'acme/kiln', sha: head })?.tree;
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/git/trees', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghs_potter' },
+    body: JSON.stringify({ base_tree: base, tree: [entry] }),
+  });
+
+  expect(response.status).toBe(422);
+});
+
+test('it keeps a blob as seeded when the buffer it came from changes', async () => {
+  const ctx = setupTest();
+
+  const bytes = new Uint8Array([0, 255]);
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.bin': bytes } });
+
+  bytes[1] = 1;
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/contents/a.bin');
+  const body = await response.json();
+
+  expect(body).toMatchObject({ content: 'AP8=\n' });
+});
+
+test('it keeps a blob when the bytes that a commit read gave change', () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({
+    fullName: 'acme/kiln',
+    files: { 'a.bin': new Uint8Array([0, 255]) },
+  });
+
+  const sha = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
+  const read = ctx.github.commits.read({ repo: 'acme/kiln', sha })?.files['a.bin'];
+
+  if (read instanceof Uint8Array) {
+    read[1] = 1;
+  }
+
+  expect(ctx.github.commits.read({ repo: 'acme/kiln', sha })?.files).toStrictEqual({
+    'a.bin': new Uint8Array([0, 255]),
+  });
+});

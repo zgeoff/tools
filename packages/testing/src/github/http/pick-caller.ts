@@ -1,5 +1,5 @@
 import type { FakeState } from '../state/types.ts';
-import type { InstallationRecord, TokenRecord } from '../types.ts';
+import type { FakePermissions, InstallationRecord, TokenRecord } from '../types.ts';
 import { answerError } from './answer-error.ts';
 import { pickApp } from './pick-app.ts';
 import type { Caller } from './types.ts';
@@ -58,9 +58,25 @@ function pickTokenCaller(state: FakeState, token: TokenRecord): PickedCaller {
       kind: 'installation',
       installation,
       repos: new Set(reachable.filter((name) => token.repos?.includes(name) ?? true)),
-      permissions: token.permissions ?? installation.permissions,
+      permissions:
+        token.permissions === undefined
+          ? installation.permissions
+          : collectNarrowed(token.permissions, installation.permissions),
     },
   };
+}
+
+const levels = { read: 1, write: 2, admin: 3 } as const;
+
+// Each permission of the token at no higher a level than the installation holds it.
+function collectNarrowed(wanted: FakePermissions, granted: FakePermissions): FakePermissions {
+  return Object.fromEntries(
+    Object.entries(wanted).flatMap(([name, level]) => {
+      const held = granted[name] ?? (name === 'metadata' ? 'read' : undefined);
+
+      return held === undefined ? [] : [[name, levels[level] <= levels[held] ? level : held]];
+    }),
+  );
 }
 
 // The full names of the repos the app is installed on.

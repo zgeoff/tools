@@ -21,7 +21,7 @@ export function answerCombinedStatus(call: RepoCall): Response {
     ...new Map(
       [...call.state.statuses.values()]
         .filter((status) => status.repo === call.repo.fullName && status.sha === sha)
-        .map((status) => [status.context, status]),
+        .map((status) => [status.context.toLowerCase(), status]),
     ).values(),
   ];
 

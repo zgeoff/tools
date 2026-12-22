@@ -134,3 +134,56 @@ test.each([
 
   expect(body).toMatchObject({ state: combined, total_count: 1, statuses: [{ context: 'unit' }] });
 });
+
+test('it compares from the best common ancestor, not the first one found', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+
+  const first = ctx.github.commits.seed({ repo: 'acme/kiln', files: { 'a.txt': '1' } });
+
+  const base = ctx.github.commits.seed({
+    repo: 'acme/kiln',
+    parents: [first.sha],
+    files: { 'b.txt': '1' },
+  });
+
+  const next = ctx.github.commits.seed({
+    repo: 'acme/kiln',
+    parents: [base.sha],
+    files: { 'c.txt': '1' },
+  });
+
+  const head = ctx.github.commits.seed({
+    repo: 'acme/kiln',
+    parents: [first.sha, next.sha],
+    files: { 'b.txt': '1', 'c.txt': '1' },
+  });
+
+  const response = await fetch(
+    `https://api.github.com/repos/acme/kiln/compare/${base.sha}...${head.sha}`,
+  );
+
+  const body = await response.json();
+
+  expect(body).toMatchObject({
+    merge_base_commit: { sha: base.sha },
+    files: [{ filename: 'c.txt' }],
+  });
+});
+
+test('it combines statuses whose contexts differ only by case into the newest', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'a' } });
+
+  const sha = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
+
+  ctx.github.statuses.seed({ repo: 'acme/kiln', sha, context: 'CI', state: 'failure' });
+  ctx.github.statuses.seed({ repo: 'acme/kiln', sha, context: 'ci', state: 'success' });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/commits/main/status');
+  const body = await response.json();
+
+  expect(body).toMatchObject({ state: 'success', total_count: 1 });
+});

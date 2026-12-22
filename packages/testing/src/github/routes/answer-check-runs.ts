@@ -1,3 +1,4 @@
+import type { operations } from '@octokit/openapi-types';
 import { resolveRef } from '../git/resolve-ref.ts';
 import { answerError } from '../http/answer-error.ts';
 import { answerJSON } from '../http/answer-json.ts';
@@ -5,6 +6,9 @@ import { pickPage } from '../http/answer-page.ts';
 import type { RepoCall } from '../http/types.ts';
 import { renderCheckRun } from '../render/render-check-run.ts';
 import type { CheckRunRecord } from '../types.ts';
+
+type CheckRunList =
+  operations['checks/list-for-ref']['responses'][200]['content']['application/json'];
 
 export function answerCheckRuns(call: RepoCall): Response {
   const ref = call.params['ref'] ?? '';
@@ -28,11 +32,12 @@ export function answerCheckRuns(call: RepoCall): Response {
   const runs = query.get('filter') === 'all' ? matching : collectLatest(matching);
   const page = pickPage(call, runs);
 
-  return answerJSON(
-    { total_count: runs.length, check_runs: page.items.map((run) => renderCheckRun(call, run)) },
-    200,
-    page.headers,
-  );
+  const answer: CheckRunList = {
+    total_count: runs.length,
+    check_runs: page.items.map((run) => renderCheckRun(call, run)),
+  };
+
+  return answerJSON(answer, 200, page.headers);
 }
 
 function isAsked(wanted: string | null, value: string): boolean {
