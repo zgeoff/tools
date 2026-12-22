@@ -447,5 +447,8 @@ test('it reports void on a wrapped expect chain in parentheses', async () => {
     ctx.directory,
   );
 
-  expect(run.stdout).toInclude('zgeoff(no-void-matcher)');
+  expect(run).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringContaining('zgeoff(no-void-matcher)'),
+  });
 });

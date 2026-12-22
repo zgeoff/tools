@@ -23,9 +23,12 @@ test.each([
     'zgeoff/no-void-matcher': 'error',
   });
 
-  expect(result.exitCode).toBe(1);
-  expect(result.stdout).toInclude('zgeoff(no-void-matcher)');
-  expect(result.stdout).toInclude('the assertion may never run. Write `await expect(…)…`');
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringContaining(
+      'zgeoff(no-void-matcher): `void` lets this test move on, so the assertion may never run. Write `await expect(…)…`',
+    ),
+  });
 });
 
 test.each([
@@ -93,5 +96,5 @@ test.each([
     'zgeoff/no-void-matcher': 'error',
   });
 
-  expect(result.exitCode).toBe(0);
+  expect(result).toStrictEqual({ exitCode: 0, stdout: '' });
 });
