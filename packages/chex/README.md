@@ -74,8 +74,8 @@ When you run several checks, chex prints `cleared: <check>` or `bounced: <check>
   where they belong.
 - **Clean boundaries:** `name-leaks` keeps a feature's or a service's name out of the folders that
   must not know it.
-- **No stray shell scripts:** `shell-scripts` refuses a shell script that `chex.config.ts` doesn't
-  allow with a reason to keep it.
+- **No stray shell scripts:** `shell-scripts` refuses a shell script unless you list it in
+  `chex.config.ts` with a reason to keep it, so you write the rest in TypeScript.
 - **Honest CI:** `workflows` lints workflows, `ci-plan` plans CI checks, and `ci-only` guards
   whole-repo lint and typecheck runs.
 - **Lean dependencies:** `dependency-gates` reports stale dependency age excludes, overrides and
