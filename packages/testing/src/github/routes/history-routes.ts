@@ -21,6 +21,9 @@ const contentsRead = { name: 'contents', level: 'read' } as const;
 const maxComparedCommits = 250;
 const maxListedFiles = 300;
 
+// GitHub pages through no more of a commit's files than this.
+const maxCommitFiles = 3000;
+
 export const historyRoutes: readonly Route[] = [
   {
     method: 'GET',
@@ -147,7 +150,7 @@ function answerCommit(call: RepoCall): Response {
   const deletions = files.reduce((sum, file) => sum + file.deletions, 0);
 
   // The files come 300 to a page unless the request names a size.
-  const page = pickPage(call, files, maxListedFiles);
+  const page = pickPage(call, files.slice(0, maxCommitFiles), maxListedFiles);
 
   const answer: components['schemas']['commit'] = {
     ...renderCommit(call, commit),

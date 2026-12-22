@@ -243,3 +243,20 @@ test('it leaves the files out of a later page of a comparison', async () => {
 
   expect(body).not.toHaveProperty('files');
 });
+
+test('it lists no more than 3000 files of a commit', async () => {
+  const ctx = { github: createFakeGitHub() };
+  const names = Array.from({ length: 3001 }, (_, at) => `${String(at).padStart(4, '0')}.txt`);
+
+  network.use(...ctx.github.handlers);
+
+  ctx.github.repos.seed({
+    fullName: 'acme/kiln',
+    files: Object.fromEntries(names.map((name) => [name, 'x'])),
+  });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/commits/main?page=11');
+  const body = await response.json();
+
+  expect(body).toMatchObject({ files: [], stats: { additions: 3001 } });
+});
