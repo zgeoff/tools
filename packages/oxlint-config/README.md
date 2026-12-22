@@ -60,13 +60,9 @@ Load the `zgeoff/*` plugin, then enable the rules you want in `rules`.
   `src/start-*.ts` for an app or a service, `src/index.ts` for a plugin. Test code,
   `new Date(value)` and everything under the top-level `testing/` folder pass. You can exempt a
   released file from `zgeoff/no-unported-call`.
-- **Async failures:** `zgeoff/no-then-rejection-handler` reports a `.then` with two handlers. In a
-  test, assert a rejection with `await expect(promise).rejects…`. Everywhere else, use
-  `toSettledResult` from `@zgeoff/std`. `promise/prefer-catch` is off because `.catch()` also
-  catches a throw in the success handler. With the type-aware rules on, a bare floating promise
-  fails. Write `void` in front of background work you leave running on purpose.
-  `zgeoff/no-void-matcher` reports `void` on an `expect(…)` chain, because the assertion may never
-  run.
+- **Async failures:** `zgeoff/no-then-rejection-handler` reports a two-handler `.then`: use
+  `.rejects` in tests, `toSettledResult` from `@zgeoff/std` elsewhere. Typed linting fails a bare
+  floating promise. `void` marks background work; `zgeoff/no-void-matcher` bans it on `expect(…)`.
 - **Boundaries:** import zones, feature folders and seeding rules, with `require` and CommonJS
   banned.
 
