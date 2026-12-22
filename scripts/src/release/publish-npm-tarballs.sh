@@ -30,9 +30,9 @@ fi
 # so a run publishes a package only when the tag of its release points at the run's commit. Two
 # packages can share a version, so the tag must name the package's release as well as the version.
 # This reads the names of every tag at the commit, and the commit's release-please-config.json,
-# which says which release holds each folder. The loop matches each package against them.
+# which says which release holds each package and how its tag looks.
 tags='[]'
-config='{}'
+config=null
 
 if [ "${REPUBLISH:-}" = true ]; then
   echo "::warning::publishing from ${SHA:0:7} without checking for a release tag"
@@ -54,29 +54,45 @@ else
     exit 1
   fi
 
-  # A commit without the file has no text, and each package then answers to its own name.
-  if ! config=$(jq -sc '.[0].data.repository.object.text // "{}" | fromjson
-    | {packages: (.packages // {} | map_values({component}))}' <<< "$answer" 2> /dev/null); then
+  # The object is null when the commit has no such file. A file that is not a JSON object fails.
+  if ! config=$(jq -sc '.[0].data.repository.object | if . == null then null
+    else .text | fromjson | if type == "object" then . else error("config") end end' \
+    <<< "$answer" 2> /dev/null); then
     echo "::error::reading release-please-config.json of $REPOSITORY at ${SHA:0:7} failed"
     exit 1
   fi
 fi
 
-# True when a tag names the release that holds the package, at its version. release-please writes
-# v<version> for a repo with one release, and <component>-v<version> or <component>@<version>
-# otherwise. The release is the config entry with the longest path that holds the folder, so the
-# root entry's tag covers the packages that no other entry holds. An entry without a component, or
-# a folder without an entry, takes the package's name, with or without its scope. The component
-# must match whole: kite-tail@1.0.0 is not a release of tail.
+# True when a tag is the one release-please writes for the package's release at its version. The
+# release is the config entry for the package's folder, or the one that lists the folder's
+# package.json in extra-files, since that release sets the version. A root entry whose tag names no
+# component releases the whole repo. The tag's shape comes from the entry, or from the top level of
+# the config, with release-please's defaults. An entry without a
+# component takes the package's name without its scope. A package that no release holds has no tag.
+# In a repo without a config, the tag is v<version>, or the package's name, with or without its
+# scope, then -v<version> or @<version>.
 names_release() {
   jq -n --argjson tags "$tags" --argjson config "$config" --arg folder "$1" --arg name "$2" \
     --arg version "$3" '
-      ([$config.packages | to_entries[]
-        | select(.key as $path | $path == "." or $folder == $path or ($folder | startswith($path + "/")))]
-        | max_by(if .key == "." then 0 else (.key | length) end) | .value.component) as $component
-      | (if $component then [$component] else [$name, ($name | sub("^@[^/]+/"; ""))] end) as $components
-      | any($tags[]; . as $tag | $tag == "v\($version)"
-          or any($components[]; $tag == "\(.)-v\($version)" or $tag == "\(.)@\($version)"))'
+      ($name | sub("^@[^/]+/"; "")) as $unscoped
+      | def setting($entry; $key; $default):
+          [$entry[$key], $config[$key], $default] | map(select(. != null)) | first;
+        if $config == null then
+          ["v\($version)", (($name, $unscoped) | "\(.)-v\($version)", "\(.)@\($version)")]
+        else
+          [$config.packages // {} | to_entries[] | .key as $path | .value as $entry
+            | ($entry["extra-files"] // [] | map(if type == "object" then .path else . end)) as $files
+            | (if $path == "." then "" else "\($path)/" end) as $prefix
+            | setting($entry; "include-component-in-tag"; true) as $named
+            | select($folder == $path or ($path == "." and ($named | not))
+                or any($files[]; "\($prefix)\(.)" == "\($folder)/package.json"))
+            | ($entry.component // if $folder == $path then $unscoped else null end) as $component
+            | (if setting($entry; "include-v-in-tag"; true) then "v" else "" end) as $v
+            | if $named | not then "\($v)\($version)"
+              elif $component == null then empty
+              else "\($component)\(setting($entry; "tag-separator"; "-"))\($v)\($version)" end]
+        end
+      | any(.[]; . as $tag | any($tags[]; . == $tag))'
 }
 
 # A path the packing job did not pack is a typo or a private package, never a success: fail before
