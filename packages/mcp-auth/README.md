@@ -84,7 +84,8 @@ const minted = mintServiceSecret(); // { secret, digest }
   Open the server with `serviceTokens`. To reload from your app's `SIGHUP` handler, call
   `auth.replaceServiceTokens(file)` with the parsed file.
 - **A careful adapter:** the Elysia app refuses a wrong Host or Origin before it checks the token.
-- **Test helpers:** `openTestAuth`, `authorizeTestClient`, and seeds for clients and passkeys, from
+- **Test helpers:** `openTestAuth`, `authorizeTestClient`, seeds for clients and passkeys, and
+  `parsePasskeyPage` to read the WebAuthn options out of a sign-in or enrollment page, from
   `@zgeoff/mcp-auth/testing`.
 
 For a command that only manages clients, grants and passkeys, call `openMCPAuthAdmin`.

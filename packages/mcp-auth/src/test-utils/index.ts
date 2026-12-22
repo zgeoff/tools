@@ -7,6 +7,7 @@ export { buildTestRequester } from './build-test-requester.ts';
 export { createTestDatabase } from './create-test-database.ts';
 export { hookSQLiteStatements } from './hook-sqlite-statements.ts';
 export { openTestAuth } from './open-test-auth.ts';
+export { parsePasskeyPage } from './parse-passkey-page.ts';
 export { seedClient } from './seed-client.ts';
 export { seedEnrollmentToken } from './seed-enrollment-token.ts';
 export { seedKeyBoundAccessTokens } from './seed-key-bound-access-tokens.ts';
