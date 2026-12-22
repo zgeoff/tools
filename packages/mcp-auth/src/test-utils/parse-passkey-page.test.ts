@@ -1,6 +1,6 @@
 import { expect, expectTypeOf, test } from 'bun:test';
-import type { buildStubAuthenticator } from './index.ts';
-import { parsePasskeyPage } from './index.ts';
+import type { buildStubAuthenticator } from '@zgeoff/mcp-auth/testing';
+import { parsePasskeyPage } from '@zgeoff/mcp-auth/testing';
 
 test('it reads the request options of a sign-in page', () => {
   const page = parsePasskeyPage(
