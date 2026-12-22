@@ -127,6 +127,11 @@ Mock `fetch` once per process in a test preload. Add the preload file's path to 
 import { createTestNetwork } from '@zgeoff/testing/fetch';
 
 createTestNetwork({ handlers }); // fails the test if no handler matches an intercepted request
+
+import { createFakeGitHub } from '@zgeoff/testing/github';
+
+const github = createFakeGitHub(); // a GitHub with state; its github.handlers go in the network
+github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln' } });
 ```
 
 Build files and git repos:
@@ -191,3 +196,5 @@ makeRepeatingAnswerQueue(['a', 'b']); // answers in order, then repeats the last
 ## Documentation
 
 Read [how to declare and resolve programs for end-to-end tests](../../docs/guides/e2e-programs.md).
+
+Read [how to test a client against the fake of GitHub](../../docs/guides/github-fake.md).
