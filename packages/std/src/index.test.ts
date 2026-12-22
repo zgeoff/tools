@@ -12,6 +12,8 @@ function setupTest() {
   return {
     publicHelpers: [
       'buildPathProxy',
+      'createBackgroundWork',
+      'ignoreRejection',
       'isOneOf',
       'isRecord',
       'machineTypes',

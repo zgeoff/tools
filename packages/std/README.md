@@ -61,6 +61,23 @@ const result = await toSettledResult(readConfig(path));
 // { status: 'fulfilled', value: config } or { status: 'rejected', reason: error }
 ```
 
+Start work that nothing awaits. At shutdown, `stop` aborts the work's signal, then waits for the
+work up to a time limit:
+
+```ts
+import { createBackgroundWork, ignoreRejection } from '@zgeoff/std';
+
+const background = createBackgroundWork({
+  onError: (error, label) => logger.error('{label} failed: {error}', { label, error }),
+});
+
+background.run('renew the leases', (signal) => renewUntilStopped(leases, signal));
+await background.stop(5000); // { unfinished: [] }, or { unfinished: ['renew the leases'] }
+
+// marks a rejection as handled, for a failure that does not matter
+ignoreRejection(response.body?.cancel(), 'the caller already has the error that ended the read');
+```
+
 Build a nested mock from paths:
 
 ```ts
