@@ -188,9 +188,6 @@ Both helpers run in a browser, a worker and Bun, and add no dependency to `@zgeo
 you upgrade a repo to a release with these settings, delete the repo's own `zgeoff/no-void` and
 `typescript/no-floating-promises` lines from its `.oxlintrc.json`.
 
-nixie-definitions doesn't take the shared config, and its own lint already bans `void`. tools has no
-`void` to replace.
-
 ## Designer's calls and assumptions
 
 - **`void` is banned.** Agents follow lint messages to the letter, so the lint leaves them one path.
