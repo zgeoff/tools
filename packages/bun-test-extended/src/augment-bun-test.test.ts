@@ -39,10 +39,13 @@ test('it types each core asymmetric matcher as never', () => {
     expect.any(String),
     expect.anything(),
     expect.arrayContaining(['express']),
+    expect.closeTo(2.5, 1),
     expect.objectContaining({ city: 'Hobart' }),
     expect.stringContaining('door'),
     expect.stringMatching(/door/u),
+    expect.toSatisfy((weight: number) => weight > 2),
+    expect.toSatisfy((weight: number) => weight % 2, 'an odd weight'),
   ];
 
-  expect(matchers).toHaveLength(6);
+  expect(matchers).toHaveLength(9);
 });
