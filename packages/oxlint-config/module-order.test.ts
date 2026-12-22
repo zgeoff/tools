@@ -940,7 +940,7 @@ function readPhase(): string {
   expect(result.stdout.split('zgeoff(module-order)')).toHaveLength(messages.length + 1);
 });
 
-test('it fixes in one oxlint pass what the test process fixes, and leaves the same reports', async () => {
+test('it fixes in one oxlint pass what the in-process pass fixes, and reports what is left', async () => {
   const rules = { 'zgeoff/module-order': 'error' };
 
   const helperFirst =

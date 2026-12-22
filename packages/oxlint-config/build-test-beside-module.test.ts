@@ -451,18 +451,16 @@ test('it anchors the e2e/ exemption on the repo root, not the working directory'
   );
 
   const packageCWD = join(directory, 'packages', 'cli');
+  const configPath = join(directory, '.oxlintrc.json');
 
-  const run = await runOxlint(
-    [
-      '-c',
-      join(directory, '.oxlintrc.json'),
-      'e2e/run.test.ts',
-      join(directory, 'e2e', 'root.test.ts'),
-    ],
+  const nested = await runOxlint(['-c', configPath, 'e2e/run.test.ts'], packageCWD);
+
+  const root = await runOxlint(
+    ['-c', configPath, join(directory, 'e2e', 'root.test.ts')],
     packageCWD,
   );
 
-  expect(run.exitCode).toBe(1);
-  expect(run.stdout).toInclude('run.<ext>');
-  expect(run.stdout).not.toInclude('root.<ext>');
+  expect(nested.exitCode).toBe(1);
+  expect(nested.stdout).toInclude('run.<ext>');
+  expect(root.exitCode).toBe(0);
 });

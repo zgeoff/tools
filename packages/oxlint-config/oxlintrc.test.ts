@@ -31,10 +31,10 @@ test('it reports max-lines for a 501-line file, but not for a test or a mod chec
   });
 
   expect(reports).toStrictEqual({
-    'hook.ts': [expect.stringContaining('eslint(max-lines)')],
-    'view.tsx': [expect.stringContaining('eslint(max-lines)')],
-    'hook.test.ts': [expect.stringContaining('zgeoff(setup-test-only)')],
-    'view.test.tsx': [expect.stringContaining('zgeoff(setup-test-only)')],
+    'hook.ts': [expect.stringContaining('error eslint(max-lines)')],
+    'view.tsx': [expect.stringContaining('error eslint(max-lines)')],
+    'hook.test.ts': [expect.stringContaining('error zgeoff(setup-test-only)')],
+    'view.test.tsx': [expect.stringContaining('error zgeoff(setup-test-only)')],
     'hook.claude-check.ts': [],
   });
 });
@@ -61,36 +61,36 @@ test('it reports test helpers, classes, switches, joined declarations, snapshots
   });
 
   expect(reports).toStrictEqual({
-    'pot.test.ts': [expect.stringContaining('zgeoff(setup-test-only)')],
+    'pot.test.ts': [expect.stringContaining('error zgeoff(setup-test-only)')],
     'kettle.ts': [
-      expect.stringContaining('typescript(no-extraneous-class)'),
-      expect.stringContaining('zgeoff(no-class)'),
+      expect.stringContaining('error typescript(no-extraneous-class)'),
+      expect.stringContaining('error zgeoff(no-class)'),
     ],
     'kettle.test.ts': [
-      expect.stringContaining('typescript(no-extraneous-class)'),
-      expect.stringContaining('zgeoff(no-class)'),
-      expect.stringContaining('zgeoff(setup-test-only)'),
+      expect.stringContaining('error typescript(no-extraneous-class)'),
+      expect.stringContaining('error zgeoff(no-class)'),
+      expect.stringContaining('error zgeoff(setup-test-only)'),
     ],
     'read-tone.ts': [
       expect.stringContaining(
-        'zgeoff(no-switch): Branch with match(...).exhaustive() from ts-pattern',
+        'error zgeoff(no-switch): Branch with match(...).exhaustive() from ts-pattern',
       ),
     ],
-    'width.ts': [expect.stringContaining('eslint(one-var)')],
+    'width.ts': [expect.stringContaining('error eslint(one-var)')],
     'height.ts': [],
     'banner.test.ts': [
-      expect.stringContaining('zgeoff(no-file-snapshot): Replace `toMatchSnapshot`'),
+      expect.stringContaining('error zgeoff(no-file-snapshot): Replace `toMatchSnapshot`'),
     ],
     'label.test.ts': [
       expect.stringContaining(
-        'zgeoff(no-file-snapshot): Delete `__snapshots__/label.test.ts.snap`',
+        'error zgeoff(no-file-snapshot): Delete `__snapshots__/label.test.ts.snap`',
       ),
     ],
     'pan.ts': [
-      expect.stringContaining('typescript(no-extraneous-class)'),
-      expect.stringContaining('zgeoff(no-rule-disable)'),
+      expect.stringContaining('error typescript(no-extraneous-class)'),
+      expect.stringContaining('error zgeoff(no-rule-disable)'),
     ],
-    'rows.ts': [expect.stringContaining('zgeoff(no-hidden-cast)')],
+    'rows.ts': [expect.stringContaining('error zgeoff(no-hidden-cast)')],
   });
 });
 
@@ -107,14 +107,14 @@ test('it reports CommonJS and namespace imports, but not a namespace import of z
 
   expect(reports).toStrictEqual({
     'pot.ts': [
-      expect.stringContaining('import(no-commonjs)'),
-      expect.stringContaining('zgeoff(no-require)'),
+      expect.stringContaining('error import(no-commonjs)'),
+      expect.stringContaining('error zgeoff(no-require)'),
     ],
     'cups.ts': [
-      expect.stringContaining('import(no-commonjs)'),
-      expect.stringContaining('import(no-commonjs)'),
+      expect.stringContaining('error import(no-commonjs)'),
+      expect.stringContaining('error import(no-commonjs)'),
     ],
-    'separator.ts': [expect.stringContaining('import(no-namespace)')],
+    'separator.ts': [expect.stringContaining('error import(no-namespace)')],
     'name.ts': [],
     'mini-name.ts': [],
   });
@@ -138,23 +138,23 @@ test('it reports a one-letter name wherever a file declares it', async () => {
   });
 
   expect(reports).toStrictEqual({
-    's.ts': [expect.stringContaining('eslint(id-length)')],
-    'e.ts': [expect.stringContaining('eslint(id-length)')],
-    'read-width.ts': [expect.stringContaining('eslint(id-length)')],
+    's.ts': [expect.stringContaining('error eslint(id-length)')],
+    'e.ts': [expect.stringContaining('error eslint(id-length)')],
+    'read-width.ts': [expect.stringContaining('error eslint(id-length)')],
     'read-label.ts': [
-      expect.stringContaining('eslint(id-length)'),
-      expect.stringContaining('unicorn(catch-error-name)'),
+      expect.stringContaining('error eslint(id-length)'),
+      expect.stringContaining('error unicorn(catch-error-name)'),
     ],
     'alias/value.ts': [
-      expect.stringContaining('eslint(id-length)'),
-      expect.stringContaining('zgeoff(no-pick-destructuring)'),
+      expect.stringContaining('error eslint(id-length)'),
+      expect.stringContaining('error zgeoff(no-pick-destructuring)'),
     ],
     'shorthand/value.ts': [
-      expect.stringContaining('eslint(id-length)'),
-      expect.stringContaining('zgeoff(no-pick-destructuring)'),
+      expect.stringContaining('error eslint(id-length)'),
+      expect.stringContaining('error zgeoff(no-pick-destructuring)'),
     ],
-    'element/value.ts': [expect.stringContaining('eslint(id-length)')],
-    'key/value.ts': [expect.stringContaining('eslint(id-length)')],
+    'element/value.ts': [expect.stringContaining('error eslint(id-length)')],
+    'key/value.ts': [expect.stringContaining('error eslint(id-length)')],
   });
 });
 
@@ -189,9 +189,9 @@ test('it accepts the short names it keeps, type parameters, placeholders and ren
     'db.ts': [],
     'timeout-ms.ts': [],
     'build-value.ts': [],
-    'kept/value.ts': [expect.stringContaining('zgeoff(no-pick-destructuring)')],
-    'unread/value.ts': [expect.stringContaining('eslint(no-unused-vars)')],
-    'renamed/value.ts': [expect.stringContaining('zgeoff(no-pick-destructuring)')],
+    'kept/value.ts': [expect.stringContaining('error zgeoff(no-pick-destructuring)')],
+    'unread/value.ts': [expect.stringContaining('error eslint(no-unused-vars)')],
+    'renamed/value.ts': [expect.stringContaining('error zgeoff(no-pick-destructuring)')],
   });
 });
 
@@ -211,27 +211,35 @@ test('it names the replacement for each banned abbreviation', async () => {
   });
 
   expect(reports).toStrictEqual({
-    'mgr.ts': [expect.stringContaining('zgeoff(no-abbreviated-names): Rename `mgr` to `manager`:')],
+    'mgr.ts': [
+      expect.stringContaining('error zgeoff(no-abbreviated-names): Rename `mgr` to `manager`:'),
+    ],
     'dir.ts': [
-      expect.stringContaining('zgeoff(no-abbreviated-names): Rename `dir` to `directory`:'),
+      expect.stringContaining('error zgeoff(no-abbreviated-names): Rename `dir` to `directory`:'),
     ],
     'tmp.ts': [
-      expect.stringContaining('zgeoff(no-abbreviated-names): Rename `tmp` to `temporary`:'),
+      expect.stringContaining('error zgeoff(no-abbreviated-names): Rename `tmp` to `temporary`:'),
     ],
     'proc.ts': [
-      expect.stringContaining('zgeoff(no-abbreviated-names): Rename `proc` to `process`:'),
+      expect.stringContaining('error zgeoff(no-abbreviated-names): Rename `proc` to `process`:'),
     ],
-    'src.ts': [expect.stringContaining('zgeoff(no-abbreviated-names): Rename `src` to `source`:')],
+    'src.ts': [
+      expect.stringContaining('error zgeoff(no-abbreviated-names): Rename `src` to `source`:'),
+    ],
     'dest.ts': [
-      expect.stringContaining('zgeoff(no-abbreviated-names): Rename `dest` to `destination`:'),
+      expect.stringContaining(
+        'error zgeoff(no-abbreviated-names): Rename `dest` to `destination`:',
+      ),
     ],
     'prev.ts': [
-      expect.stringContaining('zgeoff(no-abbreviated-names): Rename `prev` to `previous`:'),
+      expect.stringContaining('error zgeoff(no-abbreviated-names): Rename `prev` to `previous`:'),
     ],
-    'msg.ts': [expect.stringContaining('zgeoff(no-abbreviated-names): Rename `msg` to `message`:')],
+    'msg.ts': [
+      expect.stringContaining('error zgeoff(no-abbreviated-names): Rename `msg` to `message`:'),
+    ],
     'ms.ts': [
       expect.stringContaining(
-        'zgeoff(no-abbreviated-names): Rename `ms` to a name for the value with `Ms` as its unit suffix, such as `timeoutMs`:',
+        'error zgeoff(no-abbreviated-names): Rename `ms` to a name for the value with `Ms` as its unit suffix, such as `timeoutMs`:',
       ),
     ],
   });
@@ -253,17 +261,17 @@ test('it reports type assertions and TypeScript suppressions, but not as const o
   });
 
   expect(reports).toStrictEqual({
-    'expect-error/value.ts': [expect.stringContaining('typescript(ban-ts-comment)')],
+    'expect-error/value.ts': [expect.stringContaining('error typescript(ban-ts-comment)')],
     'ignore/value.ts': [
-      expect.stringContaining('typescript(ban-ts-comment)'),
-      expect.stringContaining('typescript(prefer-ts-expect-error)'),
+      expect.stringContaining('error typescript(ban-ts-comment)'),
+      expect.stringContaining('error typescript(prefer-ts-expect-error)'),
     ],
-    'nocheck/value.ts': [expect.stringContaining('typescript(ban-ts-comment)')],
-    'as/size.ts': [expect.stringContaining('typescript(consistent-type-assertions)')],
-    'angle/size.ts': [expect.stringContaining('typescript(consistent-type-assertions)')],
+    'nocheck/value.ts': [expect.stringContaining('error typescript(ban-ts-comment)')],
+    'as/size.ts': [expect.stringContaining('error typescript(consistent-type-assertions)')],
+    'angle/size.ts': [expect.stringContaining('error typescript(consistent-type-assertions)')],
     'double/size.ts': [
-      expect.stringContaining('typescript(consistent-type-assertions)'),
-      expect.stringContaining('typescript(consistent-type-assertions)'),
+      expect.stringContaining('error typescript(consistent-type-assertions)'),
+      expect.stringContaining('error typescript(consistent-type-assertions)'),
     ],
     'as-const/sizes.ts': [],
     'satisfies/sizes.ts': [],
@@ -287,26 +295,28 @@ test.each([
       'zgeoff/import-zones': 'error',
     },
     {
-      'src/jsx-runtime.ts': [expect.stringContaining('zgeoff(file-named-for-export)')],
-      'packages/web/src/xml-runtime.ts': [expect.stringContaining('zgeoff(file-named-for-export)')],
-      'src/execute-query.ts': [expect.stringContaining('zgeoff(function-verb)')],
-      'src/build-thing.ts': [expect.stringContaining('zgeoff(verb-contract)')],
-      'src/pot.ts': [expect.stringContaining('zgeoff(no-abbreviated-names)')],
-      'src/session.kvm.test.ts': [expect.stringContaining('zgeoff(test-beside-module)')],
-      'src/session.browser.test.ts': [expect.stringContaining('zgeoff(max-test-timeout)')],
-      'modules/tea/src/brewed-at-ms.ts': [expect.stringContaining('zgeoff(no-domain-io)')],
-      'services/api/src/migrations/brewed-at-ms.ts': [
-        expect.stringContaining('zgeoff(no-unported-call)'),
+      'src/jsx-runtime.ts': [expect.stringContaining('error zgeoff(file-named-for-export)')],
+      'packages/web/src/xml-runtime.ts': [
+        expect.stringContaining('error zgeoff(file-named-for-export)'),
       ],
-      'packages/api/src/apply-a.ts': [expect.stringContaining('zgeoff(feature-folders)')],
-      'packages/api/src/apply-b.ts': [expect.stringContaining('zgeoff(feature-folders)')],
-      'packages/api/src/charge-c.ts': [expect.stringContaining('zgeoff(feature-folders)')],
-      'packages/api/src/charge-d.ts': [expect.stringContaining('zgeoff(feature-folders)')],
-      'packages/api/src/create-e.ts': [expect.stringContaining('zgeoff(feature-folders)')],
-      'packages/api/src/format-f.ts': [expect.stringContaining('zgeoff(feature-folders)')],
-      'packages/api/src/parse-g.ts': [expect.stringContaining('zgeoff(feature-folders)')],
-      'packages/api/src/read-h.ts': [expect.stringContaining('zgeoff(feature-folders)')],
-      'packages/api/src/send-i.ts': [expect.stringContaining('zgeoff(feature-folders)')],
+      'src/execute-query.ts': [expect.stringContaining('error zgeoff(function-verb)')],
+      'src/build-thing.ts': [expect.stringContaining('error zgeoff(verb-contract)')],
+      'src/pot.ts': [expect.stringContaining('error zgeoff(no-abbreviated-names)')],
+      'src/session.kvm.test.ts': [expect.stringContaining('error zgeoff(test-beside-module)')],
+      'src/session.browser.test.ts': [expect.stringContaining('error zgeoff(max-test-timeout)')],
+      'modules/tea/src/brewed-at-ms.ts': [expect.stringContaining('error zgeoff(no-domain-io)')],
+      'services/api/src/migrations/brewed-at-ms.ts': [
+        expect.stringContaining('error zgeoff(no-unported-call)'),
+      ],
+      'packages/api/src/apply-a.ts': [expect.stringContaining('error zgeoff(feature-folders)')],
+      'packages/api/src/apply-b.ts': [expect.stringContaining('error zgeoff(feature-folders)')],
+      'packages/api/src/charge-c.ts': [expect.stringContaining('error zgeoff(feature-folders)')],
+      'packages/api/src/charge-d.ts': [expect.stringContaining('error zgeoff(feature-folders)')],
+      'packages/api/src/create-e.ts': [expect.stringContaining('error zgeoff(feature-folders)')],
+      'packages/api/src/format-f.ts': [expect.stringContaining('error zgeoff(feature-folders)')],
+      'packages/api/src/parse-g.ts': [expect.stringContaining('error zgeoff(feature-folders)')],
+      'packages/api/src/read-h.ts': [expect.stringContaining('error zgeoff(feature-folders)')],
+      'packages/api/src/send-i.ts': [expect.stringContaining('error zgeoff(feature-folders)')],
       'src/label.ts': [],
       'src/read.ts': [],
       'src/session.ts': [],
@@ -358,8 +368,8 @@ test.each([
       'packages/api/src/parse-g.ts': [],
       'packages/api/src/read-h.ts': [],
       'packages/api/src/send-i.ts': [],
-      'src/label.ts': [expect.stringContaining('zgeoff(no-restricted-words)')],
-      'src/read.ts': [expect.stringContaining('zgeoff(import-zones)')],
+      'src/label.ts': [expect.stringContaining('error zgeoff(no-restricted-words)')],
+      'src/read.ts': [expect.stringContaining('error zgeoff(import-zones)')],
       'src/session.ts': [],
     },
   ],

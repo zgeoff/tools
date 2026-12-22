@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { buildRigConfigSource } from './src/test-utils/build-rig-config-source.ts';
 import { buildTimeoutSource } from './src/test-utils/build-timeout-source.ts';
 import { createLintTree } from './src/test-utils/create-lint-tree.ts';
 import { readRigLaneLimit } from './src/test-utils/read-rig-lane-limit.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
-import { runOxlintReports } from './src/test-utils/run-oxlint-reports.ts';
+import { runOxlint } from './src/test-utils/run-oxlint.ts';
 
 test.each([
   ['a trailing number', "test('it brews', () => {}, 20_000);\n"],
@@ -298,32 +300,36 @@ test('it reports the timeout on the line of an options object after the callback
 });
 
 test('it holds the limit of a declared lane once, for rig and for the lint rule', async () => {
-  const directory = await createLintTree(
+  const tree = await createLintTree(
     {
-      'rig.config.ts': buildRigConfigSource(
-        "{ lanes: { kiln: { limit: '15s' }, oven: { limit: '25s' } } }",
-      ),
-      'bake.kiln.test.ts': buildTimeoutSource(20_000),
-      'bake.oven.test.ts': buildTimeoutSource(20_000),
+      'rig.config.ts': buildRigConfigSource("{ lanes: { kiln: { limit: '15s' } } }"),
+      'oven.ts': 'export const heat = 1;\n',
+      'oven.kiln.test.ts': buildTimeoutSource(20_000),
     },
     { 'zgeoff/max-test-timeout': 'error' },
   );
 
-  const kilnLimitMs = await readRigLaneLimit(directory, 'kiln');
-  const ovenLimitMs = await readRigLaneLimit(directory, 'oven');
-  const reports = await runOxlintReports(directory, ['-c', '.oxlintrc.json']);
+  const rigLimitBefore = await readRigLaneLimit(tree, 'kiln');
+  const lintBefore = await runOxlint(['-c', '.oxlintrc.json', 'oven.kiln.test.ts'], tree);
 
-  expect({ kilnLimitMs, ovenLimitMs }).toStrictEqual({ kilnLimitMs: 15_000, ovenLimitMs: 25_000 });
+  await writeFile(
+    join(tree, 'rig.config.ts'),
+    buildRigConfigSource("{ lanes: { kiln: { limit: '25s' } } }"),
+  );
 
-  expect(reports).toStrictEqual({
-    'rig.config.ts': [],
-    'bake.kiln.test.ts': [
-      expect.stringContaining(
-        'This timeout of 20000 ms is above the 15000 ms limit of the kiln lane',
-      ),
-    ],
-    'bake.oven.test.ts': [],
-  });
+  const rigLimitAfter = await readRigLaneLimit(tree, 'kiln');
+  const lintAfter = await runOxlint(['-c', '.oxlintrc.json', 'oven.kiln.test.ts'], tree);
+
+  expect(rigLimitBefore).toBe(15_000);
+  expect(lintBefore.exitCode).toBe(1);
+
+  expect(lintBefore.stdout).toInclude(
+    'This timeout of 20000 ms is above the 15000 ms limit of the kiln lane',
+  );
+
+  expect(rigLimitAfter).toBe(25_000);
+  expect(lintAfter.exitCode).toBe(0);
+  expect(lintAfter.stdout).not.toInclude('max-test-timeout');
 });
 
 test('it accepts a timeout at the limit of a lane that rig.config.ts declares', async () => {

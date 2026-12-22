@@ -121,11 +121,39 @@ test('it reports every rule of the plugin through oxlint', async () => {
     {
       ...Object.fromEntries(Object.keys(plugin.rules).map((rule) => [`zgeoff/${rule}`, 'error'])),
       'zgeoff/no-restricted-words': ['error', { words: ['sieve'] }],
+      'no-unused-vars': 'off',
       'zgeoff/import-zones': [
         'error',
         {
-          zones: { all: ['**'] },
-          modules: [{ name: 'no-fs', modules: ['node:fs'], from: ['all'], allow: [] }],
+          zones: { all: ['**'], tea: ['modules/**'] },
+          extensions: ['.ts'],
+          conditions: ['bun'],
+          workspaces: ['packages/*'],
+          edges: [
+            {
+              name: 'tea-alone',
+              from: ['tea'],
+              ignore: ['**/*.test.ts'],
+              reason: 'tea stands alone',
+              to: ['all'],
+              allow: ['tea'],
+              allowTypeOnly: ['**/types.ts'],
+              allowWithin: 'modules/*',
+            },
+          ],
+          modules: [
+            {
+              name: 'no-fs',
+              modules: ['node:fs'],
+              from: ['all'],
+              allow: [],
+              allowTypeOnly: true,
+            },
+          ],
+          globals: [{ name: 'no-fetch', globals: ['fetch'], from: ['tea'], allow: ['tea'] }],
+          unzoned: [{ name: 'zoned', from: ['tea'], zones: ['tea'] }],
+          unresolved: [{ name: 'unresolved', from: ['tea'] }],
+          selfImports: [{ name: 'self', from: ['tea'] }],
         },
       ],
     },
@@ -133,14 +161,14 @@ test('it reports every rule of the plugin through oxlint', async () => {
 
   const reports = await runOxlintReports(directory, ['-c', '.oxlintrc.json']);
 
+  // a rule that throws has no code, so its whole message stays in the set
   const reported = Object.values(reports)
     .flat()
-    .filter((report) => report.startsWith('zgeoff('))
-    .map((report) => report.slice(0, report.indexOf(')') + 1));
+    .map((report) => report.split('): ')[0] ?? report);
 
   expect([...new Set(reported)].toSorted()).toStrictEqual(
     Object.keys(plugin.rules)
-      .map((rule) => `zgeoff(${rule})`)
+      .map((rule) => `error zgeoff(${rule}`)
       .toSorted(),
   );
 });

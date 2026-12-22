@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Rule } from 'eslint';
 import { createLintTree } from './create-lint-tree.ts';
@@ -21,18 +21,16 @@ export async function runLintFix(
   rules: RuleSettings,
 ): Promise<LintFixRun> {
   const directory = await createLintTree({ [target]: source }, rules);
-
-  const path = join(directory, target);
-
   const verified = await runESLintVerify(directory, [target], rules);
 
   const fixes = verified.flatMap((file) => file.messages.flatMap((message) => message.fix ?? []));
+  const fixed = toFixedSource(source, fixes);
 
-  await writeFile(path, toFixedSource(source, fixes));
+  await writeFile(join(directory, target), fixed);
 
   const after = await runESLintLinter(directory, target, rules);
 
-  return { fixed: await readFile(path, 'utf8'), stdout: after.stdout };
+  return { fixed, stdout: after.stdout };
 }
 
 // one pass keeps the first of two fixes that overlap, and leaves the second for the next run

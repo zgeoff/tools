@@ -67,67 +67,117 @@ test('it reports a disable of a locked rule in every comment form, and names the
 
   expect(reports).toStrictEqual({
     'next-line-disable-of-a-house-rule.ts': [
-      expect.stringContaining('disables zgeoff/no-class inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables zgeoff/no-class inline',
+      ),
     ],
     'same-line-disable-of-a-house-rule.ts': [
-      expect.stringContaining('disables zgeoff/no-class inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables zgeoff/no-class inline',
+      ),
     ],
     'file-level-disable-of-a-house-rule.ts': [
-      expect.stringContaining('disables zgeoff/no-class inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables zgeoff/no-class inline',
+      ),
     ],
-    'block-comment-disable.ts': [expect.stringContaining('disables zgeoff/no-class inline')],
-    'eslint-prefixed-disable.ts': [expect.stringContaining('disables zgeoff/no-class inline')],
+    'block-comment-disable.ts': [
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables zgeoff/no-class inline',
+      ),
+    ],
+    'eslint-prefixed-disable.ts': [
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables zgeoff/no-class inline',
+      ),
+    ],
     'eslint-prefixed-same-line-disable.ts': [
-      expect.stringContaining('disables zgeoff/no-class inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables zgeoff/no-class inline',
+      ),
     ],
     'oxlint-prefixed-block-same-line-disable.ts': [
-      expect.stringContaining('disables zgeoff/no-class inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables zgeoff/no-class inline',
+      ),
     ],
     'eslint-prefixed-block-next-line-disable.ts': [
-      expect.stringContaining('disables zgeoff/no-class inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables zgeoff/no-class inline',
+      ),
     ],
     'eslint-prefixed-file-level-disable.ts': [
-      expect.stringContaining('disables zgeoff/no-class inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables zgeoff/no-class inline',
+      ),
     ],
     'rule-name-that-a-reason-follows-with-no-space.ts': [
-      expect.stringContaining('disables typescript/ban-ts-comment inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables typescript/ban-ts-comment inline',
+      ),
     ],
     'rule-name-that-a-reason-follows-after-a-dash.ts': [
-      expect.stringContaining('disables zgeoff/no-class inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables zgeoff/no-class inline',
+      ),
     ],
     'disable-that-lists-several-rules.ts': [
-      expect.stringContaining('disables zgeoff/no-class inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables zgeoff/no-class inline',
+      ),
     ],
     'disable-whose-rule-sits-on-the-next-line-of-a-block.ts': [
-      expect.stringContaining('disables zgeoff/no-class inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables zgeoff/no-class inline',
+      ),
     ],
     'file-level-disable-of-this-rule.ts': [
-      expect.stringContaining('disables zgeoff/no-rule-disable inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables zgeoff/no-rule-disable inline',
+      ),
     ],
     'next-line-disable-of-this-rule.ts': [
-      expect.stringContaining('disables zgeoff/no-rule-disable inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables zgeoff/no-rule-disable inline',
+      ),
     ],
     'type-assertion-disable-under-the-typescript-prefix.ts': [
-      expect.stringContaining('disables typescript/consistent-type-assertions inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables typescript/consistent-type-assertions inline',
+      ),
     ],
     'type-assertion-disable-under-the-typescript-eslint-prefix.ts': [
-      expect.stringContaining('disables @typescript-eslint/consistent-type-assertions inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables @typescript-eslint/consistent-type-assertions inline',
+      ),
     ],
     'type-assertion-disable-under-its-bare-name.ts': [
-      expect.stringContaining('disables consistent-type-assertions inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables consistent-type-assertions inline',
+      ),
     ],
     'ban-ts-comment-disable-under-the-typescript-prefix.ts': [
-      expect.stringContaining('disables typescript/ban-ts-comment inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables typescript/ban-ts-comment inline',
+      ),
     ],
     'ban-ts-comment-disable-under-the-typescript-eslint-prefix.ts': [
-      expect.stringContaining('disables @typescript-eslint/ban-ts-comment inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables @typescript-eslint/ban-ts-comment inline',
+      ),
     ],
     'ban-ts-comment-disable-under-its-bare-name.ts': [
-      expect.stringContaining('disables ban-ts-comment inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables ban-ts-comment inline',
+      ),
     ],
     'disable-under-a-file-level-disable-of-this-rule.ts': [
-      expect.stringContaining('disables zgeoff/no-rule-disable inline'),
-      expect.stringContaining('disables zgeoff/no-class inline'),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 1 disables zgeoff/no-rule-disable inline',
+      ),
+      expect.stringContaining(
+        'error zgeoff(no-rule-disable): Line 2 disables zgeoff/no-class inline',
+      ),
     ],
   });
 });
@@ -136,7 +186,7 @@ test('it reports a disable that names no rule, which turns every rule off', asyn
   const ctx = setupTest();
 
   const bareReport =
-    'zgeoff(no-rule-disable): Line 1 holds a disable comment that names no rule, which turns every rule off, the house rules too. Remove it and fix the code. To exempt a case of one rule, use the config option of that rule.';
+    'error zgeoff(no-rule-disable): Line 1 holds a disable comment that names no rule, which turns every rule off, the house rules too. Remove it and fix the code. To exempt a case of one rule, use the config option of that rule.';
 
   const reports = await ctx.lint({
     'bare-file-level-disable.ts': '// oxlint-disable\nexport const value = 1;\n',
@@ -184,7 +234,7 @@ test('it passes a disable of another rule, an enable comment and a comment that 
     'ordinary-comment-that-mentions-a-rule.ts': [],
     'enable-comment.ts': [],
     'rule-whose-name-only-ends-in-a-locked-name.ts': [
-      expect.stringContaining('Unused oxlint-disable directive'),
+      expect.stringContaining('error Unused oxlint-disable directive'),
     ],
   });
 });
@@ -220,7 +270,7 @@ test('it points a disable at the option that exempts the case, or at a fix in th
     'verb-contract.ts': [expect.stringContaining('`exemptNames` option of zgeoff/verb-contract')],
     'no-class.ts': [
       expect.stringContaining(
-        'disables zgeoff/no-class inline, which this config refuses. Fix the code: no override or option exempts this rule.',
+        'error zgeoff(no-rule-disable): Line 1 disables zgeoff/no-class inline, which this config refuses. Fix the code: no override or option exempts this rule.',
       ),
     ],
     'no-jsdoc.ts': [

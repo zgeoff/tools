@@ -3,7 +3,6 @@ import { join, relative } from 'node:path';
 
 const sourcePattern = '**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
 
-// The files oxlint lints for a target: the file itself, or every source file under the folder.
 export async function readSourcePaths(directory: string, target: string): Promise<string[]> {
   const path = join(directory, target);
 

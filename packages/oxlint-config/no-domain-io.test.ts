@@ -441,9 +441,11 @@ test('it keeps the ban when the repo sets its own restricted globals and imports
   const reports = await runOxlintReports(directory, ['-c', '.oxlintrc.json']);
 
   expect(reports).toStrictEqual({
-    'modules/tea/src/brew.ts': expect.arrayContaining([
-      expect.stringContaining('zgeoff(no-domain-io)'),
-    ]),
+    'modules/tea/src/brew.ts': [
+      expect.stringContaining('error unicorn(prefer-export-from)'),
+      expect.stringContaining('error zgeoff(file-named-for-export)'),
+      expect.stringContaining('error zgeoff(no-domain-io)'),
+    ],
   });
 });
 

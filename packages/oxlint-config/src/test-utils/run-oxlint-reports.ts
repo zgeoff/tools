@@ -2,15 +2,17 @@ import { isRecord } from '@zgeoff/std';
 import { readSourcePaths } from './read-source-paths.ts';
 import { runOxlint } from './run-oxlint.ts';
 
-// Lints every source file of the directory in one oxlint run, and maps each to its reports, as
-// `plugin(rule): message`. The reports are sorted, and a file with none maps to an empty
-// list.
 export async function runOxlintReports(
   directory: string,
   args: readonly string[],
 ): Promise<Record<string, string[]>> {
   const run = await runOxlint([...args, '--format=json', '.'], directory);
   const paths = await readSourcePaths(directory, '.');
+
+  // oxlint prints plain text when it can't start, such as for a config it refuses
+  if (!run.stdout.startsWith('{')) {
+    throw new Error(`oxlint printed no JSON: ${run.stdout}`);
+  }
 
   const output: unknown = JSON.parse(run.stdout);
   const diagnostics: unknown = isRecord(output) ? output['diagnostics'] : null;
@@ -21,7 +23,9 @@ export async function runOxlintReports(
 
   // a file that oxlint skipped would read as a file with no reports
   if (output['number_of_files'] !== paths.length) {
-    throw new Error(`oxlint linted ${String(output['number_of_files'])} of ${paths.length} files`);
+    throw new Error(
+      `oxlint linted ${String(output['number_of_files'])} of ${paths.length} files: ${paths.join(', ')}`,
+    );
   }
 
   const reports: Record<string, string[]> = Object.fromEntries(paths.map((path) => [path, []]));
@@ -41,7 +45,8 @@ function toFileReport(diagnostic: unknown): [filename: string, report: string] {
   if (
     !isRecord(diagnostic) ||
     typeof diagnostic['filename'] !== 'string' ||
-    typeof diagnostic['message'] !== 'string'
+    typeof diagnostic['message'] !== 'string' ||
+    typeof diagnostic['severity'] !== 'string'
   ) {
     throw new TypeError(
       `oxlint printed a diagnostic of an unknown shape: ${JSON.stringify(diagnostic)}`,
@@ -51,5 +56,5 @@ function toFileReport(diagnostic: unknown): [filename: string, report: string] {
   // oxlint gives no code for an unused disable directive, or for a rule that throws
   const code = typeof diagnostic['code'] === 'string' ? `${diagnostic['code']}: ` : '';
 
-  return [diagnostic['filename'], `${code}${diagnostic['message']}`];
+  return [diagnostic['filename'], `${diagnostic['severity']} ${code}${diagnostic['message']}`];
 }

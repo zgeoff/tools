@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createLintTree } from './create-lint-tree.ts';
 import { runOxlintReports } from './run-oxlint-reports.ts';
 
-test('it maps each source file to its sorted reports, and a clean file to none', async () => {
+test('it maps each source file to its sorted reports with their severity, and a clean file to none', async () => {
   const directory = await createLintTree(
     {
       'src/kettle.ts': '/** Boils. */\nexport class Kettle {}\n',
@@ -21,11 +21,11 @@ test('it maps each source file to its sorted reports, and a clean file to none',
   ]);
 
   expect(reports).toStrictEqual({
-    'mug.ts': [expect.stringMatching(/^Unused oxlint-disable directive/u)],
+    'mug.ts': [expect.stringMatching(/^error Unused oxlint-disable directive/u)],
     'src/cups.ts': [],
     'src/kettle.ts': [
-      expect.stringMatching(/^zgeoff\(no-class\): Build this with a factory function/u),
-      expect.stringMatching(/^zgeoff\(no-jsdoc\): /u),
+      expect.stringMatching(/^error zgeoff\(no-class\): Build this with a factory function/u),
+      expect.stringMatching(/^warning zgeoff\(no-jsdoc\): /u),
     ],
   });
 });
@@ -41,6 +41,14 @@ test('it throws when oxlint skips a file, which would read as a clean one', asyn
   );
 
   await expect(runOxlintReports(directory, ['-c', '.oxlintrc.json'])).rejects.toThrow(
-    'oxlint linted 1 of 2 files',
+    'oxlint linted 1 of 2 files: kettle.ts, mug.ts',
+  );
+});
+
+test('it throws what oxlint printed when oxlint cannot start', async () => {
+  const directory = await createLintTree({ 'kettle.ts': '' }, {});
+
+  await expect(runOxlintReports(directory, ['-c', 'missing.json'])).rejects.toThrow(
+    /^oxlint printed no JSON: Failed to parse oxlint configuration file/u,
   );
 });
