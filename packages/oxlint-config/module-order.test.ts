@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { runLintTree } from './src/test-utils/run-lint-tree.ts';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), 'module-order-test-'));
@@ -230,8 +231,9 @@ export function brewTea(): string {
     "'boil' sits above the primary export 'brewTea' — move private helpers below it.",
   ],
 ])('it reports %s', async (_, source, message) => {
-  const ctx = await setupTest();
-  const result = await ctx.lint(source);
+  const result = await runLintTree({ 'brew-tea.ts': source }, 'brew-tea.ts', {
+    'zgeoff/module-order': 'error',
+  });
 
   expect(result.stdout).toInclude(message);
   expect(result.exitCode).toBe(1);
@@ -337,8 +339,9 @@ function pourCup(): number {
 `,
   ],
 ])('it accepts %s', async (_, source) => {
-  const ctx = await setupTest();
-  const result = await ctx.lint(source);
+  const result = await runLintTree({ 'brew-tea.ts': source }, 'brew-tea.ts', {
+    'zgeoff/module-order': 'error',
+  });
 
   expect(result.stdout).not.toInclude('zgeoff(module-order)');
   expect(result.exitCode).toBe(0);
@@ -987,4 +990,15 @@ function readPhase(): string {
   expect(result.fixed).toBe(expected);
   expect(reported).toStrictEqual(messages);
   expect(result.stdout.split('zgeoff(module-order)')).toHaveLength(messages.length + 1);
+});
+
+test('it reports a helper above the primary export, through oxlint', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.lint(
+    "function pourCup(): string {\n  return 'cup';\n}\n\nexport function brewTea(): string {\n  return pourCup();\n}\n",
+  );
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toInclude('zgeoff(module-order)');
 });

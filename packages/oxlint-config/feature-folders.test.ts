@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test';
 import { symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createLintTree } from './src/test-utils/create-lint-tree.ts';
-import { runLintIn } from './src/test-utils/run-lint-in.ts';
+import { runESLintLinter } from './src/test-utils/run-eslint-linter.ts';
+import { runESLintMessages } from './src/test-utils/run-eslint-messages.ts';
 import { runLintMessages } from './src/test-utils/run-lint-messages.ts';
 
 test('it gives the first loose module over the cap the example tree, and the others line one', async () => {
@@ -66,7 +67,7 @@ test('it accepts a root of 8 loose modules', async () => {
     { 'zgeoff/feature-folders': 'error' },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', [
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', [
     'packages/api/src/apply-discount.ts',
   ]);
 
@@ -147,7 +148,7 @@ test.each([
     { 'zgeoff/feature-folders': 'error' },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', ['packages/api']);
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', ['packages/api']);
 
   expect(messages).toStrictEqual([]);
 });
@@ -169,7 +170,7 @@ test('it counts a file that only a wildcard exports target names', async () => {
     { 'zgeoff/feature-folders': 'error' },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', [
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', [
     'packages/api/src/to-cents.ts',
   ]);
 
@@ -202,7 +203,7 @@ test('it leaves the files in a feature folder and the exempt root files unreport
     { 'zgeoff/feature-folders': 'error' },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', [
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', [
     'packages/api/src/index.ts',
     'packages/api/src/payments/charge-card.ts',
   ]);
@@ -221,7 +222,7 @@ test.each(['lib', 'shared', 'helpers', 'common'])(
       { 'zgeoff/feature-folders': 'error' },
     );
 
-    const messages = await runLintMessages(directory, 'zgeoff/feature-folders', [
+    const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', [
       `packages/api/src/${folder}/money/to-cents.ts`,
     ]);
 
@@ -244,7 +245,7 @@ test('it accepts a synonym name below a feature folder', async () => {
     { 'zgeoff/feature-folders': 'error' },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', [
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', [
     'packages/api/src/payments/lib/to-cents.ts',
   ]);
 
@@ -267,7 +268,7 @@ test.each([
     { 'zgeoff/feature-folders': 'error' },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', [
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', [
     'packages/api/src/utils/to-cents.ts',
   ]);
 
@@ -298,7 +299,7 @@ test.each([
     { 'zgeoff/feature-folders': 'error' },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', [
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', [
     'packages/api/src/utils/to-cents.ts',
   ]);
 
@@ -325,7 +326,7 @@ test.each([['packages/api'], [String.raw`packages\api`]])(
       { 'zgeoff/feature-folders': ['error', { pending: [entry] }] },
     );
 
-    const messages = await runLintMessages(directory, 'zgeoff/feature-folders', ['packages/api']);
+    const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', ['packages/api']);
 
     expect(messages).toStrictEqual([]);
   },
@@ -373,7 +374,7 @@ test.each([
     { 'zgeoff/feature-folders': ['error', { pending: ['packages/api'] }] },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', [
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', [
     'packages/web/src/index.ts',
   ]);
 
@@ -392,7 +393,7 @@ test('it reports a pending entry whose package passes', async () => {
     { 'zgeoff/feature-folders': ['error', { pending: ['./packages/api/'] }] },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', [
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', [
     'packages/web/src/index.ts',
   ]);
 
@@ -415,7 +416,7 @@ test('it reports a pending entry that names no package', async () => {
     { 'zgeoff/feature-folders': ['error', { pending: ['packages/billing'] }] },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', [
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', [
     'packages/web/src/index.ts',
   ]);
 
@@ -462,7 +463,7 @@ test('it reports a pending entry whose package has no src/ as passing', async ()
     { 'zgeoff/feature-folders': ['error', { pending: ['packages/api'] }] },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', [
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', [
     'packages/web/src/index.ts',
   ]);
 
@@ -487,7 +488,7 @@ test('it keeps a pending entry whose package has a utils/ import of a feature fo
     { 'zgeoff/feature-folders': ['error', { pending: ['packages/api'] }] },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', [
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', [
     'packages/api/src/utils/to-cents.ts',
   ]);
 
@@ -515,7 +516,7 @@ test.each([
     { 'zgeoff/feature-folders': ['error', { pending: ['packages/api'] }] },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', [
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', [
     'packages/web/src/index.ts',
   ]);
 
@@ -546,7 +547,7 @@ test('it skips a package at the repo root that pending lists as .', async () => 
     { 'zgeoff/feature-folders': ['error', { pending: ['.'] }] },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', ['src']);
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', ['src']);
 
   expect(messages).toStrictEqual([]);
 });
@@ -557,7 +558,7 @@ test('it reports a stale . entry by its name', async () => {
     { 'zgeoff/feature-folders': ['error', { pending: ['./'] }] },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', ['src/index.ts']);
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', ['src/index.ts']);
 
   expect(messages).toStrictEqual([
     {
@@ -589,7 +590,7 @@ test.each([
     { 'zgeoff/feature-folders': 'error' },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', [
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', [
     'packages/api/src/to-cents.ts',
   ]);
 
@@ -614,7 +615,7 @@ test('it reads a pending package with an invalid package.json without a crash', 
     { 'zgeoff/feature-folders': ['error', { pending: ['packages/api'] }] },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', [
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', [
     'packages/web/src/index.ts',
   ]);
 
@@ -630,7 +631,9 @@ test('it checks a utils/ import of a builtin in a package with an invalid packag
     { 'zgeoff/feature-folders': 'error' },
   );
 
-  const run = await runLintIn(directory, directory, 'packages/api/src/utils/round.ts');
+  const run = await runESLintLinter(directory, 'packages/api/src/utils/round.ts', {
+    'zgeoff/feature-folders': 'error',
+  });
 
   expect(run.exitCode).toBe(0);
 });
@@ -646,7 +649,9 @@ test('it reads a pending package with an invalid package.json and a utils/ impor
     { 'zgeoff/feature-folders': ['error', { pending: ['packages/api'] }] },
   );
 
-  const run = await runLintIn(directory, directory, 'packages/web/src/index.ts');
+  const run = await runESLintLinter(directory, 'packages/web/src/index.ts', {
+    'zgeoff/feature-folders': ['error', { pending: ['packages/api'] }],
+  });
 
   expect(run).toStrictEqual({
     exitCode: 1,
@@ -664,7 +669,7 @@ test('it takes the package from the folder above src/ when src/ holds a package.
     { 'zgeoff/feature-folders': 'error' },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', [
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', [
     'packages/api/src/lib/round.ts',
   ]);
 
@@ -688,7 +693,7 @@ test.each([
     { 'zgeoff/feature-folders': 'error' },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', [path]);
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', [path]);
 
   expect(messages).toStrictEqual([]);
 });
@@ -715,7 +720,7 @@ test('it counts a symlinked root module', async () => {
     join(directory, 'packages/api/src/to-cents.ts'),
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/feature-folders', [
+  const messages = await runESLintMessages(directory, 'zgeoff/feature-folders', [
     'packages/api/src/to-cents.ts',
   ]);
 

@@ -1,52 +1,7 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { readRunFolderPrefix } from '@zgeoff/testing/fs';
+import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
+import { runLint } from './src/test-utils/run-lint.ts';
 import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
-
-async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), readRunFolderPrefix('verb-contract-test-')));
-
-  onTestFinished(() => rm(directory, { recursive: true, force: true }));
-
-  const config = {
-    jsPlugins: [join(import.meta.dir, 'plugin.js')],
-    rules: { 'zgeoff/verb-contract': 'error' },
-  };
-
-  await writeFile(join(directory, '.oxlintrc.json'), JSON.stringify(config));
-
-  const oxlintBin = join(import.meta.dir, '..', '..', 'node_modules', '.bin', 'oxlint');
-
-  const lint = async (source: string) => {
-    await writeFile(join(directory, 'sample.ts'), source);
-
-    const subprocess = Bun.spawn([oxlintBin, '--threads=1', '-c', '.oxlintrc.json', 'sample.ts'], {
-      cwd: directory,
-      stdout: 'pipe',
-      stderr: 'pipe',
-      detached: true,
-    });
-
-    // oxlint leads its own process group, so a test that ends before it exits stops the whole group.
-    onTestFinished(() => {
-      if (subprocess.exitCode === null && subprocess.signalCode === null) {
-        process.kill(-subprocess.pid, 'SIGKILL');
-      }
-    });
-
-    const [exitCode, stdout] = await Promise.all([
-      subprocess.exited,
-      new Response(subprocess.stdout).text(),
-    ]);
-
-    return { exitCode, stdout };
-  };
-
-  return { lint };
-}
 
 test.each([
   [
@@ -509,8 +464,7 @@ export function getFirst(items: readonly number[]): MaybeNumber {
     "'buildThing' starts with 'build', which promises no I/O, but it calls 'writeText', whose verb may do I/O",
   ],
 ])('it reports %s', async (_, source, message) => {
-  const ctx = await setupTest();
-  const result = await ctx.lint(source);
+  const result = await runLint(source, { 'zgeoff/verb-contract': 'error' });
 
   expect(result.exitCode).toBe(1);
   expect(result.stdout).toInclude(message);
@@ -834,18 +788,16 @@ export const getName = (entry: { name: string }): string => entry.name;
 `,
   ],
 ])('it accepts %s', async (_, source) => {
-  const ctx = await setupTest();
-  const result = await ctx.lint(source);
+  const result = await runLint(source, { 'zgeoff/verb-contract': 'error' });
 
   expect(result.stdout).not.toInclude('zgeoff(verb-contract)');
   expect(result.exitCode).toBe(0);
 });
 
 test('it names the exemptNames option in a report', async () => {
-  const ctx = await setupTest();
-
-  const result = await ctx.lint(
+  const result = await runLint(
     'export async function buildThing(): Promise<number> {\n  return 1;\n}\n',
+    { 'zgeoff/verb-contract': 'error' },
   );
 
   expect(result.stdout).toInclude('`exemptNames` option of zgeoff/verb-contract');
@@ -869,4 +821,5 @@ test('it reports a name that the exemptNames option leaves out', async () => {
   });
 
   expect(result.exitCode).toBe(1);
+  expect(result.stdout).toInclude('zgeoff(verb-contract)');
 });

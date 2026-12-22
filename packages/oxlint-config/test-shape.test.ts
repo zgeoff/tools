@@ -139,7 +139,7 @@ test.each([
     'Start a test title with `it `',
   ],
 ])('it reports %s', async (_, source, message) => {
-  const result = await runOxlintTree({ 'kettle.test.ts': source }, 'kettle.test.ts', {
+  const result = await runLintTree({ 'kettle.test.ts': source }, 'kettle.test.ts', {
     'zgeoff/test-shape': 'error',
   });
 
@@ -272,4 +272,17 @@ test('it leaves setup-test-only to report a module-level call of a describe from
 
   expect(result.stdout).toInclude('zgeoff(setup-test-only)');
   expect(result.stdout).not.toInclude('zgeoff(test-shape)');
+});
+
+test('it reports a describe block, through oxlint', async () => {
+  const result = await runOxlintTree(
+    { 'kettle.test.ts': "import { describe } from 'bun:test';\n\ndescribe('kettle', () => {});\n" },
+    'kettle.test.ts',
+    {
+      'zgeoff/test-shape': 'error',
+    },
+  );
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toInclude('zgeoff(test-shape)');
 });

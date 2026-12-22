@@ -7,11 +7,16 @@ import { isRecord } from '@zgeoff/std';
 import type { ESLint } from 'eslint';
 import { Linter } from 'eslint';
 import { parseSync } from 'oxc-parser';
+import buildMaxTestTimeout from '../../build-max-test-timeout.js';
+import buildTestBesideModule from '../../build-test-beside-module.js';
 import plugin from '../../plugin.js';
+import resolveRepoRoot from '../../resolve-repo-root.js';
 import type { RuleSettings } from './create-lint-tree.ts';
 import type { OxlintRun } from './run-oxlint.ts';
 
-const zgeoffPlugin = toESLintPlugin(plugin);
+// each lane's test-file suffix or folder against its limit, as readRigLanes returns them, or null for
+// a repo with no rig.config.ts
+export type RigLanes = ReadonlyMap<string, number> | null;
 
 const sourceFiles = [
   '**/*.ts',
@@ -31,7 +36,31 @@ export async function runESLintLinter(
   directory: string,
   target: string,
   rules: RuleSettings,
+  rigLanes: RigLanes = null,
 ): Promise<OxlintRun> {
+  const messages = await runESLintVerify(directory, target, rules, rigLanes);
+
+  const name = relative(directory, join(directory, target));
+
+  const lines = messages
+    .toSorted((left, right) => left.line - right.line || left.column - right.column)
+    .map(
+      (message) =>
+        `${name}:${message.line}:${message.column}: ${message.severity === 2 ? 'error' : 'warning'} ${String(message.ruleId).replace('/', '(')}): ${message.message}\n`,
+    );
+
+  return {
+    exitCode: messages.some((message) => message.severity === 2) ? 1 : 0,
+    stdout: lines.join(''),
+  };
+}
+
+export async function runESLintVerify(
+  directory: string,
+  target: string,
+  rules: RuleSettings,
+  rigLanes: RigLanes = null,
+): Promise<Linter.LintMessage[]> {
   const path = join(directory, target);
 
   const linter = new Linter({ cwd: directory });
@@ -44,30 +73,35 @@ export async function runESLintLinter(
       {
         files: sourceFiles,
         languageOptions: { parser: { meta: { name: 'oxc-parser' }, parseForESLint: parseWithOxc } },
-        plugins: { zgeoff: zgeoffPlugin },
+        plugins: { zgeoff: buildZgeoffPlugin(rigLanes) },
         rules: toRulesRecord(rules),
       },
     ],
     { filename: path },
   );
 
-  const fatal = messages.find((message) => message.fatal === true);
+  // ESLint names no rule when it could not parse the file, or would not lint it, such as a file
+  // outside the directory; either would read as a file the rules accept
+  const unlinted = messages.find((message) => message.ruleId === null);
 
-  if (fatal !== undefined) {
-    throw new Error(`ESLint could not parse ${target}: ${fatal.message}`);
+  if (unlinted !== undefined) {
+    throw new Error(`ESLint could not lint ${target}: ${unlinted.message}`);
   }
 
-  const lines = messages
-    .toSorted((left, right) => left.line - right.line || left.column - right.column)
-    .map(
-      (message) =>
-        `${relative(directory, path)}:${message.line}:${message.column}: ${message.severity === 2 ? 'error' : 'warning'} ${String(message.ruleId).replace('/', '(')}): ${message.message}\n`,
-    );
+  return messages;
+}
 
-  return {
-    exitCode: messages.some((message) => message.severity === 2) ? 1 : 0,
-    stdout: lines.join(''),
-  };
+// plugin.js reads the lanes when it loads, from the rig.config.ts of the test run's own repo, so
+// build the two lane rules again with the lanes of the tree under test
+function buildZgeoffPlugin(rigLanes: RigLanes): ESLint.Plugin {
+  return toESLintPlugin({
+    ...plugin,
+    rules: {
+      ...plugin.rules,
+      'max-test-timeout': buildMaxTestTimeout(resolveRepoRoot, rigLanes),
+      'test-beside-module': buildTestBesideModule(rigLanes),
+    },
+  });
 }
 
 interface ParserOptions {

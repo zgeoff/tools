@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { createLintTree } from './src/test-utils/create-lint-tree.ts';
+import { runESLintLinter } from './src/test-utils/run-eslint-linter.ts';
 import { runLintIn } from './src/test-utils/run-lint-in.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
 import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
@@ -642,7 +643,7 @@ test('it flags a restricted global call outside its zones', async () => {
     'src/model/send.ts': "await fetch('https://x.test');\n",
   };
 
-  const directory = await createLintTree(files, {
+  const rules = {
     'zgeoff/import-zones': [
       'error',
       {
@@ -685,10 +686,11 @@ test('it flags a restricted global call outside its zones', async () => {
         unresolved: [{ name: 'unresolved', from: ['core'] }],
       },
     ],
-  });
+  };
 
-  const outside = await runLintIn(directory, directory, 'src/state/send.ts');
-  const inside = await runLintIn(directory, directory, 'src/model/send.ts');
+  const directory = await createLintTree(files, rules);
+  const outside = await runESLintLinter(directory, 'src/state/send.ts', rules);
+  const inside = await runESLintLinter(directory, 'src/model/send.ts', rules);
 
   expect(outside.exitCode).toBe(1);
   expect(outside.stdout.match(/network: fetch\(\) is allowed only in network/gu)).toHaveLength(2);
@@ -701,7 +703,7 @@ test('it flags a file that belongs to none of the required zones, unless ignored
     'src/stray/run.test.ts': 'export const answer = 42;\n',
   };
 
-  const directory = await createLintTree(files, {
+  const rules = {
     'zgeoff/import-zones': [
       'error',
       {
@@ -744,10 +746,11 @@ test('it flags a file that belongs to none of the required zones, unless ignored
         unresolved: [{ name: 'unresolved', from: ['core'] }],
       },
     ],
-  });
+  };
 
-  const stray = await runLintIn(directory, directory, 'src/stray/run.ts');
-  const ignored = await runLintIn(directory, directory, 'src/stray/run.test.ts');
+  const directory = await createLintTree(files, rules);
+  const stray = await runESLintLinter(directory, 'src/stray/run.ts', rules);
+  const ignored = await runESLintLinter(directory, 'src/stray/run.test.ts', rules);
 
   expect(stray.exitCode).toBe(1);
 
@@ -1036,8 +1039,8 @@ test('it exempts an allow zone inside a to zone', async () => {
   };
 
   const directory = await createLintTree(files, rules);
-  const contract = await runLintIn(directory, directory, 'src/read.ts');
-  const hook = await runLintIn(directory, directory, 'src/hook.ts');
+  const contract = await runESLintLinter(directory, 'src/read.ts', rules);
+  const hook = await runESLintLinter(directory, 'src/hook.ts', rules);
 
   expect(contract.exitCode).toBe(0);
   expect(hook.exitCode).toBe(1);

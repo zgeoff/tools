@@ -1,13 +1,16 @@
 import { expect, test } from 'bun:test';
 import { symlink } from 'node:fs/promises';
 import { join } from 'node:path';
+import { buildTimeoutSource } from './src/test-utils/build-timeout-source.ts';
 import { createLintTree } from './src/test-utils/create-lint-tree.ts';
+import { runESLintLinter } from './src/test-utils/run-eslint-linter.ts';
 import { runLintIn } from './src/test-utils/run-lint-in.ts';
 import { runLintMessages } from './src/test-utils/run-lint-messages.ts';
+import { runLintTree } from './src/test-utils/run-lint-tree.ts';
 import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test('it flags a test file with no module beside it', async () => {
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     {
       'src/parse-entry.test.ts': "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
       'src/other.ts': '',
@@ -35,7 +38,7 @@ test.each([
     "import { describeFrameChecks as checkFrames } from '@zgeoff/storyboard/browser';\nimport type { Scene } from './scene.ts';\n\ncheckFrames(import.meta.dir);\n",
   ],
 ])('it accepts the storyboard suite %s with no module beside it', async (name, source) => {
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     { [`scripts/storyboard/${name}`]: source },
     `scripts/storyboard/${name}`,
     {
@@ -65,7 +68,7 @@ test.each([
   ],
   ['an import and no call', "import { describeSceneChecks } from '@zgeoff/storyboard/checks';\n"],
 ])('it still wants a module beside a test file with %s', async (_, source) => {
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     { 'scripts/storyboard/storyboard.test.ts': source },
     'scripts/storyboard/storyboard.test.ts',
     {
@@ -100,7 +103,7 @@ test('it sends a test with no module beside it to the e2e/ and evals/ of its pac
 });
 
 test('it flags a .test.tsx file with no module beside it', async () => {
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     { 'src/view.test.tsx': "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n" },
     'src/view.test.tsx',
     { 'zgeoff/test-beside-module': 'error' },
@@ -116,7 +119,7 @@ test.each([
   ['install.sh', 'install.test.ts'],
   ['turbo.json', 'turbo.test.ts'],
 ])('it accepts a test beside the module %s', async (module, testFile) => {
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     {
       [module]: '',
       [testFile]: "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
@@ -129,7 +132,7 @@ test.each([
 });
 
 test('it accepts a .test.tsx file beside its module', async () => {
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     {
       'view.tsx': '',
       'view.test.tsx': "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
@@ -142,7 +145,7 @@ test('it accepts a .test.tsx file beside its module', async () => {
 });
 
 test('it counts neither another test nor a declaration file as the module', async () => {
-  const declaration = await runOxlintTree(
+  const declaration = await runLintTree(
     {
       'src/egress.test.ts': "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
       'src/egress.d.ts': '',
@@ -151,7 +154,7 @@ test('it counts neither another test nor a declaration file as the module', asyn
     { 'zgeoff/test-beside-module': 'error' },
   );
 
-  const otherTest = await runOxlintTree(
+  const otherTest = await runLintTree(
     {
       'egress.test.ts': "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
       'egress.test.test.ts': "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
@@ -177,13 +180,15 @@ test('it counts a symlinked module', async () => {
 
   await symlink(join(directory, 'real.ts'), join(directory, 'link.ts'));
 
-  const result = await runLintIn(directory, directory, 'link.test.ts');
+  const result = await runESLintLinter(directory, 'link.test.ts', {
+    'zgeoff/test-beside-module': 'error',
+  });
 
   expect(result.exitCode).toBe(0);
 });
 
 test('it accepts a browser suite beside its module', async () => {
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     {
       'view.tsx': '',
       'view.browser.test.ts': "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
@@ -196,7 +201,7 @@ test('it accepts a browser suite beside its module', async () => {
 });
 
 test('it flags a browser suite with no module beside it', async () => {
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     {
       'src/view.browser.test.ts':
         "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
@@ -211,7 +216,7 @@ test('it flags a browser suite with no module beside it', async () => {
 });
 
 test('it accepts a suite in a configured lane beside its module', async () => {
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     {
       'session.ts': '',
       'session.sdk.test.ts': "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
@@ -224,7 +229,7 @@ test('it accepts a suite in a configured lane beside its module', async () => {
 });
 
 test('it flags a suite in a configured lane with no module beside it', async () => {
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     {
       'src/session.sdk.test.ts': "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
       'src/other.ts': '',
@@ -238,7 +243,7 @@ test('it flags a suite in a configured lane with no module beside it', async () 
 });
 
 test('it treats a lane suffix as part of the name until the lane is configured', async () => {
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     {
       'session.ts': '',
       'session.sdk.test.ts': "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
@@ -252,7 +257,7 @@ test('it treats a lane suffix as part of the name until the lane is configured',
 });
 
 test('it keeps the browser lane when more lanes are configured', async () => {
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     {
       'view.tsx': '',
       'view.browser.test.ts': "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
@@ -265,7 +270,7 @@ test('it keeps the browser lane when more lanes are configured', async () => {
 });
 
 test('it flags a test-kind suffix test beside only the base module', async () => {
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     {
       'egress-ruleset.ts': '',
       'egress-ruleset.replay.test.ts':
@@ -282,7 +287,7 @@ test('it flags a test-kind suffix test beside only the base module', async () =>
 test.each(['docker', 'host', 'agent-sdk'])(
   'it accepts a suite in the standard %s lane beside its module',
   async (lane) => {
-    const result = await runOxlintTree(
+    const result = await runLintTree(
       {
         'session.ts': '',
         [`session.${lane}.test.ts`]:
@@ -297,7 +302,7 @@ test.each(['docker', 'host', 'agent-sdk'])(
 );
 
 test('it accepts a suite in a lane that the object form of the lanes option declares', async () => {
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     {
       'session.ts': '',
       'session.kvm.test.ts': "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
@@ -310,13 +315,13 @@ test('it accepts a suite in a lane that the object form of the lanes option decl
 });
 
 test('it exempts tests under a root e2e/ or evals/ directory', async () => {
-  const e2e = await runOxlintTree(
+  const e2e = await runLintTree(
     { 'e2e/cli.test.ts': "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n" },
     'e2e/cli.test.ts',
     { 'zgeoff/test-beside-module': 'error' },
   );
 
-  const evals = await runOxlintTree(
+  const evals = await runLintTree(
     {
       'evals/agent/plan.test.ts':
         "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
@@ -334,7 +339,7 @@ test.each([
   ['an app root evals/ directory', 'packages/cli/evals/run.test.ts'],
   ['a package whose directory ends in -e2e', 'apps/cli-e2e/src/run.test.ts'],
 ])('it exempts a test under %s', async (_, path) => {
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     {
       'packages/cli/package.json': '{}',
       'apps/cli-e2e/package.json': '{}',
@@ -351,7 +356,7 @@ test.each([
   ['a root integration/ directory', 'integration/checkout.test.ts'],
   ['an app root integration/ directory', 'packages/cli/integration/run.test.ts'],
 ])('it flags a test under %s', async (_, path) => {
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     {
       'packages/cli/package.json': '{}',
       [path]: "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
@@ -365,7 +370,7 @@ test.each([
 });
 
 test('it accepts a test at the repo root with no module beside it', async () => {
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     {
       'agent-hook-entries.test.ts':
         "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
@@ -378,7 +383,7 @@ test('it accepts a test at the repo root with no module beside it', async () => 
 });
 
 test('it flags a test with no module beside it one folder below the repo root', async () => {
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     {
       'scripts/agent-hook-entries.test.ts':
         "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
@@ -401,10 +406,10 @@ test('it flags a test at a package root linted from that package', async () => {
     { 'zgeoff/test-beside-module': 'error' },
   );
 
-  const result = await runLintIn(
-    directory,
+  const result = await runESLintLinter(
     join(directory, 'packages', 'cli'),
     'agent-hook-entries.test.ts',
+    { 'zgeoff/test-beside-module': 'error' },
   );
 
   expect(result.exitCode).toBe(1);
@@ -412,7 +417,7 @@ test('it flags a test at a package root linted from that package', async () => {
 });
 
 test('it flags tests under test-utils/ or an e2e/ directory outside an app root', async () => {
-  const testUtils = await runOxlintTree(
+  const testUtils = await runLintTree(
     {
       'test-utils/fixtures.test.ts':
         "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
@@ -421,7 +426,7 @@ test('it flags tests under test-utils/ or an e2e/ directory outside an app root'
     { 'zgeoff/test-beside-module': 'error' },
   );
 
-  const nestedE2E = await runOxlintTree(
+  const nestedE2E = await runLintTree(
     {
       'packages/cli/e2e/run.test.ts':
         "import { test } from 'bun:test';\n\ntest('it runs', () => {});\n",
@@ -465,4 +470,18 @@ test('it honours a file-level disable comment with a reason', async () => {
   });
 
   expect(result.exitCode).toBe(0);
+});
+
+test('it reports a lanes option of zgeoff/test-beside-module in a repo that has a rig.config.ts', async () => {
+  const files = { 'oven.test.ts': buildTimeoutSource(1000), 'oven.ts': 'export const heat = 1;\n' };
+
+  const result = await runLintTree(
+    files,
+    'oven.test.ts',
+    { 'zgeoff/test-beside-module': ['error', { lanes: ['kiln'] }] },
+    new Map(),
+  );
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toInclude('Declare lanes in rig.config.ts only');
 });

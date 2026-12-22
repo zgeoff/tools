@@ -49,7 +49,7 @@ test.each([
     'unknown',
   ],
 ])('it reports an overload set in %s whose implementation returns %s', async (_, source, type) => {
-  const result = await runOxlintSource(source, { 'zgeoff/no-unknown-overload': 'error' });
+  const result = await runLint(source, { 'zgeoff/no-unknown-overload': 'error' });
 
   expect(result.exitCode).toBe(1);
   expect(result.stdout).toInclude('zgeoff(no-unknown-overload)');
@@ -91,4 +91,14 @@ test.each([
   const result = await runLint(source, { 'zgeoff/no-unknown-overload': 'error' });
 
   expect(result.exitCode).toBe(0);
+});
+
+test('it reports an overload set whose implementation returns unknown, through oxlint', async () => {
+  const result = await runOxlintSource(
+    'function pour(cup: string): string;\nfunction pour(cup: unknown): unknown {\n  return cup;\n}\n',
+    { 'zgeoff/no-unknown-overload': 'error' },
+  );
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toInclude('zgeoff(no-unknown-overload)');
 });

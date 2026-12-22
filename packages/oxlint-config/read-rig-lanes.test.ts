@@ -96,34 +96,6 @@ test('it keeps a lane test beside its module under the suffix that rig.config.ts
   expect(missing.stdout).toInclude('no `stove.<ext>` sits in this directory');
 });
 
-test.each(['zgeoff/max-test-timeout', 'zgeoff/test-beside-module'])(
-  'it reports a lanes option of %s in a repo that has a rig.config.ts',
-  async (rule) => {
-    const files = {
-      'rig.config.ts': buildRigConfigSource('{ lanes: {} }'),
-      'oven.test.ts': buildTimeoutSource(1000),
-      'oven.ts': 'export const heat = 1;\n',
-    };
-
-    const result = await runOxlintTree(files, 'oven.test.ts', {
-      [rule]: ['error', { lanes: ['kiln'] }],
-    });
-
-    expect(result.exitCode).toBe(1);
-    expect(result.stdout).toInclude('Declare lanes in rig.config.ts only');
-  },
-);
-
-test('it leaves the lanes option alone in a repo with no rig.config.ts', async () => {
-  const files = { 'oven.kiln.test.ts': buildTimeoutSource(60_000), 'oven.ts': '' };
-
-  const result = await runOxlintTree(files, 'oven.kiln.test.ts', {
-    'zgeoff/max-test-timeout': ['error', { lanes: { kiln: 60_000 } }],
-  });
-
-  expect(result.exitCode).toBe(0);
-});
-
 test('it fails the plugin load with the cause when rig.config.ts cannot be imported', async () => {
   const files = {
     'rig.config.ts':

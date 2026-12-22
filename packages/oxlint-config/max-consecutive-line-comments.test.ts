@@ -10,7 +10,7 @@ test('it flags a run of four line comments and accepts three', async () => {
     'zgeoff/max-consecutive-line-comments': 'error',
   });
 
-  const threeResult = await runOxlintSource(three, {
+  const threeResult = await runLint(three, {
     'zgeoff/max-consecutive-line-comments': 'error',
   });
 
