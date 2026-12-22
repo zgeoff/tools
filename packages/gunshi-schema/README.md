@@ -72,7 +72,9 @@ const command = define({
 
 - **Typed flags:** Use kebab-case flags with schema descriptions. Integer fields use number flags.
   Only string enums supply flag choices. Boolean flags also take `--no-<flag>`.
-- **Lists, JSON and unions:** Repeat the flag for a list of scalars. Pass JSON text for other
+- **Lists, JSON and unions:** Repeat the flag for a list of scalars. For an empty list, pass `'[]'`
+  once, as in `--tags '[]'`. With a flag, you can't pass an empty list of booleans, or a list whose
+  only item is the text `[]`, unless the schema lists `[]` as a choice. Pass JSON text for other
   non-scalar fields. The fields under `allOf`, `anyOf` and `oneOf` become flags too.
 - **Positionals:** Choose which fields take positional arguments.
 - **Files:** `fromFile` adds `--<flag>-file <path>` to a string or JSON-text flag.

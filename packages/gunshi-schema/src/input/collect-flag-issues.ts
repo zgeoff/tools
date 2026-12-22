@@ -3,6 +3,7 @@ import type { FlagIssue, GunshiFlags, ParsedFlags } from '../types.ts';
 import { collectBooleanFlagsWithValue } from './collect-boolean-flags-with-value.ts';
 import { collectFlagsWithoutValue } from './collect-flags-without-value.ts';
 import { collectGivenFlags } from './collect-given-flags.ts';
+import { collectMixedEmptyLists } from './collect-mixed-empty-lists.ts';
 import { collectRepeatedFlags } from './collect-repeated-flags.ts';
 import { collectValidationIssues } from './collect-validation-issues.ts';
 import { formatMissingValue } from './format-missing-value.ts';
@@ -25,6 +26,10 @@ export function collectFlagIssues(flags: GunshiFlags, parsed: ParsedFlags): Flag
     ...collectRepeatedFlags(parsed.tokens, flags.args).map((flag) => ({
       flag: flag.rawName,
       message: 'Give it once. Only a flag that takes a list can repeat.',
+    })),
+    ...collectMixedEmptyLists(flags, given).map((flag) => ({
+      flag: flag.rawName,
+      message: "Give `'[]'` alone. It stands for an empty list.",
     })),
     ...flags.fields.flatMap((field) => {
       const flag = given.find((candidate) => candidate.name === field.flag);

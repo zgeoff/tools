@@ -161,6 +161,31 @@ test('it gives a procedure the value of each flag, typed by the input, and print
   });
 });
 
+test.each([
+  { kind: 'strings', flag: '--tags', input: { tags: [] } },
+  { kind: 'numbers', flag: '--shelves', input: { shelves: [] } },
+  { kind: 'choices', flag: '--formats', input: { formats: [] } },
+])('it gives a procedure an empty list for a lone `[]` after a list flag of $kind', async (row) => {
+  const ctx = setupTest();
+
+  const filter = z.object({
+    tags: z.array(z.string()).optional(),
+    shelves: z.array(z.number().int()).optional(),
+    formats: z.array(z.enum(['hardback', 'paperback'])).optional(),
+  });
+
+  const contract = { find: oc.input(filter).output(z.unknown()) };
+
+  const run = await ctx.run({
+    name: 'library',
+    contract,
+    client: { find: (input: unknown) => Promise.resolve(input) },
+    argv: ['find', row.flag, '[]'],
+  });
+
+  expect(run).toStrictEqual({ exitCode: 0, stdout: `${JSON.stringify(row.input)}\n`, stderr: '' });
+});
+
 test('it names a command for a camelCase path segment in kebab case, with the fields of both input schemas', async () => {
   const ctx = setupTest();
 
