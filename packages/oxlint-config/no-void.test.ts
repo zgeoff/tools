@@ -68,6 +68,20 @@ test.each([
 });
 
 test.each([
+  ['under void', 'void expect(page).toBeVisible();\n', 'never `void expect(…)…`'],
+  [
+    'passed to ignoreRejection',
+    "ignoreRejection(expect(page).toBeVisible(), 'covered elsewhere');\n",
+    'never `ignoreRejection(expect(…)…)`',
+  ],
+])('it reports an expect chain %s in a file that is not a test', async (_, source, advice) => {
+  const result = await runLintTree({ 'brew.ts': source }, 'brew.ts', { 'zgeoff/no-void': 'error' });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toInclude(advice);
+});
+
+test.each([
   ['an awaited promise', 'await brew();\n'],
   ['an awaited expect chain', 'await expect(brew()).toResolve();\n'],
   ['ignoreRejection on a promise', "ignoreRejection(brew(), 'the cup is already poured');\n"],
