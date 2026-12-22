@@ -35,11 +35,11 @@ export function createBackgroundWork(options: BackgroundWorkOptions): Background
 
   const runPiece = async (piece: Piece, work: (signal: AbortSignal) => unknown): Promise<void> => {
     try {
-      const result = work(controller.signal);
+      const pending = toPendingPromise(work(controller.signal));
 
       // An await of a plain value would keep the piece for one more turn.
-      if (isThenable(result)) {
-        await result;
+      if (pending !== undefined) {
+        await pending;
       }
     } catch (error) {
       if (!isStopRejection(error, controller.signal)) {
@@ -58,11 +58,19 @@ export function createBackgroundWork(options: BackgroundWorkOptions): Background
     timeoutMs: number,
   ): Promise<{ readonly unfinished: readonly string[] }> => {
     if (pieces.size > 0) {
-      const cancelLimit = clock.schedule(drained.resolve, timeoutMs);
+      try {
+        const cancelLimit = clock.schedule(drained.resolve, timeoutMs);
 
-      await drained.promise;
+        await drained.promise;
 
-      cancelLimit();
+        cancelLimit();
+      } catch (error) {
+        // Without a working clock nothing limits the wait, so the stop ends here.
+        ignoreRejection(
+          sendFailure(options.onError, error, 'time the limit of a stop'),
+          'sendFailure writes its own failure to the console',
+        );
+      }
     }
 
     return { unfinished: [...pieces].map((piece) => piece.label) };
@@ -92,10 +100,13 @@ export function createBackgroundWork(options: BackgroundWorkOptions): Background
 
     stop: (timeoutMs) => {
       if (stopped === undefined) {
-        // An abort listener may call `stop` again, so the promise must exist before the abort.
-        stopped = waitForPieces(timeoutMs);
+        // An abort listener or `onError` may call `stop` again, so the promise must exist first.
+        const stopping = Promise.withResolvers<{ readonly unfinished: readonly string[] }>();
+
+        stopped = stopping.promise;
 
         controller.abort();
+        stopping.resolve(waitForPieces(timeoutMs));
       }
 
       return stopped;
@@ -103,20 +114,38 @@ export function createBackgroundWork(options: BackgroundWorkOptions): Background
   };
 }
 
-function isThenable(value: unknown): value is PromiseLike<unknown> {
-  const canHoldThen = (typeof value === 'object' && value !== null) || typeof value === 'function';
+// Reads `then` at most once, because a getter can answer differently the next time. An await never
+// reads it on a native promise, so a getter that throws there can't lose the rejection.
+function toPendingPromise(value: unknown): Promise<unknown> | undefined {
+  if (value instanceof Promise) {
+    return value;
+  }
 
-  return canHoldThen && 'then' in value && typeof value.then === 'function';
+  const canHoldThen = (typeof value === 'object' && value !== null) || typeof value === 'function';
+  const then = canHoldThen && 'then' in value ? value.then : undefined;
+
+  if (typeof then !== 'function') {
+    return undefined;
+  }
+
+  return new Promise((resolve, reject) => {
+    Reflect.apply(then, value, [resolve, reject]);
+  });
 }
 
 // Work that the abort ended rejects with the signal's reason, as `fetch` does, or with an error
 // whose cause is that reason, as `node:timers/promises` does. Before the abort the reason is
 // undefined, which would match an error that has no cause.
 function isStopRejection(error: unknown, signal: AbortSignal): boolean {
-  return (
-    signal.aborted &&
-    (error === signal.reason || (isRecord(error) && error['cause'] === signal.reason))
-  );
+  try {
+    return (
+      signal.aborted &&
+      (error === signal.reason || (isRecord(error) && error['cause'] === signal.reason))
+    );
+  } catch {
+    // An error whose `cause` can't be read is a failure like any other.
+    return false;
+  }
 }
 
 // Never rejects.

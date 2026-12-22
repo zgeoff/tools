@@ -8,9 +8,7 @@ test('it returns the output of a script that ends', async () => {
 });
 
 test('it exits with 1 on an unhandled rejection', async () => {
-  const result = await runBunScript(
-    "Promise.reject(new Error('cold')); await Bun.sleep(5); console.log('steeped');",
-  );
+  const result = await runBunScript("Promise.reject(new Error('cold')); console.log('steeped');");
 
-  expect(result.exitCode).toBe(1);
+  expect(result).toStrictEqual({ exitCode: 1, stdout: 'steeped\n' });
 });

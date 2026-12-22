@@ -14,7 +14,13 @@ function setupTest() {
     consoleError.mockRestore();
   });
 
-  return { clock, onError, consoleError, background: createBackgroundWork({ clock, onError }) };
+  return {
+    clock,
+    onError,
+    consoleError,
+    background: createBackgroundWork({ clock, onError }),
+    modulePath: JSON.stringify(`${import.meta.dir}/create-background-work.ts`),
+  };
 }
 
 test('it calls each piece of work before run returns', () => {
@@ -141,13 +147,19 @@ test('it resolves a stop as soon as the last work ends, and cancels the limit', 
   const filled = Promise.withResolvers<void>();
   const warmed = Promise.withResolvers<void>();
 
+  const error = new Error('no water');
+
   ctx.background.run('fill the kettle', () => filled.promise);
   ctx.background.run('warm the pot', () => warmed.promise);
 
   const stopping = ctx.background.stop(5000);
   const limitsBefore = ctx.clock.countPendingCallbacks();
 
-  filled.resolve();
+  filled.reject(error);
+
+  // the first work ends well before the last, so a stop that ends early lists the last
+  await waitFor(() => ctx.onError.mock.calls.length > 0);
+
   warmed.resolve();
 
   const result = await stopping;
@@ -353,6 +365,99 @@ test('it refuses work after a stop and tells onError', async () => {
   ]);
 });
 
+test('it sends a failure during a stop to onError when its cause cannot be read', async () => {
+  const ctx = setupTest();
+  const emptied = Promise.withResolvers<void>();
+
+  const error = Object.defineProperty(new Error('lid stuck'), 'cause', {
+    get: () => {
+      throw new Error('no cause');
+    },
+  });
+
+  ctx.background.run('empty the pot', () => emptied.promise);
+
+  const stopping = ctx.background.stop(5000);
+
+  emptied.reject(error);
+
+  await stopping;
+
+  // a deep comparison would read the cause
+  expect(ctx.onError.mock.calls[0]?.[0]).toBe(error);
+});
+
+test('it reads the then of a thenable once and sends its rejection to onError', async () => {
+  const ctx = setupTest();
+
+  const result = await runBunScript(`
+    const { createBackgroundWork } = await import(${ctx.modulePath});
+    const background = createBackgroundWork({
+      onError: (error, label) => console.log(label, 'failed:', error.message),
+    });
+    let reads = 0;
+    background.run('brew', () => ({
+      get then() {
+        reads += 1;
+        return reads === 1 ? (_, reject) => reject(new Error('cold')) : undefined;
+      },
+    }));
+    await background.stop(1000);
+    console.log('reads:', reads);
+  `);
+
+  expect(result).toStrictEqual({ exitCode: 0, stdout: 'brew failed: cold\nreads: 1\n' });
+});
+
+test('it ends a stop and tells onError when the clock cannot schedule the limit', async () => {
+  const ctx = setupTest();
+
+  const error = new Error('no clock');
+
+  const background = createBackgroundWork({
+    onError: ctx.onError,
+    clock: {
+      schedule: () => {
+        throw error;
+      },
+    },
+  });
+
+  background.run('warm the pot', () => Promise.withResolvers<void>().promise);
+
+  const result = await background.stop(5000);
+
+  expect(result).toStrictEqual({ unfinished: ['warm the pot'] });
+  expect(ctx.onError.mock.calls).toStrictEqual([[error, 'time the limit of a stop']]);
+});
+
+test('it ends a stop and tells onError when the clock cannot cancel the limit', async () => {
+  const ctx = setupTest();
+  const warmed = Promise.withResolvers<void>();
+
+  const error = new Error('no clock');
+
+  const background = createBackgroundWork({
+    onError: ctx.onError,
+    clock: {
+      schedule: () => () => {
+        throw error;
+      },
+    },
+  });
+
+  background.run('warm the pot', () => warmed.promise);
+
+  const stopping = background.stop(5000);
+
+  warmed.resolve();
+
+  const result = await stopping;
+
+  expect(result).toStrictEqual({ unfinished: [] });
+  expect(ctx.onError.mock.calls).toStrictEqual([[error, 'time the limit of a stop']]);
+});
+
 test('it neither waits for nor lists work that it refused during a stop', async () => {
   const ctx = setupTest();
   const filled = Promise.withResolvers<void>();
@@ -381,18 +486,21 @@ test.each([
   ],
   [
     'a stop aborts the work',
-    "background.run('brew', async (signal) => { await Bun.sleep(1); signal.throwIfAborted(); }); await background.stop(1000);",
+    "background.run('brew', (signal) => new Promise((_, reject) => { signal.addEventListener('abort', () => reject(signal.reason)); })); await background.stop(1000);",
+  ],
+  [
+    'the work returns a rejected promise whose then cannot be read',
+    "background.run('brew', () => Object.defineProperty(Promise.reject(new Error('cold')), 'then', { get() { throw new Error('no then'); } }));",
   ],
 ])('it leaves no unhandled rejection in a process when %s', async (_, body) => {
-  const modulePath = JSON.stringify(`${import.meta.dir}/create-background-work.ts`);
+  const ctx = setupTest();
 
   const script = `
-    const { createBackgroundWork } = await import(${modulePath});
+    const { createBackgroundWork } = await import(${ctx.modulePath});
     const background = createBackgroundWork({ onError: () => {} });
     const rejecting = createBackgroundWork({ onError: () => Promise.reject(new Error('lost')) });
     const throwing = createBackgroundWork({ onError: () => { throw new Error('lost'); } });
     ${body}
-    await Bun.sleep(5);
     console.log('finished');
   `;
 
