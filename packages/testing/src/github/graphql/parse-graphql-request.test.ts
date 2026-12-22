@@ -90,6 +90,10 @@ test.each([
   ['an empty name for an anonymous operation', '{ __typename }', ''],
   ['no name for two operations', 'query A { __typename } query B { __typename }', null],
   ['a document that does not parse', 'query {', null],
+  ['an empty document', '', null],
+  ['a document that is one word', 'nonsense', null],
+  ['a document with a stray character', '{ __typename ? }', null],
+  ['a directive the schema lacks', 'query Read @cached { __typename }', null],
   ['a fragment that spreads itself', '{ ...Loop } fragment Loop on Query { ...Loop }', null],
   [
     'an argument the fake does not take',
@@ -142,6 +146,33 @@ test.each([
   const body = await response.json();
 
   expect(body).toStrictEqual({ data: { repository: { name: 'kiln' } } });
+});
+
+test.each([
+  ['name id @skip(if: false) @include(if: true)', { name: 'kiln', id: expect.toBeString() }],
+  ['name ...Parts @skip(if: true)', { name: 'kiln' }],
+  ['name ... on Repository @include(if: false) { id }', { name: 'kiln' }],
+  ['name ... @skip(if: true) { id }', { name: 'kiln' }],
+])('it selects what the directives of "{ %s }" leave in', async (selections, repository) => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+  ctx.github.tokens.seed({ token: 'ghs_potter', user: 'mira' });
+
+  // A fragment that nothing spreads is refused, so one is declared only for the row that uses it.
+  const fragment = selections.includes('...Parts') ? 'fragment Parts on Repository { id }' : '';
+
+  const response = await fetch('https://api.github.com/graphql', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghs_potter' },
+    body: JSON.stringify({
+      query: `{ repository(owner: "acme", name: "kiln") { ${selections} } } ${fragment}`,
+    }),
+  });
+
+  const body = await response.json();
+
+  expect(body).toStrictEqual({ data: { repository } });
 });
 
 test('it changes nothing when the variable of a @skip has no value', async () => {

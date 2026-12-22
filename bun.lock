@@ -397,7 +397,7 @@
       "peerDependencies": {
         "@mswjs/interceptors": ">=0.45.11 <0.46",
         "@octokit/openapi-types": ">=28.0.0 <29",
-        "graphql": ">=16.0.0 <18",
+        "graphql": ">=16.3.0 <18",
         "msw": ">=3.0.4 <4",
         "zod": ">=4.0.0 <5",
       },
