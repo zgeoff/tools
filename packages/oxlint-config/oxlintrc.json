@@ -26,8 +26,6 @@
     "zgeoff/no-await-in-condition": "error",
     "zgeoff/no-await-in-logical": "error",
     "zgeoff/no-then-rejection-handler": "error",
-    // turn it on in a repo once its `void` sites use the @zgeoff/std helpers
-    "zgeoff/no-void": "off",
     "zgeoff/no-switch": "error",
     "zgeoff/no-class": "error",
     "zgeoff/no-hidden-cast": "error",
