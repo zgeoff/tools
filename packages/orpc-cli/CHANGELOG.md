@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.5.3](https://github.com/zgeoff/tools/compare/@zgeoff/orpc-cli@0.5.2...@zgeoff/orpc-cli@0.5.3) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zgeoff/gunshi-schema bumped to 0.2.3
+  * devDependencies
+    * @zgeoff/testing bumped to 0.5.11
+
 ## [0.5.2](https://github.com/zgeoff/tools/compare/@zgeoff/orpc-cli@0.5.1...@zgeoff/orpc-cli@0.5.2) (2026-12-22)
 
 
