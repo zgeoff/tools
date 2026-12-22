@@ -96,7 +96,7 @@ test.each([
   [
     'a voided matcher',
     "import { expect, test } from 'bun:test';\n\ntest('it boils', () => {\n  void expect(Promise.resolve(2)).resolves.toBe(2);\n});\n",
-    'Write `await` in place of `void`',
+    'Remove `void`, and `await` the matcher',
   ],
   [
     'a title with no it or unit prefix',

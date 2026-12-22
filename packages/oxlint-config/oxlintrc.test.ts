@@ -434,23 +434,24 @@ test.each(buildRepoOptionCases())(
   },
 );
 
-test.each([
-  ['void brew();', 'brew.ts', false],
-  ['void brew();', 'brew.test.ts', false],
-  ['brew();', 'brew.ts', true],
-  ['brew();', 'brew.test.ts', true],
-])('it reports the floating promise of %s in %s: %p', async (statement, fileName, expected) => {
-  const source = `async function brew(): Promise<void> {\n  await Promise.resolve();\n}\n\n${statement}\n`;
+test.each(['brew.ts', 'brew.test.ts'])(
+  'it reports a bare floating promise in %s, but not a voided one',
+  async (fileName) => {
+    const source =
+      'async function brew(): Promise<void> {\n  await Promise.resolve();\n}\n\nvoid brew();\nbrew();\n';
 
-  const ctx = await setupTest();
+    const ctx = await setupTest();
 
-  await writeFile(join(ctx.directory, 'tsconfig.json'), '{ "include": ["*"] }\n');
-  await writeFile(join(ctx.directory, fileName), source);
+    await writeFile(join(ctx.directory, 'tsconfig.json'), '{ "include": ["*"] }\n');
+    await writeFile(join(ctx.directory, fileName), source);
 
-  const run = await runOxlint(
-    ['--type-aware', '-c', join(import.meta.dir, 'oxlintrc.json'), fileName],
-    ctx.directory,
-  );
+    const run = await runOxlint(
+      ['--type-aware', '-c', join(import.meta.dir, 'oxlintrc.json'), fileName],
+      ctx.directory,
+    );
 
-  expect(run.stdout.includes('typescript(no-floating-promises)')).toBe(expected);
-});
+    const reports = run.stdout.split('\n').filter((line) => line.includes('no-floating-promises'));
+
+    expect(reports).toStrictEqual([expect.stringContaining(`${fileName}:6:1`)]);
+  },
+);

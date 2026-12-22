@@ -19,7 +19,7 @@ const testShape = {
         'Import each `bun:test` binding by its own name, so the test-shape checks see each call.',
       title: 'Start a test title with `it ` or with a `#<unit> ` prefix.',
       voidMatcher:
-        'Write `await` in place of `void`; a matcher that nothing awaits can fail after the test passes.',
+        'Remove `void`, and `await` the matcher when it returns a promise; a promise that nothing awaits can fail after the test passes.',
       toEqual: 'Use `toStrictEqual`, or `toMatchObject` for a partial match; `toEqual` is banned.',
     },
     schema: [],
