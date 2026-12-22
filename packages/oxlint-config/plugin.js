@@ -26,6 +26,7 @@ import noTestSleep from './no-test-sleep.js';
 import noThenRejectionHandler from './no-then-rejection-handler.js';
 import noUnknownOverload from './no-unknown-overload.js';
 import noUnportedCall from './no-unported-call.js';
+import noVoid from './no-void.js';
 import readFolderSources from './read-folder-sources.js';
 import readRigLanes from './read-rig-lanes.js';
 import resolveFromParent from './resolve-from-parent.js';
@@ -136,6 +137,7 @@ const plugin = {
     'max-test-timeout': buildMaxTestTimeout(resolveRepoRoot, rigLanes),
     'no-test-sleep': noTestSleep,
     'no-then-rejection-handler': noThenRejectionHandler,
+    'no-void': noVoid,
     'use-testing-kit': useTestingKit,
     'no-require': noRequire,
     'no-domain-io': noDomainIO,

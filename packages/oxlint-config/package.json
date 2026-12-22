@@ -42,6 +42,8 @@
     "resolve-suite-directory.js",
     "no-test-sleep.js",
     "no-then-rejection-handler.js",
+    "no-void.js",
+    "unwrap-type-wrappers.js",
     "use-testing-kit.js",
     "read-testing-kit-exports.js",
     "read-testing-kit-directory.js",

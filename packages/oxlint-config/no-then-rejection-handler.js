@@ -1,6 +1,7 @@
 import findStaticKey from './find-static-key.js';
 import isTestPath from './is-test-path.js';
 import resolveRepoPath from './resolve-repo-path.js';
+import unwrapTypeWrappers from './unwrap-type-wrappers.js';
 
 const noThenRejectionHandler = {
   meta: {
@@ -30,25 +31,6 @@ const noThenRejectionHandler = {
 };
 
 export default noThenRejectionHandler;
-
-const typeWrappers = new Set([
-  'ChainExpression',
-  'ParenthesizedExpression',
-  'TSAsExpression',
-  'TSNonNullExpression',
-  'TSSatisfiesExpression',
-  'TSTypeAssertion',
-]);
-
-function unwrapTypeWrappers(node) {
-  let current = node;
-
-  while (typeWrappers.has(current.type)) {
-    current = current.expression;
-  }
-
-  return current;
-}
 
 // `(job.then satisfies typeof job.then)(a, b)` calls `then` like `job.then(a, b)` does, and a spread
 // can supply the second argument, so either form counts
