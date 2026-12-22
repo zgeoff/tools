@@ -433,3 +433,19 @@ test.each(buildRepoOptionCases())(
     expect(run).toStrictEqual(expected);
   },
 );
+
+test('it reports void on a wrapped expect chain in parentheses', async () => {
+  const source =
+    "import { expect, test } from 'bun:test';\n\ntest('it fails', () => {\n  void (expect(Promise.reject(new Error('cold'))).rejects!.toThrow() as unknown);\n});\n";
+
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.directory, 'brew.test.ts'), source);
+
+  const run = await runOxlint(
+    ['-c', join(import.meta.dir, 'oxlintrc.json'), 'brew.test.ts'],
+    ctx.directory,
+  );
+
+  expect(run.stdout).toInclude('zgeoff(no-void-matcher)');
+});

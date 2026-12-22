@@ -63,7 +63,10 @@ Load the `zgeoff/*` plugin, then enable the rules you want in `rules`.
 - **Async failures:** `zgeoff/no-then-rejection-handler` reports a `.then` with two handlers. In a
   test, assert a rejection with `await expect(promise).rejects…`. Everywhere else, use
   `toSettledResult` from `@zgeoff/std`. `promise/prefer-catch` is off because `.catch()` also
-  catches a throw in the success handler.
+  catches a throw in the success handler. With the type-aware rules on, a bare floating promise
+  fails. Write `void` in front of background work you leave running on purpose.
+  `zgeoff/no-void-matcher` reports `void` on an `expect(…)` chain, because the assertion may never
+  run.
 - **Boundaries:** import zones, feature folders and seeding rules, with `require` and CommonJS
   banned.
 
