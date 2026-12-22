@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.16](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.15...@zgeoff/oxlint-config@0.16.16) (2026-12-22)
+
+
+### Bug Fixes
+
+* **oxlint-config:** allow a voided background task ([#976](https://github.com/zgeoff/tools/issues/976)) ([96255ac](https://github.com/zgeoff/tools/commit/96255ac583e78f0fca2ddc02a5d0e32eff6faede))
+
 ## [0.16.15](https://github.com/zgeoff/tools/compare/@zgeoff/oxlint-config@0.16.14...@zgeoff/oxlint-config@0.16.15) (2026-12-21)
 
 
