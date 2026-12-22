@@ -83,10 +83,13 @@ if [ "$probe_status" -gt 1 ]; then
   exit 2
 fi
 
-# The greps below read git's file list in pipelines, which drop git's exit status, so a git that
-# cannot list the files fails here once. git grep exits 1 when it finds no file.
+# The files the paths name are listed once, here, and every later pass over them reads that list,
+# because listing starts git each time. A git that cannot list them fails here. git grep exits 1
+# when it finds no file.
+file_list=$(mktemp) || exit 2
+trap 'rm -f "$failure_marker" "$file_list"' EXIT
 list_status=0
-list_files "$@" > /dev/null || list_status=$?
+list_files "$@" > "$file_list" || list_status=$?
 if [ "$in_work_tree" -eq 1 ] && [ "$list_status" -ne 0 ]; then
   echo "check-prose: git ls-files failed, so no doc was checked" >&2
   exit 2
@@ -146,15 +149,21 @@ grep_before_separator() {
 }
 
 # Prints the Markdown files the paths name, under the directory in $markdown_dir when it is set.
+# With --skip-agent-docs, it leaves out what ':(exclude)AGENTS.md' and ':(exclude)agents' name.
 # Each path ends in a NUL, so it may hold any character, and starts with ./, so awk never reads a
 # name that holds = as an assignment or one that starts with - as an option.
 list_markdown() {
   local file
   while IFS= read -r -d '' file; do
+    if [[ ${1:-} == --skip-agent-docs ]]; then
+      case $file in
+        AGENTS.md | AGENTS.md/* | agents | agents/*) continue ;;
+      esac
+    fi
     if [[ $file == *.md && $file == "${markdown_dir:-}"* && -f $file ]]; then
       printf './%s\0' "$file"
     fi
-  done < <(list_files "$@")
+  done < "$file_list"
 }
 
 # Tracks fenced code blocks (backtick or tilde, any indent, closed by the same marker at least as
@@ -213,7 +222,7 @@ banned_words='\bsurfaces?\b|load-bearing|\bseams?\b|\bceilings?\b|(?<!code )\bfe
 report 'Banned words:' \
   "$(
     grep_docs -nPi "$banned_words" -- "$@" ':(exclude)*.md' ':(exclude)AGENTS.md' ':(exclude)agents'
-    list_markdown "$@" ':(exclude)AGENTS.md' ':(exclude)agents' | xargs_awk "$fence_awk"'
+    list_markdown --skip-agent-docs | xargs_awk "$fence_awk"'
     # Replaces each code span with a space. As in CommonMark, a span closes at the next backtick run
     # as long as the one that opens it, and a run that nothing closes stays as text.
     function strip_spans(s, out, start, n, rest, r, off, closed) {
@@ -276,7 +285,7 @@ report '"Should succeed" in a procedure — state the expected outcome instead:'
 report 'Number joined to its unit ("64KB"; write "64 KB"; code blocks are exempt):' \
   "$(
     grep_docs -nP '\b[0-9]+(KB|MB|GB|TB|KiB|MiB|GiB|ms)\b' -- "$@" ':(exclude)*.md'
-    list_markdown "$@" | xargs_awk "$fence_awk"'
+    list_markdown | xargs_awk "$fence_awk"'
     {
       m = fence_marker($0)
       if (m != "") {
@@ -293,7 +302,7 @@ report 'Number joined to its unit ("64KB"; write "64 KB"; code blocks are exempt
 # reader types may hold a value. A bare s, d or h joined to its number is no unit here ("1990s",
 # "2d"); its spaced form is.
 report 'Values with units under docs/architecture (the code owns its values; code blocks are exempt):' \
-  "$(markdown_dir=docs/architecture/ list_markdown "$@" | xargs_awk "$fence_awk"'
+  "$(markdown_dir=docs/architecture/ list_markdown | xargs_awk "$fence_awk"'
     {
       m = fence_marker($0)
       if (m != "") {
@@ -311,11 +320,11 @@ report 'Values with units under docs/architecture (the code owns its values; cod
     }')"
 
 report 'Horizontal rules outside YAML frontmatter:' \
-  "$(list_markdown "$@" | xargs_awk \
+  "$(list_markdown | xargs_awk \
     'FNR==1{fm=($0=="---")} fm&&FNR>1&&$0=="---"{fm=0;next} !fm&&$0=="---"{print substr(FILENAME, 3)": "FNR}')"
 
 report 'Untagged code fences:' \
-  "$(list_markdown "$@" | xargs_awk "$fence_awk"'
+  "$(list_markdown | xargs_awk "$fence_awk"'
     {
       m = fence_marker($0)
       if (m == "") next
@@ -698,7 +707,7 @@ END { flush() }
 changed=$'\n'
 while IFS= read -r -d '' file; do
   changed+=$file$'\n'
-done < <(if [ "$in_work_tree" -eq 1 ]; then list_changed; else list_files "$@"; fi)
+done < <(if [ "$in_work_tree" -eq 1 ]; then list_changed; else cat "$file_list"; fi)
 
 # The Markdown files the paths name that the branch changes, each as ./<path> from list_markdown.
 paragraph_files=()
@@ -706,7 +715,7 @@ while IFS= read -r -d '' file; do
   if [[ $changed == *$'\n'"${file#./}"$'\n'* ]]; then
     paragraph_files+=("$file")
   fi
-done < <(list_markdown "$@")
+done < <(list_markdown)
 
 paragraphs=
 if [ "${#paragraph_files[@]}" -gt 0 ]; then

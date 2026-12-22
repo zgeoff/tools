@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1847,5 +1847,40 @@ test('it fails without printing clean when awk fails', async () => {
     exitCode: 2,
     stdout: false,
     stderr: 'check-prose: a check failed to run, so the result above is incomplete\n',
+  });
+});
+
+test('it lists the named files once however many checks read them', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeText('docs/architecture/guide.md', '# Guide\n\nWater the plants.\n');
+
+  const logPath = join(ctx.outsideDirectory, 'git.log');
+
+  const result = await ctx.runWithStub(
+    'git',
+    `printf '%s\\n' "$*" >>'${logPath}'; PATH='${process.env['PATH']}' exec git "$@"`,
+  );
+
+  const log = await readFile(logPath, 'utf8');
+
+  expect({
+    exitCode: result.exitCode,
+    listings: log.split('\n').filter((call) => call.startsWith('ls-files -z --cached --others ')),
+  }).toStrictEqual({ exitCode: 0, listings: [expect.any(String)] });
+});
+
+test('it skips the banned words in the root AGENTS.md and agents folder, not in a nested one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeText('AGENTS.md', 'The seam.\n');
+  await ctx.writeText('agents/review.md', 'The seam.\n');
+  await ctx.writeText('docs/AGENTS.md', 'The seam.\n');
+
+  const result = await ctx.run('AGENTS.md', 'agents', 'docs');
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout.toString() }).toStrictEqual({
+    exitCode: 1,
+    stdout: 'Banned words:\ndocs/AGENTS.md:1:The seam.\n\n',
   });
 });
