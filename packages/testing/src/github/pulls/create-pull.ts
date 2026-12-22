@@ -24,6 +24,11 @@ export function createPull(state: FakeState, input: PullSeed): PullRecord {
     throw new Error(`${repo.fullName} has an issue ${input.number} already`);
   }
 
+  // A client names a pull request to GraphQL by a node id made from this one.
+  if ([...state.pulls.values()].some((pull) => pull.id === input.id)) {
+    throw new Error(`a pull request has the id ${input.id} already`);
+  }
+
   // Issues and pull requests of a repo share one sequence.
   const number = createID(state, `number:${repo.fullName}`, input.number);
   const head = input.head ?? `change-${number}`;

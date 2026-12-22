@@ -20,6 +20,15 @@ export function createWorkflowRun(state: FakeState, input: WorkflowRunSeed): Wor
     (run) => run.repo === input.repo && run.workflow === workflow,
   );
 
+  const isTaken = [...state.workflowRuns.values()].some(
+    (run) =>
+      run.workflowID === input.workflowID && (run.repo !== input.repo || run.workflow !== workflow),
+  );
+
+  if (isTaken) {
+    throw new Error(`another workflow has the id ${input.workflowID}`);
+  }
+
   const branch = input.branch ?? repo.defaultBranch;
   const conclusion = input.conclusion ?? null;
   const createdAt = toTimestamp(input.createdAt ?? formatTimestamp(state.settings.now()));
@@ -31,12 +40,12 @@ export function createWorkflowRun(state: FakeState, input: WorkflowRunSeed): Wor
     ...input,
     id,
     workflow,
-    workflowID: input.workflowID ?? known?.workflowID ?? createID(state, 'workflow'),
+    workflowID: createID(state, 'workflow', input.workflowID ?? known?.workflowID),
     branch,
     sha: input.sha ?? state.branches.get(buildKey(input.repo, branch))?.sha ?? '0'.repeat(40),
     status: input.status ?? (conclusion === null ? 'queued' : 'completed'),
     conclusion,
-    runNumber: input.runNumber ?? createID(state, `run:${input.repo}:${workflow}`),
+    runNumber: createID(state, `run:${input.repo}:${workflow}`, input.runNumber),
     createdAt,
     updatedAt: toTimestamp(input.updatedAt ?? createdAt),
   };

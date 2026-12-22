@@ -15,6 +15,11 @@ export function createRepo(state: FakeState, input: RepoSeed): RepoRecord {
     throw new Error(`a repo's fullName is owner/name, and this one is ${input.fullName}`);
   }
 
+  // A client names a repo to GraphQL by a node id made from this one.
+  if ([...state.repos.values()].some((repo) => repo.id === input.id)) {
+    throw new Error(`a repo has the id ${input.id} already`);
+  }
+
   createUser(state, owner);
 
   const { files, ...fields } = input;

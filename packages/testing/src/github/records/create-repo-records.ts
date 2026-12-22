@@ -21,7 +21,7 @@ export function createRepoRecords(
       add: (input) => createRepo(state, input),
       change: (current, changes) => {
         const { files, ...fields } = changes;
-        const next = { ...current, ...fields, fullName: current.fullName };
+        const next = { ...current, ...fields, fullName: current.fullName, id: current.id };
 
         state.repos.set(current.fullName, next);
 
@@ -67,7 +67,11 @@ export function createRepoRecords(
         return addRecord(state.branchRules, id, { ...input, id }, 'branch rule');
       },
       change: (current, changes) => {
-        const next = buildChanged(current, { ...changes, id: current.id });
+        // A rule's parameters go with its type.
+        const isRetyped = changes.type !== undefined && changes.type !== current.type;
+        const { parameters, ...untyped } = current;
+        const base = isRetyped ? untyped : current;
+        const next = buildChanged<typeof current>(base, { ...changes, id: current.id });
 
         state.branchRules.set(current.id, next);
 

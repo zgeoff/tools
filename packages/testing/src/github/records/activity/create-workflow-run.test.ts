@@ -1,0 +1,42 @@
+import { expect, test } from 'bun:test';
+import { network } from '../../../test-utils/mocks/network.ts';
+import { createFakeGitHub } from '../../create-fake-github.ts';
+
+function setupTest() {
+  const github = createFakeGitHub();
+
+  network.use(...github.handlers);
+
+  return { github };
+}
+
+test('#seed gives a workflow with no id one that no seed took', () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+
+  const one = ctx.github.workflowRuns.seed({
+    repo: 'acme/kiln',
+    workflow: 'one.yml',
+    workflowID: 1,
+    runNumber: 4,
+  });
+
+  const two = ctx.github.workflowRuns.seed({ repo: 'acme/kiln', workflow: 'two.yml' });
+  const next = ctx.github.workflowRuns.seed({ repo: 'acme/kiln', workflow: 'one.yml' });
+
+  expect([one.workflowID, two.workflowID, next.workflowID, next.runNumber]).toStrictEqual([
+    1, 2, 1, 5,
+  ]);
+});
+
+test('#seed refuses the id of another workflow', () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+  ctx.github.workflowRuns.seed({ repo: 'acme/kiln', workflow: 'one.yml' });
+
+  expect(() =>
+    ctx.github.workflowRuns.seed({ repo: 'acme/kiln', workflow: 'two.yml', workflowID: 1 }),
+  ).toThrow();
+});

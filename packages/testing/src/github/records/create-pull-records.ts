@@ -19,7 +19,7 @@ export function createPullRecords(state: FakeState): FakeGitHubRecords['pulls'] 
     add: (input) => createPull(state, input),
     change: (current, changes) => {
       const stored = state.pulls.get(buildKey(current.repo, current.number));
-      const { files, repo: _repo, number: _number, ...fields } = changes;
+      const { files, repo: _repo, number: _number, id: _id, ...fields } = changes;
 
       if (stored === undefined) {
         throw new Error(`no pull request ${current.number} in ${current.repo}`);
