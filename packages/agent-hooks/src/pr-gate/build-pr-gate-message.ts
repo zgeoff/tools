@@ -50,7 +50,7 @@ export function buildPrGateMessage(
   }
 
   const action = holdsMore
-    ? 'run the whole command below, not only its `chex pr` call. No part of your command ran, so the rest has to run again too.'
+    ? 'run the whole command below, not only its `chex pr` call. No part of your command ran.'
     : 'run the command below instead. No part of your command ran.';
 
   return `pr-gate: ${action} ${reason}\n\n${rewritten}`;

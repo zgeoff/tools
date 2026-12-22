@@ -24,7 +24,7 @@ test('it prints the same command with gh pr create replaced, keeping every argum
   );
 
   expect(message).toBe(
-    "pr-gate: run the whole command below, not only its `chex pr` call. No part of your command ran, so the rest has to run again too. `chex pr` checks the title and body before gh runs, because CI fails a PR when either is wrong.\n\ngit push && bun x @zgeoff/chex pr create --title 'feat: add x' --body-file /tmp/b.md",
+    "pr-gate: run the whole command below, not only its `chex pr` call. No part of your command ran. `chex pr` checks the title and body before gh runs, because CI fails a PR when either is wrong.\n\ngit push && bun x @zgeoff/chex pr create --title 'feat: add x' --body-file /tmp/b.md",
   );
 });
 
@@ -80,7 +80,9 @@ test('it names the replacement without a command to copy when the pattern matche
     new Set([1]),
   );
 
-  expect(message).toStartWith('pr-gate: run your command again with');
+  expect(message).toBe(
+    'pr-gate: run your command again with `gh pr create` or `gh pr edit` replaced by `bun x @zgeoff/chex pr create` or `bun x @zgeoff/chex pr edit`, and keep every argument. No part of it ran, so run the rest of it again too. `chex pr` checks the title and body before gh runs, because CI fails a PR when either is wrong.',
+  );
 });
 
 test('it keeps the variables set before gh', () => {
@@ -94,8 +96,8 @@ test('it names the replacement without a command to copy when a heredoc line loo
   const ctx = setupTest();
   const text = 'cat <<\'EOF\'\ngh pr create is a command\nEOF\n"gh" pr create -t x -b y';
 
-  expect(buildPrGateMessage(text, [ctx.command], new Set([0]))).toStartWith(
-    'pr-gate: run your command again with',
+  expect(buildPrGateMessage(text, [ctx.command], new Set([0]))).toBe(
+    'pr-gate: run your command again with `gh pr create` or `gh pr edit` replaced by `bun x @zgeoff/chex pr create` or `bun x @zgeoff/chex pr edit`, and keep every argument. No part of it ran, so run the rest of it again too. `chex pr` checks the title and body before gh runs, because CI fails a PR when either is wrong.',
   );
 });
 
@@ -113,7 +115,7 @@ test('it says to run the rest again when the call writes the body file first', (
   const text = "printf 'body' > b.md; gh pr create -t x -F b.md";
 
   expect(buildPrGateMessage(text, [ctx.command], new Set([0]))).toBe(
-    "pr-gate: run the whole command below, not only its `chex pr` call. No part of your command ran, so the rest has to run again too. `chex pr` checks the title and body before gh runs, because CI fails a PR when either is wrong.\n\nprintf 'body' > b.md; bun x @zgeoff/chex pr create -t x -F b.md",
+    "pr-gate: run the whole command below, not only its `chex pr` call. No part of your command ran. `chex pr` checks the title and body before gh runs, because CI fails a PR when either is wrong.\n\nprintf 'body' > b.md; bun x @zgeoff/chex pr create -t x -F b.md",
   );
 });
 
