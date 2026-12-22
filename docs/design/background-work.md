@@ -166,11 +166,11 @@ await database.close();
   `dispose`, and a component when it unmounts.
 - At shutdown, log each unfinished label before you close anything.
 - Wrap `refetch`, `fetchNextPage` and `fetchPreviousPage` on a query's result:
-  `ignoreRejection(query.refetch(), 'the query keeps its own error')`. The linter can't match the
-  bare call. It matches `queryClient.invalidateQueries()` because that is a method of a class, but
-  `query.refetch` is a function in an object type, which matches only when it is called through a
-  variable named `refetch`. `zgeoff/no-pick-destructuring` refuses the destructuring that would make
-  one.
+  `ignoreRejection(query.refetch(), 'the query keeps its own error')`. The settings above list none
+  of the three, so the lint reports each bare call. An entry for one wouldn't help. The linter
+  matches `queryClient.invalidateQueries()` because that is a method of a class, but `query.refetch`
+  is a function in an object type. An entry for `refetch` would match only a call through a variable
+  of that name, and `zgeoff/no-pick-destructuring` refuses the destructuring that would make one.
 
 Both helpers run in a browser, a worker and Bun, and add no dependency to `@zgeoff/std`.
 
