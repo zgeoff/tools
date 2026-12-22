@@ -33,7 +33,7 @@ export function resolveAutoMerge(call: GraphQLCall, field: Field): Resolved {
     return toNodeError(input.data?.pullRequestId);
   }
 
-  const refusal = pickGraphQLRefusal(call, repo, { name: 'contents', level: 'write' });
+  const refusal = pickGraphQLRefusal(call, repo, { name: 'pull_requests', level: 'write' });
 
   if (refusal !== null) {
     return { isValid: false, error: refusal };

@@ -62,7 +62,19 @@ test('it reads one issue with the count of its comments', async () => {
   expect(body).not.toHaveProperty('pull_request');
 });
 
-test('it reads a pull request as an issue for a token that has only pull requests', async () => {
+test('it reads a pull request as an issue', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'glaze.ts': 'blue\n' } });
+  ctx.github.pulls.seed({ repo: 'acme/kiln', head: 'fire', files: { 'glaze.ts': 'red\n' } });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/issues/1');
+  const body = await response.json();
+
+  expect(body).toMatchObject({ number: 1, pull_request: { merged_at: null } });
+});
+
+test('it refuses an issue to a token that has only pull requests', async () => {
   const ctx = setupTest();
   const app = ctx.github.apps.seed({ slug: 'potter' });
 
@@ -83,9 +95,10 @@ test('it reads a pull request as an issue for a token that has only pull request
     headers: { authorization: 'Bearer ghs_potter' },
   });
 
-  const body = await response.json();
-
-  expect(body).toMatchObject({ number: 1, pull_request: { merged_at: null } });
+  expect([response.status, response.headers.get('x-accepted-github-permissions')]).toStrictEqual([
+    403,
+    'issues=read',
+  ]);
 });
 
 test('it answers 404 for an issue the repo does not have', async () => {

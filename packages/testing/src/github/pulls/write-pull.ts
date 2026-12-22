@@ -27,7 +27,7 @@ export function writePull(
     ...changes,
     ...collectTimes(changes),
     state: nextState,
-    ...(isMerged && !stored.merged && { mergedAt: changes.mergedAt ?? now }),
+    ...(isMerged && !stored.merged && { mergedAt: toOptionalTimestamp(changes.mergedAt) ?? now }),
   };
 
   state.pulls.set(buildKey(stored.repo, stored.number), next);

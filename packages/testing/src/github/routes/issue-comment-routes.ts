@@ -8,7 +8,7 @@ import { createIssueComment } from '../records/issues/create-issue-comment.ts';
 import { renderIssueComment } from '../render/render-issue-comment.ts';
 import { findIssueView } from '../state/find-issue-view.ts';
 import { formatTimestamp } from '../state/format-timestamp.ts';
-import { issuesRead, issuesWrite } from './constants.ts';
+import { issueCommentsRead, issueCommentsWrite } from './constants.ts';
 import { createCallerUser } from './create-caller-user.ts';
 
 const bodySchema = z.object({ body: z.string() });
@@ -17,19 +17,19 @@ export const issueCommentRoutes: readonly Route[] = [
   {
     method: 'GET',
     path: '/repos/{owner}/{repo}/issues/{number}/comments',
-    auth: issuesRead,
+    auth: issueCommentsRead,
     answer: answerIssueComments,
   },
   {
     method: 'POST',
     path: '/repos/{owner}/{repo}/issues/{number}/comments',
-    auth: issuesWrite,
+    auth: issueCommentsWrite,
     answer: answerNewIssueComment,
   },
   {
     method: 'PATCH',
     path: '/repos/{owner}/{repo}/issues/comments/{id}',
-    auth: issuesWrite,
+    auth: issueCommentsWrite,
     answer: answerEditedIssueComment,
   },
 ];

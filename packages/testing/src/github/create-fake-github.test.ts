@@ -292,3 +292,29 @@ test('it leaves a route it does not have to fail the test through msw', async ()
   expect(result.stderr).toContain('GET https://api.github.com/repos/acme/kiln/forks');
   expect(result.stderr).toContain(' 0 pass\n 1 fail');
 });
+
+test('it leaves a GraphQL field it does not have to fail the test through msw', async () => {
+  const fake = JSON.stringify(`${import.meta.dir}/create-fake-github.ts`);
+
+  const result = await runNetworkFixture({
+    'network.ts': `
+      import { createTestNetwork } from './kit.ts';
+      import { createFakeGitHub } from ${fake};
+
+      createTestNetwork({ handlers: createFakeGitHub().handlers });
+    `,
+    'unknown.test.ts': `
+      import { test } from 'bun:test';
+
+      test('it asks for a field the fake lacks', async () => {
+        await fetch('https://api.github.com/graphql', {
+          method: 'POST',
+          body: JSON.stringify({ query: '{ viewer { login } }' }),
+        }).catch(() => {});
+      });
+    `,
+  });
+
+  expect(result.stderr).toContain('POST https://api.github.com/graphql');
+  expect(result.stderr).toContain(' 0 pass\n 1 fail');
+});

@@ -8,7 +8,6 @@ import { createIssue } from '../records/issues/create-issue.ts';
 import { renderIssue } from '../render/render-issue.ts';
 import { findIssueView } from '../state/find-issue-view.ts';
 import type { IssueView } from '../state/find-issue-view.ts';
-import { issuesRead } from './constants.ts';
 import { createCallerUser } from './create-caller-user.ts';
 
 const createSchema = z.object({
@@ -18,7 +17,12 @@ const createSchema = z.object({
 });
 
 export const issueRoutes: readonly Route[] = [
-  { method: 'GET', path: '/repos/{owner}/{repo}/issues', auth: issuesRead, answer: answerIssues },
+  {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/issues',
+    auth: { name: 'issues', level: 'read' },
+    answer: answerIssues,
+  },
   {
     method: 'POST',
     path: '/repos/{owner}/{repo}/issues',
@@ -28,12 +32,8 @@ export const issueRoutes: readonly Route[] = [
   {
     method: 'GET',
     path: '/repos/{owner}/{repo}/issues/{number}',
-    auth: issuesRead,
-    answer: (call) => {
-      const issue = findIssueView(call.state, call.repo.fullName, Number(call.params['number']));
-
-      return issue === undefined ? answerNotFound() : answerJSON(renderIssue(call, issue));
-    },
+    auth: { name: 'issues', level: 'read' },
+    answer: answerIssue,
   },
 ];
 
@@ -87,4 +87,10 @@ function answerNewIssue(call: RepoCall): Response {
   });
 
   return answerJSON(renderIssue(call, { ...issue, pull: null }), 201);
+}
+
+function answerIssue(call: RepoCall): Response {
+  const issue = findIssueView(call.state, call.repo.fullName, Number(call.params['number']));
+
+  return issue === undefined ? answerNotFound() : answerJSON(renderIssue(call, issue));
 }
