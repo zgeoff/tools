@@ -6,18 +6,19 @@ function setupTest() {
 }
 
 test.each([
-  ['a voided call', 'void brew();\n'],
-  ['a voided async function', 'void (async () => {\n  await brew();\n})();\n'],
-  ['void as an arrow body', 'export const run = () => void brew();\n'],
-  ['void 0', 'export const cup = void 0;\n'],
+  ['a voided call', 'brew.ts', 'void brew();\n'],
+  ['a voided async function', 'brew.ts', 'void (async () => {\n  await brew();\n})();\n'],
+  ['void as an arrow body', 'brew.ts', 'export const run = () => void brew();\n'],
+  ['void 0', 'brew.ts', 'export const cup = void 0;\n'],
   [
     'a voided background task in a test',
-    "test('it boils', () => {\n  void Bun.sleep(2);\n  expect(2).toBe(2);\n});\n",
+    'brew.test.ts',
+    "import { expect, test } from 'bun:test';\n\ntest('it boils', () => {\n  void Bun.sleep(2);\n  expect(2).toBe(2);\n});\n",
   ],
-])('it reports %s and names both helpers', async (_, source) => {
+])('it reports %s and names both helpers', async (_, file, source) => {
   const ctx = setupTest();
 
-  const result = await runLintTree({ 'brew.ts': source }, 'brew.ts', ctx.rules);
+  const result = await runLintTree({ [file]: source }, file, ctx.rules);
 
   const output = result.stdout.replaceAll(/\s+/gu, ' ');
 

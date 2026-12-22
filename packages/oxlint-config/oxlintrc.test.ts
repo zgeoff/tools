@@ -429,7 +429,7 @@ test('it reports a void call, a voided matcher and a floating promise in a repo 
       'brew.ts':
         'export async function brew(): Promise<void> {\n  await Promise.resolve();\n}\n\nvoid brew();\nbrew();\n',
       'brew.test.ts':
-        "import { expect, test } from 'bun:test';\nimport { brew } from './brew';\n\ntest('it brews', () => {\n  void expect(brew()).resolves.toBeUndefined();\n  brew();\n});\n",
+        "import { expect, test } from 'bun:test';\nimport { brew } from './brew';\n\ntest('it brews', () => {\n  void expect(brew()).resolves.toBeUndefined();\n  brew();\n  void brew();\n});\n",
     },
     {},
   );
@@ -443,6 +443,8 @@ test('it reports a void call, a voided matcher and a floating promise in a repo 
   expect(reports.toSorted()).toStrictEqual([
     expect.toStartWith('brew.test.ts:5:3: error zgeoff(no-void): Write `await expect(…)…`'),
     expect.toStartWith('brew.test.ts:6:3: error typescript(no-floating-promises)'),
+    expect.toStartWith('brew.test.ts:7:3: error zgeoff(no-void): `void` hides'),
+    expect.toStartWith('brew.test.ts:7:8: error typescript(no-floating-promises)'),
     expect.toStartWith('brew.ts:5:1: error zgeoff(no-void): `void` hides'),
     expect.toStartWith('brew.ts:5:6: error typescript(no-floating-promises)'),
     expect.toStartWith('brew.ts:6:1: error typescript(no-floating-promises)'),
