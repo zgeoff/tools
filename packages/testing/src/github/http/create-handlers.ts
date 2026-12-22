@@ -1,6 +1,7 @@
 import { http } from 'msw';
 import type { RequestHandler } from 'msw';
 import { isRoutedRequest } from '../graphql/is-routed-request.ts';
+import { addArrival } from './add-arrival.ts';
 import { answerArrival } from './answer-arrival.ts';
 import type { Fake } from './answer-request.ts';
 import type { CompiledRoute } from './compile-routes.ts';
@@ -32,11 +33,22 @@ export function createHandlers(fake: Fake): readonly RequestHandler[] {
   const graphql = http.post(
     new RegExp(`^${RegExp.escape(graphqlURL)}(?:\\?.*)?$`, 'u'),
     async (info) => {
-      const arrivedAt = fake.state.resets;
+      const resets = fake.state.resets;
+      const requests = fake.state.requests;
+      const recorded = addArrival(requests, info.request);
 
       const text = await info.request.clone().text();
 
-      return isRoutedRequest(text) ? answerArrival(fake, info.request, arrivedAt) : undefined;
+      const isRouted = isRoutedRequest(text);
+
+      // A request the fake passes on leaves no trace. A reset may have dropped its entry already.
+      const at = isRouted ? -1 : requests.indexOf(recorded);
+
+      if (at !== -1) {
+        requests.splice(at, 1);
+      }
+
+      return isRouted ? answerArrival(fake, info.request, { resets, recorded }) : undefined;
     },
   );
 
