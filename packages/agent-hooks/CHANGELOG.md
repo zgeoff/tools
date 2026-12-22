@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.29](https://github.com/zgeoff/tools/compare/@zgeoff/agent-hooks@0.3.28...@zgeoff/agent-hooks@0.3.29) (2026-12-22)
+
+
+### Bug Fixes
+
+* **agent-hooks:** find atc skills, warn once per missing skill ([#999](https://github.com/zgeoff/tools/issues/999)) ([40b3c53](https://github.com/zgeoff/tools/commit/40b3c537adb68d5d72ce614f33dafc010637582d))
+* **agent-hooks:** say that a pr-gate refusal ran nothing ([#998](https://github.com/zgeoff/tools/issues/998)) ([4c3f80f](https://github.com/zgeoff/tools/commit/4c3f80f44afa8f068d78ad48b1d0fbf94bf9844a))
+
 ## [0.3.28](https://github.com/zgeoff/tools/compare/@zgeoff/agent-hooks@0.3.27...@zgeoff/agent-hooks@0.3.28) (2026-12-22)
 
 
