@@ -168,7 +168,7 @@
     },
     "packages/gunshi-schema": {
       "name": "@zgeoff/gunshi-schema",
-      "version": "0.2.3",
+      "version": "0.2.4",
       "dependencies": {
         "@zgeoff/std": "workspace:*",
         "ts-pattern": "catalog:",
@@ -233,7 +233,7 @@
     },
     "packages/orpc-cli": {
       "name": "@zgeoff/orpc-cli",
-      "version": "0.5.3",
+      "version": "0.5.4",
       "dependencies": {
         "@zgeoff/gunshi-schema": "workspace:*",
         "@zgeoff/std": "workspace:*",
