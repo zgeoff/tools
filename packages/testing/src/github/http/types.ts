@@ -49,6 +49,9 @@ export interface InstallationCall extends Call {
 
 export interface Permission {
   readonly name: string;
+
+  // A second permission that opens the route just as well, at the same level.
+  readonly orName?: string;
   readonly level: 'read' | 'write';
 }
 

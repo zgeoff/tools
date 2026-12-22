@@ -3,13 +3,16 @@ import { startStubServer } from '../server/start-stub-server.ts';
 import { answerArrival } from './http/answer-arrival.ts';
 import type { Fake } from './http/answer-request.ts';
 import { buildBases } from './http/build-bases.ts';
-import { buildHandlers } from './http/build-handlers.ts';
 import { compileRoutes } from './http/compile-routes.ts';
+import { createHandlers } from './http/create-handlers.ts';
+import { createActivityRecords } from './records/activity/create-activity-records.ts';
 import { createAccountRecords } from './records/create-account-records.ts';
 import { createCheckRecords } from './records/create-check-records.ts';
 import { createCommitRecords } from './records/create-commit-records.ts';
 import { createPullRecords } from './records/create-pull-records.ts';
 import { createRepoRecords } from './records/create-repo-records.ts';
+import { createIssueRecords } from './records/issues/create-issue-records.ts';
+import { createReviewRecords } from './records/reviews/create-review-records.ts';
 import { apiRoutes } from './routes/api-routes.ts';
 import { rawRoutes } from './routes/raw-routes.ts';
 import { createFakeState } from './state/create-fake-state.ts';
@@ -40,9 +43,12 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
     ...createAccountRecords(state),
     ...createRepoRecords(state),
     ...createCheckRecords(state),
+    ...createIssueRecords(state),
+    ...createReviewRecords(state),
+    ...createActivityRecords(state),
     commits: createCommitRecords(state),
     pulls: createPullRecords(state),
-    handlers: buildHandlers(fake),
+    handlers: createHandlers(fake),
     startServer: (serverOptions) =>
       startStubServer((request) => answerArrival(fake, request), serverOptions),
     requests: state.requests,

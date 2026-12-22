@@ -5,14 +5,22 @@ import type {
   BranchRuleRecord,
   CheckRunRecord,
   CollaboratorRecord,
+  DeliveryRecord,
   GitIdentity,
   InstallationRecord,
   InterceptHandler,
+  IssueCommentRecord,
+  IssueRecord,
   PullRecord,
+  ReleaseRecord,
   RepoRecord,
+  ReviewCommentRecord,
+  ReviewRecord,
+  ReviewThreadRecord,
   StatusRecord,
   TokenRecord,
   UserRecord,
+  WorkflowRunRecord,
 } from '../types.ts';
 
 export interface FakeSettings {
@@ -69,6 +77,14 @@ export interface FakeState {
   readonly pulls: Map<string, StoredPull>;
   readonly checkRuns: Map<number, CheckRunRecord>;
   readonly statuses: Map<number, StatusRecord>;
+  readonly issues: Map<string, IssueRecord>;
+  readonly issueComments: Map<number, IssueCommentRecord>;
+  readonly reviews: Map<number, ReviewRecord>;
+  readonly reviewComments: Map<number, ReviewCommentRecord>;
+  readonly reviewThreads: Map<string, ReviewThreadRecord>;
+  readonly releases: Map<number, ReleaseRecord>;
+  readonly workflowRuns: Map<number, WorkflowRunRecord>;
+  readonly deliveries: Map<string, DeliveryRecord>;
 
   // The highest number that each counter handed out or was given.
   readonly counters: Map<string, number>;

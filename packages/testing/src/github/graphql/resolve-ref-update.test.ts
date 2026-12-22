@@ -1,0 +1,103 @@
+import { expect, test } from 'bun:test';
+import { network } from '../../test-utils/mocks/network.ts';
+import { createFakeGitHub } from '../create-fake-github.ts';
+import { toNodeID } from '../render/to-node-id.ts';
+
+function setupTest() {
+  const github = createFakeGitHub();
+
+  network.use(...github.handlers);
+
+  return { github };
+}
+
+test('it moves, creates and deletes branches together', async () => {
+  const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'glaze.ts': 'blue\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write', pull_requests: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+  ctx.github.pulls.seed({ repo: 'acme/kiln', head: 'fire', files: { 'glaze.ts': 'red\n' } });
+
+  const main = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha;
+  const fire = ctx.github.branches.read({ repo: 'acme/kiln', name: 'fire' })?.sha;
+
+  const response = await fetch('https://api.github.com/graphql', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghs_potter' },
+    body: JSON.stringify({
+      query:
+        'mutation($input: UpdateRefsInput!) { updateRefs(input: $input) { clientMutationId } }',
+      variables: {
+        input: {
+          repositoryId: toNodeID('Repository', 1),
+          refUpdates: [
+            { name: 'refs/heads/main', beforeOid: main, afterOid: fire },
+            { name: 'refs/heads/kept', beforeOid: '0'.repeat(40), afterOid: main },
+            { name: 'refs/heads/fire', afterOid: '0'.repeat(40) },
+          ],
+        },
+      },
+    }),
+  });
+
+  const body = await response.json();
+
+  expect(body).toStrictEqual({ data: { updateRefs: { clientMutationId: null } } });
+
+  expect(ctx.github.branches.list().map((branch) => [branch.name, branch.sha])).toStrictEqual([
+    ['main', fire ?? ''],
+    ['kept', main ?? ''],
+  ]);
+
+  expect(ctx.github.pulls.read({ repo: 'acme/kiln', number: 1 })?.state).toBe('closed');
+});
+
+test.each([
+  ['a stale head', { name: 'refs/heads/main', beforeOid: 'stale', afterOid: 'abc' }],
+  ['no branch ref', { name: 'refs/tags/v1', afterOid: 'abc' }],
+  ['an unknown commit', { name: 'refs/heads/main', afterOid: 'nope' }],
+  ['a rewind with no force', { name: 'refs/heads/main', afterOid: 'abc' }],
+  ['the default branch deleted', { name: 'refs/heads/main', afterOid: '0'.repeat(40) }],
+  ['a missing branch deleted', { name: 'refs/heads/nope', afterOid: '0'.repeat(40) }],
+])('it refuses a ref update with %s, and moves nothing', async (_title, update) => {
+  const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'glaze.ts': 'blue\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write', pull_requests: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+  ctx.github.commits.seed({ repo: 'acme/kiln', sha: 'abc', files: { 'a.txt': 'a' } });
+
+  const before = ctx.github.branches.list();
+
+  const response = await fetch('https://api.github.com/graphql', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghs_potter' },
+    body: JSON.stringify({
+      query:
+        'mutation($input: UpdateRefsInput!) { updateRefs(input: $input) { clientMutationId } }',
+      variables: { input: { repositoryId: toNodeID('Repository', 1), refUpdates: [update] } },
+    }),
+  });
+
+  const body = await response.json();
+
+  expect(body).toMatchObject({ data: { updateRefs: null }, errors: [{ type: 'UNPROCESSABLE' }] });
+  expect(ctx.github.branches.list()).toStrictEqual(before);
+});

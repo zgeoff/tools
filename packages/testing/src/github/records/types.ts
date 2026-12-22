@@ -1,6 +1,9 @@
 import type { TreeFiles } from '../../fs/types.ts';
 
+export type * from './activity/types.ts';
 export type * from './branch-rules/types.ts';
+export type * from './issues/types.ts';
+export type * from './reviews/types.ts';
 
 export type FakePermissions = Readonly<Record<string, 'read' | 'write' | 'admin'>>;
 

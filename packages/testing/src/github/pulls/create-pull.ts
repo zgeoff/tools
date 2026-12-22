@@ -20,6 +20,10 @@ export function createPull(state: FakeState, input: PullSeed): PullRecord {
     throw new Error(`${repo.fullName} has a pull request ${input.number} already`);
   }
 
+  if (input.number !== undefined && state.issues.has(buildKey(repo.fullName, input.number))) {
+    throw new Error(`${repo.fullName} has an issue ${input.number} already`);
+  }
+
   // Issues and pull requests of a repo share one sequence.
   const number = createID(state, `number:${repo.fullName}`, input.number);
   const head = input.head ?? `change-${number}`;

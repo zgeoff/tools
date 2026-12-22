@@ -53,6 +53,28 @@ or gets killed, so shrink the file.
 
 ## What it answers
 
-The fake answers REST routes for apps and installation tokens, repos, branches, git data, contents,
-compare, pull requests, check runs and statuses, and raw file downloads through msw. It has no
-GraphQL, issues, comments, reviews, releases, workflow runs or webhook deliveries.
+Over REST, the fake answers for:
+
+- apps and installation tokens;
+- repos, branches, branch rules, collaborators, git data, contents and compare;
+- pull requests, with their files, commits, merge, review comments, replies and reviews;
+- issues and issue comments;
+- check runs and statuses;
+- releases by ID and by tag;
+- workflow runs, by ID and by workflow;
+- an app's webhook deliveries, one by one and a page at a time by cursor;
+- raw file downloads, through msw only.
+
+Over GraphQL, it answers:
+
+- the `repository` query, for a pull request's review threads and for a release by its tag;
+- `resolveReviewThread` and `unresolveReviewThread`;
+- `updateRefs`;
+- `enablePullRequestAutoMerge` and `disablePullRequestAutoMerge`.
+
+A request for any other route or field fails the test through msw, and gets 501 from the server.
+Auto-merge is only recorded: the fake never merges a pull request by itself.
+
+A root review comment that you seed opens a thread, so seed the comment and then change the thread
+with `github.reviewThreads.update`. A delivery's ID is a string, which keeps every digit of an ID
+above 2^53.

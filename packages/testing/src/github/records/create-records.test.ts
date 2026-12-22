@@ -107,6 +107,52 @@ test('it stores each seeded and updated time of a check in one form', () => {
   ]);
 });
 
+test('it reads, lists and updates each kind of record of a pull request', () => {
+  const github = createFakeGitHub();
+
+  github.apps.seed({ id: 3 });
+  github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'a' } });
+  github.pulls.seed({ repo: 'acme/kiln', head: 'glaze', files: { 'b.txt': 'b' } });
+
+  const issue = github.issues.seed({ repo: 'acme/kiln', state: 'closed' });
+  const comment = github.issueComments.seed({ repo: 'acme/kiln', number: 1 });
+  const review = github.reviews.seed({ repo: 'acme/kiln', number: 1 });
+  const note = github.reviewComments.seed({ repo: 'acme/kiln', number: 1, path: 'b.txt' });
+  const release = github.releases.seed({ repo: 'acme/kiln', tag: 'v1' });
+  const run = github.workflowRuns.seed({ repo: 'acme/kiln' });
+  const delivery = github.deliveries.seed({ appID: 3 });
+
+  github.issues.update({ repo: 'acme/kiln', number: issue.number }, { title: 'Crack' });
+  github.issueComments.update(comment.id, { body: 'seen' });
+  github.reviews.update(review.id, { event: 'APPROVE' });
+  github.reviewComments.update(note.id, { line: null });
+  github.releases.update(release.id, { publishedAt: '2026-05-01T12:00:00+01:00' });
+  github.workflowRuns.update(run.id, { status: 'in_progress' });
+  github.deliveries.update(delivery.id, { statusCode: 500 });
+
+  expect([
+    github.issues.read({ repo: 'acme/kiln', number: issue.number })?.title,
+    github.issueComments.read(comment.id)?.body,
+    github.reviews.read(review.id)?.event,
+    github.reviewComments.read(note.id)?.line,
+    github.reviewThreads.read('PRRT_1')?.rootCommentID,
+    github.releases.read(release.id)?.publishedAt,
+    github.workflowRuns.read(run.id)?.status,
+    github.deliveries.read(delivery.id)?.statusCode,
+    github.issues.list({ state: 'closed' }).length,
+  ]).toStrictEqual([
+    'Crack',
+    'seen',
+    'APPROVE',
+    null,
+    note.id,
+    '2026-05-01T11:00:00Z',
+    'in_progress',
+    500,
+    1,
+  ]);
+});
+
 test('#seed refuses a token with no holder', () => {
   const github = createFakeGitHub();
 

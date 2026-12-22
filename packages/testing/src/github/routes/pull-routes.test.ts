@@ -135,6 +135,21 @@ test.each(['1', '1/files', '1/commits'])('it answers 404 for the missing pull %s
   expect(response.status).toBe(404);
 });
 
+test('it counts the comments of a pull request', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'a' } });
+  ctx.github.pulls.seed({ repo: 'acme/kiln', head: 'glaze', files: { 'b.txt': 'b' } });
+  ctx.github.issueComments.seed({ repo: 'acme/kiln', number: 1 });
+  ctx.github.reviewComments.seed({ repo: 'acme/kiln', number: 1, path: 'b.txt' });
+  ctx.github.reviewComments.seed({ repo: 'acme/kiln', number: 1, path: 'b.txt' });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/pulls/1');
+  const body = await response.json();
+
+  expect(body).toMatchObject({ comments: 1, review_comments: 2 });
+});
+
 test('it opens a pull request as the app', async () => {
   const ctx = setupTest();
   const app = ctx.github.apps.seed({ slug: 'potter' });

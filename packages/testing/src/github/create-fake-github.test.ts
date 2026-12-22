@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { HttpResponse, http } from 'msw';
+import { buildAppJWT } from '../test-utils/build-app-jwt.ts';
 import { network } from '../test-utils/mocks/network.ts';
 import { readAnswers } from '../test-utils/read-answers.ts';
 import { runNetworkFixture } from '../test-utils/run-network-fixture.ts';
@@ -196,6 +197,47 @@ test('it answers the same calls the same way through msw and through its server'
   expect(throughNetwork.map(([status]) => status)).toStrictEqual([200, 200, 200, 404]);
   expect(throughServer).toStrictEqual(throughNetwork);
   expect(ctx.github.requests).toHaveLength(8);
+});
+
+test('it answers GraphQL and a delivery the same way through msw and through its server', async () => {
+  const ctx = setupTest();
+  const server = ctx.github.startServer();
+  const app = ctx.github.apps.seed({ id: 3 });
+  const now = Math.floor(Date.now() / 1000);
+  const jwt = buildAppJWT(app.privateKey, { iss: 3, iat: now - 60, exp: now + 300 });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+  ctx.github.releases.seed({ repo: 'acme/kiln', tag: 'v1' });
+  ctx.github.deliveries.seed({ id: '9007199254740993', appID: 3 });
+
+  const token = ctx.github.tokens.seed({ user: 'mira' }).token;
+
+  const answers = await Promise.all(
+    ['https://api.github.com', server.url].map(async (base) => {
+      const graphql = await fetch(`${base}/graphql`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          query: '{ repository(owner: "acme", name: "kiln") { release(tagName: "v1") { id } } }',
+        }),
+      });
+
+      const delivery = await fetch(`${base}/app/hook/deliveries`, {
+        headers: { authorization: `Bearer ${jwt}` },
+      });
+
+      return [graphql.status, await graphql.text(), delivery.status, await delivery.text()];
+    }),
+  );
+
+  expect(answers[1]).toStrictEqual(answers[0]);
+
+  expect(answers[0]).toMatchObject([
+    200,
+    expect.stringContaining('"release":{"id"'),
+    200,
+    expect.stringContaining('"id":9007199254740993,'),
+  ]);
 });
 
 test('it answers an unknown route on its server with 501, naming the method and path', async () => {

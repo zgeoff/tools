@@ -16,26 +16,42 @@ import type {
   CommitKey,
   CommitRecord,
   CommitSeed,
+  DeliveryRecord,
+  DeliverySeed,
   InstallationRecord,
   InstallationSeed,
+  IssueCommentRecord,
+  IssueCommentSeed,
+  IssueKey,
+  IssueRecord,
+  IssueSeed,
   PullKey,
   PullRecord,
   PullSeed,
+  ReleaseRecord,
+  ReleaseSeed,
   RepoRecord,
   RepoSeed,
+  ReviewCommentRecord,
+  ReviewCommentSeed,
+  ReviewRecord,
+  ReviewSeed,
+  ReviewThreadRecord,
   StatusRecord,
   StatusSeed,
   TokenRecord,
   TokenSeed,
   UserRecord,
   UserSeed,
+  WorkflowRunRecord,
+  WorkflowRunSeed,
 } from './records/types.ts';
 
 export type * from './records/types.ts';
 
 export interface FakeGitHubOptions {
   // Where the API answers through msw; 'https://api.github.com' when unset. A GitHub Enterprise
-  // address ends in /api/v3.
+  // address ends in /api/v3, and its GraphQL endpoint is then /api/graphql on the same host.
   readonly apiURL?: string;
   readonly clock?: Pick<Clock, 'now'>;
 
@@ -47,10 +63,10 @@ export interface FakeGitHubOptions {
 }
 
 export interface FakeGitHub extends FakeGitHubRecords {
-  // msw handlers for the API and raw file downloads.
+  // msw handlers for the API, GraphQL and raw file downloads.
   readonly handlers: readonly RequestHandler[];
 
-  // The API on a loopback server.
+  // The API and GraphQL on a loopback server.
   readonly startServer: (options?: StartStubServerOptions) => StubServer;
 
   // Through either door, in arrival order.
@@ -94,4 +110,17 @@ export interface FakeGitHubRecords {
   readonly pulls: FakeRecords<PullSeed, PullKey, PullRecord>;
   readonly checkRuns: FakeRecords<CheckRunSeed, number, CheckRunRecord>;
   readonly statuses: FakeRecords<StatusSeed, number, StatusRecord>;
+  readonly issues: FakeRecords<IssueSeed, IssueKey, IssueRecord>;
+  readonly issueComments: FakeRecords<IssueCommentSeed, number, IssueCommentRecord>;
+  readonly reviews: FakeRecords<ReviewSeed, number, ReviewRecord>;
+  readonly reviewComments: FakeRecords<ReviewCommentSeed, number, ReviewCommentRecord>;
+
+  // A root review comment makes its thread, so a thread has no seed.
+  readonly reviewThreads: Omit<
+    FakeRecords<Pick<ReviewThreadRecord, 'isResolved'>, string, ReviewThreadRecord>,
+    'seed'
+  >;
+  readonly releases: FakeRecords<ReleaseSeed, number, ReleaseRecord>;
+  readonly workflowRuns: FakeRecords<WorkflowRunSeed, number, WorkflowRunRecord>;
+  readonly deliveries: FakeRecords<DeliverySeed, string, DeliveryRecord>;
 }

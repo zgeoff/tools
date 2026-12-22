@@ -2,7 +2,7 @@ import type { Call } from '../http/types.ts';
 import { createUser } from '../records/create-user.ts';
 
 // The login that GitHub ties to what the caller does: the user, or the app's bot.
-export function createCallerUser(call: Call): string {
+export function createCallerUser(call: Pick<Call, 'caller' | 'state'>): string {
   const caller = call.caller;
   const state = call.state;
 

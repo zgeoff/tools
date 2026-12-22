@@ -1,3 +1,4 @@
+import { answerGraphQL } from '../graphql/answer-graphql.ts';
 import type { FakeState } from '../state/types.ts';
 import { answerError } from './answer-error.ts';
 import { answerRoute } from './answer-route.ts';
@@ -17,6 +18,10 @@ export async function answerRequest(fake: Fake, request: Request): Promise<Respo
   const url = new URL(request.url);
 
   const bases = fake.bases;
+
+  if (request.method === 'POST' && url.pathname === bases.graphqlPath) {
+    return answerGraphQLRequest(fake, request, url.pathname);
+  }
 
   const rawPrefix = new URL(bases.rawBase).pathname.replace(/\/$/u, '');
 
@@ -63,6 +68,21 @@ export async function answerRequest(fake: Fake, request: Request): Promise<Respo
     headers: request.headers,
     body,
   });
+}
+
+async function answerGraphQLRequest(fake: Fake, request: Request, path: string): Promise<Response> {
+  const picked = pickCaller(fake.state, request.headers.get('authorization'));
+
+  if (!picked.isValid) {
+    return picked.refusal;
+  }
+
+  const text = await request.text();
+
+  return answerGraphQL(
+    { state: fake.state, caller: picked.caller },
+    { method: request.method, path, text },
+  );
 }
 
 // null for no body, and undefined for one that is not JSON.

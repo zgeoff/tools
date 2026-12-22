@@ -1,7 +1,9 @@
 import type { components } from '@octokit/openapi-types';
 import type { RepoCall } from '../http/types.ts';
 import { collectPullChanges } from '../pulls/collect-pull-changes.ts';
+import { countComments } from '../state/count-comments.ts';
 import type { PullRecord, RepoRecord } from '../types.ts';
+import { renderLabel } from './render-label.ts';
 import { renderRepo } from './render-repo.ts';
 import { renderUser } from './render-user.ts';
 import { toNodeID } from './to-node-id.ts';
@@ -82,25 +84,13 @@ export function renderPull(call: RepoCall, pull: PullRecord): FullPull {
     mergeable: pull.mergeable,
     mergeable_state: pickMergeableState(pull),
     merged_by: pull.mergedBy === null ? null : renderUser(call, pull.mergedBy),
-    comments: 0,
-    review_comments: 0,
+    comments: countComments(call.state.issueComments, pull),
+    review_comments: countComments(call.state.reviewComments, pull),
     maintainer_can_modify: pull.maintainerCanModify,
     commits: changes.commits.length,
     additions: changes.files.reduce((sum, file) => sum + file.additions, 0),
     deletions: changes.files.reduce((sum, file) => sum + file.deletions, 0),
     changed_files: changes.files.length,
-  };
-}
-
-function renderLabel(call: RepoCall, repo: string, name: string) {
-  return {
-    id: 0,
-    node_id: toNodeID('Label', name),
-    url: `${call.apiBase}/repos/${repo}/labels/${encodeURIComponent(name)}`,
-    name,
-    description: '',
-    color: 'ededed',
-    default: false,
   };
 }
 

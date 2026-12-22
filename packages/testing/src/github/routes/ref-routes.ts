@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { collectAncestors } from '../git/collect-ancestors.ts';
+import { removeBranch } from '../git/remove-branch.ts';
 import { answerError } from '../http/answer-error.ts';
 import { answerJSON } from '../http/answer-json.ts';
 import { answerNotFound } from '../http/answer-not-found.ts';
 import { answerPage } from '../http/answer-page.ts';
 import { parseBody } from '../http/parse-body.ts';
 import type { RepoCall, Route } from '../http/types.ts';
-import { writePull } from '../pulls/write-pull.ts';
 import { renderRef } from '../render/render-ref.ts';
 import { buildKey } from '../state/build-key.ts';
 import { pickEmptyRefusal } from './pick-empty-refusal.ts';
@@ -136,7 +136,6 @@ function answerMovedRef(call: RepoCall): Response {
   return answerJSON(renderRef(call, next));
 }
 
-// Deleting a branch closes the open pull requests of it.
 function answerRemovedRef(call: RepoCall): Response {
   const empty = pickEmptyRefusal(call);
   const branch = readBranch(call);
@@ -149,15 +148,7 @@ function answerRemovedRef(call: RepoCall): Response {
     return answerError(422, 'Cannot delete the default branch');
   }
 
-  const open = [...call.state.pulls.values()].filter(
-    (pull) => pull.state === 'open' && pull.headRepo === branch.repo && pull.head === branch.name,
-  );
-
-  for (const pull of open) {
-    writePull(call.state, pull, { state: 'closed' });
-  }
-
-  call.state.branches.delete(buildKey(branch.repo, branch.name));
+  removeBranch(call.state, branch);
 
   return new Response(null, { status: 204 });
 }

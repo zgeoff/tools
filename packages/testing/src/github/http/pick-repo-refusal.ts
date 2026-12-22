@@ -28,7 +28,9 @@ export function pickRepoRefusal(state: FakeState, request: AccessRequest): Respo
     return answerError(401, 'Requires authentication');
   }
 
-  const granted = pickGrantedLevel(state, caller, repo, permission.name);
+  const granted = pickHigherLevel(
+    listNames(permission).map((name) => pickGrantedLevel(state, caller, repo, name)),
+  );
 
   // Anyone reads a public repo, whatever the token may do elsewhere.
   if (!repo.private && permission.level === 'read') {
@@ -40,6 +42,23 @@ export function pickRepoRefusal(state: FakeState, request: AccessRequest): Respo
   }
 
   return levels[granted] >= levels[permission.level] ? null : answerForbidden(permission);
+}
+
+// The highest of the levels, or null when none of them reaches the repo.
+function pickHigherLevel(
+  granted: readonly (keyof typeof levels | null)[],
+): keyof typeof levels | null {
+  const [first = null, ...rest] = granted;
+
+  return rest.reduce(
+    (highest, level) =>
+      level !== null && (highest === null || levels[level] > levels[highest]) ? level : highest,
+    first,
+  );
+}
+
+function listNames(permission: Permission): readonly string[] {
+  return [permission.name, ...(permission.orName === undefined ? [] : [permission.orName])];
 }
 
 const userLevels = {
@@ -77,8 +96,11 @@ function pickGrantedLevel(
   return null;
 }
 
+// The header lists each set that opens the route, apart from the others by a semicolon.
 function answerForbidden(permission: Permission): Response {
+  const names = listNames(permission);
+
   return answerError(403, 'Resource not accessible by integration', {
-    'x-accepted-github-permissions': `${permission.name}=${permission.level}`,
+    'x-accepted-github-permissions': names.map((name) => `${name}=${permission.level}`).join('; '),
   });
 }
