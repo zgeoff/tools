@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { symlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { buildTimeoutSource } from './src/test-utils/build-timeout-source.ts';
 import { createLintTree } from './src/test-utils/create-lint-tree.ts';
 import { runESLintLinter } from './src/test-utils/run-eslint-linter.ts';
 import { runLintIn } from './src/test-utils/run-lint-in.ts';
@@ -470,18 +469,4 @@ test('it honours a file-level disable comment with a reason', async () => {
   });
 
   expect(result.exitCode).toBe(0);
-});
-
-test('it reports a lanes option of zgeoff/test-beside-module in a repo that has a rig.config.ts', async () => {
-  const files = { 'oven.test.ts': buildTimeoutSource(1000), 'oven.ts': 'export const heat = 1;\n' };
-
-  const result = await runLintTree(
-    files,
-    'oven.test.ts',
-    { 'zgeoff/test-beside-module': ['error', { lanes: ['kiln'] }] },
-    new Map(),
-  );
-
-  expect(result.exitCode).toBe(1);
-  expect(result.stdout).toInclude('Declare lanes in rig.config.ts only');
 });

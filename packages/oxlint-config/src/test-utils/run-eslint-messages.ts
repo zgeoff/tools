@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { isRecord } from '@zgeoff/std';
 import type { RuleSettings } from './create-lint-tree.ts';
-import { runESLintVerify } from './run-eslint-linter.ts';
+import { runESLintVerify } from './run-eslint-verify.ts';
 import type { LintMessage } from './run-lint-messages.ts';
 
 // What runLintMessages returns, from one rule run in this process over the files and folders named.
@@ -13,23 +13,21 @@ export async function runESLintMessages(
 ): Promise<LintMessage[]> {
   const rules = await readRules(directory);
   const found = await Promise.all(targets.map((target) => readSourcePaths(directory, target)));
+  const verified = await runESLintVerify(directory, found.flat(), rules);
 
-  const messages: LintMessage[] = [];
-
-  // one file at a time, in order: a rule that reports once per run picks the first file it sees
-  for (const path of found.flat()) {
-    const verified = await runESLintVerify(directory, path, rules);
-
-    messages.push(
-      ...verified
+  return verified
+    .flatMap((file) =>
+      file.messages
         .filter((message) => message.ruleId === rule)
-        .map((message) => ({ filename: path, line: message.line, message: message.message })),
+        .map((message) => ({
+          filename: file.target,
+          line: message.line,
+          message: message.message,
+        })),
+    )
+    .toSorted(
+      (left, right) => left.filename.localeCompare(right.filename) || left.line - right.line,
     );
-  }
-
-  return messages.toSorted(
-    (left, right) => left.filename.localeCompare(right.filename) || left.line - right.line,
-  );
 }
 
 async function readRules(directory: string): Promise<RuleSettings> {

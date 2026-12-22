@@ -1,7 +1,7 @@
 import { createLintTree } from './create-lint-tree.ts';
 import type { FileTree, RuleSettings } from './create-lint-tree.ts';
 import { runESLintLinter } from './run-eslint-linter.ts';
-import type { RigLanes } from './run-eslint-linter.ts';
+import type { RigLanes } from './run-eslint-verify.ts';
 import type { OxlintRun } from './run-oxlint.ts';
 
 export async function runLintTree(

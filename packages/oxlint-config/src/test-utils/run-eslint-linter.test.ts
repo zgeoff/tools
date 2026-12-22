@@ -4,7 +4,7 @@ import { buildTimeoutSource } from './build-timeout-source.ts';
 import { createLintTree } from './create-lint-tree.ts';
 import type { FileTree, RuleSettings } from './create-lint-tree.ts';
 import { runESLintLinter } from './run-eslint-linter.ts';
-import type { RigLanes } from './run-eslint-linter.ts';
+import type { RigLanes } from './run-eslint-verify.ts';
 import { runLintIn } from './run-lint-in.ts';
 
 function setupTest() {

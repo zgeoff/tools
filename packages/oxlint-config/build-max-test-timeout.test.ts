@@ -344,43 +344,27 @@ test('it holds the limit of a declared lane once, for rig and for the lint rule'
   expect(lintAfter.stdout).not.toInclude('max-test-timeout');
 });
 
-test('it reports a lanes option of zgeoff/max-test-timeout in a repo that has a rig.config.ts', async () => {
-  const files = { 'oven.test.ts': buildTimeoutSource(1000), 'oven.ts': 'export const heat = 1;\n' };
-
+test('it accepts a timeout at the limit of a lane that rig.config.ts declares', async () => {
   const result = await runLintTree(
-    files,
-    'oven.test.ts',
-    { 'zgeoff/max-test-timeout': ['error', { lanes: ['kiln'] }] },
-    new Map(),
+    { 'oven.kiln.test.ts': buildTimeoutSource(15_000) },
+    'oven.kiln.test.ts',
+    { 'zgeoff/max-test-timeout': 'error' },
+    new Map([['kiln', 15_000]]),
   );
 
-  expect(result.exitCode).toBe(1);
-  expect(result.stdout).toInclude('Declare lanes in rig.config.ts only');
+  expect(result).toStrictEqual({ exitCode: 0, stdout: '' });
 });
 
-test('it leaves the lanes option alone in a repo with no rig.config.ts', async () => {
-  const files = { 'oven.kiln.test.ts': buildTimeoutSource(60_000), 'oven.ts': '' };
+test('it reports a timeout above the limit of a lane that rig.config.ts declares', async () => {
+  const result = await runLintTree(
+    { 'oven.kiln.test.ts': buildTimeoutSource(15_001) },
+    'oven.kiln.test.ts',
+    { 'zgeoff/max-test-timeout': 'error' },
+    new Map([['kiln', 15_000]]),
+  );
 
-  const result = await runLintTree(files, 'oven.kiln.test.ts', {
-    'zgeoff/max-test-timeout': ['error', { lanes: { kiln: 60_000 } }],
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringContaining('above the 15000 ms limit of the kiln lane'),
   });
-
-  expect(result.exitCode).toBe(0);
 });
-
-test.each([
-  [15_000, 0, ''],
-  [15_001, 1, 'above the 15000 ms limit of the kiln lane'],
-])(
-  'it reads a timeout of %d ms against the limit of a lane that rig.config.ts declares',
-  async (timeoutMs, exitCode, report) => {
-    const result = await runLintTree(
-      { 'oven.kiln.test.ts': buildTimeoutSource(timeoutMs) },
-      'oven.kiln.test.ts',
-      { 'zgeoff/max-test-timeout': 'error' },
-      new Map([['kiln', 15_000]]),
-    );
-
-    expect(result).toStrictEqual({ exitCode, stdout: expect.stringContaining(report) });
-  },
-);

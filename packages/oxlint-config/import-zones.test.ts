@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { createLintTree } from './src/test-utils/create-lint-tree.ts';
 import { runESLintLinter } from './src/test-utils/run-eslint-linter.ts';
-import { runLintIn } from './src/test-utils/run-lint-in.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
 import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 import { runOxlint } from './src/test-utils/run-oxlint.ts';
@@ -1438,8 +1437,8 @@ test('it flags an import of the file’s own package by name, and accepts a rela
   };
 
   const directory = await createLintTree(files, rules);
-  const byName = await runLintIn(directory, directory, 'packages/store/src/by-name.ts');
-  const byPath = await runLintIn(directory, directory, 'packages/store/src/by-path.ts');
+  const byName = await runESLintLinter(directory, 'packages/store/src/by-name.ts', rules);
+  const byPath = await runESLintLinter(directory, 'packages/store/src/by-path.ts', rules);
 
   expect(byName.exitCode).toBe(1);
 
