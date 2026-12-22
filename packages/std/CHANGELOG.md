@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.4](https://github.com/zgeoff/tools/compare/@zgeoff/std@0.8.3...@zgeoff/std@0.8.4) (2026-12-22)
+
+
+### Features
+
+* add background-work helpers and a rule that bans void ([#982](https://github.com/zgeoff/tools/issues/982)) ([fe291cc](https://github.com/zgeoff/tools/commit/fe291cc6b0e40336da454a0dfe01f98a4adb3ee7))
+
 ## [0.8.3](https://github.com/zgeoff/tools/compare/@zgeoff/std@0.8.2...@zgeoff/std@0.8.3) (2026-12-21)
 
 

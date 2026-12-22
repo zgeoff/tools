@@ -1,6 +1,6 @@
 {
   "name": "@zgeoff/oxlint-config",
-  "version": "0.16.16",
+  "version": "0.16.17",
   "description": "Shareable oxlint config: strict categories, house-style rules, and a custom JS plugin",
   "license": "MIT",
   "repository": {
@@ -42,6 +42,8 @@
     "resolve-suite-directory.js",
     "no-test-sleep.js",
     "no-then-rejection-handler.js",
+    "no-void.js",
+    "unwrap-type-wrappers.js",
     "use-testing-kit.js",
     "read-testing-kit-exports.js",
     "read-testing-kit-directory.js",
