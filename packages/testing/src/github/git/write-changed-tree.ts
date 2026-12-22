@@ -12,7 +12,7 @@ export function writeChangedTree(
   changes: TreeFiles,
 ): string {
   const files =
-    parentTree === null ? new Map<string, TreeEntry>() : collectTreeFiles(state, parentTree);
+    parentTree === null ? new Map<string, TreeEntry>() : collectTreeFiles(state, parentTree, true);
 
   for (const [path, content] of Object.entries(changes)) {
     dropPath(files, path);
@@ -20,6 +20,8 @@ export function writeChangedTree(
     if (content === null) {
       continue;
     }
+
+    dropFilesAbove(files, path);
 
     const isLink = typeof content === 'object' && 'symlink' in content;
     const bytes = isLink ? content.symlink : content;
@@ -30,18 +32,22 @@ export function writeChangedTree(
   return writeTree(state, files);
 }
 
-// Takes out the path, everything below it, and any file that stands where a folder of it must.
+// Takes out the path and everything below it.
 export function dropPath(files: Map<string, TreeEntry>, path: string): void {
-  const segments = path.split('/');
-  const ancestors = segments.map((_, index) => segments.slice(0, index + 1).join('/'));
-
-  for (const ancestor of ancestors) {
-    files.delete(ancestor);
-  }
+  files.delete(path);
 
   for (const candidate of files.keys()) {
     if (candidate.startsWith(`${path}/`)) {
       files.delete(candidate);
     }
+  }
+}
+
+// Takes out any file that stands where a folder of the path must, so a new entry can go there.
+export function dropFilesAbove(files: Map<string, TreeEntry>, path: string): void {
+  const segments = path.split('/');
+
+  for (let length = 1; length < segments.length; length++) {
+    files.delete(segments.slice(0, length).join('/'));
   }
 }

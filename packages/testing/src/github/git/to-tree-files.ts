@@ -8,7 +8,7 @@ export function toTreeFiles(state: FakeState, tree: string): TreeFiles {
   const files = [...collectTreeFiles(state, tree)].map(([path, entry]) => {
     const bytes = state.blobs.get(entry.sha) ?? new Uint8Array();
 
-    const text = new TextDecoder().decode(bytes);
+    const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
 
     if (entry.mode === symlinkMode) {
       return [path, { symlink: text }] as const;

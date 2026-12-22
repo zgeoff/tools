@@ -87,3 +87,61 @@ test.each([
 
   expect(response.status).toBe(422);
 });
+
+test('it answers 422 to a tree entry with neither a sha nor content', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { x: 'blue' } });
+  ctx.github.collaborators.seed({ repo: 'acme/kiln', login: 'mira', permission: 'write' });
+  ctx.github.tokens.seed({ token: 'ghp_mira', user: 'mira' });
+
+  const head = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
+  const base = ctx.github.commits.read({ repo: 'acme/kiln', sha: head })?.tree;
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/git/trees', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghp_mira' },
+    body: JSON.stringify({ base_tree: base, tree: [{ path: 'x', type: 'blob', mode: '100644' }] }),
+  });
+
+  expect(response.status).toBe(422);
+});
+
+test('it keeps an empty folder, with the shas git gives, through a base tree', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'a' } });
+  ctx.github.collaborators.seed({ repo: 'acme/kiln', login: 'mira', permission: 'write' });
+  ctx.github.tokens.seed({ token: 'ghp_mira', user: 'mira' });
+
+  const emptied = await fetch('https://api.github.com/repos/acme/kiln/git/trees', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghp_mira' },
+    body: JSON.stringify({ tree: [] }),
+  });
+
+  const made = await fetch('https://api.github.com/repos/acme/kiln/git/trees', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghp_mira' },
+    body: JSON.stringify({
+      tree: [{ path: 'empty', mode: '040000', sha: '4b825dc642cb6eb9a060e54bf8d69288fbee4904' }],
+    }),
+  });
+
+  const kept = await fetch('https://api.github.com/repos/acme/kiln/git/trees', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghp_mira' },
+    body: JSON.stringify({ base_tree: 'f4ec99e8174c01eab488469b4c2680500bbb18da', tree: [] }),
+  });
+
+  const emptiedBody = await emptied.json();
+  const madeBody = await made.json();
+  const keptBody = await kept.json();
+
+  // git mktree gives these shas to no entry, and to one folder with no entry.
+  expect([emptiedBody, madeBody, keptBody]).toMatchObject([
+    { sha: '4b825dc642cb6eb9a060e54bf8d69288fbee4904' },
+    { sha: 'f4ec99e8174c01eab488469b4c2680500bbb18da', tree: [{ path: 'empty' }] },
+    { sha: 'f4ec99e8174c01eab488469b4c2680500bbb18da', tree: [{ path: 'empty' }] },
+  ]);
+});

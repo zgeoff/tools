@@ -1,7 +1,7 @@
 import { collectTreeFiles } from '../git/collect-tree-files.ts';
 import { folderMode } from '../git/constants.ts';
 import { writeBlob } from '../git/write-blob.ts';
-import { dropPath } from '../git/write-changed-tree.ts';
+import { dropFilesAbove, dropPath } from '../git/write-changed-tree.ts';
 import { writeTree } from '../git/write-tree.ts';
 import type { FakeState, TreeEntry } from '../state/types.ts';
 import type { TreeChange } from './answer-tree.ts';
@@ -25,10 +25,16 @@ export function writeRequestedTree(
 
     dropPath(files, path);
 
+    if (content === undefined && typeof sha !== 'string') {
+      continue;
+    }
+
+    dropFilesAbove(files, path);
+
     if (content !== undefined) {
       files.set(path, { mode, sha: writeBlob(state, content) });
-    } else if (mode === folderMode && typeof sha === 'string') {
-      for (const [child, entry] of collectTreeFiles(state, sha, `${path}/`)) {
+    } else if (mode === folderMode && typeof sha === 'string' && state.trees.get(sha)?.size !== 0) {
+      for (const [child, entry] of collectTreeFiles(state, sha, true, `${path}/`)) {
         files.set(child, entry);
       }
     } else if (typeof sha === 'string') {

@@ -59,6 +59,10 @@ export function answerNewTree(call: RepoCall): Response {
     return answerError(422, 'tree.sha and tree.content cannot both be given');
   }
 
+  if (tree.some((change) => change.sha === undefined && change.content === undefined)) {
+    return answerError(422, 'Must supply either tree.sha or tree.content');
+  }
+
   const isMissing = tree.some(
     (change) =>
       typeof change.sha === 'string' &&
@@ -74,7 +78,7 @@ export function answerNewTree(call: RepoCall): Response {
   }
 
   const files =
-    base === undefined ? new Map<string, TreeEntry>() : collectTreeFiles(call.state, base);
+    base === undefined ? new Map<string, TreeEntry>() : collectTreeFiles(call.state, base, true);
 
   const written = writeRequestedTree(call.state, files, tree);
 

@@ -51,7 +51,9 @@ export function collectFileChanges(
 function toText(state: FakeState, entry: TreeEntry | undefined): string | null {
   const bytes = state.blobs.get(entry?.sha ?? '') ?? new Uint8Array();
 
-  return bytes.subarray(0, 8000).includes(0) ? null : new TextDecoder().decode(bytes);
+  return bytes.subarray(0, 8000).includes(0)
+    ? null
+    : new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
 }
 
 function pickStatus(old: TreeEntry | undefined, next: TreeEntry | undefined): FileChange['status'] {
