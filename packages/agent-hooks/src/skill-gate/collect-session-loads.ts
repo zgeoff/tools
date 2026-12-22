@@ -1,4 +1,5 @@
 import { isRecord } from '@zgeoff/std';
+import { findATCSkillName } from './find-atc-skill-name.ts';
 import type { SessionLoads } from './types.ts';
 
 export function collectSessionLoads(transcript: string): SessionLoads {
@@ -8,7 +9,10 @@ export function collectSessionLoads(transcript: string): SessionLoads {
   const lastBoundary = entries.findLastIndex((entry) => isCompactBoundary(entry));
   const current = entries.slice(lastBoundary + 1);
   const succeeded = collectSucceededToolUseIDs(current);
-  const skills = current.flatMap((entry) => collectEntrySkills(entry, succeeded));
+
+  const skills = current
+    .flatMap((entry) => collectEntrySkills(entry, succeeded))
+    .map((skill) => findATCSkillName(skill) ?? skill);
 
   const readPaths = current
     .flatMap((entry) => collectContentBlocks(entry, 'assistant'))

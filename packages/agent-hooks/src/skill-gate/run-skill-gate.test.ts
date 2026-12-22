@@ -549,6 +549,383 @@ test('it warns and allows a Claude Code edit when only ~/.agents/skills holds th
   });
 });
 
+test('it denies an edit until the session loads a skill that only the atc plugin holds', async () => {
+  const ctx = await setupTest();
+
+  await mkdir(join(ctx.directory, '.claude'), { recursive: true });
+
+  await writeFile(
+    join(ctx.directory, '.claude/skill-gate.json'),
+    JSON.stringify({ gates: [{ match: '**/*.test.ts', skills: ['testing'] }] }),
+  );
+
+  await writeFile(
+    join(ctx.directory, 'transcript.jsonl'),
+    [
+      '{"type":"attachment","attachment":{"type":"skill_listing","content":"","names":["atc-skills:testing","atc-skills:code-style"]}}',
+    ].join('\n'),
+  );
+
+  const result = await ctx.runHook(ctx.directory, {
+    tool_name: 'Edit',
+    tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `Load the \`testing\` skill with the Skill tool before editing ${join(ctx.directory, 'src/a.test.ts')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
+});
+
+test('it allows an edit once the session loads the skill from the atc plugin', async () => {
+  const ctx = await setupTest();
+
+  await mkdir(join(ctx.directory, '.claude'), { recursive: true });
+
+  await writeFile(
+    join(ctx.directory, '.claude/skill-gate.json'),
+    JSON.stringify({ gates: [{ match: '**/*.test.ts', skills: ['testing'] }] }),
+  );
+
+  await writeFile(
+    join(ctx.directory, 'transcript.jsonl'),
+    [
+      '{"type":"attachment","attachment":{"type":"skill_listing","content":"","names":["atc-skills:testing"]}}',
+      '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Skill","input":{"skill":"atc-skills:testing"}}]}}',
+      '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"Launching skill: atc-skills:testing"}]}}',
+    ].join('\n'),
+  );
+
+  const result = await ctx.runHook(ctx.directory, {
+    tool_name: 'Edit',
+    tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
+  });
+
+  expect(result).toStrictEqual({ kind: 'allow' });
+});
+
+test('it counts an atc plugin load of a skill that the repo holds too', async () => {
+  const ctx = await setupTest();
+
+  await mkdir(join(ctx.directory, '.claude/skills/testing'), { recursive: true });
+  await writeFile(join(ctx.directory, '.claude/skills/testing/SKILL.md'), '# Testing\n');
+
+  await writeFile(
+    join(ctx.directory, '.claude/skill-gate.json'),
+    JSON.stringify({ gates: [{ match: '**/*.test.ts', skills: ['testing'] }] }),
+  );
+
+  await writeFile(
+    join(ctx.directory, 'transcript.jsonl'),
+    [
+      '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Skill","input":{"skill":"atc-skills:testing"}}]}}',
+      '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"Launching skill: atc-skills:testing"}]}}',
+    ].join('\n'),
+  );
+
+  const result = await ctx.runHook(ctx.directory, {
+    tool_name: 'Edit',
+    tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
+  });
+
+  expect(result).toStrictEqual({ kind: 'allow' });
+});
+
+test('it denies an edit after a compaction voids a load from the atc plugin', async () => {
+  const ctx = await setupTest();
+
+  await mkdir(join(ctx.directory, '.claude'), { recursive: true });
+
+  await writeFile(
+    join(ctx.directory, '.claude/skill-gate.json'),
+    JSON.stringify({ gates: [{ match: '**/*.test.ts', skills: ['testing'] }] }),
+  );
+
+  await writeFile(
+    join(ctx.directory, 'transcript.jsonl'),
+    [
+      '{"type":"attachment","attachment":{"type":"skill_listing","content":"","names":["atc-skills:testing"]}}',
+      '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Skill","input":{"skill":"atc-skills:testing"}}]}}',
+      '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"Launching skill: atc-skills:testing"}]}}',
+      '{"type":"system","subtype":"compact_boundary","content":"Conversation compacted"}',
+    ].join('\n'),
+  );
+
+  const result = await ctx.runHook(ctx.directory, {
+    tool_name: 'Edit',
+    tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `Load the \`testing\` skill again with the Skill tool before editing ${join(ctx.directory, 'src/a.test.ts')}, then retry the edit. This session was compacted, and a skill loaded before the compaction no longer counts. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
+});
+
+test('it denies an edit when the session loaded a skill of the same name from another plugin', async () => {
+  const ctx = await setupTest();
+
+  await mkdir(join(ctx.directory, '.claude/skills/testing'), { recursive: true });
+  await writeFile(join(ctx.directory, '.claude/skills/testing/SKILL.md'), '# Testing\n');
+
+  await writeFile(
+    join(ctx.directory, '.claude/skill-gate.json'),
+    JSON.stringify({ gates: [{ match: '**/*.test.ts', skills: ['testing'] }] }),
+  );
+
+  await writeFile(
+    join(ctx.directory, 'transcript.jsonl'),
+    [
+      '{"type":"attachment","attachment":{"type":"skill_listing","content":"","names":["garden-tools:testing"]}}',
+      '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Skill","input":{"skill":"garden-tools:testing"}}]}}',
+      '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"Launching skill: garden-tools:testing"}]}}',
+    ].join('\n'),
+  );
+
+  const result = await ctx.runHook(ctx.directory, {
+    tool_name: 'Edit',
+    tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `Load the \`testing\` skill with the Skill tool before editing ${join(ctx.directory, 'src/a.test.ts')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
+});
+
+test('it denies a gated tool call until the session loads a skill that only the atc plugin holds', async () => {
+  const ctx = await setupTest();
+
+  await mkdir(join(ctx.directory, '.claude'), { recursive: true });
+
+  await writeFile(
+    join(ctx.directory, '.claude/skill-gate.json'),
+    JSON.stringify({
+      gates: [],
+      tools: [{ tool: 'mcp__tracker__update_ticket', skills: ['ticket-review'] }],
+    }),
+  );
+
+  await writeFile(
+    join(ctx.directory, 'transcript.jsonl'),
+    [
+      '{"type":"attachment","attachment":{"type":"skill_listing","content":"","names":["atc-skills:ticket-review"]}}',
+    ].join('\n'),
+  );
+
+  const result = await ctx.runHook(ctx.directory, {
+    tool_name: 'mcp__tracker__update_ticket',
+    tool_input: {},
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message:
+      'Before calling mcp__tracker__update_ticket, load the `ticket-review` skill with the Skill tool, then retry the call. .claude/skill-gate.json lists the skills and references each tool needs.',
+  });
+});
+
+test('it names a skill that only the atc plugin holds when a Bash command writes a gated path', async () => {
+  const ctx = await setupTest();
+
+  await mkdir(join(ctx.directory, '.claude'), { recursive: true });
+
+  await writeFile(
+    join(ctx.directory, '.claude/skill-gate.json'),
+    JSON.stringify({ gates: [{ match: '**/*.test.ts', skills: ['testing'] }] }),
+  );
+
+  await writeFile(
+    join(ctx.directory, 'transcript.jsonl'),
+    [
+      '{"type":"attachment","attachment":{"type":"skill_listing","content":"","names":["atc-skills:testing"]}}',
+    ].join('\n'),
+  );
+
+  const result = await ctx.runHook(ctx.directory, {
+    tool_name: 'Bash',
+    tool_input: { command: 'printf x > a.test.ts' },
+  });
+
+  expect(result).toMatchObject({
+    kind: 'allow',
+    output: {
+      hookSpecificOutput: {
+        additionalContext: expect.stringContaining(
+          'Load the `testing` skill with the Skill tool before the next change.',
+        ),
+      },
+    },
+  });
+});
+
+test('it warns about a missing skill on the first edit of a session only', async () => {
+  const ctx = await setupTest();
+
+  await mkdir(join(ctx.directory, '.claude'), { recursive: true });
+
+  await writeFile(
+    join(ctx.directory, '.claude/skill-gate.json'),
+    JSON.stringify({ gates: [{ match: '**/*.md', skills: ['docs-writing'] }] }),
+  );
+
+  await ctx.runHook(ctx.directory, {
+    tool_name: 'Edit',
+    tool_input: { file_path: join(ctx.directory, 'README.md') },
+  });
+
+  const result = await ctx.runHook(ctx.directory, {
+    tool_name: 'Edit',
+    tool_input: { file_path: join(ctx.directory, 'docs/setup.md') },
+  });
+
+  expect(result).toStrictEqual({ kind: 'allow' });
+});
+
+test('it warns about a missing skill again in another session', async () => {
+  const ctx = await setupTest();
+
+  await mkdir(join(ctx.directory, '.claude'), { recursive: true });
+
+  await writeFile(
+    join(ctx.directory, '.claude/skill-gate.json'),
+    JSON.stringify({ gates: [{ match: '**/*.md', skills: ['docs-writing'] }] }),
+  );
+
+  await ctx.runHook(ctx.directory, {
+    tool_name: 'Edit',
+    tool_input: { file_path: join(ctx.directory, 'README.md') },
+  });
+
+  const result = await ctx.runHook(ctx.directory, {
+    transcript_path: join(ctx.directory, 'other-transcript.jsonl'),
+    tool_name: 'Edit',
+    tool_input: { file_path: join(ctx.directory, 'README.md') },
+  });
+
+  const warning =
+    'skill-gate: the rule "**/*.md" in .claude/skill-gate.json names the skill "docs-writing", but no skills folder that this session loads from holds docs-writing/SKILL.md. Fix the rule or add the skill; until then the gate skips that skill.';
+
+  expect(result).toStrictEqual({
+    kind: 'allow',
+    output: {
+      systemMessage: warning,
+      hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: warning },
+    },
+  });
+});
+
+test('it warns once about a missing skill that two rules name', async () => {
+  const ctx = await setupTest();
+
+  await mkdir(join(ctx.directory, '.claude'), { recursive: true });
+
+  await writeFile(
+    join(ctx.directory, '.claude/skill-gate.json'),
+    JSON.stringify({
+      gates: [
+        { match: '**/*.md', skills: ['docs-writing'] },
+        { match: '**/*.mdx', skills: ['docs-writing'] },
+      ],
+    }),
+  );
+
+  const result = await ctx.runHook(ctx.directory, {
+    tool_name: 'Edit',
+    tool_input: { file_path: join(ctx.directory, 'README.md') },
+  });
+
+  const warning =
+    'skill-gate: the rule "**/*.md" in .claude/skill-gate.json names the skill "docs-writing", but no skills folder that this session loads from holds docs-writing/SKILL.md. Fix the rule or add the skill; until then the gate skips that skill.';
+
+  expect(result).toStrictEqual({
+    kind: 'allow',
+    output: {
+      systemMessage: warning,
+      hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: warning },
+    },
+  });
+});
+
+test('it warns on one of two edits that run at the same time', async () => {
+  const ctx = await setupTest();
+
+  await mkdir(join(ctx.directory, '.claude'), { recursive: true });
+
+  await writeFile(
+    join(ctx.directory, '.claude/skill-gate.json'),
+    JSON.stringify({ gates: [{ match: '**/*.md', skills: ['docs-writing'] }] }),
+  );
+
+  const results = await Promise.all([
+    ctx.runHook(ctx.directory, {
+      tool_name: 'Edit',
+      tool_input: { file_path: join(ctx.directory, 'README.md') },
+    }),
+    ctx.runHook(ctx.directory, {
+      tool_name: 'Edit',
+      tool_input: { file_path: join(ctx.directory, 'docs/setup.md') },
+    }),
+  ]);
+
+  expect(
+    results.filter((result) => result.kind === 'allow' && result.output !== undefined),
+  ).toHaveLength(1);
+});
+
+test('it stays silent on a tool call about a missing skill that an edit warned about', async () => {
+  const ctx = await setupTest();
+
+  await mkdir(join(ctx.directory, '.claude'), { recursive: true });
+
+  await writeFile(
+    join(ctx.directory, '.claude/skill-gate.json'),
+    JSON.stringify({
+      gates: [{ match: '**/*.md', skills: ['docs-writing'] }],
+      tools: [{ tool: 'mcp__tracker__update_ticket', skills: ['docs-writing'] }],
+    }),
+  );
+
+  await ctx.runHook(ctx.directory, {
+    tool_name: 'Edit',
+    tool_input: { file_path: join(ctx.directory, 'README.md') },
+  });
+
+  const result = await ctx.runHook(ctx.directory, {
+    tool_name: 'mcp__tracker__update_ticket',
+    tool_input: {},
+  });
+
+  expect(result).toStrictEqual({ kind: 'allow' });
+});
+
+test('it denies each edit until an installed skill loads, after the warning about a missing one', async () => {
+  const ctx = await setupTest();
+
+  await mkdir(join(ctx.directory, '.claude/skills/testing'), { recursive: true });
+  await writeFile(join(ctx.directory, '.claude/skills/testing/SKILL.md'), '# Testing\n');
+
+  await writeFile(
+    join(ctx.directory, '.claude/skill-gate.json'),
+    JSON.stringify({ gates: [{ match: '**/*.test.ts', skills: ['testing', 'project-testing'] }] }),
+  );
+
+  await ctx.runHook(ctx.directory, {
+    tool_name: 'Edit',
+    tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
+  });
+
+  const result = await ctx.runHook(ctx.directory, {
+    tool_name: 'Edit',
+    tool_input: { file_path: join(ctx.directory, 'src/a.test.ts') },
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'block',
+    message: `Load the \`testing\` skill with the Skill tool before editing ${join(ctx.directory, 'src/a.test.ts')}, then retry the edit. Change a gated path only with Edit, Write or MultiEdit, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
+  });
+});
+
 test('it warns and allows the edit when the rules file is not JSON', async () => {
   const ctx = await setupTest();
 

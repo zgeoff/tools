@@ -29,16 +29,17 @@ import { planSkillGate } from './plan-skill-gate.ts';
 import { planToolGate } from './plan-tool-gate.ts';
 import { probeFile } from './probe-file.ts';
 import { readAvailableReferences } from './read-available-references.ts';
-import { readAvailableSkills } from './read-available-skills.ts';
 import { readCommitHashes } from './read-commit-hashes.ts';
 import { readCommittedPaths } from './read-committed-paths.ts';
 import { readFileContent } from './read-file-content.ts';
 import { readFileHashes } from './read-file-hashes.ts';
 import { readRulesState } from './read-rules-state.ts';
+import { readSessionAvailableSkills } from './read-session-available-skills.ts';
 import { readSessionLoads } from './read-session-loads.ts';
 import { readWorkTree } from './read-work-tree.ts';
 import { recordCommandReads } from './record-command-reads.ts';
 import { recordLifecycle } from './record-lifecycle.ts';
+import { recordNewUnknowns } from './record-new-unknowns.ts';
 import { resolveStateDir } from './resolve-state-dir.ts';
 import { toHookResult } from './to-hook-result.ts';
 import type {
@@ -243,18 +244,23 @@ async function checkRules(input: HookInput, project: RulesProject): Promise<Hook
     return toHookResult(buildEditOutput(input.harness, unchecked, { rulesError: parsed.error }));
   }
 
-  const availableSkills = await readAvailableSkills(project.skillsDirs);
   const loaded = await readSessionLoads(input);
+  const availableSkills = await readSessionAvailableSkills(project.skillsDirs, loaded);
 
-  const entries = edits.map((edit) => ({
-    filePath: edit.filePath,
-    plan: planSkillGate({
-      rules: parsed.rules,
-      relativePath: edit.relativePath,
-      loadedSkills: loaded.skills,
-      availableSkills,
+  const entries = await Promise.all(
+    edits.map(async (edit) => {
+      const plan = planSkillGate({
+        rules: parsed.rules,
+        relativePath: edit.relativePath,
+        loadedSkills: loaded.skills,
+        availableSkills,
+      });
+
+      const unknown = await recordNewUnknowns(input, plan.unknown, (entry) => entry.skill);
+
+      return { filePath: edit.filePath, plan: { ...plan, unknown } };
     }),
-  }));
+  );
 
   return toHookResult(
     buildEditOutput(input.harness, entries, {
@@ -301,7 +307,7 @@ async function checkToolCall(check: ToolCallCheck): Promise<HookResult | null> {
     toolName: check.toolName,
     skillReadDirs: check.skillReadDirs,
     loads,
-    availableSkills: await readAvailableSkills(check.skillsDirs),
+    availableSkills: await readSessionAvailableSkills(check.skillsDirs, loads),
     availableReferences: await readAvailableReferences(
       probeFile,
       check.projectDir,
@@ -310,13 +316,17 @@ async function checkToolCall(check: ToolCallCheck): Promise<HookResult | null> {
     ),
   });
 
-  return toHookResult(
-    buildToolGateOutput(check.toolName, plan, {
-      harness: check.hookInput.harness,
-      compacted: loads.compacted,
-      unknownKeys: parsedRules.unknownKeys,
-    }),
+  const unknown = await recordNewUnknowns(check.hookInput, plan.unknown, (entry) =>
+    entry.kind === 'skill' ? entry.name : null,
   );
+
+  const context = {
+    harness: check.hookInput.harness,
+    compacted: loads.compacted,
+    unknownKeys: parsedRules.unknownKeys,
+  };
+
+  return toHookResult(buildToolGateOutput(check.toolName, { ...plan, unknown }, context));
 }
 
 // Each harness blocks a call when the hook exits 2, and takes its stderr as the reason.
@@ -444,8 +454,8 @@ async function checkBashCommand(
     return null;
   }
 
-  const skills = await readAvailableSkills(check.skillsDirs);
   const sessionLoads = await readSessionLoads(check.hookInput);
+  const skills = await readSessionAvailableSkills(check.skillsDirs, sessionLoads);
 
   const bashPlan = planBashSkillGate({
     rules,
@@ -543,8 +553,8 @@ async function checkChangedPaths(
   result: BashResult,
   changedPaths: readonly string[],
 ): Promise<BashChangeHookOutput | null> {
-  const skills = await readAvailableSkills(check.skillsDirs);
   const sessionLoads = await readSessionLoads(check.hookInput);
+  const skills = await readSessionAvailableSkills(check.skillsDirs, sessionLoads);
 
   const changePlan = planBashSkillGate({
     rules,
