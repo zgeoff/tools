@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { collectAncestors } from '../git/collect-ancestors.ts';
+import { isRefName } from '../git/is-ref-name.ts';
 import { removeBranch } from '../git/remove-branch.ts';
 import { toNodeID } from '../render/to-node-id.ts';
+import { hasBranch } from '../routes/has-branch.ts';
 import { buildKey } from '../state/build-key.ts';
 import type { RepoRecord } from '../types.ts';
 import { pickGraphQLRefusal } from './pick-graphql-refusal.ts';
@@ -80,6 +82,14 @@ function pickUpdateRefusal(call: GraphQLCall, repo: RepoRecord, update: RefUpdat
     }
 
     return name === repo.defaultBranch ? 'Cannot delete the default branch' : null;
+  }
+
+  if (current === undefined && !hasBranch(call.state, repo.fullName)) {
+    return 'Git Repository is empty.';
+  }
+
+  if (current === undefined && !isRefName(name)) {
+    return `${update.name} is not a valid ref name.`;
   }
 
   const commits = call.state.commits.get(repo.fullName);

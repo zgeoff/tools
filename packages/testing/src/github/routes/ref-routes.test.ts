@@ -214,3 +214,41 @@ test.each(['PATCH', 'DELETE'])(
     expect(response.status).toBe(409);
   },
 );
+
+test('it creates no first branch on a repo with a commit and no branch', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+  ctx.github.collaborators.seed({ repo: 'acme/kiln', login: 'mira', permission: 'write' });
+  ctx.github.tokens.seed({ token: 'ghp_mira', user: 'mira' });
+
+  const commit = ctx.github.commits.seed({ repo: 'acme/kiln', files: { 'a.txt': 'a' } });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/git/refs', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghp_mira' },
+    body: JSON.stringify({ ref: 'refs/heads/main', sha: commit.sha }),
+  });
+
+  expect(response.status).toBe(409);
+  expect(ctx.github.branches.list()).toStrictEqual([]);
+});
+
+test('it answers 422 to a branch name that git rejects', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'a' } });
+  ctx.github.collaborators.seed({ repo: 'acme/kiln', login: 'mira', permission: 'write' });
+  ctx.github.tokens.seed({ token: 'ghp_mira', user: 'mira' });
+
+  const head = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/git/refs', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghp_mira' },
+    body: JSON.stringify({ ref: 'refs/heads/bad..name', sha: head }),
+  });
+
+  expect(response.status).toBe(422);
+  expect(ctx.github.branches.list()).toHaveLength(1);
+});

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { collectAncestors } from '../git/collect-ancestors.ts';
+import { isRefName } from '../git/is-ref-name.ts';
 import { removeBranch } from '../git/remove-branch.ts';
 import { answerError } from '../http/answer-error.ts';
 import { answerJSON } from '../http/answer-json.ts';
@@ -9,6 +10,7 @@ import { parseBody } from '../http/parse-body.ts';
 import type { RepoCall, Route } from '../http/types.ts';
 import { renderRef } from '../render/render-ref.ts';
 import { buildKey } from '../state/build-key.ts';
+import { hasBranch } from './has-branch.ts';
 import { pickEmptyRefusal } from './pick-empty-refusal.ts';
 
 const createSchema = z.object({ ref: z.string(), sha: z.string() });
@@ -74,11 +76,14 @@ function readBranch(call: RepoCall) {
 }
 
 function answerNewRef(call: RepoCall): Response {
-  const empty = pickEmptyRefusal(call);
   const body = parseBody(createSchema, call.body);
 
-  if (empty !== null || !body.isValid) {
-    return empty ?? (body.isValid ? answerNotFound() : body.refusal);
+  if (!hasBranch(call.state, call.repo.fullName)) {
+    return answerError(409, 'Git Repository is empty.');
+  }
+
+  if (!body.isValid) {
+    return body.refusal;
   }
 
   const ref = body.data.ref;
@@ -87,6 +92,10 @@ function answerNewRef(call: RepoCall): Response {
 
   if (!ref.startsWith(branchPrefix) || name === '') {
     return answerError(422, `Reference name must start with ${branchPrefix}`);
+  }
+
+  if (!isRefName(name)) {
+    return answerError(422, `${ref} is not a valid ref name.`);
   }
 
   if (call.state.branches.has(buildKey(call.repo.fullName, name))) {
@@ -108,8 +117,12 @@ function answerMovedRef(call: RepoCall): Response {
   const empty = pickEmptyRefusal(call);
   const body = parseBody(updateSchema, call.body);
 
-  if (empty !== null || !body.isValid) {
-    return empty ?? (body.isValid ? answerNotFound() : body.refusal);
+  if (empty !== null) {
+    return empty;
+  }
+
+  if (!body.isValid) {
+    return body.refusal;
   }
 
   const branch = readBranch(call);

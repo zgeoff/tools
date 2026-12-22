@@ -101,3 +101,37 @@ test.each([
   expect(body).toMatchObject({ data: { updateRefs: null }, errors: [{ type: 'UNPROCESSABLE' }] });
   expect(ctx.github.branches.list()).toStrictEqual(before);
 });
+
+test.each([
+  ['a name git rejects', { 'a.txt': 'a' }, 'refs/heads/bad..name'],
+  ['a first branch on a repo with no branch', undefined, 'refs/heads/main'],
+])('it creates no ref for %s', async (_title, files, name) => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', ...(files && { files }) });
+  ctx.github.collaborators.seed({ repo: 'acme/kiln', login: 'mira', permission: 'write' });
+  ctx.github.tokens.seed({ token: 'ghp_mira', user: 'mira' });
+
+  const commit = ctx.github.commits.seed({ repo: 'acme/kiln', files: { 'b.txt': 'b' } });
+  const before = ctx.github.branches.list();
+
+  const response = await fetch('https://api.github.com/graphql', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghp_mira' },
+    body: JSON.stringify({
+      query:
+        'mutation($input: UpdateRefsInput!) { updateRefs(input: $input) { clientMutationId } }',
+      variables: {
+        input: {
+          repositoryId: toNodeID('Repository', 1),
+          refUpdates: [{ name, afterOid: commit.sha }],
+        },
+      },
+    }),
+  });
+
+  const body = await response.json();
+
+  expect(body).toMatchObject({ data: { updateRefs: null }, errors: [{ type: 'UNPROCESSABLE' }] });
+  expect(ctx.github.branches.list()).toStrictEqual(before);
+});
