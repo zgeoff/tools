@@ -40,7 +40,12 @@ Run the type-aware rules with tsrs installed:
 TSRS_FAST=1 oxlint --type-aware
 ```
 
-Load the `zgeoff/*` plugin, then enable the rules you want in `rules`.
+When you extend the config, oxlint loads the `zgeoff/*` plugin and runs its rules.
+`zgeoff/no-restricted-words` and `zgeoff/import-zones` stay off until you enable them, as
+[Configuration](#configuration) says.
+
+To use single rules without the config, load the plugin alone, then enable the rules you want in
+`rules`.
 
 ```jsonc
 { "jsPlugins": ["@zgeoff/oxlint-config/plugin"] }

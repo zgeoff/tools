@@ -2,7 +2,8 @@
 
 Code often starts a promise that nothing waits for, such as a log write or a reconnect loop. Writing
 `void promise` there hides whether a failure is handled, and a shutdown can't wait for the work. The
-shared lint rejects `void`. Where a caller can't await, use one of two helpers in `@zgeoff/std`.
+shared lint rejects `void` and floating promises. Where a caller can't await, use one of two helpers
+in `@zgeoff/std`.
 
 To call the helpers, see the [std README](../../packages/std/README.md). To load the `zgeoff/*`
 rules, see the [oxlint-config README](../../packages/oxlint-config/README.md).
@@ -133,15 +134,17 @@ await database.close();
 
 ### `stop`
 
-- `stop` resolves as soon as the last piece of work ends, or after `timeoutMs`, and gives the label
-  of each piece that hasn't ended. A second `stop` returns the first one's promise.
-- Work that rejects because `stop` aborted its signal didn't fail, so a clean shutdown reports
-  nothing. The owner checks the error: it is the signal's `reason`, or its `cause` is that reason.
-  `fetch` gives the first, and `node:timers/promises` the second. This check applies only once the
-  signal has aborted. Before that, the `reason` is `undefined` and would match an error that has no
-  `cause`.
-- Every other failure during or after `stop` still reaches `onError`. Work that outlives the limit
-  can fail because the shutdown closed what it uses, and the shutdown goes on without it.
+- `stop` never rejects. It resolves as soon as the last piece of work ends, or after `timeoutMs`,
+  and gives the label of each piece that hasn't ended. A second `stop` returns the first one's
+  promise.
+- Work that rejects with the abort reason of `stop` didn't fail, so the owner doesn't report it. The
+  error matches when it is the signal's `reason`, as from `fetch`, or when its `cause` is that
+  reason, as from `node:timers/promises`. The owner checks this only once the signal has aborted,
+  because before that the `reason` is `undefined` and would match an error that has no `cause`.
+- Every other failure during or after `stop` still reaches `onError`, because work that outlives the
+  limit can fail when the shutdown closes what it uses, and the shutdown goes on without it. A
+  library's own error for an aborted call, without that `cause`, is one of these failures, as
+  [Accepted risks](#accepted-risks) says.
 - Work never stops the owner that runs it, because the work would wait for itself until the limit.
 
 ### Lint
@@ -153,10 +156,14 @@ await database.close();
   assertion would pass the test.
 - The rule goes by the names `expect` and `ignoreRejection`, in any file, so it also covers
   Playwright's `expect` and a repo's own copy of the helper.
+- `typescript/no-floating-promises` runs with `ignoreVoid: false`. Its `allowForKnownSafeCalls` list
+  holds only router and query client calls that keep their own errors, each under the package that
+  declares its type. `fetchQuery`, `router.load` and the functions on a query's result stay off the
+  list.
 
 ### At a call site
 
-- Await work that can be awaited. A helper is for a caller that can't wait, such as an event
+- Await work that can be awaited. Use a helper only for a caller that can't wait, such as an event
   handler, a timer or a constructor.
 - Give the work to an owner by default, also when it can't fail today. Use `ignoreRejection` only
   for a failure that the caller can lose with no effect, or that other code already handles.
@@ -165,23 +172,24 @@ await database.close();
 - Whoever creates an owner stops it: a process in its shutdown, a module in its own `stop` or
   `dispose`, and a component when it unmounts.
 - At shutdown, log each unfinished label before you close anything.
-- Wrap `refetch`, `fetchNextPage` and `fetchPreviousPage` on a query's result:
-  `ignoreRejection(query.refetch(), 'the query keeps its own error')`. The settings above list none
-  of the three, so the lint reports each bare call. An entry for one wouldn't help. The linter
-  matches `queryClient.invalidateQueries()` because that is a method of a class, but `query.refetch`
-  is a function in an object type. An entry for `refetch` would match only a call through a variable
-  of that name, and `zgeoff/no-pick-destructuring` refuses the destructuring that would make one.
+- Wrap `refetch`, `fetchNextPage` and `fetchPreviousPage` on a query's result in `ignoreRejection`,
+  such as `ignoreRejection(query.refetch(), 'the query keeps its own error')`. The settings above
+  list none of the three, so the lint reports each bare call. An entry for one wouldn't help. The
+  linter matches `queryClient.invalidateQueries()` because that is a method of a class, but
+  `query.refetch` is a function in an object type. An entry for `refetch` would match only a call
+  through a variable of that name, and `zgeoff/no-pick-destructuring` refuses the destructuring that
+  would make one.
 
 Both helpers run in a browser, a worker and Bun, and add no dependency to `@zgeoff/std`.
 
 ## Rollout
 
 `@zgeoff/oxlint-config` holds the settings above, so every repo that extends it refuses `void`. When
-a repo takes that release, delete its own `zgeoff/no-void` and `typescript/no-floating-promises`
-lines from its `.oxlintrc.json`.
+you upgrade a repo to a release with these settings, delete the repo's own `zgeoff/no-void` and
+`typescript/no-floating-promises` lines from its `.oxlintrc.json`.
 
 nixie-definitions doesn't take the shared config, and its own lint already bans `void`. tools has no
-`void` to move.
+`void` to replace.
 
 ## Designer's calls and assumptions
 
