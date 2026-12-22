@@ -28,8 +28,12 @@ export function collectUnanswered(document: DocumentNode): readonly string[] {
           names.add(field);
         }
       },
-      [Kind.FRAGMENT_DEFINITION]: (node) => collectType(node.typeCondition),
-      [Kind.INLINE_FRAGMENT]: (node) => collectType(node.typeCondition),
+      [Kind.FRAGMENT_DEFINITION]: (node) => {
+        collectType(node.typeCondition);
+      },
+      [Kind.INLINE_FRAGMENT]: (node) => {
+        collectType(node.typeCondition);
+      },
     }),
   );
 

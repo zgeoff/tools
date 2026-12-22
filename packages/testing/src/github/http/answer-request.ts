@@ -97,7 +97,7 @@ async function answerGraphQLRequest(
     return picked.refusal;
   }
 
-  return await answerGraphQL(
+  return answerGraphQL(
     { state: fake.state, caller: picked.caller },
     { method: request.method, path: new URL(request.url).pathname, text },
   );

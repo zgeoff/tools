@@ -56,13 +56,13 @@ export async function answerGraphQL(call: GraphQLCall, request: GraphQLRequest):
 // GitHub names the type of a refusal beside its message. Anything a resolver threw that is no
 // refusal is a fault in the fake, and is thrown on.
 function toResponseError(error: GraphQLError): object {
-  const cause = error.originalError;
+  const cause = error.cause;
 
   if (cause instanceof GraphQLRefusalError) {
     return { type: cause.type, ...error.toJSON() };
   }
 
-  if (cause !== undefined && !(cause instanceof GraphQLError)) {
+  if (cause instanceof Error && !(cause instanceof GraphQLError)) {
     throw cause;
   }
 

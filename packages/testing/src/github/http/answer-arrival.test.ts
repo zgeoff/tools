@@ -66,7 +66,9 @@ test('it writes nothing for a request whose body was still arriving at reset', a
 
   await writer.write(new TextEncoder().encode('{"title":'));
 
-  await waitFor(() => expect(ctx.github.requests).toHaveLength(1));
+  await waitFor(() => {
+    expect(ctx.github.requests).toHaveLength(1);
+  });
 
   ctx.github.reset();
 
@@ -93,7 +95,9 @@ test('it keeps the place of a GraphQL request whose body is still arriving', asy
 
   await writer.write(new TextEncoder().encode('{"query":'));
 
-  await waitFor(() => expect(ctx.github.requests).toHaveLength(1));
+  await waitFor(() => {
+    expect(ctx.github.requests).toHaveLength(1);
+  });
 
   await fetch('https://api.github.com/graphql?second', {
     method: 'POST',
