@@ -433,3 +433,25 @@ test.each(buildRepoOptionCases())(
     expect(run).toStrictEqual(expected);
   },
 );
+
+test.each(['brew.ts', 'brew.test.ts'])(
+  'it reports a bare floating promise in %s, but not a voided one',
+  async (fileName) => {
+    const source =
+      'async function brew(): Promise<void> {\n  await Promise.resolve();\n}\n\nvoid brew();\nbrew();\n';
+
+    const ctx = await setupTest();
+
+    await writeFile(join(ctx.directory, 'tsconfig.json'), '{ "include": ["*"] }\n');
+    await writeFile(join(ctx.directory, fileName), source);
+
+    const run = await runOxlint(
+      ['--type-aware', '-c', join(import.meta.dir, 'oxlintrc.json'), fileName],
+      ctx.directory,
+    );
+
+    const reports = run.stdout.split('\n').filter((line) => line.includes('no-floating-promises'));
+
+    expect(reports).toStrictEqual([expect.stringContaining(`${fileName}:6:1`)]);
+  },
+);

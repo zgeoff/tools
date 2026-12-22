@@ -94,6 +94,11 @@ test.each([
     '`toEqual` is banned',
   ],
   [
+    'a voided matcher',
+    "import { expect, test } from 'bun:test';\n\ntest('it boils', () => {\n  void expect(Promise.resolve(2)).resolves.toBe(2);\n});\n",
+    'Remove `void`, and `await` the matcher',
+  ],
+  [
     'a title with no it or unit prefix',
     "import { test } from 'bun:test';\n\ntest('boils water', () => {});\n",
     'Start a test title with `it `',
@@ -158,6 +163,10 @@ test.each([
   [
     'a matcher read by a computed key',
     "const matcher = 'toEqual';\n\ntest('it boils', () => {\n  expect({ cups: 2 })[matcher]({ cups: 2 });\n});\n",
+  ],
+  [
+    'a voided background task',
+    "test('it boils', () => {\n  void Bun.sleep(2);\n  expect(2).toBe(2);\n});\n",
   ],
   [
     'a toMatchObject matcher',
