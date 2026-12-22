@@ -74,15 +74,26 @@ test.each([
 
   const exitCode = await ctx.run({ [path]: head }, { shellScripts: { allowed: {} } });
 
-  expect({ exitCode, output: ctx.output }).toStrictEqual({ exitCode: 0, output: [] });
+  expect({ exitCode, output: ctx.output, errors: ctx.errors }).toStrictEqual({
+    exitCode: 0,
+    output: [],
+    errors: [],
+  });
 });
 
 test.each([['brew.bats'], ['brew']])('it asks for a bun test in place of %s', async (path) => {
   const ctx = setupTest();
 
-  await ctx.run({ [path]: '#!/usr/bin/env bats\n' }, { shellScripts: { allowed: {} } });
+  const exitCode = await ctx.run(
+    { [path]: '#!/usr/bin/env bats\n' },
+    { shellScripts: { allowed: {} } },
+  );
 
-  expect(ctx.output).toStrictEqual([expect.toInclude('Write it as a bun test, or add its path')]);
+  expect({ exitCode, output: ctx.output, errors: ctx.errors }).toStrictEqual({
+    exitCode: 1,
+    output: [expect.toInclude('Write it as a bun test, or add its path')],
+    errors: [],
+  });
 });
 
 test.each(['deploy/gone.sh', 'deploy/boil.ts', 'deploy', 'deploy/', 'deploy/*.sh', '**/*.sh'])(
@@ -95,12 +106,13 @@ test.each(['deploy/gone.sh', 'deploy/boil.ts', 'deploy', 'deploy/', 'deploy/*.sh
       { shellScripts: { allowed: { [entry]: 'runs with no Bun' } } },
     );
 
-    expect({ exitCode, output: ctx.output }).toStrictEqual({
+    expect({ exitCode, output: ctx.output, errors: ctx.errors }).toStrictEqual({
       exitCode: 1,
       output: [
         expect.toStartWith('deploy/brew.sh is a shell script, '),
         expect.toInclude('which names no tracked shell script.'),
       ],
+      errors: [],
     });
   },
 );
@@ -137,8 +149,9 @@ test('it exits 2 when the chex config cannot be read', async () => {
     Promise.reject(new Error('no chex.config.ts at the repo root')),
   );
 
-  expect({ exitCode, errors: ctx.errors }).toStrictEqual({
+  expect({ exitCode, output: ctx.output, errors: ctx.errors }).toStrictEqual({
     exitCode: 2,
+    output: [],
     errors: ['shell-scripts: no chex.config.ts at the repo root\n'],
   });
 });

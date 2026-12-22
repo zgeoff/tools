@@ -350,8 +350,9 @@ test('it refuses the tracked shell scripts chex.config.ts does not allow', async
 
   const result = await ctx.runChex(['shell-scripts']);
 
-  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
+  expect(result).toMatchObject({
     exitCode: 1,
+    stderr: '',
     stdout: expect.stringMatching(
       /^bin\/pour is a shell script, .*\n.*lists gone\.sh, which names no tracked shell script\..*\nbounced: shell-scripts\n$/u,
     ),
