@@ -69,7 +69,16 @@ export function collectGivenFlags(
         .slice(position + 1)
         .filter((later) => later.index === token.index);
 
-      const text = token.value ?? sameWord.map((later) => later.value ?? later.name).join('');
+      // The parser drops an `=` that follows a letter of the value, as in `-sa=b`.
+      const text =
+        token.value ??
+        sameWord
+          .map((later, index) => {
+            const separator = index > 0 && later.inlineValue === true ? '=' : '';
+
+            return later.name ?? `${separator}${later.value ?? ''}`;
+          })
+          .join('');
 
       return [{ name, rawName: token.rawName ?? '', value: 'joined', text }];
     }

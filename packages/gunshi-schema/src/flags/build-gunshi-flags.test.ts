@@ -26,7 +26,7 @@ test('it maps each scalar, list and enum field to the gunshi flag of its type', 
     price: { type: 'number' },
     'dry-run': { type: 'boolean', negatable: true },
     tags: { type: 'string', multiple: true },
-    sizes: { type: 'number', multiple: true },
+    sizes: { type: 'number', multiple: true, parse: expect.any(Function) },
     colour: { type: 'enum', choices: ['red', 'blue'] },
     [extraWordsArg]: { type: 'positional', required: false, multiple: true, hidden: true },
   });
@@ -785,7 +785,7 @@ test('it maps the input schema that zod gives for a note command to flags', () =
   ]);
 });
 
-test('it maps a list of enum values to a repeated flag that keeps the choices', () => {
+test('it maps a list of enum values to a repeated flag that takes the choices and `[]`', () => {
   const flags = buildGunshiFlags({
     $schema: 'https://json-schema.org/draft/2020-12/schema',
     type: 'object',
@@ -793,9 +793,12 @@ test('it maps a list of enum values to a repeated flag that keeps the choices', 
     required: ['colours'],
   });
 
-  expect([flags.args['colours'], flags.fields]).toStrictEqual([
-    { type: 'enum', choices: ['red', 'blue'], multiple: true },
-    [
+  expect(flags).toStrictEqual({
+    args: {
+      colours: { type: 'enum', choices: ['red', 'blue', '[]'], multiple: true },
+      [extraWordsArg]: { type: 'positional', required: false, multiple: true, hidden: true },
+    },
+    fields: [
       {
         field: 'colours',
         flag: 'colours',
@@ -807,5 +810,5 @@ test('it maps a list of enum values to a repeated flag that keeps the choices', 
         positional: false,
       },
     ],
-  ]);
+  });
 });

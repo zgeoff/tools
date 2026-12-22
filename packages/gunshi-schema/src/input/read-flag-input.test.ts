@@ -291,6 +291,134 @@ test.each([
 });
 
 test.each([
+  { name: 'a flag of strings', argv: ['--tags', '[]'], input: { tags: [] } },
+  { name: 'a flag of strings, joined to it', argv: ['--tags=[]'], input: { tags: [] } },
+  { name: 'a short flag', argv: ['-t', '[]'], input: { tags: [] } },
+  { name: 'a short flag, joined to it', argv: ['-t[]'], input: { tags: [] } },
+  { name: 'a flag of numbers', argv: ['--counts', '[]'], input: { counts: [] } },
+  { name: 'a flag of choices', argv: ['--sizes', '[]'], input: { sizes: [] } },
+])('it reads a lone `[]` as an empty list for $name', async (row) => {
+  const ctx = setupTest();
+
+  const flags = buildGunshiFlags(
+    {
+      type: 'object',
+      properties: {
+        tags: { type: 'array', items: { type: 'string' } },
+        counts: { type: 'array', items: { type: 'integer' } },
+        sizes: { type: 'array', items: { type: 'string', enum: ['small', 'large'] } },
+      },
+    },
+    { flags: { tags: { short: 't' } } },
+  );
+
+  const input = await ctx.readInput(flags, row.argv);
+
+  expect(input).toStrictEqual({ kind: 'ok', input: row.input });
+});
+
+test.each([
+  {
+    name: '`[]` after another string',
+    argv: ['--tags', 'ripe', '--tags', '[]'],
+    input: { tags: ['ripe', '[]'] },
+  },
+  {
+    name: '`[]` given twice',
+    argv: ['--tags', '[]', '--tags', '[]'],
+    input: { tags: ['[]', '[]'] },
+  },
+  { name: 'brackets around a space', argv: ['--tags', '[ ]'], input: { tags: ['[ ]'] } },
+  { name: 'a lone empty string', argv: ['--tags', ''], input: { tags: [''] } },
+  { name: 'a `[]` that is a choice', argv: ['--pairs', '[]'], input: { pairs: ['[]'] } },
+  { name: 'a `[]` given to a string flag', argv: ['--title', '[]'], input: { title: '[]' } },
+  { name: 'a positional `[]`', argv: ['[]'], input: { words: ['[]'] } },
+  { name: 'a `[]` after `--`', argv: ['--', '[]'], input: { words: ['[]'] } },
+  {
+    name: 'a choice with an equals sign, joined to its short flag beside another choice',
+    argv: ['--marks', '()', '-m[=]'],
+    input: { marks: ['()', '[=]'] },
+  },
+  {
+    name: 'each number of a list',
+    argv: ['--counts', '3', '--counts', '1.5'],
+    input: { counts: [3, 1.5] },
+  },
+])('it keeps $name as typed', async (row) => {
+  const ctx = setupTest();
+
+  const flags = buildGunshiFlags(
+    {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        tags: { type: 'array', items: { type: 'string' } },
+        counts: { type: 'array', items: { type: 'number' } },
+        marks: { type: 'array', items: { type: 'string', enum: ['()', '[=]'] } },
+        pairs: { type: 'array', items: { type: 'string', enum: ['[]', '()'] } },
+        words: { type: 'array', items: { type: 'string' } },
+      },
+    },
+    { positionals: ['words'], flags: { marks: { short: 'm' } } },
+  );
+
+  const input = await ctx.readInput(flags, row.argv);
+
+  expect(input).toStrictEqual({ kind: 'ok', input: row.input });
+});
+
+test.each([
+  {
+    name: 'an empty list beside a number',
+    argv: ['--counts', '[]', '--counts', '3'],
+    flag: '--counts',
+    message: "Give `'[]'` alone. It stands for an empty list.",
+  },
+  {
+    name: 'an empty list beside a choice',
+    argv: ['--sizes', 'small', '--sizes', '[]'],
+    flag: '--sizes',
+    message: "Give `'[]'` alone. It stands for an empty list.",
+  },
+  {
+    name: 'text in a list of numbers',
+    argv: ['--counts', 'many'],
+    flag: '--counts',
+    message: 'Give it a number, not `many`.',
+  },
+  {
+    name: 'an empty word in a list of numbers',
+    argv: ['--counts', ''],
+    flag: '--counts',
+    message: 'Give it a number, not ``.',
+  },
+  {
+    name: 'a word that is no choice of a list',
+    argv: ['--sizes', 'huge'],
+    flag: '--sizes',
+    message: "Give it one of `small`, `large`, `'[]'`, not `huge`.",
+  },
+])('it refuses $name', async (row) => {
+  const ctx = setupTest();
+
+  const flags = buildGunshiFlags({
+    type: 'object',
+    properties: {
+      counts: { type: 'array', items: { type: 'integer' } },
+      sizes: { type: 'array', items: { type: 'string', enum: ['small', 'large'] } },
+    },
+  });
+
+  const input = await ctx.readInput(flags, row.argv);
+
+  expect(input).toStrictEqual({
+    kind: 'usage',
+    message: `${row.flag}: ${row.message}`,
+    issues: [{ flag: row.flag, message: row.message }],
+  });
+});
+
+test.each([
   { name: 'a line feed', end: '\n' },
   { name: 'a carriage return and a line feed', end: '\r\n' },
   { name: 'a vertical tab', end: '\v' },

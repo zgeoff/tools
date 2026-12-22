@@ -1,6 +1,7 @@
-import { missingPositionalMessage } from '../constants.ts';
-import type { FlagInput, GunshiFlags } from '../types.ts';
+import { emptyListText, missingPositionalMessage } from '../constants.ts';
+import type { FieldFlag, FlagInput, GunshiFlags } from '../types.ts';
 import { buildFlagUsage } from './build-flag-usage.ts';
+import { isEmptyListAllowed } from './is-empty-list-allowed.ts';
 
 export function buildFlagInput(
   flags: GunshiFlags,
@@ -24,7 +25,9 @@ export function buildFlagInput(
 
       input[field.field] = parsed.value;
     } else if (Object.hasOwn(raw, field.flag)) {
-      input[field.field] = raw[field.flag];
+      const value = raw[field.flag];
+
+      input[field.field] = isEmptyList(field, value) ? [] : value;
     } else if (field.positional && field.required) {
       return buildFlagUsage([{ positional: field.flag, message: missingPositionalMessage }]);
     }
@@ -40,4 +43,13 @@ function findJSONValue(text: string): { value: unknown } | undefined {
   } catch {
     return undefined;
   }
+}
+
+function isEmptyList(field: FieldFlag, value: unknown): boolean {
+  return (
+    isEmptyListAllowed(field) &&
+    Array.isArray(value) &&
+    value.length === 1 &&
+    value[0] === emptyListText
+  );
 }

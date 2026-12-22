@@ -35,6 +35,8 @@ test.each([
     given: [{ name: 'shelf', rawName: '-s', value: 'joined', text: 'aisle-4' }],
   },
   { argv: ['-sdd'], given: [{ name: 'shelf', rawName: '-s', value: 'joined', text: 'dd' }] },
+  { argv: ['-sa=b'], given: [{ name: 'shelf', rawName: '-s', value: 'joined', text: 'a=b' }] },
+  { argv: ['-sa-b'], given: [{ name: 'shelf', rawName: '-s', value: 'joined', text: 'a-b' }] },
   { argv: ['-s'], given: [{ name: 'shelf', rawName: '-s', value: 'none' }] },
   {
     argv: ['-d=false'],
