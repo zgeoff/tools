@@ -64,29 +64,31 @@ else
 fi
 
 # True when a tag is the one release-please writes for the package's release at its version. The
-# release is the config entry for the package's folder, or the one that lists the folder's
-# package.json in extra-files, since that release sets the version. A root entry whose tag names no
-# component releases the whole repo. The tag's shape comes from the entry, or from the top level of
-# the config, with release-please's defaults. An entry without a
-# component takes the package's name without its scope. A package that no release holds has no tag.
-# In a repo without a config, the tag is v<version>, or the package's name, with or without its
-# scope, then -v<version> or @<version>.
+# release is the config entry for the package's folder, or the one whose extra-files set the version
+# in the folder's package.json. When the root is the only entry and its tag names no component, it
+# releases the whole repo. The tag's shape comes from the entry, or from the top level of the
+# config, with release-please's defaults. An entry that sets no component takes the package's name
+# without its scope. A package that no release holds has no tag. In a repo without a config, the tag
+# is v<version>, or the package's name, with or without its scope, then -v<version> or @<version>.
 names_release() {
   jq -n --argjson tags "$tags" --argjson config "$config" --arg folder "$1" --arg name "$2" \
     --arg version "$3" '
-      ($name | sub("^@[^/]+/"; "")) as $unscoped
-      | def setting($entry; $key; $default):
+      def unscoped: sub("^@[^/]+/"; "");
+      def setting($entry; $key; $default):
           [$entry[$key], $config[$key], $default] | map(select(. != null)) | first;
         if $config == null then
-          ["v\($version)", (($name, $unscoped) | "\(.)-v\($version)", "\(.)@\($version)")]
+          ["v\($version)", (($name, ($name | unscoped)) | "\(.)-v\($version)", "\(.)@\($version)")]
         else
           [$config.packages // {} | to_entries[] | .key as $path | .value as $entry
-            | ($entry["extra-files"] // [] | map(if type == "object" then .path else . end)) as $files
             | (if $path == "." then "" else "\($path)/" end) as $prefix
+            | ($entry["extra-files"] // []
+                | map(if type == "string" then . elif .jsonpath == "$.version" then .path else empty end
+                  | if startswith("/") then .[1:] else "\($prefix)\(.)" end)) as $files
             | setting($entry; "include-component-in-tag"; true) as $named
-            | select($folder == $path or ($path == "." and ($named | not))
-                or any($files[]; "\($prefix)\(.)" == "\($folder)/package.json"))
-            | ($entry.component // if $folder == $path then $unscoped else null end) as $component
+            | select($folder == $path or ($path == "." and ($named | not) and ($config.packages | length) == 1)
+                or any($files[]; . == "\($folder)/package.json"))
+            | ($entry.component // $config.component // ($entry["package-name"]
+                // if $folder == $path then $name else null end | if . then unscoped else . end)) as $component
             | (if setting($entry; "include-v-in-tag"; true) then "v" else "" end) as $v
             | if $named | not then "\($v)\($version)"
               elif $component == null then empty

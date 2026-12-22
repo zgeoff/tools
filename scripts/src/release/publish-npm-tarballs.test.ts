@@ -666,7 +666,9 @@ test.each([
       packages: {
         '.': {
           component: '@kite/app',
-          'extra-files': [{ type: 'json', path: 'packages/client/package.json' }],
+          'extra-files': [
+            { type: 'json', path: 'packages/client/package.json', jsonpath: '$.version' },
+          ],
         },
       },
     },
@@ -679,6 +681,12 @@ test.each([
   ],
   ['v3.0.0', { 'include-component-in-tag': false, packages: { '.': {} } }],
   ['v3.0.0', { packages: { '.': { 'include-component-in-tag': false } } }],
+  [
+    'app-v3.0.0',
+    { packages: { apps: { component: 'app', 'extra-files': ['/packages/client/package.json'] } } },
+  ],
+  ['sdk-v3.0.0', { component: 'sdk', packages: { 'packages/client': {} } }],
+  ['sdk-v3.0.0', { packages: { 'packages/client': { 'package-name': '@kitex/sdk' } } }],
 ])('it publishes when %s is the tag of the release that holds the package', async (tag, config) => {
   const ctx = await setupTest([{ folder: 'client', name: '@kitex/client', version: '3.0.0' }], {
     releaseConfig: { text: JSON.stringify(config) },
@@ -723,6 +731,25 @@ test.each([
   ],
   ['client@3.0.0', 'a shape the config does not write', { packages: { 'packages/client': {} } }],
   ['v3.0.0', 'no component', { packages: { 'packages/client': {} } }],
+  [
+    'v3.0.0',
+    'one of several releases',
+    { packages: { '.': { 'include-component-in-tag': false }, 'packages/client': {} } },
+  ],
+  [
+    'app-v3.0.0',
+    'a release that sets another field of the package',
+    {
+      packages: {
+        '.': {
+          component: 'app',
+          'extra-files': [
+            { type: 'json', path: 'packages/client/package.json', jsonpath: '$.config.api' },
+          ],
+        },
+      },
+    },
+  ],
 ])('it never publishes under the tag %s of %s', async (tag, _release, config) => {
   const ctx = await setupTest([{ folder: 'client', name: '@kitex/client', version: '3.0.0' }], {
     releaseConfig: { text: JSON.stringify(config) },
