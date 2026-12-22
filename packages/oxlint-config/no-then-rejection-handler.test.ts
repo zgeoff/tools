@@ -1,6 +1,15 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
 
+function setupTest() {
+  return {
+    lint: (source: string) =>
+      runLintTree({ 'brew.ts': source }, 'brew.ts', {
+        'zgeoff/no-then-rejection-handler': 'error',
+      }),
+  };
+}
+
 test.each([
   [
     'a two-argument then',
@@ -79,9 +88,9 @@ test('it reports a two-argument then called through an instantiation', async () 
   const source =
     'export const run = (job: Promise<number>) => (job.then<number>)((n) => n, () => 0);\n';
 
-  const result = await runLintTree({ 'brew.ts': source }, 'brew.ts', {
-    'zgeoff/no-then-rejection-handler': 'error',
-  });
+  const ctx = setupTest();
+
+  const result = await ctx.lint(source);
 
   expect(result).toStrictEqual({
     exitCode: 1,

@@ -1,6 +1,15 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
 
+function setupTest() {
+  return {
+    lint: (source: string) =>
+      runLintTree({ 'brew.test.ts': source }, 'brew.test.ts', {
+        'zgeoff/no-void-matcher': 'error',
+      }),
+  };
+}
+
 test.each([
   ['a matcher', 'expect(1).toBe(1)'],
   ['a negated matcher', 'expect(1).not.toBe(2)'],
@@ -19,10 +28,9 @@ test.each([
   ['an instantiated expect', '(expect<Promise<number>>)(job).rejects.toThrow()'],
 ])('it reports void on %s', async (_, expression) => {
   const source = `export const run = (job: Promise<number>) => {\n  void ${expression};\n};\n`;
+  const ctx = setupTest();
 
-  const result = await runLintTree({ 'brew.test.ts': source }, 'brew.test.ts', {
-    'zgeoff/no-void-matcher': 'error',
-  });
+  const result = await ctx.lint(source);
 
   expect(result).toStrictEqual({
     exitCode: 1,
@@ -42,9 +50,9 @@ test.each([
     'export const run = ({ expect }: { expect: (value: number) => { toBe: (other: number) => void } }) => {\n  void expect(1).toBe(1);\n};\n',
   ],
 ])('it reports void on a matcher of %s', async (_, source) => {
-  const result = await runLintTree({ 'brew.test.ts': source }, 'brew.test.ts', {
-    'zgeoff/no-void-matcher': 'error',
-  });
+  const ctx = setupTest();
+
+  const result = await ctx.lint(source);
 
   expect(result).toStrictEqual({
     exitCode: 1,
@@ -77,9 +85,9 @@ test.each([
     'export const run = async (job: Promise<number>) => {\n  await expect(job).rejects.toThrow();\n};\n',
   ],
 ])('it accepts %s', async (_, source) => {
-  const result = await runLintTree({ 'brew.test.ts': source }, 'brew.test.ts', {
-    'zgeoff/no-void-matcher': 'error',
-  });
+  const ctx = setupTest();
+
+  const result = await ctx.lint(source);
 
   expect(result).toStrictEqual({ exitCode: 0, stdout: '' });
 });
