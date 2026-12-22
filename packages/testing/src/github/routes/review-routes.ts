@@ -65,7 +65,7 @@ function answerReviewComments(call: RepoCall): Response {
 
   const ascending =
     sort === null
-      ? comments
+      ? comments.toSorted((left, right) => left.id - right.id)
       : collectOldestFirst(comments, (comment) =>
           sort === 'updated' ? comment.updatedAt : comment.createdAt,
         );

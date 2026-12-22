@@ -8,12 +8,19 @@ export interface Page<Item> {
   readonly headers: Readonly<Record<string, string>>;
 }
 
-// The page that page and per_page name, with a Link header when there is more than one.
-export function pickPage<Item>(call: Call, items: readonly Item[]): Page<Item> {
-  const perPage = Math.min(
-    parsePositive(call.url.searchParams.get('per_page'), defaultPageSize),
-    call.state.settings.maxPageSize,
-  );
+// The page that page and per_page name, with a Link header when there is more than one. unaskedSize
+// is the size of a page when per_page is not given, for a list that pages unlike the others.
+export function pickPage<Item>(
+  call: Call,
+  items: readonly Item[],
+  unaskedSize?: number,
+): Page<Item> {
+  const asked = call.url.searchParams.get('per_page');
+
+  const perPage =
+    asked === null && unaskedSize !== undefined
+      ? unaskedSize
+      : Math.min(parsePositive(asked, defaultPageSize), call.state.settings.maxPageSize);
 
   const page = parsePositive(call.url.searchParams.get('page'), 1);
   const last = Math.max(1, Math.ceil(items.length / perPage));

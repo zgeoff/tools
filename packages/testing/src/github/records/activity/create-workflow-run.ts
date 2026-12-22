@@ -5,6 +5,7 @@ import { toTimestamp } from '../../state/to-timestamp.ts';
 import type { FakeState } from '../../state/types.ts';
 import type { WorkflowRunRecord, WorkflowRunSeed } from '../../types.ts';
 import { addRecord } from '../add-record.ts';
+import { requireOneWorkflowID } from '../require-one-workflow-id.ts';
 
 export function createWorkflowRun(state: FakeState, input: WorkflowRunSeed): WorkflowRunRecord {
   const repo = state.repos.get(input.repo);
@@ -20,13 +21,15 @@ export function createWorkflowRun(state: FakeState, input: WorkflowRunSeed): Wor
     (run) => run.repo === input.repo && run.workflow === workflow,
   );
 
-  const isTaken = [...state.workflowRuns.values()].some(
-    (run) =>
-      run.workflowID === input.workflowID && (run.repo !== input.repo || run.workflow !== workflow),
-  );
+  const givenID = input.workflowID ?? known?.workflowID;
 
-  if (isTaken) {
-    throw new Error(`another workflow has the id ${input.workflowID}`);
+  if (givenID !== undefined) {
+    requireOneWorkflowID(state.workflowRuns.values(), {
+      id,
+      repo: input.repo,
+      workflow,
+      workflowID: givenID,
+    });
   }
 
   const branch = input.branch ?? repo.defaultBranch;
@@ -40,7 +43,7 @@ export function createWorkflowRun(state: FakeState, input: WorkflowRunSeed): Wor
     ...input,
     id,
     workflow,
-    workflowID: createID(state, 'workflow', input.workflowID ?? known?.workflowID),
+    workflowID: createID(state, 'workflow', givenID),
     branch,
     sha: input.sha ?? state.branches.get(buildKey(input.repo, branch))?.sha ?? '0'.repeat(40),
     status: input.status ?? (conclusion === null ? 'queued' : 'completed'),

@@ -5,6 +5,7 @@ import { createID } from '../state/create-id.ts';
 import type { FakeState } from '../state/types.ts';
 import type { FakeGitHubRecords } from '../types.ts';
 import { addRecord } from './add-record.ts';
+import { parametersSchema } from './branch-rules/parameters-schema.ts';
 import { buildChanged } from './build-changed.ts';
 import { createRecords } from './create-records.ts';
 import { createRepo, writeBranchCommit } from './create-repo.ts';
@@ -72,6 +73,11 @@ export function createRepoRecords(
         const { parameters, ...untyped } = current;
         const base = isRetyped ? untyped : current;
         const next = buildChanged<typeof current>(base, { ...changes, id: current.id });
+
+        // The type of a change says nothing about the stored rule, so the pair is checked here.
+        if (changes.parameters !== undefined) {
+          parametersSchema[next.type].parse(changes.parameters);
+        }
 
         state.branchRules.set(current.id, next);
 

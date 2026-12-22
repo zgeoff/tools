@@ -9,6 +9,7 @@ import type {
 } from '../../types.ts';
 import { buildChanged } from '../build-changed.ts';
 import { createRecords } from '../create-records.ts';
+import { requireOneWorkflowID } from '../require-one-workflow-id.ts';
 import { createDelivery } from './create-delivery.ts';
 import { createRelease } from './create-release.ts';
 import { createWorkflowRun } from './create-workflow-run.ts';
@@ -50,6 +51,8 @@ export function createActivityRecords(
           createdAt: toTimestamp(merged.createdAt),
           updatedAt: toTimestamp(merged.updatedAt),
         };
+
+        requireOneWorkflowID(state.workflowRuns.values(), next);
 
         state.workflowRuns.set(current.id, next);
 

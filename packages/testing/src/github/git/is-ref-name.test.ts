@@ -7,6 +7,8 @@ test.each([
   ['try/two', true],
   ['a.b', true],
   ['@', true],
+  [`next${String.fromCodePoint(0x85)}line`, true],
+  [`has${String.fromCodePoint(31)}unit`, false],
   ['bad..name', false],
   ['.hidden', false],
   ['try/.hidden', false],

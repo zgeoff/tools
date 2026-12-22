@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { network } from '../../test-utils/mocks/network.ts';
 import { createFakeGitHub } from '../create-fake-github.ts';
+import type { BranchRule, BranchRuleSeed } from './branch-rules/types.ts';
 
 function setupTest() {
   const github = createFakeGitHub();
@@ -32,6 +33,44 @@ test('#update drops the parameters of a rule whose type changes', () => {
     repo: 'acme/kiln',
     branch: 'main',
     type: 'deletion',
+  });
+});
+
+test.each<[string, BranchRule, Partial<BranchRuleSeed>]>([
+  [
+    'a type that takes none',
+    { type: 'deletion' },
+    { parameters: { required_status_checks: [], strict_required_status_checks_policy: false } },
+  ],
+  ['another type', { type: 'update' }, { parameters: { max_file_size: 5 } }],
+])('#update refuses parameters alone on %s', (_title, typed, changes) => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+
+  const rule = ctx.github.branchRules.seed({ repo: 'acme/kiln', branch: 'main', ...typed });
+
+  expect(() => ctx.github.branchRules.update(rule.id, changes)).toThrow();
+  expect(ctx.github.branchRules.read(rule.id)).toStrictEqual(rule);
+});
+
+test('#update takes parameters that fit the stored type', () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+
+  const rule = ctx.github.branchRules.seed({ repo: 'acme/kiln', branch: 'main', type: 'update' });
+
+  const updated = ctx.github.branchRules.update(rule.id, {
+    parameters: { update_allows_fetch_and_merge: true },
+  });
+
+  expect(updated).toStrictEqual({
+    id: rule.id,
+    repo: 'acme/kiln',
+    branch: 'main',
+    type: 'update',
+    parameters: { update_allows_fetch_and_merge: true },
   });
 });
 

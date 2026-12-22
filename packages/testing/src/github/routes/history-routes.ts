@@ -146,9 +146,8 @@ function answerCommit(call: RepoCall): Response {
   const additions = files.reduce((sum, file) => sum + file.additions, 0);
   const deletions = files.reduce((sum, file) => sum + file.deletions, 0);
 
-  const page = isPaged(call)
-    ? pickPage(call, files)
-    : { items: files.slice(0, maxListedFiles), headers: {} };
+  // The files come 300 to a page unless the request names a size.
+  const page = pickPage(call, files, maxListedFiles);
 
   const answer: components['schemas']['commit'] = {
     ...renderCommit(call, commit),

@@ -204,6 +204,33 @@ test('it pages the files of a commit', async () => {
   expect(response.headers.get('link')).toContain('rel="prev"');
 });
 
+test('it links the files of a commit past the first 300, with no query given', async () => {
+  const ctx = { github: createFakeGitHub() };
+  const names = Array.from({ length: 301 }, (_, at) => `${String(at).padStart(3, '0')}.txt`);
+
+  network.use(...ctx.github.handlers);
+
+  ctx.github.repos.seed({
+    fullName: 'acme/kiln',
+    files: Object.fromEntries(names.map((name) => [name, name])),
+  });
+
+  const first = await fetch('https://api.github.com/repos/acme/kiln/commits/main');
+
+  const next = /<(?<url>[^>]+)>; rel="next"/u.exec(first.headers.get('link') ?? '')?.groups?.[
+    'url'
+  ];
+
+  const second = await fetch(next ?? '');
+  const firstBody = await first.json();
+  const secondBody = await second.json();
+
+  expect([firstBody, secondBody]).toMatchObject([
+    { files: names.slice(0, 300).map((filename) => ({ filename })) },
+    { files: [{ filename: '300.txt' }] },
+  ]);
+});
+
 test('it leaves the files out of a later page of a comparison', async () => {
   const ctx = { github: createFakeGitHub() };
 

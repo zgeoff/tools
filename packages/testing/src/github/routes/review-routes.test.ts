@@ -194,3 +194,20 @@ test.each([
 
   expect(body).toMatchObject(ids.map((id) => ({ id })));
 });
+
+test('it lists review comments with no sort by id, whatever order they were seeded in', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'glaze.ts': 'blue\n' } });
+  ctx.github.pulls.seed({ repo: 'acme/kiln', head: 'fire', files: { 'glaze.ts': 'red\n' } });
+  ctx.github.reviewComments.seed({ id: 20, repo: 'acme/kiln', number: 1, path: 'glaze.ts' });
+  ctx.github.reviewComments.seed({ id: 10, repo: 'acme/kiln', number: 1, path: 'glaze.ts' });
+
+  const response = await fetch(
+    'https://api.github.com/repos/acme/kiln/pulls/1/comments?direction=desc',
+  );
+
+  const body = await response.json();
+
+  expect(body).toMatchObject([{ id: 10 }, { id: 20 }]);
+});

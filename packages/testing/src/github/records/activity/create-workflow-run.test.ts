@@ -40,3 +40,27 @@ test('#seed refuses the id of another workflow', () => {
     ctx.github.workflowRuns.seed({ repo: 'acme/kiln', workflow: 'two.yml', workflowID: 1 }),
   ).toThrow();
 });
+
+test('#seed refuses another id for a workflow file that has one', () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+  ctx.github.workflowRuns.seed({ repo: 'acme/kiln', workflow: 'one.yml', workflowID: 10 });
+
+  expect(() =>
+    ctx.github.workflowRuns.seed({ repo: 'acme/kiln', workflow: 'one.yml', workflowID: 11 }),
+  ).toThrow();
+
+  expect(ctx.github.workflowRuns.list()).toHaveLength(1);
+});
+
+test('#update refuses another id for one run of a workflow', () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+  ctx.github.workflowRuns.seed({ id: 1, repo: 'acme/kiln', workflow: 'one.yml', workflowID: 10 });
+  ctx.github.workflowRuns.seed({ id: 2, repo: 'acme/kiln', workflow: 'one.yml' });
+
+  expect(() => ctx.github.workflowRuns.update(2, { workflowID: 11 })).toThrow();
+  expect(ctx.github.workflowRuns.read(2)?.workflowID).toBe(10);
+});
