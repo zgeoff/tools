@@ -367,7 +367,13 @@ test('it checks the changed scripts that end in .sh or open with a shell shebang
       '#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\necho "shellcheck got: $*"\nexit 1\n',
   });
 
-  createStubBin(tools, 'shfmt', { script: '#!/bin/sh\nexit 0\n' });
+  createStubBin(tools, 'shfmt', { script: '#!/bin/sh\necho "shfmt got: $*"\nexit 1\n' });
+
+  await writeTreeFiles(ctx.main, { 'bin/grind': '#!/bin/sh\necho grind\n' });
+  await commitAllFiles(ctx.main, ctx.env, 'chore: add the grinder');
+
+  await $`git push --quiet origin main`.cwd(ctx.main).env(ctx.env).quiet();
+  await $`git merge --quiet main`.cwd(ctx.worktree).env(ctx.env);
 
   await createChexBaselineRepo(ctx.worktree, ctx.install, {
     realChecks: [],
@@ -391,6 +397,7 @@ test('it checks the changed scripts that end in .sh or open with a shell shebang
 
   expect(result.failedJobs).toStrictEqual(['chex-shell']);
   expect(result.output).toInclude('shellcheck got: bin/brew kettle.sh\n');
+  expect(result.output).toInclude('shfmt got: -d -- bin/brew kettle.sh\n');
 });
 
 test('it fails the push on the local-paths job when a commit of the branch adds the home directory', async () => {
