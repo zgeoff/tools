@@ -48,6 +48,9 @@ interface RunOptions {
   // `<name>@<version>` at the run's commit for each tarball.
   readonly tagPages?: readonly (readonly TagNode[])[];
 
+  // release-please-config.json at the run's commit; unset: the commit has no such file.
+  readonly releaseConfig?: { readonly text: string };
+
   // The tags query fails.
   readonly tagsFail?: boolean;
   readonly env?: Readonly<Record<string, string>>;
@@ -104,7 +107,11 @@ cat "$dir/gh-answer"
     join(stubs, 'gh-answer'),
     options.tagsAnswer ??
       pages
-        .map((nodes) => JSON.stringify({ data: { repository: { refs: { nodes } } } }))
+        .map((nodes) =>
+          JSON.stringify({
+            data: { repository: { object: options.releaseConfig ?? null, refs: { nodes } } },
+          }),
+        )
         .join('\n'),
   );
 
@@ -613,6 +620,112 @@ test('it publishes the package that has a tag and warns for the one that has non
       'npm view @zgeoff/chex@2.0.0 version',
       'npm publish <tarballs>/chex/chex.tgz --ignore-scripts --provenance --access public',
     ],
+  });
+});
+
+test.each([
+  ['@kite/tail@1.0.0', '@kite/kite', '@kite/tail'],
+  ['tail@1.0.0', '@kite/kite', '@kite/tail'],
+  ['tail-v1.0.0', '@kite/kite', '@kite/tail'],
+  ['kite-tail@1.0.0', '@kite/tail', '@kite/kite-tail'],
+  ['kite-tail-v1.0.0', '@kite/tail', '@kite/kite-tail'],
+])(
+  'it never publishes the package that the tag %s does not name at the same version',
+  async (tag, untagged, tagged) => {
+    const ctx = await setupTest(
+      [
+        { folder: 'untagged', name: untagged, version: '1.0.0' },
+        { folder: 'tagged', name: tagged, version: '1.0.0' },
+      ],
+      { tagPages: [[{ name: tag, target: { oid: 'a'.repeat(40) } }]] },
+    );
+
+    const result = await ctx.run();
+    const npmCalls = await ctx.readCalls();
+
+    expect({ ...result, npmCalls }).toStrictEqual({
+      exitCode: 0,
+      stdout: `::warning::${untagged}@1.0.0: no release tag for it points at aaaaaaa, so this run's tarball is not that release; not publishing\n`,
+      stderr: '',
+      npmCalls: [
+        `npm view ${untagged}@1.0.0 version`,
+        `npm view ${tagged}@1.0.0 version`,
+        'npm publish <tarballs>/tagged/tagged.tgz --ignore-scripts --provenance --access public',
+      ],
+    });
+  },
+);
+
+test.each([
+  ['@kite/app@3.0.0', { '.': { component: '@kite/app' } }],
+  ['line@3.0.0', { '.': { component: '@kite/app' }, 'packages/client': { component: 'line' } }],
+  ['client@3.0.0', { '.': { component: '@kite/app' }, 'packages/client': {} }],
+  ['v3.0.0', { '.': {} }],
+])(
+  'it publishes when %s is the tag of the release that holds the package',
+  async (tag, packages) => {
+    const ctx = await setupTest([{ folder: 'client', name: '@kitex/client', version: '3.0.0' }], {
+      releaseConfig: { text: JSON.stringify({ packages }) },
+      tagPages: [[{ name: tag, target: { oid: 'a'.repeat(40) } }]],
+    });
+
+    const result = await ctx.run();
+    const npmCalls = await ctx.readCalls();
+
+    expect({ ...result, npmCalls }).toStrictEqual({
+      exitCode: 0,
+      stdout: '',
+      stderr: '',
+      npmCalls: [
+        'npm view @kitex/client@3.0.0 version',
+        'npm publish <tarballs>/client/client.tgz --ignore-scripts --provenance --access public',
+      ],
+    });
+  },
+);
+
+test.each([
+  [
+    'the root release',
+    '@kite/app@3.0.0',
+    { '.': { component: '@kite/app' }, 'packages/client': {} },
+  ],
+  ['a private package', '@kite/site@3.0.0', { 'packages/site': {}, 'packages/client': {} }],
+  ['a folder with a longer name', 'cli@3.0.0', { 'packages/cli': { component: 'cli' } }],
+])(
+  'it never publishes a package under the tag of %s that does not hold it',
+  async (_release, tag, packages) => {
+    const ctx = await setupTest([{ folder: 'client', name: '@kitex/client', version: '3.0.0' }], {
+      releaseConfig: { text: JSON.stringify({ packages }) },
+      tagPages: [[{ name: tag, target: { oid: 'a'.repeat(40) } }]],
+    });
+
+    const result = await ctx.run();
+    const npmCalls = await ctx.readCalls();
+
+    expect({ ...result, npmCalls }).toStrictEqual({
+      exitCode: 0,
+      stdout:
+        "::warning::@kitex/client@3.0.0: no release tag for it points at aaaaaaa, so this run's tarball is not that release; not publishing\n",
+      stderr: '',
+      npmCalls: ['npm view @kitex/client@3.0.0 version'],
+    });
+  },
+);
+
+test('it fails and makes no npm call when release-please-config.json is not JSON', async () => {
+  const ctx = await setupTest([{ folder: 'std', name: '@zgeoff/std', version: '1.2.0' }], {
+    releaseConfig: { text: '{' },
+  });
+
+  const result = await ctx.run();
+  const npmCalls = await ctx.readCalls();
+
+  expect({ ...result, npmCalls }).toStrictEqual({
+    exitCode: 1,
+    stdout: '::error::reading release-please-config.json of zgeoff/example at aaaaaaa failed\n',
+    stderr: '',
+    npmCalls: [],
   });
 });
 

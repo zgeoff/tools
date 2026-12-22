@@ -60,9 +60,10 @@ independently.
 
 Before allowing tags, the release job checks that the newest pending release pull request merged at
 the tested commit or an ancestor. A later run can tag an ancestor. In a normal run, the publish job
-checks that npm lacks the version and that the release tag points to the packed commit. It checks
-each tarball's digest before publishing. The calling workflow uses npm trusted publishing, so it
-needs no npm token. Keep package builds and install scripts out of the publish job.
+checks that npm lacks the version and that the tag of the package's own release points to the packed
+commit. It checks each tarball's digest before publishing. The calling workflow uses npm trusted
+publishing, so it needs no npm token. Keep package builds and install scripts out of the publish
+job.
 
 The [release asset workflow](../../.github/workflows/release-assets.yml) verifies the checksum list
 against the build output and checks each file against the list. It uploads and attests files only
