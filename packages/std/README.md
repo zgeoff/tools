@@ -61,7 +61,8 @@ const result = await toSettledResult(readConfig(path));
 // { status: 'fulfilled', value: config } or { status: 'rejected', reason: error }
 ```
 
-Start work that nothing awaits, and wait for it at shutdown:
+Start work that nothing awaits. At shutdown, `stop` aborts the work's signal, then waits for the
+work up to a time limit:
 
 ```ts
 import { createBackgroundWork, ignoreRejection } from '@zgeoff/std';

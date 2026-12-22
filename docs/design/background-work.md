@@ -2,8 +2,11 @@
 
 Code often starts a promise that nothing waits for, such as a log write or a reconnect loop. Today
 it writes `void promise`, which hides whether a failure is handled, and a shutdown can't wait for
-the work. Two helpers in `@zgeoff/std` replace `void` in every repo, and the shared lint then
-rejects it.
+the work. Where a caller can't await, two helpers in `@zgeoff/std` replace `void` in every repo, and
+the shared lint then rejects it.
+
+To call the helpers, see the [std README](../../packages/std/README.md). To load the `zgeoff/*`
+rules, see the [oxlint-config README](../../packages/oxlint-config/README.md).
 
 ## Shape
 
@@ -71,7 +74,7 @@ process.on('SIGTERM', () => {
 });
 ```
 
-A shutdown refuses new input, waits for the work, then closes what the work uses:
+At shutdown, refuse new input, wait for the work, then close what the work uses:
 
 ```ts
 unsubscribe();
@@ -143,7 +146,7 @@ await database.close();
   `cause`.
 - Every other failure during or after `stop` still reaches `onError`. Work that outlives the limit
   can fail because the shutdown closed what it uses, and the shutdown goes on without it.
-- Work never stops the owner that runs it, because it would wait for itself until the limit.
+- Work never stops the owner that runs it, because the work would wait for itself until the limit.
 
 ### Lint
 
@@ -180,10 +183,10 @@ Both helpers run in a browser, a worker and Bun, and add no dependency to `@zgeo
    matcher. The ban came before the helpers, so it left background work no allowed form.
 2. `@zgeoff/std` releases both helpers, and `@zgeoff/oxlint-config` releases `zgeoff/no-void`,
    turned off.
-3. Each of noslop, boxxy, atc, impz, nixie, vers, cloud, pepys, mindbutter, wringer and osrs moves
-   in one pull request. It replaces the repo's `void` sites, tests included, deletes the repo's own
-   copies of these helpers, and turns on the final settings in the repo's own `.oxlintrc.json`. CI's
-   type-aware lint then proves the move, and blocks a new `void`.
+3. Move each of noslop, boxxy, atc, impz, nixie, vers, cloud, pepys, mindbutter, wringer and osrs in
+   one pull request per repo. In it, replace the repo's `void` sites, tests included, delete the
+   repo's own copies of these helpers, and turn on the final settings in the repo's own
+   `.oxlintrc.json`. CI's type-aware lint then proves the move, and blocks a new `void`.
 4. Once all 11 repos have moved, `@zgeoff/oxlint-config` turns the final settings on for everyone,
    and each repo drops its own lines.
 
@@ -219,9 +222,10 @@ nixie-definitions doesn't take the shared config, and its own lint already bans 
   updater throws, and `router.invalidate` throws when the app's own `filter` does. No repo passes
   `throwOnError`. It reaches the app's developer, who sees the error in the browser console or the
   error tracker, and can fix the callback or await the call.
-- **A floating `PromiseLike` that isn't a `Promise` passes the lint.** The rule skips these unless
-  `checkThenables` is on, and nobody has tried that option on the repos. It reaches whoever debugs
-  the lost work, who can add an `await`. A floating `Promise` still fails.
+- **A floating `PromiseLike` that isn't a `Promise` passes the lint.** The lint reports a floating
+  `Promise` unless a call on the `allowForKnownSafeCalls` list returns it. It skips any other
+  thenable unless `checkThenables` is on, and nobody has tried that option on the repos. It reaches
+  whoever debugs the lost work, who can add an `await`.
 - **A library rejects an aborted call with an error of its own.** The owner then reports it at a
   clean shutdown. It reaches whoever reads the log, who can catch that error inside the work.
 - **A test asserts inside the work it gives to `run`.** The failed assertion goes to `onError`, and
