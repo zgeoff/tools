@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.5](https://github.com/zgeoff/tools/compare/@zgeoff/orpc-cli@0.5.4...@zgeoff/orpc-cli@0.5.5) (2026-12-22)
+
+
+### Performance Improvements
+
+* **orpc-cli:** stop loading the mcp server to read a help line ([#1002](https://github.com/zgeoff/tools/issues/1002)) ([732bae8](https://github.com/zgeoff/tools/commit/732bae8dcbca65220512b4221cccbfbec35ec59d))
+
 ## [0.5.4](https://github.com/zgeoff/tools/compare/@zgeoff/orpc-cli@0.5.3...@zgeoff/orpc-cli@0.5.4) (2026-12-22)
 
 
