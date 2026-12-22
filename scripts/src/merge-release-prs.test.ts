@@ -2,11 +2,10 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createStubBin } from '@zgeoff/testing/bin';
+import { createStubBin, runBashScript } from '@zgeoff/testing/bin';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { buildMockHeadResponse } from './test-utils/build-mock-head-response.ts';
 import { createStubGH } from './test-utils/create-stub-gh.ts';
-import { runBashScript } from './test-utils/run-bash-script.ts';
 
 async function setupTest() {
   // Inside the checkout, not the system temp dir: the folder is git-ignored.
@@ -28,6 +27,21 @@ async function setupTest() {
       script: scriptPath,
       args,
       stubDirectory: directory,
+      tempDirectory: directory,
+      commands: [
+        'awk',
+        'bash',
+        'cat',
+        'date',
+        'dirname',
+        'grep',
+        'jq',
+        'sed',
+        'seq',
+        'sleep',
+        'tr',
+        'wc',
+      ],
 
       // Polls without a pause; no test's outcome reads it.
       env: { POLL_INTERVAL: '0', GITHUB_OUTPUT: outputPath, ...env },

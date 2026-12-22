@@ -2,8 +2,9 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runBashScript } from '@zgeoff/testing/bin';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
-import { runBashScript } from '../test-utils/run-bash-script.ts';
+import { run } from '@zgeoff/testing/process';
 
 async function setupTest() {
   const directory = await mkdtemp(join(import.meta.dir, readRunFolderPrefix('.test-pr-checks-')));
@@ -68,13 +69,22 @@ ${verdicts[mode]}
       fileURLToPath(new URL('../../../node_modules', import.meta.url)),
       join(directory, 'commitlint', 'node_modules'),
     );
+
+    // A node that PATH finds can be a version manager's shim, which reads its config from HOME,
+    // and the script gets the test's HOME. So the stand-in execs the program the shim picks.
+    const node = await run(['node', '-p', 'process.execPath']);
+
+    await writeFile(join(stubs, 'node'), `#!/bin/sh\nexec "${node.stdout.trim()}" "$@"\n`);
+    await chmod(join(stubs, 'node'), 0o755);
   };
 
-  const run = (script: string, env: Readonly<Record<string, string>>) =>
+  const runScript = (script: string, env: Readonly<Record<string, string>>) =>
     runBashScript({
       script: fileURLToPath(new URL(script, import.meta.url)),
       args: [],
       stubDirectory: stubs,
+      tempDirectory: directory,
+      commands: ['bash', 'cat', 'dirname', 'mkdir'],
       env: {
         RUNNER_TEMP: directory,
         COMMITLINT_CLI: '@commitlint/cli@1.0.0',
@@ -94,7 +104,7 @@ ${verdicts[mode]}
       .map((call) => call.replaceAll(directory, '<dir>'));
   };
 
-  return { directory, installCommitlint, installRealCommitlint, run, readCalls };
+  return { directory, installCommitlint, installRealCommitlint, run: runScript, readCalls };
 }
 
 test('it passes a title that commitlint accepts', async () => {

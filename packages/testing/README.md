@@ -79,7 +79,13 @@ registerTestCleanup(() => server.stop()); // runs after the test
 Put stand-ins on `PATH`:
 
 ```ts
-import { createStubBin, createStubSudo, linkCommands, readStubCalls } from '@zgeoff/testing/bin';
+import {
+  createStubBin,
+  createStubSudo,
+  linkCommands,
+  readStubCalls,
+  runBashScript,
+} from '@zgeoff/testing/bin';
 
 createStubBin(bin, 'gh', { answers: [{ args: ['auth', 'status'], exitCode: 0 }] });
 
@@ -87,6 +93,16 @@ await createStubSudo(bin, record); // answers `sudo -n true`, and records the re
 
 linkCommands(bin, ['git', 'bun']); // the real commands, for a PATH of one folder
 readStubCalls(bin);
+
+// bash with a PATH of one folder; ssh, scp, sftp, rsync and tailscale get stand-ins that exit 97
+await runBashScript({
+  script,
+  args: [],
+  stubDirectory: bin,
+  tempDirectory,
+  commands: ['cat'],
+  env: {},
+});
 ```
 
 Fake the clock and start a stub server.

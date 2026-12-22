@@ -2,8 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runBashScript } from '@zgeoff/testing/bin';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
-import { runBashScript } from '../test-utils/run-bash-script.ts';
 
 async function setupTest() {
   const directory = await mkdtemp(
@@ -33,6 +33,8 @@ async function setupTest() {
       script: fileURLToPath(new URL('build-if-missing.sh', import.meta.url)),
       args: ['packages/ledger', '@acme/ledger'],
       stubDirectory: stubs,
+      tempDirectory: directory,
+      commands: ['bash', 'dirname', 'mkdir', 'touch'],
       env: {},
       cwd: root,
     });
