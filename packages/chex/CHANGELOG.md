@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.17](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.16...@zgeoff/chex@0.10.17) (2026-12-22)
+
+
+### Features
+
+* **chex:** add shell-scripts check to refuse new shell scripts ([#990](https://github.com/zgeoff/tools/issues/990)) ([0c271df](https://github.com/zgeoff/tools/commit/0c271df7210a33a2aaf0accccd66389de0d83a56))
+
 ## [0.10.16](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.15...@zgeoff/chex@0.10.16) (2026-12-22)
 
 
