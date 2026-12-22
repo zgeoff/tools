@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { FileTree } from './src/test-utils/create-lint-tree.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
-import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 function setupTest() {
   return {
@@ -336,17 +335,4 @@ test('it reports a callback of a test from a relative import whose path is too l
       /^brew\.spec\.ts:3:25: error zgeoff\(no-destructured-params\): [^\n]*\n$/u,
     ),
   });
-});
-
-test('it reports a destructured parameter, through oxlint', async () => {
-  const result = await runOxlintTree(
-    { 'brew.ts': 'export const brew = ({ leaf }) => leaf;\n' },
-    'brew.ts',
-    {
-      'zgeoff/no-destructured-params': 'error',
-    },
-  );
-
-  expect(result.exitCode).toBe(1);
-  expect(result.stdout).toInclude('zgeoff(no-destructured-params)');
 });

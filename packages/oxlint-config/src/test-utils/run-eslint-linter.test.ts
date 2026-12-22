@@ -5,7 +5,7 @@ import { createLintTree } from './create-lint-tree.ts';
 import type { FileTree, RuleSettings } from './create-lint-tree.ts';
 import { runESLintLinter } from './run-eslint-linter.ts';
 import type { RigLanes } from './run-eslint-verify.ts';
-import { runLintIn } from './run-lint-in.ts';
+import { runOxlintTree } from './run-oxlint-tree.ts';
 
 function setupTest() {
   return {
@@ -19,11 +19,7 @@ function setupTest() {
 
       return runESLintLinter(directory, target, rules, rigLanes);
     },
-    lintWithOxlint: async (files: FileTree, target: string, rules: RuleSettings) => {
-      const directory = await createLintTree(files, rules);
-
-      return runLintIn(directory, directory, target);
-    },
+    lintWithOxlint: runOxlintTree,
   };
 }
 

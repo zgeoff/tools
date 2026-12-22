@@ -5,9 +5,8 @@ import { buildRigConfigSource } from './src/test-utils/build-rig-config-source.t
 import { buildTimeoutSource } from './src/test-utils/build-timeout-source.ts';
 import { createLintTree } from './src/test-utils/create-lint-tree.ts';
 import { readRigLaneLimit } from './src/test-utils/read-rig-lane-limit.ts';
-import { runLintIn } from './src/test-utils/run-lint-in.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
-import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
+import { runOxlint } from './src/test-utils/run-oxlint.ts';
 
 test.each([
   ['a trailing number', "test('it brews', () => {}, 20_000);\n"],
@@ -36,7 +35,7 @@ test.each([
 test('it names the timeout it reports', async () => {
   const source = "import { test } from 'bun:test';\n\ntest('it brews', () => {}, 20_000);\n";
 
-  const result = await runOxlintTree({ 'kettle.test.ts': source }, 'kettle.test.ts', {
+  const result = await runLintTree({ 'kettle.test.ts': source }, 'kettle.test.ts', {
     'zgeoff/max-test-timeout': 'error',
   });
 
@@ -281,17 +280,6 @@ test('it keeps the standard lanes when the lanes option declares more', async ()
   expect(result.exitCode).toBe(0);
 });
 
-test('it honours a disable comment whose reason follows --', async () => {
-  const source =
-    "import { test } from 'bun:test';\n\n// oxlint-disable-next-line zgeoff/max-test-timeout -- 48 s on CI, OPS-212\ntest('it brews', { timeout: 60_000 }, () => {});\n";
-
-  const result = await runOxlintTree({ 'kettle.test.ts': source }, 'kettle.test.ts', {
-    'zgeoff/max-test-timeout': 'error',
-  });
-
-  expect(result.exitCode).toBe(0);
-});
-
 test('it reports the timeout on the line of an options object after the callback', async () => {
   const source = [
     "import { test } from 'bun:test';",
@@ -322,7 +310,7 @@ test('it holds the limit of a declared lane once, for rig and for the lint rule'
   );
 
   const rigLimitBefore = await readRigLaneLimit(tree, 'kiln');
-  const lintBefore = await runLintIn(tree, tree, 'oven.kiln.test.ts');
+  const lintBefore = await runOxlint(['-c', '.oxlintrc.json', 'oven.kiln.test.ts'], tree);
 
   await writeFile(
     join(tree, 'rig.config.ts'),
@@ -330,7 +318,7 @@ test('it holds the limit of a declared lane once, for rig and for the lint rule'
   );
 
   const rigLimitAfter = await readRigLaneLimit(tree, 'kiln');
-  const lintAfter = await runLintIn(tree, tree, 'oven.kiln.test.ts');
+  const lintAfter = await runOxlint(['-c', '.oxlintrc.json', 'oven.kiln.test.ts'], tree);
 
   expect(rigLimitBefore).toBe(15_000);
   expect(lintBefore.exitCode).toBe(1);

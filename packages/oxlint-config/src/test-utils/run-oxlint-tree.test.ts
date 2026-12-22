@@ -1,26 +1,34 @@
 import { expect, test } from 'bun:test';
 import { runOxlintTree } from './run-oxlint-tree.ts';
 
-test('it lints only the target of the tree', async () => {
+test('it reports a problem in the target, and lints no other file of the tree', async () => {
   const result = await runOxlintTree(
     {
-      'src/clean.ts': 'export const cups = 2;\n',
-      'src/documented.ts': '/**\n * Documents the export.\n */\nexport const answer = 42;\n',
+      'src/kettle.ts': 'export class Kettle {}\n',
+      'src/mug.ts': 'export class Mug {}\n',
     },
-    'src/clean.ts',
-    { 'zgeoff/no-jsdoc': 'error' },
+    'src/mug.ts',
+    { 'zgeoff/no-class': 'error' },
   );
 
-  expect(result.exitCode).toBe(0);
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringMatching(/^src\/mug\.ts:1:8: error zgeoff\(no-class\): [^\n]*\n$/u),
+  });
 });
 
-test('it reports a problem in the target', async () => {
+test('it fails on a disable directive that suppresses nothing', async () => {
   const result = await runOxlintTree(
-    { 'src/documented.ts': '/**\n * Documents the export.\n */\nexport const answer = 42;\n' },
-    'src/documented.ts',
+    {
+      'kettle.ts':
+        '// oxlint-disable-next-line zgeoff/no-jsdoc -- no block\nexport const cups = 2;\n',
+    },
+    'kettle.ts',
     { 'zgeoff/no-jsdoc': 'error' },
   );
 
-  expect(result.exitCode).toBe(1);
-  expect(result.stdout).toInclude('no-jsdoc');
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringContaining('Unused oxlint-disable directive'),
+  });
 });

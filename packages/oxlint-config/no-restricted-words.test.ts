@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { runLint } from './src/test-utils/run-lint.ts';
-import { runOxlintSource } from './src/test-utils/run-oxlint-source.ts';
 
 test.each([
   ['string', "export const label = 'ask the orb daemon';\n"],
@@ -20,7 +19,7 @@ test.each([
 test('it flags a restricted word whatever its case and names it as written', async () => {
   const source = "export const label = 'the ORB daemon';\n";
 
-  const result = await runOxlintSource(source, {
+  const result = await runLint(source, {
     'zgeoff/no-restricted-words': ['error', { words: ['orb', 'orbd'] }],
   });
 

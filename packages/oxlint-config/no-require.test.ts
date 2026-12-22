@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
-import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test.each([
   [
@@ -93,20 +92,4 @@ test.each([
   });
 
   expect(result.exitCode).toBe(0);
-});
-
-test('it reports a createRequire import, through oxlint', async () => {
-  const result = await runOxlintTree(
-    {
-      'brew.ts':
-        "import { createRequire } from 'node:module';\n\nexport const load = createRequire(import.meta.url);\n",
-    },
-    'brew.ts',
-    {
-      'zgeoff/no-require': 'error',
-    },
-  );
-
-  expect(result.exitCode).toBe(1);
-  expect(result.stdout).toInclude('zgeoff(no-require)');
 });

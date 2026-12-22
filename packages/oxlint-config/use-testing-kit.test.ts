@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { FileTree } from './src/test-utils/create-lint-tree.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
-import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 function setupTest() {
   const rules = { 'zgeoff/use-testing-kit': 'error' };
@@ -30,7 +29,7 @@ function setupTest() {
 test('it reports a kit export declared in a test-utils folder', async () => {
   const ctx = setupTest();
 
-  const result = await runOxlintTree(
+  const result = await runLintTree(
     { ...ctx.stubKit, 'src/test-utils/wait-for.ts': 'export function waitFor() {}\n' },
     'src/test-utils/wait-for.ts',
     ctx.rules,

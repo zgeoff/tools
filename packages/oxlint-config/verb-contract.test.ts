@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
 import { runLint } from './src/test-utils/run-lint.ts';
-import { runOxlintTree } from './src/test-utils/run-oxlint-tree.ts';
 
 test.each([
   [
@@ -816,7 +815,7 @@ test('it passes a name listed in the exemptNames option', async () => {
 test('it reports a name that the exemptNames option leaves out', async () => {
   const source = 'export async function buildThing(): Promise<number> {\n  return 1;\n}\n';
 
-  const result = await runOxlintTree({ 'src/sample.ts': source }, 'src/sample.ts', {
+  const result = await runLintTree({ 'src/sample.ts': source }, 'src/sample.ts', {
     'zgeoff/verb-contract': ['error', { exemptNames: ['buildOther'] }],
   });
 

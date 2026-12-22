@@ -175,7 +175,7 @@ test('it reports a mismatched file in a package that pending leaves out', async 
     { 'zgeoff/file-named-for-export': ['error', { pending: ['packages/api'] }] },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/file-named-for-export', [
+  const messages = await runESLintMessages(directory, 'zgeoff/file-named-for-export', [
     'packages/api/src/pour-kettle.ts',
     'packages/web/src/pour-kettle.ts',
   ]);

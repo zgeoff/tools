@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
 import { runLint } from './src/test-utils/run-lint.ts';
-import { runOxlintSource } from './src/test-utils/run-oxlint-source.ts';
 
 test('it accepts a free verb outside the role table', async () => {
   const source = 'export function grabConfig(): number {\n  return 1;\n}\n';
@@ -14,7 +13,7 @@ test('it accepts a free verb outside the role table', async () => {
 test('it points a banned verb at its replacement', async () => {
   const source = 'export function fetchUser(): number {\n  return 1;\n}\n';
 
-  const result = await runOxlintSource(source, { 'zgeoff/function-verb': 'error' });
+  const result = await runLint(source, { 'zgeoff/function-verb': 'error' });
 
   expect(result.exitCode).toBe(1);
   expect(result.stdout).toInclude("banned verb 'fetch'");

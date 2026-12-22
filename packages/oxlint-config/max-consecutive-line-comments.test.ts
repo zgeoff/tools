@@ -1,12 +1,11 @@
 import { expect, test } from 'bun:test';
 import { runLint } from './src/test-utils/run-lint.ts';
-import { runOxlintSource } from './src/test-utils/run-oxlint-source.ts';
 
 test('it flags a run of four line comments and accepts three', async () => {
   const four = '// one\n// two\n// three\n// four\nexport const a = 1;\n';
   const three = '// one\n// two\n// three\nexport const a = 1;\n';
 
-  const fourResult = await runOxlintSource(four, {
+  const fourResult = await runLint(four, {
     'zgeoff/max-consecutive-line-comments': 'error',
   });
 
@@ -59,7 +58,7 @@ test('it neither counts a tool directive nor joins the prose around it', async (
     '',
   ].join('\n');
 
-  const result = await runOxlintSource(source, { 'zgeoff/max-consecutive-line-comments': 'error' });
+  const result = await runLint(source, { 'zgeoff/max-consecutive-line-comments': 'error' });
 
   expect(result.exitCode).toBe(0);
 });

@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { runLint } from './src/test-utils/run-lint.ts';
-import { runOxlintSource } from './src/test-utils/run-oxlint-source.ts';
 
 test.each([
   ['a class declaration', 'export class Kettle {}\n'],
@@ -34,11 +33,4 @@ test('it names the factory and the custom-error exception in its message', async
   expect(result.stdout).toInclude(
     'Build this with a factory function (`create<X>` or `make<X>`), not a class. Only a custom error may be a class: `class XError extends Error`.',
   );
-});
-
-test('it flags a class, through oxlint', async () => {
-  const result = await runOxlintSource('export class Kettle {}\n', { 'zgeoff/no-class': 'error' });
-
-  expect(result.exitCode).toBe(1);
-  expect(result.stdout).toInclude('zgeoff(no-class)');
 });

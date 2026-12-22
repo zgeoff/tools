@@ -1,11 +1,10 @@
 import { expect, test } from 'bun:test';
 import { runLint } from './src/test-utils/run-lint.ts';
-import { runOxlintSource } from './src/test-utils/run-oxlint-source.ts';
 
 test('it flags a multi-line JSDoc block', async () => {
   const source = '/**\n * Documents the export.\n */\nexport const answer = 42;\n';
 
-  const result = await runOxlintSource(source, { 'zgeoff/no-jsdoc': 'error' });
+  const result = await runLint(source, { 'zgeoff/no-jsdoc': 'error' });
 
   expect(result.exitCode).toBe(1);
   expect(result.stdout).toInclude('no-jsdoc');
