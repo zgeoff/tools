@@ -1,3 +1,6 @@
+import typeWrappers from './type-wrappers.js';
+import unwrapTypeWrappers from './unwrap-type-wrappers.js';
+
 const noVoidMatcher = {
   meta: {
     type: 'problem',
@@ -20,15 +23,6 @@ const noVoidMatcher = {
 
 export default noVoidMatcher;
 
-const typeWrappers = new Set([
-  'ChainExpression',
-  'ParenthesizedExpression',
-  'TSAsExpression',
-  'TSNonNullExpression',
-  'TSSatisfiesExpression',
-  'TSTypeAssertion',
-]);
-
 function isMatcherChain(node) {
   let current = node;
 
@@ -50,11 +44,7 @@ function isMatcherChain(node) {
 }
 
 function isExpect(node) {
-  let current = node;
-
-  while (typeWrappers.has(current.type)) {
-    current = current.expression;
-  }
+  const current = unwrapTypeWrappers(node);
 
   return current.type === 'Identifier' && current.name === 'expect';
 }

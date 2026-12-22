@@ -1,11 +1,4 @@
-const typeWrappers = new Set([
-  'ChainExpression',
-  'ParenthesizedExpression',
-  'TSAsExpression',
-  'TSNonNullExpression',
-  'TSSatisfiesExpression',
-  'TSTypeAssertion',
-]);
+import typeWrappers from './type-wrappers.js';
 
 // `Date!.now()`, `(Bun as typeof Bun).spawn` and `(globalThis?.Bun).file` read the same member as
 // the bare forms

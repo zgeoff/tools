@@ -55,6 +55,8 @@
     "find-property-key.js",
     "find-static-text.js",
     "skip-type-wrappers.js",
+    "type-wrappers.js",
+    "unwrap-type-wrappers.js",
     "pick-bun-category.js",
     "collect-key-reads.js",
     "is-in-type-query.js",
