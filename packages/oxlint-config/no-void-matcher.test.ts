@@ -15,6 +15,7 @@ test.each([
   ['a matcher under a satisfies wrapper', '(expect(job).rejects satisfies unknown).toThrow()'],
   ['an expect under a wrapper', '(expect as typeof expect)(job).rejects.toThrow()'],
   ['an assertion with no matcher', 'expect(job)'],
+  ['an instantiated expect', '(expect<Promise<number>>)(job).rejects.toThrow()'],
 ])('it reports void on %s', async (_, expression) => {
   const source = `export const run = (job: Promise<number>) => {\n  void ${expression};\n};\n`;
 

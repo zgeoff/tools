@@ -74,3 +74,17 @@ test.each([
 
   expect(result.exitCode).toBe(0);
 });
+
+test('it reports a two-argument then called through an instantiation', async () => {
+  const source =
+    'export const run = (job: Promise<number>) => (job.then<number>)((n) => n, () => 0);\n';
+
+  const result = await runLintTree({ 'brew.ts': source }, 'brew.ts', {
+    'zgeoff/no-then-rejection-handler': 'error',
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringContaining('zgeoff(no-then-rejection-handler)'),
+  });
+});
