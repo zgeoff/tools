@@ -10,6 +10,10 @@ test.each([
   ['a voided async function', 'void (async () => {\n  await brew();\n})();\n'],
   ['void as an arrow body', 'export const run = () => void brew();\n'],
   ['void 0', 'export const cup = void 0;\n'],
+  [
+    'a voided background task in a test',
+    "test('it boils', () => {\n  void Bun.sleep(2);\n  expect(2).toBe(2);\n});\n",
+  ],
 ])('it reports %s and names both helpers', async (_, source) => {
   const ctx = setupTest();
 
@@ -30,6 +34,10 @@ test.each([
 
 test.each([
   ['a rejects chain', 'void expect(brew()).rejects.toThrow();\n'],
+  [
+    'a resolves chain in a test',
+    "import { expect, test } from 'bun:test';\n\ntest('it boils', () => {\n  void expect(Promise.resolve(2)).resolves.toBe(2);\n});\n",
+  ],
   ['an awaitable matcher', 'void expect(brew()).toResolve();\n'],
   ['a soft expect', 'void expect.soft(page).toBeVisible();\n'],
   ['the expect of a namespace', 'void pw.expect(page).toBeVisible();\n'],
