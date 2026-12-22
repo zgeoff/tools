@@ -9,6 +9,7 @@ export const checkNames = [
   'lint-overrides',
   'test-layout',
   'name-leaks',
+  'shell-scripts',
   'workflows',
   'dependency-gates',
   'uncommitted',

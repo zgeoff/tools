@@ -17,6 +17,7 @@ import { writeTextFile } from './output/write-text-file.ts';
 import { runPrBodyCheck } from './pr-body/run-pr-body-check.ts';
 import { makePrDeps } from './pr/make-pr-deps.ts';
 import { runPrCommand } from './pr/run-pr-command.ts';
+import { runShellScriptsCommand } from './shell-scripts/run-shell-scripts-check.ts';
 import { runTestLayoutCommand } from './test-layout/run-test-layout-check.ts';
 import { runTestTimeoutsCommand } from './test-timeouts/run-test-timeouts-check.ts';
 import { runTypecheckCommand } from './typecheck/run-typecheck-check.ts';
@@ -34,6 +35,7 @@ process.exitCode = await runChex(process.argv.slice(2), {
       'lint-overrides': runLintOverridesCommand,
       'test-layout': runTestLayoutCommand,
       'name-leaks': runNameLeaksCommand,
+      'shell-scripts': runShellScriptsCommand,
       workflows: runWorkflowsCommand,
       'dependency-gates': runDependencyGatesCommand,
       uncommitted: runUncommittedCommand,

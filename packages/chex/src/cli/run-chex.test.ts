@@ -216,7 +216,7 @@ test('it exits 2 with the usage and runs nothing for an unknown check', async ()
         'usage: chex <check>... | chex <check> [args...] | chex init | chex ci-plan [--json]\n' +
         '       | chex ci-only <lint|typecheck> -- command...\n' +
         '       | chex pr create|edit [gh pr flags...]\n' +
-        'checks: prose, length, links, readmes, skill, commits, local-paths, test-timeouts, lint-overrides, test-layout, name-leaks, workflows, dependency-gates, uncommitted, typecheck, pr-body\n',
+        'checks: prose, length, links, readmes, skill, commits, local-paths, test-timeouts, lint-overrides, test-layout, name-leaks, shell-scripts, workflows, dependency-gates, uncommitted, typecheck, pr-body\n',
     ],
   });
 
