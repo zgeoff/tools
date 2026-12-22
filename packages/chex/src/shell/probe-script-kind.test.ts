@@ -28,12 +28,3 @@ test.each(['#!/bin/zsh', '#!/bin/shx', '# /bin/sh', 'echo\n#!/bin/sh', ''])(
     ).toBeFalse();
   },
 );
-
-test('it refuses a template that opens with a shebang of the kind', () => {
-  expect(
-    probeScriptKind('brew.tmpl', () => '#!/bin/sh\n', {
-      extensions: ['.sh'],
-      interpreters: ['sh'],
-    }),
-  ).toBeFalse();
-});

@@ -6,11 +6,15 @@ function setupTest() {
   const output: string[] = [];
   const errors: string[] = [];
 
-  const run = (files: Readonly<Record<string, string>>, chexConfig: unknown) =>
+  const run = (
+    files: Readonly<Record<string, string>>,
+    chexConfig: unknown,
+    readChexConfig = () => Promise.resolve(chexConfig),
+  ) =>
     runShellScriptsCheck({
       readTrackedPaths: () => Promise.resolve(Object.keys(files)),
       readHead: (path) => files[path] ?? '',
-      readChexConfig: () => Promise.resolve(chexConfig),
+      readChexConfig,
       writeOutput: (text) => {
         output.push(text);
       },
@@ -48,6 +52,7 @@ test.each([
   ['brew', '#!/bin/sh\n'],
   ['brew', '#!/usr/bin/env bash\n'],
   ['brew', '#!/usr/bin/env -S bats --tap\n'],
+  ['brew.tmpl', '#!/bin/sh\n'],
 ])('it prints a fault and exits 1 for %s, which opens with %j', async (path, head) => {
   const ctx = setupTest();
 
@@ -63,7 +68,6 @@ test.each([
 test.each([
   ['brew.ts', '#!/usr/bin/env bun\n'],
   ['brew', '#!/bin/zsh\n'],
-  ['brew.tmpl', '#!/bin/sh\n'],
   ['brew.md', '# Brew\n'],
 ])('it exits 0 for %s, which opens with %j', async (path, head) => {
   const ctx = setupTest();
@@ -127,19 +131,13 @@ test.each([
 });
 
 test('it exits 2 when the chex config cannot be read', async () => {
-  const errors: string[] = [];
+  const ctx = setupTest();
 
-  const exitCode = await runShellScriptsCheck({
-    readTrackedPaths: () => Promise.resolve([]),
-    readHead: () => '',
-    readChexConfig: () => Promise.reject(new Error('no chex.config.ts at the repo root')),
-    writeOutput: () => {},
-    writeError: (text) => {
-      errors.push(text);
-    },
-  });
+  const exitCode = await ctx.run({}, {}, () =>
+    Promise.reject(new Error('no chex.config.ts at the repo root')),
+  );
 
-  expect({ exitCode, errors }).toStrictEqual({
+  expect({ exitCode, errors: ctx.errors }).toStrictEqual({
     exitCode: 2,
     errors: ['shell-scripts: no chex.config.ts at the repo root\n'],
   });

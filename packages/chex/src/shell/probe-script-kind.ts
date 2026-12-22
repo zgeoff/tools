@@ -7,17 +7,12 @@ export interface ScriptKind {
   readonly interpreters: readonly string[];
 }
 
-// A name of the kind settles it with no read. A template can open with a shebang and hold syntax no
-// interpreter parses until it is rendered, so its first line settles nothing.
+// A name of the kind settles it with no read.
 export function probeScriptKind(path: string, readHead: () => string, kind: ScriptKind): boolean {
   const name = path.toLowerCase();
 
   if (kind.extensions.some((extension) => name.endsWith(extension))) {
     return true;
-  }
-
-  if (name.endsWith('.tmpl')) {
-    return false;
   }
 
   // env takes options and assignments before the interpreter's name.

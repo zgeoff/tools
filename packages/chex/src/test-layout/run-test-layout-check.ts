@@ -1,5 +1,5 @@
 import { join, posix } from 'node:path';
-import { runProgram } from '../program/run-program.ts';
+import { readTrackedPaths } from '../program/read-tracked-paths.ts';
 import { collectLaneSuffixes } from './collect-lane-suffixes.ts';
 import { collectTestLayoutFaults } from './collect-test-layout-faults.ts';
 import { collectTestPreloads } from './collect-test-preloads.ts';
@@ -102,15 +102,7 @@ export function runTestLayoutCommand(): Promise<number> {
   const cwd = process.cwd();
 
   return runTestLayoutCheck({
-    readTrackedPaths: () => {
-      const listing = runProgram(['git', 'ls-files', '-z'], { cwd, env: process.env });
-
-      if (listing.exitCode !== 0) {
-        return Promise.reject(new Error(`git ls-files failed: ${listing.stderr.trim()}`));
-      }
-
-      return Promise.resolve(listing.stdout.split('\0').filter((path) => path !== ''));
-    },
+    readTrackedPaths: () => readTrackedPaths(cwd, process.env),
     readText: (path) => Bun.file(join(cwd, path)).text(),
     readRigConfig: async () => {
       const loaded: unknown = await import(join(cwd, 'rig.config.ts'));

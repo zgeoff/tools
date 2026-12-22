@@ -50,7 +50,14 @@ export async function runShellScriptsCheck(options: ShellScriptsCheckOptions): P
     const trackedPaths = await options.readTrackedPaths();
 
     const scripts = trackedPaths.flatMap((path): ShellScript[] => {
-      const readHead = () => options.readHead(path);
+      let head: string | undefined;
+
+      const readHead = () => {
+        head ??= options.readHead(path);
+
+        return head;
+      };
+
       const isBats = probeScriptKind(path, readHead, batsSuites);
 
       return isBats || probeScriptKind(path, readHead, shellScripts) ? [{ path, isBats }] : [];

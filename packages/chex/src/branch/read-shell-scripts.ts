@@ -6,7 +6,10 @@ import { readFileHead } from '../shell/read-file-head.ts';
 const lintedScripts = { extensions: ['.sh'], interpreters: ['sh', 'bash', 'dash', 'ksh'] };
 
 export function readShellScripts(cwd: string, paths: readonly string[]): string[] {
-  return paths.filter((path) =>
-    probeScriptKind(path, () => readFileHead(join(cwd, path)), lintedScripts),
+  // A template can open with a shebang and hold syntax no shell parses until it is rendered.
+  return paths.filter(
+    (path) =>
+      !path.toLowerCase().endsWith('.tmpl') &&
+      probeScriptKind(path, () => readFileHead(join(cwd, path)), lintedScripts),
   );
 }
