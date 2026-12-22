@@ -142,3 +142,21 @@ test.each([
 
   expect(response.status).toBe(status);
 });
+
+test('it answers 404 for the permission of a bot, which is no user', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+  ctx.github.tokens.seed({ token: 'ghp_mira', user: 'mira' });
+  ctx.github.issues.seed({ repo: 'acme/kiln', title: 'Crack', user: 'potter[bot]' });
+
+  const response = await fetch(
+    'https://api.github.com/repos/acme/kiln/collaborators/potter%5Bbot%5D/permission',
+    { headers: { authorization: 'Bearer ghp_mira' } },
+  );
+
+  const body = await response.json();
+
+  expect(response.status).toBe(404);
+  expect(body).toMatchObject({ message: 'potter[bot] is not a user' });
+});

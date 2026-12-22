@@ -5,6 +5,7 @@ import { answerNotFound } from '../http/answer-not-found.ts';
 import { parseBody } from '../http/parse-body.ts';
 import type { RepoCall } from '../http/types.ts';
 import { collectPullChanges } from '../pulls/collect-pull-changes.ts';
+import { collectPullCommits } from '../pulls/collect-pull-commits.ts';
 import { isCommentable } from '../pulls/is-commentable.ts';
 import { createReviewComment } from '../records/reviews/create-review-comment.ts';
 import { createReview } from '../records/reviews/create-review.ts';
@@ -31,6 +32,12 @@ export function answerNewReview(call: RepoCall): Response {
 
   if (!body.isValid) {
     return body.refusal;
+  }
+
+  const commitSHA = body.data.commit_id ?? pull.headSHA;
+
+  if (!collectPullCommits(call.state, pull).has(commitSHA)) {
+    return answerError(422, 'Validation Failed: commit_id is not part of the pull request');
   }
 
   const event = body.data.event ?? 'PENDING';
@@ -70,7 +77,7 @@ export function answerNewReview(call: RepoCall): Response {
     author,
     body: text,
     event,
-    commitSHA: body.data.commit_id ?? pull.headSHA,
+    commitSHA,
   });
 
   for (const comment of comments) {

@@ -68,7 +68,8 @@ function answerCollaboratorPermission(call: RepoCall): Response {
   const asked = call.params['login'] ?? '';
   const login = [...call.state.users.keys()].find((known) => isSameName(known, asked));
 
-  if (login === undefined) {
+  // A bot has an account and is no user here.
+  if (login === undefined || call.state.users.get(login)?.type === 'Bot') {
     return answerError(404, `${asked} is not a user`);
   }
 

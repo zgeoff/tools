@@ -6,7 +6,7 @@ export function addRecord<Key, Value>(
   label: string,
 ): Value {
   if (map.has(key)) {
-    throw new Error(`a ${label} with the key ${JSON.stringify(key)} exists already`);
+    throw new Error(`the ${label} ${JSON.stringify(key)} exists already; change it with update()`);
   }
 
   map.set(key, value);

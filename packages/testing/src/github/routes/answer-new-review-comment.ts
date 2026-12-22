@@ -5,6 +5,7 @@ import { answerNotFound } from '../http/answer-not-found.ts';
 import { parseBody } from '../http/parse-body.ts';
 import type { RepoCall } from '../http/types.ts';
 import { collectPullChanges } from '../pulls/collect-pull-changes.ts';
+import { collectPullCommits } from '../pulls/collect-pull-commits.ts';
 import { isCommentable } from '../pulls/is-commentable.ts';
 import { createReviewComment } from '../records/reviews/create-review-comment.ts';
 import { renderReviewComment } from '../render/render-review-comment.ts';
@@ -27,6 +28,10 @@ export function answerNewReviewComment(call: RepoCall): Response {
 
   if (!body.isValid) {
     return body.refusal;
+  }
+
+  if (!collectPullCommits(call.state, pull).has(body.data.commit_id)) {
+    return answerError(422, 'Validation Failed: commit_id is not part of the pull request');
   }
 
   const place = toCommentPlace(body.data);

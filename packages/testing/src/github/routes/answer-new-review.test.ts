@@ -142,3 +142,29 @@ test("it answers 422 to an approval of the caller's own pull request", async () 
 
   expect(response.status).toBe(422);
 });
+
+test('it refuses a review of a commit that does not exist', async () => {
+  const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'glaze.ts': 'blue\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { pull_requests: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+  ctx.github.pulls.seed({ repo: 'acme/kiln', head: 'fire', files: { 'glaze.ts': 'red\n' } });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/pulls/1/reviews', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghs_potter' },
+    body: JSON.stringify({ event: 'COMMENT', body: 'why', commit_id: 'f'.repeat(40) }),
+  });
+
+  expect(response.status).toBe(422);
+  expect(ctx.github.reviews.list()).toStrictEqual([]);
+});

@@ -208,3 +208,16 @@ test('#update takes a new user or issue id out of those a later seed counts', ()
 
   expect([user.id, issue.id]).toStrictEqual([41, 71]);
 });
+
+test('it makes a login that ends in [bot] a bot, unless the seed says otherwise', () => {
+  const github = createFakeGitHub();
+
+  github.repos.seed({ fullName: 'acme/kiln' });
+  github.issues.seed({ repo: 'acme/kiln', title: 'Crack', user: 'potter[bot]' });
+  github.users.seed({ login: 'mira' });
+  github.users.seed({ login: 'odd[bot]', type: 'User' });
+
+  expect(github.users.read('potter[bot]')?.type).toBe('Bot');
+  expect(github.users.read('mira')?.type).toBe('User');
+  expect(github.users.read('odd[bot]')?.type).toBe('User');
+});

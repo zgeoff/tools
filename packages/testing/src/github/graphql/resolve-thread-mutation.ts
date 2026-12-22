@@ -27,7 +27,11 @@ export function resolveThreadMutation(
     throw toNodeError(input.threadId);
   }
 
-  const refusal = pickGraphQLRefusal(call, repo, { name: 'pull_requests', level: 'write' });
+  // GitHub documents neither, but App owners report that pull request write alone is refused:
+  // https://github.com/orgs/community/discussions/44650
+  const refusal =
+    pickGraphQLRefusal(call, repo, { name: 'pull_requests', level: 'write' }) ??
+    pickGraphQLRefusal(call, repo, { name: 'contents', level: 'write' });
 
   if (refusal !== null) {
     throw new GraphQLRefusalError(refusal);

@@ -3,7 +3,7 @@ import type { FakeState } from '../state/types.ts';
 import type { FakeGitHubRecords } from '../types.ts';
 import { addRecord } from './add-record.ts';
 import { createRecords } from './create-records.ts';
-import { createUser } from './create-user.ts';
+import { createUser, pickUserType } from './create-user.ts';
 import { testPrivateKey } from './test-private-key.ts';
 
 export function createAccountRecords(
@@ -47,7 +47,12 @@ export function createAccountRecords(
     add: (input) => {
       const id = createID(state, 'user', input.id);
 
-      return addRecord(state.users, input.login, { type: 'User', ...input, id }, 'user');
+      return addRecord(
+        state.users,
+        input.login,
+        { type: pickUserType(input.login), ...input, id },
+        'user',
+      );
     },
     change: (current, changes) => {
       const next = { ...current, ...changes, login: current.login };
