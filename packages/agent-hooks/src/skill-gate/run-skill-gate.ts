@@ -38,6 +38,7 @@ import { readSessionAvailableSkills } from './read-session-available-skills.ts';
 import { readSessionLoads } from './read-session-loads.ts';
 import { readWorkTree } from './read-work-tree.ts';
 import { recordCommandReads } from './record-command-reads.ts';
+import { recordEditWarnings } from './record-edit-warnings.ts';
 import { recordLifecycle } from './record-lifecycle.ts';
 import { recordNewUnknowns } from './record-new-unknowns.ts';
 import { resolveStateDir } from './resolve-state-dir.ts';
@@ -247,20 +248,17 @@ async function checkRules(input: HookInput, project: RulesProject): Promise<Hook
   const loaded = await readSessionLoads(input);
   const availableSkills = await readSessionAvailableSkills(project.skillsDirs, loaded);
 
-  const entries = await Promise.all(
-    edits.map(async (edit) => {
-      const plan = planSkillGate({
-        rules: parsed.rules,
-        relativePath: edit.relativePath,
-        loadedSkills: loaded.skills,
-        availableSkills,
-      });
-
-      const unknown = await recordNewUnknowns(input, plan.unknown, (entry) => entry.skill);
-
-      return { filePath: edit.filePath, plan: { ...plan, unknown } };
+  const planned = edits.map((edit) => ({
+    filePath: edit.filePath,
+    plan: planSkillGate({
+      rules: parsed.rules,
+      relativePath: edit.relativePath,
+      loadedSkills: loaded.skills,
+      availableSkills,
     }),
-  );
+  }));
+
+  const entries = await recordEditWarnings(input, planned);
 
   return toHookResult(
     buildEditOutput(input.harness, entries, {

@@ -747,13 +747,12 @@ test('it names a skill that only the atc plugin holds when a Bash command writes
     tool_input: { command: 'printf x > a.test.ts' },
   });
 
-  expect(result).toMatchObject({
+  expect(result).toStrictEqual({
     kind: 'allow',
     output: {
       hookSpecificOutput: {
-        additionalContext: expect.stringContaining(
-          'Load the `testing` skill with the Skill tool before the next change.',
-        ),
+        hookEventName: 'PreToolUse',
+        additionalContext: `skill-gate: this Bash command writes a gated path and runs anyway. Load the \`testing\` skill with the Skill tool before the next change. ${join(ctx.directory, 'a.test.ts')} is a gated path, so change it with the Edit, Write or MultiEdit tool, never through Bash. .claude/skill-gate.json lists the skills each path needs.`,
       },
     },
   });
@@ -769,17 +768,29 @@ test('it warns about a missing skill on the first edit of a session only', async
     JSON.stringify({ gates: [{ match: '**/*.md', skills: ['docs-writing'] }] }),
   );
 
-  await ctx.runHook(ctx.directory, {
+  const first = await ctx.runHook(ctx.directory, {
     tool_name: 'Edit',
     tool_input: { file_path: join(ctx.directory, 'README.md') },
   });
 
-  const result = await ctx.runHook(ctx.directory, {
+  const second = await ctx.runHook(ctx.directory, {
     tool_name: 'Edit',
     tool_input: { file_path: join(ctx.directory, 'docs/setup.md') },
   });
 
-  expect(result).toStrictEqual({ kind: 'allow' });
+  const warning =
+    'skill-gate: the rule "**/*.md" in .claude/skill-gate.json names the skill "docs-writing", but no skills folder that this session loads from holds docs-writing/SKILL.md. Fix the rule or add the skill; until then the gate skips that skill.';
+
+  expect([first, second]).toStrictEqual([
+    {
+      kind: 'allow',
+      output: {
+        systemMessage: warning,
+        hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: warning },
+      },
+    },
+    { kind: 'allow' },
+  ]);
 });
 
 test('it warns about a missing skill again in another session', async () => {
@@ -868,9 +879,19 @@ test('it warns on one of two edits that run at the same time', async () => {
     }),
   ]);
 
-  expect(
-    results.filter((result) => result.kind === 'allow' && result.output !== undefined),
-  ).toHaveLength(1);
+  const warning =
+    'skill-gate: the rule "**/*.md" in .claude/skill-gate.json names the skill "docs-writing", but no skills folder that this session loads from holds docs-writing/SKILL.md. Fix the rule or add the skill; until then the gate skips that skill.';
+
+  expect(results).toIncludeSameMembers([
+    {
+      kind: 'allow',
+      output: {
+        systemMessage: warning,
+        hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: warning },
+      },
+    },
+    { kind: 'allow' },
+  ]);
 });
 
 test('it stays silent on a tool call about a missing skill that an edit warned about', async () => {
