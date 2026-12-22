@@ -1850,7 +1850,7 @@ test('it fails without printing clean when awk fails', async () => {
   });
 });
 
-test('it lists the named files once however many checks read them', async () => {
+test('it lists the named files once, and once more without the agent docs', async () => {
   const ctx = await setupTest();
 
   await ctx.writeText('docs/architecture/guide.md', '# Guide\n\nWater the plants.\n');
@@ -1867,7 +1867,13 @@ test('it lists the named files once however many checks read them', async () => 
   expect({
     exitCode: result.exitCode,
     listings: log.split('\n').filter((call) => call.startsWith('ls-files -z --cached --others ')),
-  }).toStrictEqual({ exitCode: 0, listings: [expect.any(String)] });
+  }).toStrictEqual({
+    exitCode: 0,
+    listings: [
+      expect.any(String),
+      expect.stringMatching(/:\(exclude\)AGENTS\.md :\(exclude\)agents$/u),
+    ],
+  });
 });
 
 test('it skips the banned words in the root AGENTS.md and agents folder, not in a nested one', async () => {
@@ -1882,5 +1888,29 @@ test('it skips the banned words in the root AGENTS.md and agents folder, not in 
   expect({ exitCode: result.exitCode, stdout: result.stdout.toString() }).toStrictEqual({
     exitCode: 1,
     stdout: 'Banned words:\ndocs/AGENTS.md:1:The seam.\n\n',
+  });
+});
+
+test('it fails without printing clean when the list of files cannot be read', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeText('guide.md', '# Guide\n\nWater the plants.\n');
+
+  const result = await ctx.runWithStub(
+    'mktemp',
+    `file=$(PATH='${process.env['PATH']}' mktemp) && chmod 200 "$file" && echo "$file"`,
+    'guide.md',
+  );
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr: expect.stringContaining(
+      'check-prose: a check failed to run, so the result above is incomplete\n',
+    ),
   });
 });

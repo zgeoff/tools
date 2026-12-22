@@ -148,22 +148,22 @@ grep_before_separator() {
     : > "$failure_marker"
 }
 
-# Prints the Markdown files the paths name, under the directory in $markdown_dir when it is set.
-# With --skip-agent-docs, it leaves out what ':(exclude)AGENTS.md' and ':(exclude)agents' name.
-# Each path ends in a NUL, so it may hold any character, and starts with ./, so awk never reads a
+# Prints the Markdown files among the paths on stdin, under the directory in $markdown_dir when it
+# is set. Each path ends in a NUL, so it may hold any character, and starts with ./, so awk never reads a
 # name that holds = as an assignment or one that starts with - as an option.
 list_markdown() {
   local file
   while IFS= read -r -d '' file; do
-    if [[ ${1:-} == --skip-agent-docs ]]; then
-      case $file in
-        AGENTS.md | AGENTS.md/* | agents | agents/*) continue ;;
-      esac
-    fi
     if [[ $file == *.md && $file == "${markdown_dir:-}"* && -f $file ]]; then
       printf './%s\0' "$file"
     fi
-  done < "$file_list"
+  done
+}
+
+# The Markdown files the paths name, from the saved list. A list that cannot be read marks the run
+# as incomplete.
+list_named_markdown() {
+  list_markdown < "$file_list" || : > "$failure_marker"
 }
 
 # Tracks fenced code blocks (backtick or tilde, any indent, closed by the same marker at least as
@@ -222,7 +222,7 @@ banned_words='\bsurfaces?\b|load-bearing|\bseams?\b|\bceilings?\b|(?<!code )\bfe
 report 'Banned words:' \
   "$(
     grep_docs -nPi "$banned_words" -- "$@" ':(exclude)*.md' ':(exclude)AGENTS.md' ':(exclude)agents'
-    list_markdown --skip-agent-docs | xargs_awk "$fence_awk"'
+    list_files "$@" ':(exclude)AGENTS.md' ':(exclude)agents' | list_markdown | xargs_awk "$fence_awk"'
     # Replaces each code span with a space. As in CommonMark, a span closes at the next backtick run
     # as long as the one that opens it, and a run that nothing closes stays as text.
     function strip_spans(s, out, start, n, rest, r, off, closed) {
@@ -285,7 +285,7 @@ report '"Should succeed" in a procedure — state the expected outcome instead:'
 report 'Number joined to its unit ("64KB"; write "64 KB"; code blocks are exempt):' \
   "$(
     grep_docs -nP '\b[0-9]+(KB|MB|GB|TB|KiB|MiB|GiB|ms)\b' -- "$@" ':(exclude)*.md'
-    list_markdown | xargs_awk "$fence_awk"'
+    list_named_markdown | xargs_awk "$fence_awk"'
     {
       m = fence_marker($0)
       if (m != "") {
@@ -302,7 +302,7 @@ report 'Number joined to its unit ("64KB"; write "64 KB"; code blocks are exempt
 # reader types may hold a value. A bare s, d or h joined to its number is no unit here ("1990s",
 # "2d"); its spaced form is.
 report 'Values with units under docs/architecture (the code owns its values; code blocks are exempt):' \
-  "$(markdown_dir=docs/architecture/ list_markdown | xargs_awk "$fence_awk"'
+  "$(markdown_dir=docs/architecture/ list_named_markdown | xargs_awk "$fence_awk"'
     {
       m = fence_marker($0)
       if (m != "") {
@@ -320,11 +320,11 @@ report 'Values with units under docs/architecture (the code owns its values; cod
     }')"
 
 report 'Horizontal rules outside YAML frontmatter:' \
-  "$(list_markdown | xargs_awk \
+  "$(list_named_markdown | xargs_awk \
     'FNR==1{fm=($0=="---")} fm&&FNR>1&&$0=="---"{fm=0;next} !fm&&$0=="---"{print substr(FILENAME, 3)": "FNR}')"
 
 report 'Untagged code fences:' \
-  "$(list_markdown | xargs_awk "$fence_awk"'
+  "$(list_named_markdown | xargs_awk "$fence_awk"'
     {
       m = fence_marker($0)
       if (m == "") next
@@ -709,13 +709,13 @@ while IFS= read -r -d '' file; do
   changed+=$file$'\n'
 done < <(if [ "$in_work_tree" -eq 1 ]; then list_changed; else cat "$file_list"; fi)
 
-# The Markdown files the paths name that the branch changes, each as ./<path> from list_markdown.
+# The Markdown files the paths name that the branch changes, each as ./<path>.
 paragraph_files=()
 while IFS= read -r -d '' file; do
   if [[ $changed == *$'\n'"${file#./}"$'\n'* ]]; then
     paragraph_files+=("$file")
   fi
-done < <(list_markdown)
+done < <(list_named_markdown)
 
 paragraphs=
 if [ "${#paragraph_files[@]}" -gt 0 ]; then
