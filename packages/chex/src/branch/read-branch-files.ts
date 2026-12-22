@@ -1,6 +1,7 @@
 import type { RunProgram } from '../program/run-program.ts';
 import { runProgram } from '../program/run-program.ts';
 import { readBranchBase } from './read-branch-base.ts';
+import { readShellScripts } from './read-shell-scripts.ts';
 
 interface ReadBranchFilesOptions {
   readonly cwd: string;
@@ -40,7 +41,12 @@ export function readBranchFiles(options: Readonly<ReadBranchFilesOptions>): stri
 
 function runCLI(): void {
   try {
-    const files = readBranchFiles({ cwd: process.cwd(), env: process.env, runProgram });
+    const changed = readBranchFiles({ cwd: process.cwd(), env: process.env, runProgram });
+
+    // --shell lists only the shell scripts, which a glob can't pick out by their first line.
+    const files = process.argv.includes('--shell')
+      ? readShellScripts(process.cwd(), changed)
+      : changed;
 
     if (files.length > 0) {
       process.stdout.write(`${files.join('\n')}\n`);

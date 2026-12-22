@@ -58,7 +58,7 @@ export const chexJobCases: readonly BaselineJobCase[] = [
 
       return findRunFault(run, {
         exitCode: 0,
-        output: 'shell: skipped, because shfmt is not on the PATH; CI runs the check\n',
+        output: 'shell: skipped, because shfmt is not on the PATH; CI checks only the *.sh files\n',
       });
     },
   },

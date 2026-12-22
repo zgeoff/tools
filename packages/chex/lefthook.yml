@@ -60,20 +60,22 @@ pre-push:
       run:
         '{clear-git-env} CHEX_ALLOW_CI_ONLY=1 bun x --no-install diet -- bun run --if-present verify
         lint'
-    # Each file check reads only the files the branch changes that match its
-    # glob, so a file the branch leaves unchanged never fails a push. A check
-    # whose program the machine lacks prints a notice and passes: CI installs
-    # the program and runs the check on every pull request.
+    # Each file check reads only the files the branch changes that its glob or
+    # files command picks, so a file the branch leaves unchanged never fails a
+    # push. A check whose program the machine lacks prints a notice and passes:
+    # CI installs the program and runs the check on every pull request.
+    #
+    # --shell also takes a script with no .sh extension, which no glob can pick.
+    # It leaves out *.tmpl files, which don't parse until they are rendered.
     - name: chex-shell
       files:
         unset $(git rev-parse --local-env-vars); bun
-        node_modules/@zgeoff/chex/src/branch/read-branch-files.ts
-      glob: '*.sh'
+        node_modules/@zgeoff/chex/src/branch/read-branch-files.ts --shell
       run: |
         {clear-git-env}
         for program in shellcheck shfmt; do
           if ! command -v "$program" > /dev/null; then
-            echo "shell: skipped, because $program is not on the PATH; CI runs the check"
+            echo "shell: skipped, because $program is not on the PATH; CI checks only the *.sh files"
             exit 0
           fi
         done
