@@ -2126,7 +2126,7 @@ test('it fails when the listing of the named files stops partway', async () => {
 
   const result = await ctx.runWithStub(
     'git',
-    `case "$*" in 'ls-files -z --cached --others '*'linguist-vendored=true)') if [ -e "$0.ran" ]; then printf 'first.md\\0'; exit 128; fi; : >"$0.ran" ;; esac; PATH="$REAL_PATH" exec git "$@"`,
+    `case "$*" in 'ls-files -z --cached --others '*'linguist-vendored=true)') echo >>"$0.ran"; if [ "$(wc -l <"$0.ran")" -eq 2 ]; then printf 'first.md\\0'; exit 128; fi ;; esac; PATH="$REAL_PATH" exec git "$@"`,
     'first.md',
     'second.md',
   );
@@ -2138,8 +2138,8 @@ test('it fails when the listing of the named files stops partway', async () => {
   }).toStrictEqual({
     exitCode: 2,
     stdout: '',
-    stderr: expect.stringContaining(
-      'check-prose: git ls-files failed with status 128, so a check did not run\n',
-    ),
+    stderr:
+      'check-prose: git ls-files failed with status 128, so a check did not run\n' +
+      'check-prose: a check failed to run, so the result above is incomplete\n',
   });
 });
