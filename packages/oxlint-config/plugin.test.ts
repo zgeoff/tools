@@ -161,14 +161,20 @@ test('it reports every rule of the plugin through oxlint', async () => {
 
   const reports = await runOxlintReports(directory, ['-c', '.oxlintrc.json']);
 
-  // a rule that throws has no code, so its whole message stays in the set
+  // oxlint gives a rule that throws no code
+  const crashed = Object.entries(reports).filter(([, found]) =>
+    found.some((report) => !report.startsWith('error zgeoff(')),
+  );
+
   const reported = Object.values(reports)
     .flat()
-    .map((report) => report.split('): ')[0] ?? report);
+    .map((report) => report.slice(0, report.indexOf(')') + 1));
+
+  expect(crashed).toStrictEqual([]);
 
   expect([...new Set(reported)].toSorted()).toStrictEqual(
     Object.keys(plugin.rules)
-      .map((rule) => `error zgeoff(${rule}`)
+      .map((rule) => `error zgeoff(${rule})`)
       .toSorted(),
   );
 });
