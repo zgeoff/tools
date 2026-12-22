@@ -57,6 +57,28 @@ const [thread] = github.reviewThreads.list({ rootCommentID: comment.id });
 github.reviewThreads.update(thread.id, { isResolved: true });
 ```
 
+To give a pull request a commit SHA that you choose, seed its commits and branches first, and then
+the pull request with no `files`:
+
+```ts
+const [base, head] = ['a'.repeat(40), 'b'.repeat(40)];
+
+github.commits.seed({ repo: 'acme/kiln', sha: base, files: { 'glaze.ts': 'blue' } });
+github.branches.seed({ repo: 'acme/kiln', name: 'main', sha: base });
+github.commits.seed({
+  repo: 'acme/kiln',
+  sha: head,
+  parents: [base],
+  files: { 'glaze.ts': 'red' },
+});
+github.branches.seed({ repo: 'acme/kiln', name: 'glaze', sha: head });
+github.pulls.seed({ repo: 'acme/kiln', head: 'glaze' }); // its headSHA is head
+```
+
+To check what your client sent, read `github.requests`. It lists the method, path, headers and body
+of each request that reached the fake, refused ones included. It leaves out a request that another
+msw handler answered, and one to a route that the fake lacks.
+
 ## Change what it does
 
 - To stage a race, a rate limit or a failure, wrap the fake with `github.intercept`. Call `answer()`
@@ -68,6 +90,8 @@ github.reviewThreads.update(thread.id, { isResolved: true });
   );
   ```
 
+- To choose the tokens an installation mints, list them in its `tokens`. The fake hands out each one
+  once, and then makes its own.
 - For a program that msw can't reach, call `github.startServer()`, and give the program the `url` it
   returns. The server listens on loopback and stops after the test. Pass `tls` with a certificate
   and its key to serve HTTPS.
@@ -102,7 +126,8 @@ without the permission gets GitHub's 403, or 404 for a private repo that it can'
 Over GraphQL, it answers:
 
 - the `repository` query, for a pull request's review threads and for a release by its tag;
-- `resolveReviewThread` and `unresolveReviewThread`;
+- `resolveReviewThread` and `unresolveReviewThread`, for an app with write access to both contents
+  and pull requests, as App owners report that GitHub requires;
 - `updateRefs`;
 - `enablePullRequestAutoMerge` and `disablePullRequestAutoMerge`.
 
