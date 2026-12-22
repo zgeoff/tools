@@ -15,8 +15,8 @@ const bodySchema = z.object({
     .optional(),
   details_url: z.string().optional(),
   external_id: z.string().optional(),
-  started_at: z.string().optional(),
-  completed_at: z.string().optional(),
+  started_at: z.iso.datetime({ offset: true }).optional(),
+  completed_at: z.iso.datetime({ offset: true }).optional(),
   output: z
     .object({ title: z.string(), summary: z.string(), text: z.string().optional() })
     .optional(),
@@ -49,7 +49,9 @@ function answerNewCheckRun(call: RepoCall): Response {
     return answerError(422, `No commit found for SHA: ${data.head_sha}`);
   }
 
-  if (data.status === 'completed' && data.conclusion === undefined) {
+  const isDone = data.status === 'completed' || data.completed_at !== undefined;
+
+  if (isDone && data.conclusion === undefined) {
     return answerError(422, 'Invalid request: conclusion');
   }
 

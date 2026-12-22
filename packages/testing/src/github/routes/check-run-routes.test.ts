@@ -107,3 +107,34 @@ test('it names the app of a run whose app no seed made', async () => {
 
   expect(body).toMatchObject({ check_runs: [{ app: { id: 15_368, slug: 'app-15368' } }] });
 });
+
+test.each([
+  ['completed_at and no conclusion', { completed_at: '2026-05-01T00:00:00Z' }],
+  ['a started_at that is no time', { started_at: 'invalid' }],
+  ['a completed_at that is no time', { completed_at: 'invalid', conclusion: 'success' }],
+])('it answers 422 to %s, and creates no run', async (_title, fields) => {
+  const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { checks: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+
+  const head = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/check-runs', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghs_potter' },
+    body: JSON.stringify({ name: 'review', head_sha: head, ...fields }),
+  });
+
+  expect(response.status).toBe(422);
+  expect(ctx.github.checkRuns.list()).toStrictEqual([]);
+});

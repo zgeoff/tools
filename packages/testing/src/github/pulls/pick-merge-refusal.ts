@@ -1,4 +1,6 @@
 import { buildKey } from '../state/build-key.ts';
+import { collectOldestFirst } from '../state/collect-oldest-first.ts';
+import { collectOldestRuns } from '../state/collect-oldest-runs.ts';
 import { isSameName } from '../state/is-same-name.ts';
 import type { FakeState } from '../state/types.ts';
 import type { PullRecord } from '../types.ts';
@@ -55,7 +57,7 @@ function isPassed(state: FakeState, pull: PullRecord, check: RequiredCheck): boo
 
   const appID = check.appID;
 
-  const run = [...state.checkRuns.values()].findLast(
+  const run = collectOldestRuns(state.checkRuns.values()).findLast(
     (candidate) =>
       candidate.name === check.context &&
       (appID === undefined || candidate.appID === appID) &&
@@ -65,7 +67,7 @@ function isPassed(state: FakeState, pull: PullRecord, check: RequiredCheck): boo
 
   const status =
     appID === undefined
-      ? [...state.statuses.values()].findLast(
+      ? collectOldestFirst(state.statuses.values(), (candidate) => candidate.createdAt).findLast(
           (candidate) =>
             isSameName(candidate.context, check.context) &&
             candidate.sha === pull.headSHA &&

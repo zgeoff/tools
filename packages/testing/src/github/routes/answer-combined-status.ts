@@ -1,11 +1,12 @@
 import type { components } from '@octokit/openapi-types';
 import { resolveRef } from '../git/resolve-ref.ts';
-import { answerError } from '../http/answer-error.ts';
 import { answerJSON } from '../http/answer-json.ts';
+import { answerNotFound } from '../http/answer-not-found.ts';
 import { pickPage } from '../http/answer-page.ts';
 import type { RepoCall } from '../http/types.ts';
 import { renderRepo } from '../render/render-repo.ts';
 import { toNodeID } from '../render/to-node-id.ts';
+import { collectOldestFirst } from '../state/collect-oldest-first.ts';
 import type { StatusRecord } from '../types.ts';
 
 export function answerCombinedStatus(call: RepoCall): Response {
@@ -13,13 +14,13 @@ export function answerCombinedStatus(call: RepoCall): Response {
   const sha = resolveRef(call.state, call.repo.fullName, ref)?.sha;
 
   if (sha === undefined) {
-    return answerError(422, `No commit found for SHA: ${ref}`);
+    return answerNotFound();
   }
 
   // The newest status of each context.
   const latest = [
     ...new Map(
-      [...call.state.statuses.values()]
+      collectOldestFirst(call.state.statuses.values(), (status) => status.createdAt)
         .filter((status) => status.repo === call.repo.fullName && status.sha === sha)
         .map((status) => [status.context.toLowerCase(), status]),
     ).values(),

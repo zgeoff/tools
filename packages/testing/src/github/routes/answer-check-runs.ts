@@ -5,6 +5,7 @@ import { answerJSON } from '../http/answer-json.ts';
 import { pickPage } from '../http/answer-page.ts';
 import type { RepoCall } from '../http/types.ts';
 import { renderCheckRun } from '../render/render-check-run.ts';
+import { collectOldestRuns } from '../state/collect-oldest-runs.ts';
 import type { CheckRunRecord } from '../types.ts';
 
 type CheckRunList =
@@ -29,7 +30,9 @@ export function answerCheckRuns(call: RepoCall): Response {
       isAsked(query.get('app_id'), String(run.appID)),
   );
 
-  const runs = query.get('filter') === 'all' ? matching : collectLatest(matching);
+  const runs =
+    query.get('filter') === 'all' ? matching : collectLatest(collectOldestRuns(matching));
+
   const page = pickPage(call, runs);
 
   const answer: CheckRunList = {
