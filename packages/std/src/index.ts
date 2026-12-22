@@ -1,5 +1,12 @@
+export {
+  type BackgroundWork,
+  type BackgroundWorkOptions,
+  createBackgroundWork,
+} from './background-work/create-background-work.ts';
+
 export { buildPathProxy, type CheckedPathShape } from './objects/build-path-proxy.ts';
 export { type Clock, systemClock } from './clock/system-clock.ts';
+export { ignoreRejection } from './promises/ignore-rejection.ts';
 export { isOneOf } from './guards/is-one-of.ts';
 export { isRecord } from './guards/is-record.ts';
 export { type MachineTypeBound, type MachineTypeKey, machineTypes } from './types/machine-types.ts';

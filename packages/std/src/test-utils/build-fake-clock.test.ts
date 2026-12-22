@@ -74,3 +74,43 @@ test('it counts a sleep that has not elapsed', async () => {
 
   await sleeping;
 });
+
+test('it fires a scheduled callback once time reaches its delay', () => {
+  const ctx = setupTest();
+  const fired: string[] = [];
+
+  ctx.clock.schedule(() => {
+    fired.push('late');
+  }, 50);
+
+  ctx.clock.schedule(() => {
+    fired.push('early');
+  }, 20);
+
+  ctx.clock.advance(49);
+
+  const firedBefore = [...fired];
+
+  ctx.clock.advance(1);
+
+  expect(firedBefore).toStrictEqual(['early']);
+  expect(fired).toStrictEqual(['early', 'late']);
+  expect(ctx.clock.countPendingCallbacks()).toBe(0);
+});
+
+test('it never fires a cancelled callback, even one cancelled as time moves', () => {
+  const ctx = setupTest();
+  const fired: string[] = [];
+
+  const cancelLate = ctx.clock.schedule(() => {
+    fired.push('late');
+  }, 50);
+
+  ctx.clock.schedule(() => {
+    cancelLate();
+  }, 20);
+
+  ctx.clock.advance(50);
+
+  expect(fired).toStrictEqual([]);
+});

@@ -1,0 +1,139 @@
+import { systemClock } from '../clock/system-clock.ts';
+import type { Clock } from '../clock/system-clock.ts';
+import { isRecord } from '../guards/is-record.ts';
+import { ignoreRejection } from '../promises/ignore-rejection.ts';
+
+export interface BackgroundWorkOptions {
+  // Times the limit of `stop`. The default is `systemClock`.
+  readonly clock?: Pick<Clock, 'schedule'>;
+
+  // Gets every failure, a synchronous throw included. It may be async.
+  readonly onError: (error: unknown, label: string) => unknown;
+}
+
+export interface BackgroundWork {
+  // Starts the work at once and returns nothing. The label says what the work does, for the log.
+  readonly run: (label: string, work: (signal: AbortSignal) => unknown) => void;
+
+  // Aborts the signal, then waits for the work in flight. Never rejects. Work must not stop the
+  // owner that runs it, because it would wait for itself until the limit.
+  readonly stop: (timeoutMs: number) => Promise<{ readonly unfinished: readonly string[] }>;
+}
+
+interface Piece {
+  readonly label: string;
+}
+
+export function createBackgroundWork(options: BackgroundWorkOptions): BackgroundWork {
+  const clock = options.clock ?? systemClock;
+
+  const controller = new AbortController();
+  const pieces = new Set<Piece>();
+
+  const drained = Promise.withResolvers<void>();
+  let stopped: ReturnType<BackgroundWork['stop']> | undefined;
+
+  const runPiece = async (piece: Piece, work: (signal: AbortSignal) => unknown): Promise<void> => {
+    try {
+      const result = work(controller.signal);
+
+      // An await of a plain value would keep the piece for one more turn.
+      if (isThenable(result)) {
+        await result;
+      }
+    } catch (error) {
+      if (!isStopRejection(error, controller.signal)) {
+        await sendFailure(options.onError, error, piece.label);
+      }
+    } finally {
+      pieces.delete(piece);
+
+      if (controller.signal.aborted && pieces.size === 0) {
+        drained.resolve();
+      }
+    }
+  };
+
+  const waitForPieces = async (
+    timeoutMs: number,
+  ): Promise<{ readonly unfinished: readonly string[] }> => {
+    if (pieces.size > 0) {
+      const cancelLimit = clock.schedule(drained.resolve, timeoutMs);
+
+      await drained.promise;
+
+      cancelLimit();
+    }
+
+    return { unfinished: [...pieces].map((piece) => piece.label) };
+  };
+
+  return {
+    run: (label, work) => {
+      if (controller.signal.aborted) {
+        const error = new Error(
+          `"${label}" did not start, because its background work has stopped`,
+        );
+
+        ignoreRejection(
+          sendFailure(options.onError, error, label),
+          'sendFailure writes its own failure to the console',
+        );
+
+        return;
+      }
+
+      const piece = { label };
+
+      pieces.add(piece);
+
+      ignoreRejection(runPiece(piece, work), 'runPiece sends each failure of the work to onError');
+    },
+
+    stop: (timeoutMs) => {
+      if (stopped === undefined) {
+        // An abort listener may call `stop` again, so the promise must exist before the abort.
+        stopped = waitForPieces(timeoutMs);
+
+        controller.abort();
+      }
+
+      return stopped;
+    },
+  };
+}
+
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  const canHoldThen = (typeof value === 'object' && value !== null) || typeof value === 'function';
+
+  return canHoldThen && 'then' in value && typeof value.then === 'function';
+}
+
+// Work that the abort ended rejects with the signal's reason, as `fetch` does, or with an error
+// whose cause is that reason, as `node:timers/promises` does. Before the abort the reason is
+// undefined, which would match an error that has no cause.
+function isStopRejection(error: unknown, signal: AbortSignal): boolean {
+  return (
+    signal.aborted &&
+    (error === signal.reason || (isRecord(error) && error['cause'] === signal.reason))
+  );
+}
+
+// Never rejects.
+async function sendFailure(
+  onError: BackgroundWorkOptions['onError'],
+  error: unknown,
+  label: string,
+): Promise<void> {
+  try {
+    await onError(error, label);
+  } catch (reportError) {
+    // The label stays out of the first argument, where a `%` in it would format the errors.
+    console.error(
+      'background work "%s" failed, and so did its onError:',
+      label,
+      error,
+      reportError,
+    );
+  }
+}
