@@ -119,7 +119,6 @@ fail_listing() {
   : > "$failure_marker"
 }
 
-# Lists files with the git command in the arguments.
 list_with_git() {
   local status=0
   git "$@" || status=$?

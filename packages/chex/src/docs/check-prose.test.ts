@@ -64,7 +64,11 @@ async function setupTest() {
 
     return $`bash ${scriptPath} ${args}`
       .cwd(directory)
-      .env({ ...env, PATH: `${stubDirectory}:${process.env['PATH']}` })
+      .env({
+        ...env,
+        PATH: `${stubDirectory}:${process.env['PATH']}`,
+        REAL_PATH: process.env['PATH'],
+      })
       .nothrow()
       .quiet();
   };
@@ -87,7 +91,7 @@ async function setupTest() {
 case "$*" in
   ${pattern}) echo >>"$0.calls"; [ "$(wc -l <"$0.calls")" ${callTest} ] && exit 128 ;;
 esac
-PATH='${process.env['PATH']}' exec git "$@"
+PATH="$REAL_PATH" exec git "$@"
 `,
       { mode: 0o755 },
     );
@@ -97,6 +101,7 @@ PATH='${process.env['PATH']}' exec git "$@"
       .env({
         ...env,
         PATH: `${stubDirectory}:${process.env['PATH']}`,
+        REAL_PATH: process.env['PATH'],
         GITHUB_BASE_REF: options.baseRef ?? '',
       })
       .nothrow()
@@ -1885,7 +1890,7 @@ test('it fails without printing clean when awk fails', async () => {
   });
 });
 
-// The first matching call is the one that checks the paths can be listed at all.
+// The first matching call checks that the paths can be listed, and the second is for one check.
 test('it fails when git cannot list the named files for a check', async () => {
   const ctx = await setupTest();
 
@@ -1893,7 +1898,7 @@ test('it fails when git cannot list the named files for a check', async () => {
 
   const result = await ctx.runWithFailingGit(
     "'ls-files -z --cached --others '*'linguist-vendored=true)'",
-    '-gt 1',
+    '-eq 2',
     ['guide.md'],
   );
 
@@ -1904,9 +1909,9 @@ test('it fails when git cannot list the named files for a check', async () => {
   }).toStrictEqual({
     exitCode: 2,
     stdout: '',
-    stderr: expect.stringContaining(
-      'check-prose: git ls-files failed with status 128, so a check did not run\n',
-    ),
+    stderr:
+      'check-prose: git ls-files failed with status 128, so a check did not run\n' +
+      'check-prose: a check failed to run, so the result above is incomplete\n',
   });
 });
 
@@ -1937,7 +1942,7 @@ test('it fails when git cannot list the named files outside a work tree', async 
 
   await writeFile(join(ctx.outsideDirectory, 'guide.md'), 'The cache holds 64KB.\n');
 
-  const result = await ctx.runWithFailingGit("'grep --no-index -z -l '*", '-gt 1', ['guide.md'], {
+  const result = await ctx.runWithFailingGit("'grep --no-index -z -l '*", '-eq 3', ['guide.md'], {
     cwd: ctx.outsideDirectory,
   });
 
@@ -1948,9 +1953,9 @@ test('it fails when git cannot list the named files outside a work tree', async 
   }).toStrictEqual({
     exitCode: 2,
     stdout: '',
-    stderr: expect.stringContaining(
-      'check-prose: git grep failed with status 128, so a check did not run\n',
-    ),
+    stderr:
+      'check-prose: git grep failed with status 128, so a check did not run\n' +
+      'check-prose: a check failed to run, so the result above is incomplete\n',
   });
 });
 
@@ -2121,7 +2126,7 @@ test('it fails when the listing of the named files stops partway', async () => {
 
   const result = await ctx.runWithStub(
     'git',
-    `case "$*" in 'ls-files -z --cached --others '*'linguist-vendored=true)') if [ -e "$0.ran" ]; then printf 'first.md\\0'; exit 128; fi; : >"$0.ran" ;; esac; PATH='${process.env['PATH']}' exec git "$@"`,
+    `case "$*" in 'ls-files -z --cached --others '*'linguist-vendored=true)') if [ -e "$0.ran" ]; then printf 'first.md\\0'; exit 128; fi; : >"$0.ran" ;; esac; PATH="$REAL_PATH" exec git "$@"`,
     'first.md',
     'second.md',
   );
