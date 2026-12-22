@@ -1,4 +1,4 @@
-import type { RecordedRequest } from '../types.ts';
+import type { RecordedRequest } from '../../server/types.ts';
 import { addArrival } from './add-arrival.ts';
 import { answerRequest } from './answer-request.ts';
 import type { Fake } from './answer-request.ts';

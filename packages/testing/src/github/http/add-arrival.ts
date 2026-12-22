@@ -1,4 +1,4 @@
-import type { RecordedRequest } from '../types.ts';
+import type { RecordedRequest } from '../../server/types.ts';
 
 // Takes the request's place in the log as it comes in, so a request whose body streams in slowly
 // keeps it. The body is filled in once it has arrived.
