@@ -7,8 +7,6 @@ function setupTest() {
   return {
     lint: (files: FileTree, target: string) =>
       runLintTree(files, target, { 'zgeoff/no-destructured-params': 'error' }),
-    lintWithOxlint: (files: FileTree, target: string) =>
-      runOxlintTree(files, target, { 'zgeoff/no-destructured-params': 'error' }),
   };
 }
 
@@ -25,7 +23,7 @@ test.each([
 ])('it reports %s once, with the Playwright exception in its message', async (_, source, at) => {
   const ctx = setupTest();
 
-  const result = await ctx.lintWithOxlint({ 'brew.ts': source }, 'brew.ts');
+  const result = await ctx.lint({ 'brew.ts': source }, 'brew.ts');
 
   expect(result).toStrictEqual({
     exitCode: 1,
@@ -338,4 +336,17 @@ test('it reports a callback of a test from a relative import whose path is too l
       /^brew\.spec\.ts:3:25: error zgeoff\(no-destructured-params\): [^\n]*\n$/u,
     ),
   });
+});
+
+test('it reports a destructured parameter, through oxlint', async () => {
+  const result = await runOxlintTree(
+    { 'brew.ts': 'export const brew = ({ leaf }) => leaf;\n' },
+    'brew.ts',
+    {
+      'zgeoff/no-destructured-params': 'error',
+    },
+  );
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toInclude('zgeoff(no-destructured-params)');
 });

@@ -46,7 +46,7 @@ test.each([
     "import { runBench } from '@zgeoff/rig/bench';\n\nexport default runBench({ name: 'boil a kettle' });\n",
   ],
 ])('it reports %s', async (_, source) => {
-  const result = await runOxlintTree({ 'boil-kettle.bench.ts': source }, 'boil-kettle.bench.ts', {
+  const result = await runLintTree({ 'boil-kettle.bench.ts': source }, 'boil-kettle.bench.ts', {
     'zgeoff/bench-shape': 'error',
   });
 
@@ -63,4 +63,20 @@ test('it accepts a file that is not a benchmark file', async () => {
   );
 
   expect(result.exitCode).toBe(0);
+});
+
+test('it reports a benchmark file with no default export, through oxlint', async () => {
+  const result = await runOxlintTree(
+    {
+      'boil-kettle.bench.ts':
+        "import { bench } from 'mitata';\n\nbench('boil a kettle', () => {});\n",
+    },
+    'boil-kettle.bench.ts',
+    {
+      'zgeoff/bench-shape': 'error',
+    },
+  );
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toInclude('zgeoff(bench-shape)');
 });

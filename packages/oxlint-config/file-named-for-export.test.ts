@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createLintTree } from './src/test-utils/create-lint-tree.ts';
+import { runESLintMessages } from './src/test-utils/run-eslint-messages.ts';
 import { runLintMessages } from './src/test-utils/run-lint-messages.ts';
 import { runLintTree } from './src/test-utils/run-lint-tree.ts';
 
@@ -158,7 +159,7 @@ test.each([
     { 'zgeoff/file-named-for-export': ['error', { pending: [entry] }] },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/file-named-for-export', [path]);
+  const messages = await runESLintMessages(directory, 'zgeoff/file-named-for-export', [path]);
 
   expect(messages).toStrictEqual([]);
 });
@@ -201,7 +202,7 @@ test.each([
     { 'zgeoff/file-named-for-export': setting },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/file-named-for-export', [
+  const messages = await runESLintMessages(directory, 'zgeoff/file-named-for-export', [
     'packages/api/src/pour-kettle.ts',
   ]);
 
@@ -225,7 +226,7 @@ test('it reports a mismatched file in a package nested inside one that pending l
     { 'zgeoff/file-named-for-export': ['error', { pending: ['packages/api'] }] },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/file-named-for-export', [
+  const messages = await runESLintMessages(directory, 'zgeoff/file-named-for-export', [
     'packages/api/plugins/brew/src/pour-kettle.ts',
   ]);
 
@@ -249,7 +250,7 @@ test('it passes a mismatched file under a package.json inside the src/ of a pack
     { 'zgeoff/file-named-for-export': ['error', { pending: ['packages/api'] }] },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/file-named-for-export', [
+  const messages = await runESLintMessages(directory, 'zgeoff/file-named-for-export', [
     'packages/api/src/pour-kettle.ts',
   ]);
 
@@ -267,7 +268,7 @@ test('it passes a mismatched file inside a package of the src/ of a package that
     { 'zgeoff/file-named-for-export': ['error', { pending: ['packages/api'] }] },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/file-named-for-export', [
+  const messages = await runESLintMessages(directory, 'zgeoff/file-named-for-export', [
     'packages/api/src/fixtures/kettle/src/pour-kettle.ts',
   ]);
 
@@ -285,7 +286,7 @@ test('it ignores a package.json above the repo root when it finds the package of
     { 'zgeoff/file-named-for-export': ['error', { pending: ['packages/api'] }] },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/file-named-for-export', [
+  const messages = await runESLintMessages(directory, 'zgeoff/file-named-for-export', [
     'src/repo/packages/api/scripts/pour-kettle.ts',
   ]);
 
@@ -337,7 +338,7 @@ test.each([
     { 'zgeoff/file-named-for-export': ['error', { loaderFiles: [entry] }] },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/file-named-for-export', [
+  const messages = await runESLintMessages(directory, 'zgeoff/file-named-for-export', [
     'src/routes/pour-kettle.tsx',
   ]);
 
@@ -377,7 +378,7 @@ test.each([
     },
   );
 
-  const messages = await runLintMessages(directory, 'zgeoff/file-named-for-export', [path]);
+  const messages = await runESLintMessages(directory, 'zgeoff/file-named-for-export', [path]);
 
   expect(messages).toHaveLength(1);
 });

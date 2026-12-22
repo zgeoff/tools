@@ -29,7 +29,7 @@ test.each([
   ['a computed method name', "export const statement = sqlite['query']<Plant>('select 1');\n"],
   ['an optional call', "export const statement = sqlite?.query<Plant>('select 1');\n"],
 ])('it flags %s', async (_label, source) => {
-  const result = await runOxlintSource(source, { 'zgeoff/no-hidden-cast': 'error' });
+  const result = await runLint(source, { 'zgeoff/no-hidden-cast': 'error' });
 
   expect(result.exitCode).toBe(1);
   expect(result.stdout).toInclude('zgeoff(no-hidden-cast)');
@@ -62,4 +62,13 @@ test('it names the Kysely method that claims a type', async () => {
   });
 
   expect(result.stdout).toInclude('`$castTo()` claims a type that Kysely never checks');
+});
+
+test('it flags a type argument on a sql tag, through oxlint', async () => {
+  const result = await runOxlintSource('export const rows = sql<number>`select 1`;\n', {
+    'zgeoff/no-hidden-cast': 'error',
+  });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toInclude('zgeoff(no-hidden-cast)');
 });

@@ -40,7 +40,7 @@ test.each([
 ])('it reports %s in a test file', async (_, body) => {
   const source = `import { test } from 'bun:test';\n${body}`;
 
-  const result = await runOxlintTree({ 'kettle.test.ts': source }, 'kettle.test.ts', {
+  const result = await runLintTree({ 'kettle.test.ts': source }, 'kettle.test.ts', {
     'zgeoff/no-test-sleep': 'error',
   });
 
@@ -333,4 +333,20 @@ test('it accepts a duration that continues into an interpolation', async () => {
   });
 
   expect(result.exitCode).toBe(0);
+});
+
+test('it reports a sleep in a test file, through oxlint', async () => {
+  const result = await runOxlintTree(
+    {
+      'kettle.test.ts':
+        "import { test } from 'bun:test';\n\ntest('it brews', async () => {\n  await Bun.sleep(50);\n});\n",
+    },
+    'kettle.test.ts',
+    {
+      'zgeoff/no-test-sleep': 'error',
+    },
+  );
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toInclude('zgeoff(no-test-sleep)');
 });

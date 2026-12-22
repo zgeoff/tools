@@ -47,7 +47,7 @@ test.each([
   ['a read of the require global', 'export const load = require;\n', 'require'],
   ['a logical assignment to globalThis.require', 'globalThis.require ||= () => null;\n', 'require'],
 ])('it reports %s', async (_, source, word) => {
-  const result = await runOxlintTree({ 'brew.ts': source }, 'brew.ts', {
+  const result = await runLintTree({ 'brew.ts': source }, 'brew.ts', {
     'zgeoff/no-require': 'error',
   });
 
@@ -93,4 +93,20 @@ test.each([
   });
 
   expect(result.exitCode).toBe(0);
+});
+
+test('it reports a createRequire import, through oxlint', async () => {
+  const result = await runOxlintTree(
+    {
+      'brew.ts':
+        "import { createRequire } from 'node:module';\n\nexport const load = createRequire(import.meta.url);\n",
+    },
+    'brew.ts',
+    {
+      'zgeoff/no-require': 'error',
+    },
+  );
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toInclude('zgeoff(no-require)');
 });
