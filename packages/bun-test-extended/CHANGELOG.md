@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.5](https://github.com/zgeoff/tools/compare/@zgeoff/bun-test-extended@0.2.4...@zgeoff/bun-test-extended@0.2.5) (2026-12-22)
+
+
+### Bug Fixes
+
+* **bun-test-extended:** give the predicate matcher its safe type ([#983](https://github.com/zgeoff/tools/issues/983)) ([75a027d](https://github.com/zgeoff/tools/commit/75a027d319249bb76d472938131fab5ef6f6d4f0))
+
 ## [0.2.4](https://github.com/zgeoff/tools/compare/@zgeoff/bun-test-extended@0.2.3...@zgeoff/bun-test-extended@0.2.4) (2026-11-19)
 
 
