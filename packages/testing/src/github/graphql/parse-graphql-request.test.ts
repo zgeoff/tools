@@ -259,7 +259,11 @@ test.each([
 });
 
 test.each([
-  ['query Read { __typename }', 'Missing', 'Unknown operation named "Missing".'],
+  [
+    'query Read { ...A } fragment A on Query { __typename }',
+    'Missing',
+    'Unknown operation named "Missing".',
+  ],
   [
     'query A { __typename } query B { __typename }',
     null,
