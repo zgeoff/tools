@@ -28,7 +28,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "rm -rf dist && bun build src/index.ts --target bun --outdir dist --packages external && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && bun build src/index.ts --target bun --outdir dist --packages external && tsrs -p tsconfig.build.json",
     "typecheck": "tsrs --fast"
   },
   "dependencies": {
