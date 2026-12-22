@@ -57,21 +57,32 @@ test('it sends a rejection that has no cause to onError before any stop', async 
   expect(ctx.onError.mock.calls).toStrictEqual([[error, 'fill the kettle']]);
 });
 
-test.each([
-  [
-    'throws',
-    (failure: Error) => {
-      throw failure;
-    },
-  ],
-  ['rejects', (failure: Error) => Promise.reject(failure)],
-])('it writes both errors to the console when onError %s', async (_, fail) => {
+test('it writes both errors to the console when onError throws', async () => {
   const ctx = setupTest();
 
   const error = new Error('no water');
   const reportError = new Error('log closed');
 
-  ctx.onError.mockImplementation(() => fail(reportError));
+  ctx.onError.mockImplementation(() => {
+    throw reportError;
+  });
+
+  ctx.background.run('fill the kettle', () => Promise.reject(error));
+
+  await waitFor(() => ctx.consoleError.mock.calls.length > 0);
+
+  expect(ctx.consoleError.mock.calls).toStrictEqual([
+    [expect.toInclude('its onError'), 'fill the kettle', error, reportError],
+  ]);
+});
+
+test('it writes both errors to the console when onError rejects', async () => {
+  const ctx = setupTest();
+
+  const error = new Error('no water');
+  const reportError = new Error('log closed');
+
+  ctx.onError.mockImplementation(() => Promise.reject(reportError));
   ctx.background.run('fill the kettle', () => Promise.reject(error));
 
   await waitFor(() => ctx.consoleError.mock.calls.length > 0);
@@ -143,6 +154,36 @@ test('it resolves a stop as soon as the last work ends, and cancels the limit', 
 
   expect(result).toStrictEqual({ unfinished: [] });
   expect([limitsBefore, ctx.clock.countPendingCallbacks()]).toStrictEqual([1, 0]);
+});
+
+test('it waits for the work in flight after other work ended before the stop', async () => {
+  const ctx = setupTest();
+  const filled = Promise.withResolvers<void>();
+
+  ctx.background.run('warm the pot', () => 'warm');
+  ctx.background.run('fill the kettle', () => filled.promise);
+
+  const stopping = ctx.background.stop(5000);
+
+  filled.resolve();
+
+  const result = await stopping;
+
+  expect(result).toStrictEqual({ unfinished: [] });
+});
+
+test('it lists work that awaits the stop of its own owner', async () => {
+  const ctx = setupTest();
+
+  ctx.background.run('close the shop', () => ctx.background.stop(5000));
+
+  const stopping = ctx.background.stop(5000);
+
+  ctx.clock.advance(5000);
+
+  const result = await stopping;
+
+  expect(result).toStrictEqual({ unfinished: ['close the shop'] });
 });
 
 test('it lists the work that has not ended when a stop reaches its limit', async () => {
