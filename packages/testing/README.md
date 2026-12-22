@@ -125,12 +125,11 @@ Mock `fetch` once per process in a test preload. Add the preload file's path to 
 
 ```ts
 import { createTestNetwork } from '@zgeoff/testing/fetch';
-
-createTestNetwork({ handlers }); // fails the test if no handler matches an intercepted request
-
 import { createFakeGitHub } from '@zgeoff/testing/github';
 
-const github = createFakeGitHub(); // a GitHub with state; its github.handlers go in the network
+const github = createFakeGitHub(); // a GitHub with state
+
+createTestNetwork({ handlers: github.handlers }); // fails the test if no handler matches an intercepted request
 github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln' } });
 ```
 
