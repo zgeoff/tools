@@ -23,7 +23,9 @@ export interface ReviewCommentSeed {
   readonly id?: number;
   readonly repo: string;
   readonly number: number;
-  readonly path: string;
+
+  // The path of the comment it replies to when unset. A comment that replies to none needs one.
+  readonly path?: string;
 
   // null for an outdated comment, whose line the diff no longer holds.
   readonly line?: number | null;

@@ -20,6 +20,12 @@ export function createReviewComment(
   }
 
   const root = pickRoot(state, input);
+  const path = input.path ?? root?.path;
+
+  if (path === undefined) {
+    throw new Error('a review comment that replies to none needs a path');
+  }
+
   const id = createID(state, 'review comment', input.id);
   const createdAt = toTimestamp(input.createdAt ?? formatTimestamp(state.settings.now()));
   const line = input.line === undefined ? (root?.line ?? 1) : input.line;
@@ -31,6 +37,7 @@ export function createReviewComment(
     reviewID: null,
     ...input,
     id,
+    path,
     line,
     startLine,
     originalLine: input.originalLine ?? line ?? 1,

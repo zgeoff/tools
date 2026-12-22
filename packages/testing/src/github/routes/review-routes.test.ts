@@ -386,6 +386,29 @@ test("it answers 422 to an approval of the caller's own pull request", async () 
   expect(response.status).toBe(422);
 });
 
+test('#seed gives a reply the path of the comment it replies to', () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'glaze.ts': 'blue\n' } });
+  ctx.github.pulls.seed({ repo: 'acme/kiln', head: 'fire', files: { 'glaze.ts': 'red\n' } });
+  ctx.github.reviewComments.seed({ repo: 'acme/kiln', number: 1, path: 'glaze.ts', line: 1 });
+
+  const reply = ctx.github.reviewComments.seed({ repo: 'acme/kiln', number: 1, inReplyTo: 1 });
+
+  expect([reply.path, reply.line]).toStrictEqual(['glaze.ts', 1]);
+});
+
+test('#seed refuses a comment with no path that replies to none', () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'glaze.ts': 'blue\n' } });
+  ctx.github.pulls.seed({ repo: 'acme/kiln', head: 'fire', files: { 'glaze.ts': 'red\n' } });
+
+  expect(() => ctx.github.reviewComments.seed({ repo: 'acme/kiln', number: 1 })).toThrow(
+    'needs a path',
+  );
+});
+
 test('#seed refuses a reply to a comment of another pull request', () => {
   const ctx = setupTest();
 

@@ -345,6 +345,52 @@ test.each([
   expect(response.status).toBe(status);
 });
 
+test.each([
+  ['refuses while another app is red', 41, 'success', 405],
+  ['takes a later green run of the app over its red one', 40, 'success', 200],
+] as const)('it %s for a check that names no app', async (_title, appID, conclusion, status) => {
+  const ctx = setupTest();
+  const app = ctx.github.apps.seed({ id: 40, slug: 'potter' });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+
+  const pull = ctx.github.pulls.seed({ repo: 'acme/kiln', head: 'glaze', files: { 'a.txt': 'a' } });
+
+  ctx.github.branches.update({ repo: 'acme/kiln', name: 'main' }, { requiredChecks: ['unit'] });
+
+  ctx.github.checkRuns.seed({
+    repo: 'acme/kiln',
+    sha: pull.headSHA,
+    name: 'unit',
+    conclusion: 'failure',
+    appID: 40,
+  });
+
+  ctx.github.checkRuns.seed({
+    repo: 'acme/kiln',
+    sha: pull.headSHA,
+    name: 'unit',
+    conclusion,
+    appID,
+  });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/pulls/1/merge', {
+    method: 'PUT',
+    headers: { authorization: 'Bearer ghs_potter' },
+  });
+
+  expect(response.status).toBe(status);
+});
+
 test('it matches a required status context whatever its case', async () => {
   const ctx = setupTest();
   const app = ctx.github.apps.seed({ slug: 'potter' });

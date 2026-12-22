@@ -26,7 +26,6 @@ export function answerNewReply(call: RepoCall): Response {
   const comment = createReviewComment(call.state, {
     repo: pull.repo,
     number: pull.number,
-    path: parent.path,
     inReplyTo: parent.id,
     body: body.data.body,
     author: createCallerUser(call),

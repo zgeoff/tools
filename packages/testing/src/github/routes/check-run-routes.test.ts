@@ -92,3 +92,18 @@ test('it lets no user create a check run', async () => {
 
   expect(response.status).toBe(403);
 });
+
+test('it names the app of a run whose app no seed made', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'a' } });
+
+  const sha = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
+
+  ctx.github.checkRuns.seed({ repo: 'acme/kiln', sha, name: 'build', appID: 15_368 });
+
+  const response = await fetch(`https://api.github.com/repos/acme/kiln/commits/${sha}/check-runs`);
+  const body = await response.json();
+
+  expect(body).toMatchObject({ check_runs: [{ app: { id: 15_368, slug: 'app-15368' } }] });
+});

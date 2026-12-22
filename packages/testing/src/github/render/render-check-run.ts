@@ -1,6 +1,6 @@
 import type { components } from '@octokit/openapi-types';
 import type { RepoCall } from '../http/types.ts';
-import type { CheckRunRecord } from '../types.ts';
+import type { AppRecord, CheckRunRecord } from '../types.ts';
 import { renderIntegration } from './render-integration.ts';
 import { toNodeID } from './to-node-id.ts';
 
@@ -9,7 +9,11 @@ export function renderCheckRun(
   run: CheckRunRecord,
 ): components['schemas']['check-run'] {
   const url = `${call.apiBase}/repos/${run.repo}/check-runs/${run.id}`;
-  const app = run.appID === null ? undefined : call.state.apps.get(run.appID);
+
+  // A seed may name an app it never seeded, and the run still says which app ran it.
+  const app =
+    run.appID === null ? null : (call.state.apps.get(run.appID) ?? buildUnseededApp(run.appID));
+
   const html = `${call.htmlBase}/${run.repo}/runs/${run.id}`;
 
   return {
@@ -33,7 +37,11 @@ export function renderCheckRun(
     },
     name: run.name,
     check_suite: { id: run.id },
-    app: app === undefined ? null : renderIntegration(call, app),
+    app: app === null ? null : renderIntegration(call, app),
     pull_requests: [],
   };
+}
+
+function buildUnseededApp(id: number): AppRecord {
+  return { id, clientID: `Iv1.app${id}`, slug: `app-${id}`, name: `app-${id}`, privateKey: '' };
 }

@@ -48,20 +48,24 @@ export function pickMergeRefusal(
 
 const passing = new Set(['success', 'neutral', 'skipped']);
 
-// The newest check run and the newest status of the context on the head both pass, and there is one.
-// A check that names an app is met by that app's check run alone: a status names no app.
+// The newest check run of the context from each app and its newest status on the head all pass, and
+// there is one. A check that names an app is met by that app's check run alone: a status names no
+// app.
 function isPassed(state: FakeState, pull: PullRecord, check: RequiredCheck): boolean {
   const repos = new Set([pull.repo, pull.headRepo]);
 
   const appID = check.appID;
 
-  const run = [...state.checkRuns.values()].findLast(
+  const matching = [...state.checkRuns.values()].filter(
     (candidate) =>
       candidate.name === check.context &&
       (appID === undefined || candidate.appID === appID) &&
       candidate.sha === pull.headSHA &&
       repos.has(candidate.repo),
   );
+
+  // A later run of an app stands in place of its earlier one.
+  const runs = [...new Map(matching.map((run) => [run.appID, run])).values()];
 
   const status =
     appID === undefined
@@ -73,12 +77,12 @@ function isPassed(state: FakeState, pull: PullRecord, check: RequiredCheck): boo
         )
       : undefined;
 
-  if (run === undefined && status === undefined) {
+  if (runs.length === 0 && status === undefined) {
     return false;
   }
 
   return (
-    (run === undefined || passing.has(run.conclusion ?? '')) &&
+    runs.every((run) => passing.has(run.conclusion ?? '')) &&
     (status === undefined || status.state === 'success')
   );
 }
