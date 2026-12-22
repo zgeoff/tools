@@ -61,8 +61,8 @@ Load the `zgeoff/*` plugin, then enable the rules you want in `rules`.
   `new Date(value)` and everything under the top-level `testing/` folder pass. You can exempt a
   released file from `zgeoff/no-unported-call`.
 - **Async failures:** `zgeoff/no-then-rejection-handler` reports a two-handler `.then`: use
-  `.rejects` in tests, `toSettledResult` from `@zgeoff/std` elsewhere. Typed linting fails a bare
-  floating promise. `void` marks background work; `zgeoff/no-void-matcher` bans it on `expect(…)`.
+  `await expect(promise).rejects…` in tests, `toSettledResult` from `@zgeoff/std` elsewhere. `void`
+  marks a floating promise as background work; `zgeoff/no-void-matcher` bans it on `expect(…)`.
 - **Boundaries:** import zones, feature folders and seeding rules, with `require` and CommonJS
   banned.
 
