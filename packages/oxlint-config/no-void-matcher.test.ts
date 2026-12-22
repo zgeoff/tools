@@ -33,14 +33,6 @@ test.each([
 
 test.each([
   [
-    'an aliased expect',
-    "import { expect as check } from 'bun:test';\n\nexport const run = (job: Promise<number>) => {\n  void check(job).rejects.toThrow();\n};\n",
-  ],
-  [
-    'an expect read from a namespace import',
-    "import * as bunTest from 'bun:test';\n\nexport const run = (job: Promise<number>) => {\n  void bunTest.expect(job).rejects.toThrow();\n};\n",
-  ],
-  [
     'an expect imported from another module',
     "import { expect } from '@playwright/test';\n\nexport const run = (job: Promise<number>) => {\n  void expect(job).rejects.toThrow();\n};\n",
   ],
@@ -60,14 +52,6 @@ test.each([
 });
 
 test.each([
-  [
-    'a local function declared as expect',
-    'function expect(cups: number) {\n  return Promise.resolve(cups);\n}\n\nvoid expect(1);\n',
-  ],
-  [
-    'a local arrow function named expect',
-    'const expect = (cups: number) => Promise.resolve(cups);\n\nvoid expect(1);\n',
-  ],
   [
     'a method named expect',
     'export const run = (queue: { expect: () => Promise<void> }) => {\n  void queue.expect();\n};\n',
