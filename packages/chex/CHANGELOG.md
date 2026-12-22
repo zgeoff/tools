@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.19](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.18...@zgeoff/chex@0.10.19) (2026-12-22)
+
+
+### Bug Fixes
+
+* **chex:** let a repo list the checks it configures itself ([#1000](https://github.com/zgeoff/tools/issues/1000)) ([7f1eae8](https://github.com/zgeoff/tools/commit/7f1eae8f1338f3eff6a3855e3ff77c9d16862676))
+
 ## [0.10.18](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.17...@zgeoff/chex@0.10.18) (2026-12-22)
 
 
