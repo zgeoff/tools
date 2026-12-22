@@ -86,9 +86,7 @@ test('it runs the operation that the request names', async () => {
 });
 
 test.each([
-  ['a name no operation has', 'query Read { ...A } fragment A on Query { __typename }', 'Missing'],
   ['an empty name for an anonymous operation', '{ __typename }', ''],
-  ['no name for two operations', 'query A { __typename } query B { __typename }', null],
   ['a document that does not parse', 'query {', null],
   ['an empty document', '', null],
   ['a document that is one word', 'nonsense', null],
@@ -258,4 +256,27 @@ test.each([
   const response = await fetch('https://api.github.com/graphql', { method: 'POST', body: text });
 
   expect(response.status).toBe(401);
+});
+
+test.each([
+  ['query Read { __typename }', 'Missing', 'Unknown operation named "Missing".'],
+  [
+    'query A { __typename } query B { __typename }',
+    null,
+    'Must provide operation name if query contains multiple operations.',
+  ],
+])('it refuses "%s" run as %p, saying why', async (query, operationName, message) => {
+  const ctx = setupTest();
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', user: 'mira' });
+
+  const response = await fetch('https://api.github.com/graphql', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghs_potter' },
+    body: JSON.stringify({ query, operationName }),
+  });
+
+  const body = await response.json();
+
+  expect([response.status, body]).toStrictEqual([200, { errors: [{ message }] }]);
 });
