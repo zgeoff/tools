@@ -1,0 +1,24 @@
+import type { FakeSettings, FakeState } from './types.ts';
+
+export function createFakeState(settings: FakeSettings): FakeState {
+  return {
+    settings,
+    apps: new Map(),
+    users: new Map(),
+    installations: new Map(),
+    tokens: new Map(),
+    repos: new Map(),
+    collaborators: new Map(),
+    blobs: new Map(),
+    trees: new Map(),
+    commits: new Map(),
+    branches: new Map(),
+    branchRules: new Map(),
+    pulls: new Map(),
+    checkRuns: new Map(),
+    statuses: new Map(),
+    counters: new Map(),
+    requests: [],
+    interceptors: [],
+  };
+}

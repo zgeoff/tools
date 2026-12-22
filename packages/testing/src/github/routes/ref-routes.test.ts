@@ -1,0 +1,124 @@
+import { expect, test } from 'bun:test';
+import { network } from '../../test-utils/mocks/network.ts';
+import { seedInstalledRepo } from '../../test-utils/seed-installed-repo.ts';
+import { createFakeGitHub } from '../create-fake-github.ts';
+
+function setupTest() {
+  const github = createFakeGitHub();
+
+  network.use(...github.handlers);
+
+  return { github };
+}
+
+test('it reads the ref of a branch', async () => {
+  const ctx = setupTest();
+  const seeded = seedInstalledRepo(ctx.github);
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/git/ref/heads/main');
+  const body = await response.json();
+
+  expect(body).toMatchObject({ ref: 'refs/heads/main', object: { sha: seeded.head } });
+});
+
+test.each([
+  ['a missing branch', { files: { 'a.txt': 'a' } }, 404],
+  ['an empty repo', {}, 409],
+])('it answers the ref of %s with %i', async (_title, files, status) => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', ...files });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/git/ref/heads/nope');
+
+  expect(response.status).toBe(status);
+});
+
+test('it lists the refs that start with a prefix', async () => {
+  const ctx = setupTest();
+
+  seedInstalledRepo(ctx.github);
+
+  ctx.github.branches.seed({ repo: 'acme/kiln', name: 'try/two' });
+  ctx.github.branches.seed({ repo: 'acme/kiln', name: 'try/one' });
+
+  const response = await fetch(
+    'https://api.github.com/repos/acme/kiln/git/matching-refs/heads/try/',
+  );
+
+  const body = await response.json();
+
+  expect(body).toMatchObject([{ ref: 'refs/heads/try/one' }, { ref: 'refs/heads/try/two' }]);
+});
+
+test('it creates a branch from a ref', async () => {
+  const ctx = setupTest();
+  const seeded = seedInstalledRepo(ctx.github);
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/git/refs', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghs_potter' },
+    body: JSON.stringify({ ref: 'refs/heads/glaze', sha: seeded.head }),
+  });
+
+  expect(response.status).toBe(201);
+  expect(ctx.github.branches.read({ repo: 'acme/kiln', name: 'glaze' })?.sha).toBe(seeded.head);
+});
+
+test.each([
+  ['Reference already exists', 'refs/heads/main', null],
+  ['Object does not exist', 'refs/heads/glaze', 'f'.repeat(40)],
+  ['Reference name must start with refs/heads/', 'refs/tags/v1', null],
+])('it refuses a new ref with 422 %s', async (message, ref, sha) => {
+  const ctx = setupTest();
+  const seeded = seedInstalledRepo(ctx.github);
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/git/refs', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghs_potter' },
+    body: JSON.stringify({ ref, sha: sha ?? seeded.head }),
+  });
+
+  const body = await response.json();
+
+  expect([response.status, body]).toMatchObject([422, { message }]);
+});
+
+test.each([
+  ['refuses', false, 422],
+  ['takes', true, 200],
+])('it %s an update that is not a fast forward when force is %p', async (_verb, force, status) => {
+  const ctx = setupTest();
+  const seeded = seedInstalledRepo(ctx.github);
+
+  ctx.github.branches.update({ repo: 'acme/kiln', name: 'main' }, { files: { 'a.txt': 'a' } });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/git/refs/heads/main', {
+    method: 'PATCH',
+    headers: { authorization: 'Bearer ghs_potter' },
+    body: JSON.stringify({ sha: seeded.head, force }),
+  });
+
+  expect(response.status).toBe(status);
+});
+
+test('it deletes a branch, and closes its pull request', async () => {
+  const ctx = setupTest();
+
+  seedInstalledRepo(ctx.github);
+
+  ctx.github.pulls.seed({ repo: 'acme/kiln', head: 'glaze', files: { 'a.txt': 'a' } });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/git/refs/heads/glaze', {
+    method: 'DELETE',
+    headers: { authorization: 'Bearer ghs_potter' },
+  });
+
+  const again = await fetch('https://api.github.com/repos/acme/kiln/git/refs/heads/glaze', {
+    method: 'DELETE',
+    headers: { authorization: 'Bearer ghs_potter' },
+  });
+
+  expect([response.status, again.status]).toStrictEqual([204, 422]);
+  expect(ctx.github.pulls.read({ repo: 'acme/kiln', number: 1 })?.state).toBe('closed');
+});

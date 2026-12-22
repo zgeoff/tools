@@ -1,0 +1,139 @@
+import { expect, test } from 'bun:test';
+import { network } from '../../test-utils/mocks/network.ts';
+import { createFakeGitHub } from '../create-fake-github.ts';
+
+function setupTest() {
+  const github = createFakeGitHub();
+
+  network.use(...github.handlers);
+
+  return { github };
+}
+
+test('it reads a file as base64', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({
+    fullName: 'acme/kiln',
+    files: {
+      'docs/fire.md': 'hot\n',
+      'docs/more/cool.md': 'slow\n',
+      'docs/link.md': { symlink: 'fire.md' },
+      dangling: { symlink: 'nowhere' },
+    },
+  });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/contents/docs/fire.md');
+  const responseAnswer = await response.json();
+
+  expect(responseAnswer).toMatchObject({
+    type: 'file',
+    encoding: 'base64',
+    content: 'aG90Cg==\n',
+    name: 'fire.md',
+    path: 'docs/fire.md',
+    size: 4,
+  });
+});
+
+test('it lists a folder, and the root', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({
+    fullName: 'acme/kiln',
+    files: {
+      'docs/fire.md': 'hot\n',
+      'docs/more/cool.md': 'slow\n',
+      'docs/link.md': { symlink: 'fire.md' },
+      dangling: { symlink: 'nowhere' },
+    },
+  });
+
+  const folder = await fetch('https://api.github.com/repos/acme/kiln/contents/docs');
+  const root = await fetch('https://api.github.com/repos/acme/kiln/contents');
+  const folderAnswer = await folder.json();
+
+  expect(folderAnswer).toMatchObject([
+    { name: 'fire.md', type: 'file' },
+    { name: 'link.md', type: 'symlink' },
+    { name: 'more', type: 'dir' },
+  ]);
+
+  const rootAnswer = await root.json();
+
+  expect(rootAnswer).toMatchObject([{ name: 'dangling' }, { name: 'docs' }]);
+});
+
+test.each([
+  ['docs/link.md', { type: 'file', content: 'aG90Cg==\n' }],
+  ['dangling', { type: 'symlink', target: 'nowhere' }],
+])('it answers the link %s', async (path, answer) => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({
+    fullName: 'acme/kiln',
+    files: {
+      'docs/fire.md': 'hot\n',
+      'docs/more/cool.md': 'slow\n',
+      'docs/link.md': { symlink: 'fire.md' },
+      dangling: { symlink: 'nowhere' },
+    },
+  });
+
+  const response = await fetch(`https://api.github.com/repos/acme/kiln/contents/${path}`);
+  const responseAnswer = await response.json();
+
+  expect(responseAnswer).toMatchObject(answer);
+});
+
+test('it reads a file at a ref, as bytes for the raw media type', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({
+    fullName: 'acme/kiln',
+    files: {
+      'docs/fire.md': 'hot\n',
+      'docs/more/cool.md': 'slow\n',
+      'docs/link.md': { symlink: 'fire.md' },
+      dangling: { symlink: 'nowhere' },
+    },
+  });
+
+  ctx.github.branches.seed({ repo: 'acme/kiln', name: 'glaze', files: { 'docs/fire.md': 'blue' } });
+
+  const response = await fetch(
+    'https://api.github.com/repos/acme/kiln/contents/docs/fire.md?ref=glaze',
+    {
+      headers: { accept: 'application/vnd.github.raw+json' },
+    },
+  );
+
+  const responseText = await response.text();
+
+  expect(responseText).toBe('blue');
+});
+
+test('it gives no content for a file over a megabyte', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { big: 'a'.repeat(1_000_001) } });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/contents/big');
+  const responseAnswer = await response.json();
+
+  expect(responseAnswer).toMatchObject({ encoding: 'none', content: '' });
+});
+
+test.each([
+  ['a missing path', 'nope', { files: { dangling: { symlink: 'nowhere' } } }],
+  ['a missing ref', 'dangling?ref=nope', { files: { dangling: { symlink: 'nowhere' } } }],
+  ['an empty repo', 'dangling', {}],
+])('it answers 404 for %s', async (_title, path, repo) => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', ...repo });
+
+  const response = await fetch(`https://api.github.com/repos/acme/kiln/contents/${path}`);
+
+  expect(response.status).toBe(404);
+});

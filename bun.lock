@@ -386,18 +386,24 @@
       },
       "devDependencies": {
         "@mswjs/interceptors": "catalog:",
+        "@octokit/openapi-types": "catalog:",
         "@types/bun": "catalog:",
         "msw": "catalog:",
         "tsrs": "catalog:",
         "typescript": "catalog:",
+        "zod": "catalog:",
       },
       "peerDependencies": {
         "@mswjs/interceptors": ">=0.45.11 <0.46",
+        "@octokit/openapi-types": ">=28.0.0 <29",
         "msw": ">=3.0.4 <4",
+        "zod": "^4.0.0",
       },
       "optionalPeers": [
         "@mswjs/interceptors",
+        "@octokit/openapi-types",
         "msw",
+        "zod",
       ],
     },
     "packages/tsconfig": {
@@ -454,6 +460,7 @@
     "@commitlint/load": "21.3.0",
     "@happy-dom/global-registrator": "21.0.4",
     "@mswjs/interceptors": "0.45.15",
+    "@octokit/openapi-types": "28.0.0",
     "@orpc/client": "2.0.0-beta.55",
     "@orpc/contract": "2.0.0-beta.55",
     "@orpc/mcp": "2.0.0-beta.55",
@@ -656,6 +663,8 @@
     "@noble/ciphers": ["@noble/ciphers@2.5.0", "", {}, "sha512-8GB6VZwFrAex77/Mu3UBHhoTKxod8lc0yXxoGyhhyp9uXDLBVE4LoIQCJyOcQInmU7s7GcT0jqa3Vm7aTu7Xww=="],
 
     "@noble/hashes": ["@noble/hashes@2.5.0", "", {}, "sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA=="],
+
+    "@octokit/openapi-types": ["@octokit/openapi-types@28.0.0", "", {}, "sha512-0rFyLuyHvIj6uuZWuDslxkowFYdPXoNIkeAv4b27dzm2Tf4vGWXnPsMcxs7d65kLdMERgP3wc1AEPlqMz8e1cQ=="],
 
     "@open-draft/until": ["@open-draft/until@3.0.1", "", {}, "sha512-s7/9ELP4aP9YZtW7RJaa0Xf3RISaRH9+EFN18FtykJYRHGNrl8f9ymvoNXzjhrjmftFvkQudtuDU9RYhk0xs3A=="],
 

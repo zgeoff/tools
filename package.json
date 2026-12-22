@@ -16,6 +16,7 @@
       "@commitlint/load": "21.3.0",
       "@happy-dom/global-registrator": "21.0.4",
       "@mswjs/interceptors": "0.45.15",
+      "@octokit/openapi-types": "28.0.0",
       "@orpc/client": "2.0.0-beta.55",
       "@orpc/contract": "2.0.0-beta.55",
       "@orpc/mcp": "2.0.0-beta.55",
