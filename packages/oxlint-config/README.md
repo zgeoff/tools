@@ -46,6 +46,9 @@ Load the `zgeoff/*` plugin, then enable the rules you want in `rules`.
 { "jsPlugins": ["@zgeoff/oxlint-config/plugin"] }
 ```
 
+When you enable `zgeoff/test-shape`, enable `zgeoff/no-void` too. Only `zgeoff/no-void` reports
+`void expect(promise).resolves…`, an assertion that can fail after its test passes.
+
 ## Features
 
 - **No casts:** every `as` but `as const` fails, and so does a type claim with no `as`.
