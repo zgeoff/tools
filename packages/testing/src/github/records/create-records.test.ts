@@ -194,3 +194,17 @@ test('it keeps the base of a pull request that is seeded closed', () => {
 
   expect(github.pulls.read({ repo: 'acme/kiln', number: 1 })?.baseSHA).toBe(pull.baseSHA);
 });
+
+test('#update takes a new user or issue id out of those a later seed counts', () => {
+  const github = createFakeGitHub();
+
+  github.repos.seed({ fullName: 'acme/kiln' });
+  github.issues.seed({ repo: 'acme/kiln', number: 1 });
+  github.users.update('acme', { id: 40 });
+  github.issues.update({ repo: 'acme/kiln', number: 1 }, { id: 70 });
+
+  const user = github.users.seed({ login: 'mira' });
+  const issue = github.issues.seed({ repo: 'acme/kiln' });
+
+  expect([user.id, issue.id]).toStrictEqual([41, 71]);
+});

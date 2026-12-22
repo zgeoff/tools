@@ -64,3 +64,16 @@ test('#update refuses another id for one run of a workflow', () => {
   expect(() => ctx.github.workflowRuns.update(2, { workflowID: 11 })).toThrow();
   expect(ctx.github.workflowRuns.read(2)?.workflowID).toBe(10);
 });
+
+test('#update takes a new workflow id and run number out of those a later seed counts', () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+  ctx.github.workflowRuns.seed({ id: 1, repo: 'acme/kiln', workflow: 'one.yml' });
+  ctx.github.workflowRuns.update(1, { workflowID: 2, runNumber: 5 });
+
+  const two = ctx.github.workflowRuns.seed({ repo: 'acme/kiln', workflow: 'two.yml' });
+  const next = ctx.github.workflowRuns.seed({ repo: 'acme/kiln', workflow: 'one.yml' });
+
+  expect([two.workflowID, next.runNumber]).toStrictEqual([3, 6]);
+});

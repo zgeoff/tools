@@ -1,4 +1,5 @@
 import { buildKey } from '../../state/build-key.ts';
+import { createID } from '../../state/create-id.ts';
 import { toOptionalTimestamp } from '../../state/to-optional-timestamp.ts';
 import { toTimestamp } from '../../state/to-timestamp.ts';
 import type { FakeState } from '../../state/types.ts';
@@ -30,6 +31,8 @@ export function createIssueRecords(
           updatedAt: toTimestamp(merged.updatedAt),
           closedAt: toOptionalTimestamp(merged.closedAt) ?? null,
         };
+
+        createID(state, 'issue', next.id);
 
         state.issues.set(buildKey(current.repo, current.number), next);
 

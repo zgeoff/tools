@@ -1,3 +1,4 @@
+import { createID } from '../../state/create-id.ts';
 import { toOptionalTimestamp } from '../../state/to-optional-timestamp.ts';
 import { toTimestamp } from '../../state/to-timestamp.ts';
 import type { FakeState } from '../../state/types.ts';
@@ -53,6 +54,10 @@ export function createActivityRecords(
         };
 
         requireOneWorkflowID(state.workflowRuns.values(), next);
+
+        // A number given here is as taken as one given to a seed.
+        createID(state, 'workflow', next.workflowID);
+        createID(state, `run:${next.repo}:${next.workflow}`, next.runNumber);
 
         state.workflowRuns.set(current.id, next);
 

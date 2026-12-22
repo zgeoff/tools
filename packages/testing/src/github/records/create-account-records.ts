@@ -52,6 +52,8 @@ export function createAccountRecords(
     change: (current, changes) => {
       const next = { ...current, ...changes, login: current.login };
 
+      createID(state, 'user', next.id);
+
       state.users.set(current.login, next);
 
       return next;
