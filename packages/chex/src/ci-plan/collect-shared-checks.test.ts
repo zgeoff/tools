@@ -14,6 +14,8 @@ test.each([
   ['an npx call with a flag', 'npx -y @zgeoff/chex prose', ['prose']],
   ['a quoted operator', 'echo "a && chex prose"', []],
   ['a chex call that names no check', 'chex init', []],
+  ['a check that the repo configures', 'chex shell-scripts name-leaks', []],
+  ['a shared check beside one that the repo configures', 'chex name-leaks prose', ['prose']],
 ])('#collectSharedChecks lists the checks of %s', (_, command, expected) => {
   expect(collectSharedChecks(command)).toStrictEqual(expected);
 });

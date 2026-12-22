@@ -1,5 +1,10 @@
+import type { CheckName } from '../cli/check-names.ts';
 import { parseChexArgs } from '../cli/parse-chex-args.ts';
 import { findChexArgs } from './find-chex-args.ts';
+
+// The checks that read a repo's own chex.config.ts. The shared workflow runs neither, so a repo lists
+// the one it configures.
+const repoOwnedChecks: ReadonlySet<CheckName> = new Set(['name-leaks', 'shell-scripts']);
 
 export function collectSharedChecks(command: string | undefined): readonly string[] {
   if (command === undefined) {
@@ -15,7 +20,9 @@ export function collectSharedChecks(command: string | undefined): readonly strin
 
     const request = parseChexArgs(chexArgs);
 
-    return request.kind === 'checks' ? request.names : [];
+    return request.kind === 'checks'
+      ? request.names.filter((name) => !repoOwnedChecks.has(name))
+      : [];
   });
 }
 
