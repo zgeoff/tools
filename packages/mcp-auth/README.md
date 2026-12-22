@@ -74,6 +74,23 @@ import { mintServiceSecret } from '@zgeoff/mcp-auth';
 const minted = mintServiceSecret(); // { secret, digest }
 ```
 
+In a test, read a sign-in page's HTML and sign its challenge with the stub authenticator that
+enrolled the passkey:
+
+```ts
+import { buildStubAuthenticator, parsePasskeyPage, seedPasskey } from '@zgeoff/mcp-auth/testing';
+
+const authenticator = buildStubAuthenticator();
+
+await seedPasskey(auth, { authenticator });
+
+const page = parsePasskeyPage(loginHTML); // { mode, options }
+
+if (page.mode === 'get') {
+  await authenticator.signAssertion(page.options, { origin: auth.issuer });
+}
+```
+
 ## Features
 
 - **OAuth with PKCE:** for clients the owner adds by name, with passkey sign-in and a consent page.
