@@ -17,12 +17,7 @@ export interface GraphQLRequest {
 // The answer to a GraphQL request: 200 with the data, and with errors for what was refused.
 export async function answerGraphQL(call: GraphQLCall, request: GraphQLRequest): Promise<Response> {
   const body = parseGraphQLRequest(request.text);
-
-  if (!body.isValid) {
-    return answerJSON({ errors: [body.error] });
-  }
-
-  const unanswered = collectUnanswered(body.document);
+  const unanswered = body.isValid ? collectUnanswered(body.document) : [];
 
   if (unanswered.length > 0) {
     return answerError(
@@ -33,6 +28,10 @@ export async function answerGraphQL(call: GraphQLCall, request: GraphQLRequest):
 
   if (call.caller.kind === 'anonymous' || call.caller.kind === 'app') {
     return answerError(401, 'This endpoint requires you to be authenticated.');
+  }
+
+  if (!body.isValid) {
+    return answerJSON({ errors: [body.error] });
   }
 
   const invalid = validate(graphqlSchema, body.document);

@@ -248,3 +248,14 @@ test('it refuses a ref name that is not a string', async () => {
 
   expect(body).toMatchObject({ errors: [{ type: 'UNPROCESSABLE' }] });
 });
+
+test.each([
+  ['a document that does not parse', JSON.stringify({ query: 'query {' })],
+  ['a body that is not JSON', 'query {'],
+])('it answers 401 to %s with no token', async (_title, text) => {
+  setupTest();
+
+  const response = await fetch('https://api.github.com/graphql', { method: 'POST', body: text });
+
+  expect(response.status).toBe(401);
+});
