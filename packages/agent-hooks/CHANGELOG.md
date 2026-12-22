@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.28](https://github.com/zgeoff/tools/compare/@zgeoff/agent-hooks@0.3.27...@zgeoff/agent-hooks@0.3.28) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/rig bumped to 0.3.25
+    * @zgeoff/testing bumped to 0.5.11
+
 ## [0.3.27](https://github.com/zgeoff/tools/compare/@zgeoff/agent-hooks@0.3.26...@zgeoff/agent-hooks@0.3.27) (2026-12-22)
 
 

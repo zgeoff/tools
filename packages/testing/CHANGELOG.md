@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.11](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.10...@zgeoff/testing@0.5.11) (2026-12-22)
+
+
+### Features
+
+* **testing:** publish the strict shell script runner ([#988](https://github.com/zgeoff/tools/issues/988)) ([3715fa8](https://github.com/zgeoff/tools/commit/3715fa82cd443cc04044c5f96fb2b463b2482906))
+
 ## [0.5.10](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.9...@zgeoff/testing@0.5.10) (2026-12-22)
 
 
