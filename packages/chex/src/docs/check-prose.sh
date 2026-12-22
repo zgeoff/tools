@@ -92,7 +92,7 @@ if [ "$in_work_tree" -eq 1 ] && [ "$list_status" -ne 0 ]; then
   exit 2
 fi
 if [ "$in_work_tree" -eq 0 ] && [ "$list_status" -gt 1 ]; then
-  echo "check-prose: git could not read the paths; outside a git work tree, name files under the current directory, so no doc was checked" >&2
+  echo "check-prose: git grep could not read the paths; outside a git work tree, name files under the current directory, so no doc was checked" >&2
   exit 2
 fi
 
@@ -109,6 +109,32 @@ grep_docs() {
     : > "$failure_marker"
   fi
   return 0
+}
+
+# Marks the run as incomplete for a git command that failed to list files. A check that reads a short
+# list passes the files left out of it, and the callers read each list through a pipe, which drops
+# git's exit status.
+fail_listing() {
+  echo "check-prose: git $1 failed with status $2, so a check did not run" >&2
+  : > "$failure_marker"
+}
+
+list_with_git() {
+  local status=0
+  git "$@" || status=$?
+  [ "$status" -eq 0 ] || fail_listing "$1" "$status"
+}
+
+# Lists the files the pathspecs name for a check. git grep, which lists them outside a work tree,
+# exits 1 when it finds no file.
+list_checked_files() {
+  local status=0
+  list_files "$@" || status=$?
+  if [ "$in_work_tree" -eq 1 ]; then
+    [ "$status" -eq 0 ] || fail_listing ls-files "$status"
+  elif [ "$status" -gt 1 ]; then
+    fail_listing grep "$status"
+  fi
 }
 
 # macOS awk dies on a line that is not valid UTF-8 under a UTF-8 locale, so awk runs byte-wise.
@@ -154,7 +180,7 @@ list_markdown() {
     if [[ $file == *.md && $file == "${markdown_dir:-}"* && -f $file ]]; then
       printf './%s\0' "$file"
     fi
-  done < <(list_files "$@")
+  done < <(list_checked_files "$@")
 }
 
 # Tracks fenced code blocks (backtick or tilde, any indent, closed by the same marker at least as
@@ -337,21 +363,21 @@ list_changed() {
   default=$(git rev-parse -q --abbrev-ref origin/HEAD 2> /dev/null) || default=origin/main
   # Before the first commit, every staged file is new.
   if ! git rev-parse -q --verify HEAD > /dev/null; then
-    git ls-files -z --cached
+    list_with_git ls-files -z --cached
   else
     if base=$(git merge-base HEAD "$default" 2> /dev/null); then
-      git diff -z --name-only --no-renames --diff-filter=d "$base" HEAD
+      list_with_git diff -z --name-only --no-renames --diff-filter=d "$base" HEAD
     # A pull-request run in GitHub Actions checks out the PR's merge commit with no history and no
     # origin branches, so the base tip is fetched and the two trees compared.
     elif [ -n "${GITHUB_BASE_REF:-}" ] &&
       git fetch -q --no-tags --depth=1 origin "$GITHUB_BASE_REF" 2> /dev/null; then
-      git diff -z --name-only --no-renames --diff-filter=d FETCH_HEAD HEAD
+      list_with_git diff -z --name-only --no-renames --diff-filter=d FETCH_HEAD HEAD
     else
       echo "check-prose: no merge base with $default, so the paragraph check reads only uncommitted files" >&2
     fi
-    git diff -z --name-only --no-renames --diff-filter=d HEAD
+    list_with_git diff -z --name-only --no-renames --diff-filter=d HEAD
   fi
-  git ls-files -z --others --exclude-standard
+  list_with_git ls-files -z --others --exclude-standard
 }
 
 # Prints file:line:words for each top-level prose paragraph over the warning limit. The parser runs
@@ -698,7 +724,7 @@ END { flush() }
 changed=$'\n'
 while IFS= read -r -d '' file; do
   changed+=$file$'\n'
-done < <(if [ "$in_work_tree" -eq 1 ]; then list_changed; else list_files "$@"; fi)
+done < <(if [ "$in_work_tree" -eq 1 ]; then list_changed; else list_checked_files "$@"; fi)
 
 # The Markdown files the paths name that the branch changes, each as ./<path> from list_markdown.
 paragraph_files=()
