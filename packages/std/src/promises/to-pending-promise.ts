@@ -11,7 +11,8 @@ export function toPendingPromise(value: unknown): Promise<unknown> | undefined {
   }
 
   // Use the built-in method on a subclass too, so its own getter cannot hide its rejection.
-  const then: unknown = isPromise ? Promise.prototype.then : Reflect.get(value, 'then');
+  const thenSource = isPromise ? Promise.prototype : value;
+  const then: unknown = Reflect.get(thenSource, 'then');
 
   if (typeof then !== 'function') {
     return undefined;
