@@ -24,6 +24,11 @@
     "include": ["workflow-bun-pr", "workflow-audit-fix"],
     "skip": ["socket"]
   },
+  "zgeoff/hq": {
+    "central": false,
+    "include": ["workflow-pr", "workflow-audit-fix", "knip-runner", "hook-start"],
+    "skip": []
+  },
   "zgeoff/impz": {
     "central": false,
     "include": ["hook-start", "workflow-audit-fix", "knip-runner"],
