@@ -18,7 +18,7 @@ export async function writeTreeFiles(directory: string, files: TreeFiles): Promi
 
       await mkdir(dirname(target), { recursive: true });
 
-      if (typeof content === 'string') {
+      if (typeof content === 'string' || content instanceof Uint8Array) {
         await writeFile(target, content);
 
         return;
