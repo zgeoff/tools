@@ -433,3 +433,24 @@ test.each(buildRepoOptionCases())(
     expect(run).toStrictEqual(expected);
   },
 );
+
+test.each([
+  ['void brew();', 'brew.ts', false],
+  ['void brew();', 'brew.test.ts', false],
+  ['brew();', 'brew.ts', true],
+  ['brew();', 'brew.test.ts', true],
+])('it reports the floating promise of %s in %s: %p', async (statement, fileName, expected) => {
+  const source = `async function brew(): Promise<void> {\n  await Promise.resolve();\n}\n\n${statement}\n`;
+
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.directory, 'tsconfig.json'), '{ "include": ["*"] }\n');
+  await writeFile(join(ctx.directory, fileName), source);
+
+  const run = await runOxlint(
+    ['--type-aware', '-c', join(import.meta.dir, 'oxlintrc.json'), fileName],
+    ctx.directory,
+  );
+
+  expect(run.stdout.includes('typescript(no-floating-promises)')).toBe(expected);
+});

@@ -18,6 +18,8 @@ const testShape = {
       rename:
         'Import each `bun:test` binding by its own name, so the test-shape checks see each call.',
       title: 'Start a test title with `it ` or with a `#<unit> ` prefix.',
+      voidMatcher:
+        'Write `await` in place of `void`; a matcher that nothing awaits can fail after the test passes.',
       toEqual: 'Use `toStrictEqual`, or `toMatchObject` for a partial match; `toEqual` is banned.',
     },
     schema: [],
@@ -37,6 +39,11 @@ const testShape = {
       MemberExpression(node) {
         if (findStaticKey(node) === 'toEqual' && isBunTestRoot(context, node.object, 'expect')) {
           context.report({ node: node.property, messageId: 'toEqual' });
+        }
+      },
+      "UnaryExpression[operator='void']"(node) {
+        if (isBunTestRoot(context, node.argument, 'expect')) {
+          context.report({ node, messageId: 'voidMatcher' });
         }
       },
       "ImportDeclaration[source.value='bun:test'][importKind!='type']"(node) {

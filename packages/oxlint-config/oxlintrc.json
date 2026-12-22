@@ -201,10 +201,9 @@
     // its fix, `.catch()`, swallows a throw in the success handler; the zgeoff rule gives the path
     "promise/prefer-catch": "off",
 
-    // Bun 1.5's async matchers (`.rejects`, `.resolves`) return a promise, so
-    // this rule catches one that a test forgot to await; `void` does not
-    // silence it, since a floating matcher is a test that checks nothing
-    "typescript/no-floating-promises": ["error", { "ignoreVoid": false }],
+    // `void` marks a background task that nothing awaits on purpose;
+    // zgeoff/test-shape refuses it on a matcher
+    "typescript/no-floating-promises": ["error", { "ignoreVoid": true }],
 
     // a library or platform handle has no readonly form
     "typescript/prefer-readonly-parameter-types": "off",
