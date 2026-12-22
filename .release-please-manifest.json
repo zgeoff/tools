@@ -17,6 +17,6 @@
   "packages/chex": "0.10.18",
   "packages/testing": "0.5.11",
   "packages/storyboard": "0.2.21",
-  "packages/gunshi-schema": "0.2.3",
-  "packages/orpc-cli": "0.5.3"
+  "packages/gunshi-schema": "0.2.4",
+  "packages/orpc-cli": "0.5.4"
 }

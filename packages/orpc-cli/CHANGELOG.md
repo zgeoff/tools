@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.4](https://github.com/zgeoff/tools/compare/@zgeoff/orpc-cli@0.5.3...@zgeoff/orpc-cli@0.5.4) (2026-12-22)
+
+
+### Bug Fixes
+
+* **gunshi-schema:** accept `[]` as an empty list in a list flag ([#995](https://github.com/zgeoff/tools/issues/995)) ([fa1e369](https://github.com/zgeoff/tools/commit/fa1e3695b7d72f5e41492eaaa5f6c234457f8056))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zgeoff/gunshi-schema bumped to 0.2.4
+
 ## [0.5.3](https://github.com/zgeoff/tools/compare/@zgeoff/orpc-cli@0.5.2...@zgeoff/orpc-cli@0.5.3) (2026-12-22)
 
 
