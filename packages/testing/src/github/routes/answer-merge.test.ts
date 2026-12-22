@@ -235,7 +235,10 @@ test('it waits for the checks that protection and rules require', async () => {
     repo: 'acme/kiln',
     branch: 'main',
     type: 'required_status_checks',
-    parameters: { required_status_checks: [{ context: 'lint' }] },
+    parameters: {
+      required_status_checks: [{ context: 'lint' }],
+      strict_required_status_checks_policy: false,
+    },
   });
 
   ctx.github.checkRuns.seed({ ...head, name: 'unit', conclusion: 'success' });
@@ -320,7 +323,10 @@ test.each([
     repo: 'acme/kiln',
     branch: 'main',
     type: 'required_status_checks',
-    parameters: { required_status_checks: [{ context: 'unit', integration_id: app.id }] },
+    parameters: {
+      required_status_checks: [{ context: 'unit', integration_id: app.id }],
+      strict_required_status_checks_policy: false,
+    },
   });
 
   ctx.github.checkRuns.seed({

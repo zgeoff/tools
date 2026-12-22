@@ -95,7 +95,7 @@ function answerPulls(call: RepoCall): Response {
   const sort = query.get('sort') ?? 'created';
   const direction = query.get('direction') ?? (sort === 'created' ? 'desc' : 'asc');
 
-  // A timestamp of the fake has one fixed width, so the strings sort by time.
+  // The fake stores each timestamp in one fixed form, so the strings sort by time.
   const ascending = matching.toSorted(
     (left, right) =>
       (sort === 'updated' ? left.updatedAt.localeCompare(right.updatedAt) : 0) ||

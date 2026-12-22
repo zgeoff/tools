@@ -5,6 +5,7 @@ import { createID } from '../state/create-id.ts';
 import type { FakeState } from '../state/types.ts';
 import type { FakeGitHubRecords } from '../types.ts';
 import { addRecord } from './add-record.ts';
+import { buildChanged } from './build-changed.ts';
 import { createRecords } from './create-records.ts';
 import { createRepo, writeBranchCommit } from './create-repo.ts';
 import { createUser } from './create-user.ts';
@@ -63,10 +64,10 @@ export function createRepoRecords(
       add: (input) => {
         const id = createID(state, 'branch rule', input.id);
 
-        return addRecord(state.branchRules, id, { parameters: {}, ...input, id }, 'branch rule');
+        return addRecord(state.branchRules, id, { ...input, id }, 'branch rule');
       },
       change: (current, changes) => {
-        const next = { ...current, ...changes, id: current.id };
+        const next = buildChanged(current, { ...changes, id: current.id });
 
         state.branchRules.set(current.id, next);
 

@@ -1,5 +1,7 @@
+import { toExactOptional } from '@zgeoff/std';
 import { buildKey } from '../state/build-key.ts';
 import { formatTimestamp } from '../state/format-timestamp.ts';
+import { toOptionalTimestamp } from '../state/to-optional-timestamp.ts';
 import type { FakeState, StoredPull } from '../state/types.ts';
 import type { PullRecord, PullSeed } from '../types.ts';
 import { readPull } from './read-pull.ts';
@@ -23,6 +25,7 @@ export function writePull(
     ...(isClosing && { headSHA: current.headSHA, baseSHA: current.baseSHA, closedAt: now }),
     ...(isReopening && { baseSHA: null, closedAt: null }),
     ...changes,
+    ...collectTimes(changes),
     state: nextState,
     ...(isMerged && !stored.merged && { mergedAt: changes.mergedAt ?? now }),
   };
@@ -30,4 +33,14 @@ export function writePull(
   state.pulls.set(buildKey(stored.repo, stored.number), next);
 
   return readPull(state, next);
+}
+
+// The times that a change gives, each in the form the fake stores.
+function collectTimes(changes: Partial<PullSeed>): Partial<PullSeed> {
+  return toExactOptional({
+    createdAt: toOptionalTimestamp(changes.createdAt) ?? undefined,
+    updatedAt: toOptionalTimestamp(changes.updatedAt) ?? undefined,
+    mergedAt: toOptionalTimestamp(changes.mergedAt),
+    closedAt: toOptionalTimestamp(changes.closedAt),
+  });
 }

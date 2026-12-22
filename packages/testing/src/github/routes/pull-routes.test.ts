@@ -325,6 +325,36 @@ test.each([
   expect(ctx.github.pulls.read({ repo: 'acme/kiln', number: 1 })?.headRepo).toBe('acme/fork');
 });
 
+test('it orders seeded times with offsets by the instant', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'a' } });
+
+  ctx.github.pulls.seed({
+    repo: 'acme/kiln',
+    head: 'glaze',
+    files: { 'b.txt': 'b' },
+    updatedAt: '2026-05-01T12:00:00+05:00',
+  });
+
+  ctx.github.pulls.seed({
+    repo: 'acme/kiln',
+    head: 'fire',
+    files: { 'c.txt': 'c' },
+    updatedAt: '2026-05-01T09:00:00.500Z',
+  });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/pulls?sort=updated');
+  const bodyJSON = await response.json();
+
+  const body = z.array(z.object({ number: z.number(), updated_at: z.string() })).parse(bodyJSON);
+
+  expect(body).toStrictEqual([
+    { number: 1, updated_at: '2026-05-01T07:00:00Z' },
+    { number: 2, updated_at: '2026-05-01T09:00:00Z' },
+  ]);
+});
+
 test.each([
   ['?sort=updated', [2, 1]],
   ['?sort=updated&direction=desc', [1, 2]],

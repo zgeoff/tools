@@ -45,6 +45,12 @@ The fake checks access on every request. When a test sends a made-up token, seed
   `createFakeGitHub({ apiURL: 'https://ghe.example/api/v3' })`, and add its handlers with
   `network.use`.
 
+## Keep the diffed files small
+
+The fake works out a patch with its own line diff, which takes memory that grows with the square of
+the number of rewritten lines. A test that rewrites many thousands of lines of one text file is slow
+or gets killed, so shrink the file.
+
 ## What it answers
 
 The fake answers REST routes for apps and installation tokens, repos, branches, git data, contents,

@@ -3,6 +3,8 @@ import { createUser } from '../records/create-user.ts';
 import { buildKey } from '../state/build-key.ts';
 import { createID } from '../state/create-id.ts';
 import { formatTimestamp } from '../state/format-timestamp.ts';
+import { toOptionalTimestamp } from '../state/to-optional-timestamp.ts';
+import { toTimestamp } from '../state/to-timestamp.ts';
 import type { FakeState, StoredPull } from '../state/types.ts';
 import type { PullRecord, PullSeed, RepoRecord } from '../types.ts';
 import { readPull } from './read-pull.ts';
@@ -24,7 +26,7 @@ export function createPull(state: FakeState, input: PullSeed): PullRecord {
   const base = input.base ?? repo.defaultBranch;
   const headRepo = input.headRepo ?? repo.fullName;
   const headSHA = writeHead(state, repo, { headRepo, head, base, files: input.files });
-  const createdAt = input.createdAt ?? formatTimestamp(state.settings.now());
+  const createdAt = toTimestamp(input.createdAt ?? formatTimestamp(state.settings.now()));
   const user = createUser(state, input.user ?? repo.fullName.split('/')[0] ?? '').login;
   const isMerged = input.merged ?? false;
   const isClosed = isMerged || input.state === 'closed';
@@ -36,7 +38,6 @@ export function createPull(state: FakeState, input: PullSeed): PullRecord {
     draft: false,
     mergeCommitSHA: null,
     mergedBy: null,
-    updatedAt: createdAt,
     labels: [],
     maintainerCanModify: false,
     autoMerge: null,
@@ -57,10 +58,11 @@ export function createPull(state: FakeState, input: PullSeed): PullRecord {
     mergeable: input.mergeable,
     user,
     createdAt,
+    updatedAt: toTimestamp(input.updatedAt ?? createdAt),
     state: isClosed ? 'closed' : 'open',
     merged: isMerged,
-    mergedAt: input.mergedAt ?? (isMerged ? createdAt : null),
-    closedAt: input.closedAt ?? (isClosed ? createdAt : null),
+    mergedAt: toOptionalTimestamp(input.mergedAt) ?? (isMerged ? createdAt : null),
+    closedAt: toOptionalTimestamp(input.closedAt) ?? (isClosed ? createdAt : null),
   };
 
   state.pulls.set(buildKey(repo.fullName, number), stored);

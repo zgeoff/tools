@@ -3,6 +3,7 @@ import { answerError } from '../http/answer-error.ts';
 import { answerJSON } from '../http/answer-json.ts';
 import { answerPage } from '../http/answer-page.ts';
 import type { RepoCall, Route } from '../http/types.ts';
+import { renderBranchRule } from '../render/render-branch-rule.ts';
 import { renderBranch } from '../render/render-branch.ts';
 import { renderRepo } from '../render/render-repo.ts';
 import { renderUser } from '../render/render-user.ts';
@@ -51,15 +52,7 @@ export const repoRoutes: readonly Route[] = [
         (rule) => rule.repo === call.repo.fullName && rule.branch === call.params['branch'],
       );
 
-      return answerPage(call, rules, (rule) => {
-        const source: components['schemas']['repository-rule-ruleset-info'] = {
-          ruleset_source_type: 'Repository',
-          ruleset_source: rule.repo,
-          ruleset_id: rule.id,
-        };
-
-        return { type: rule.type, parameters: rule.parameters, ...source };
-      });
+      return answerPage(call, rules, renderBranchRule);
     },
   },
   {

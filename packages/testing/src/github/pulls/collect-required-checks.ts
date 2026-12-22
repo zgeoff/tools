@@ -1,5 +1,6 @@
 import { buildKey } from '../state/build-key.ts';
 import type { FakeState } from '../state/types.ts';
+import type { StatusCheckParameter } from '../types.ts';
 
 export interface RequiredCheck {
   readonly context: string;
@@ -18,18 +19,11 @@ export function collectRequiredChecks(
     (context) => ({ context }),
   );
 
-  const ruled = [...state.branchRules.values()]
-    .filter(
-      (rule) =>
-        rule.repo === repo && rule.branch === branch && rule.type === 'required_status_checks',
-    )
-    .flatMap((rule) => {
-      const checks = rule.parameters['required_status_checks'];
-
-      return Array.isArray(checks)
-        ? checks.flatMap((check: unknown) => toRequiredCheck(check))
-        : [];
-    });
+  const ruled = [...state.branchRules.values()].flatMap((rule) =>
+    rule.repo === repo && rule.branch === branch && rule.type === 'required_status_checks'
+      ? (rule.parameters?.required_status_checks ?? []).map((check) => toRequiredCheck(check))
+      : [],
+  );
 
   const unique = new Map(
     [...classic, ...ruled].map((check: RequiredCheck) => [
@@ -41,17 +35,8 @@ export function collectRequiredChecks(
   return [...unique.values()];
 }
 
-function toRequiredCheck(check: unknown): readonly RequiredCheck[] {
-  if (
-    typeof check !== 'object' ||
-    check === null ||
-    !('context' in check) ||
-    typeof check.context !== 'string'
-  ) {
-    return [];
-  }
+function toRequiredCheck(check: StatusCheckParameter): RequiredCheck {
+  const appID = check.integration_id;
 
-  const appID = 'integration_id' in check ? check.integration_id : undefined;
-
-  return [{ context: check.context, ...(typeof appID === 'number' && { appID }) }];
+  return { context: check.context, ...(appID !== undefined && { appID }) };
 }

@@ -1,5 +1,7 @@
 import type { TreeFiles } from '../../fs/types.ts';
 
+export type * from './branch-rules/types.ts';
+
 export type FakePermissions = Readonly<Record<string, 'read' | 'write' | 'admin'>>;
 
 export interface AppSeed {
@@ -145,16 +147,6 @@ export interface BranchRecord extends BranchKey {
   readonly sha: string;
   readonly requiredChecks: readonly string[];
 }
-
-export interface BranchRuleSeed {
-  readonly id?: number;
-  readonly repo: string;
-  readonly branch: string;
-  readonly type: string;
-  readonly parameters?: Readonly<Record<string, unknown>>;
-}
-
-export type BranchRuleRecord = Readonly<Required<BranchRuleSeed>>;
 
 export interface PullKey {
   readonly repo: string;

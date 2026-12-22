@@ -80,7 +80,6 @@ test('it lists the rules of a branch', async () => {
   expect(body).toStrictEqual([
     {
       type: 'deletion',
-      parameters: {},
       ruleset_source_type: 'Repository',
       ruleset_source: 'acme/kiln',
       ruleset_id: 1,

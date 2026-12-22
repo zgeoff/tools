@@ -1,5 +1,7 @@
 import { createID } from '../state/create-id.ts';
 import { formatTimestamp } from '../state/format-timestamp.ts';
+import { toOptionalTimestamp } from '../state/to-optional-timestamp.ts';
+import { toTimestamp } from '../state/to-timestamp.ts';
 import type { FakeState } from '../state/types.ts';
 import type { CheckRunRecord, CheckRunSeed, FakeGitHubRecords, StatusRecord } from '../types.ts';
 import { addRecord } from './add-record.ts';
@@ -15,7 +17,13 @@ export function createCheckRecords(
       read: (id) => state.checkRuns.get(id),
       add: (input) => createCheckRun(state, input),
       change: (current, changes) => {
-        const next: CheckRunRecord = { ...current, ...changes, id: current.id };
+        const merged: CheckRunRecord = { ...current, ...changes, id: current.id };
+
+        const next: CheckRunRecord = {
+          ...merged,
+          startedAt: toTimestamp(merged.startedAt),
+          completedAt: toOptionalTimestamp(merged.completedAt) ?? null,
+        };
 
         state.checkRuns.set(current.id, next);
 
@@ -28,14 +36,14 @@ export function createCheckRecords(
       read: (id) => state.statuses.get(id),
       add: (input) => {
         const id = createID(state, 'status', input.id);
-        const createdAt = input.createdAt ?? formatTimestamp(state.settings.now());
+        const createdAt = toTimestamp(input.createdAt ?? formatTimestamp(state.settings.now()));
 
         const value: StatusRecord = {
           state: 'success',
           description: null,
           targetURL: null,
-          updatedAt: createdAt,
           ...input,
+          updatedAt: toTimestamp(input.updatedAt ?? createdAt),
           createdAt,
           id,
         };
@@ -43,7 +51,13 @@ export function createCheckRecords(
         return addRecord(state.statuses, id, value, 'status');
       },
       change: (current, changes) => {
-        const next = { ...current, ...changes, id: current.id };
+        const merged = { ...current, ...changes, id: current.id };
+
+        const next = {
+          ...merged,
+          createdAt: toTimestamp(merged.createdAt),
+          updatedAt: toTimestamp(merged.updatedAt),
+        };
 
         state.statuses.set(current.id, next);
 
@@ -58,7 +72,7 @@ export function createCheckRun(state: FakeState, input: CheckRunSeed): CheckRunR
   const id = createID(state, 'check run', input.id);
   const conclusion = input.conclusion ?? null;
   const status = input.status ?? (conclusion === null ? 'queued' : 'completed');
-  const startedAt = input.startedAt ?? formatTimestamp(state.settings.now());
+  const startedAt = toTimestamp(input.startedAt ?? formatTimestamp(state.settings.now()));
 
   const value: CheckRunRecord = {
     appID: null,
@@ -72,7 +86,8 @@ export function createCheckRun(state: FakeState, input: CheckRunSeed): CheckRunR
     status,
     conclusion,
     startedAt,
-    completedAt: input.completedAt ?? (status === 'completed' ? startedAt : null),
+    completedAt:
+      toOptionalTimestamp(input.completedAt) ?? (status === 'completed' ? startedAt : null),
   };
 
   return addRecord(state.checkRuns, id, value, 'check run');

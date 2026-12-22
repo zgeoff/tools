@@ -86,6 +86,27 @@ test('it keeps the sha of a commit that an update changes, and a made-up sha as 
   expect(commit).toMatchObject({ sha: 'abc1', verified: true, files: { 'a.txt': 'a' } });
 });
 
+test('it stores each seeded and updated time of a check in one form', () => {
+  const github = createFakeGitHub();
+
+  github.repos.seed({ fullName: 'acme/kiln' });
+
+  const run = github.checkRuns.seed({
+    repo: 'acme/kiln',
+    sha: 'abc',
+    name: 'unit',
+    startedAt: '2026-05-01T12:00:00+02:00',
+  });
+
+  const status = github.statuses.seed({ repo: 'acme/kiln', sha: 'abc', context: 'unit' });
+  const updated = github.statuses.update(status.id, { updatedAt: '2026-05-01T12:00:00.250Z' });
+
+  expect([run.startedAt, updated.updatedAt]).toStrictEqual([
+    '2026-05-01T10:00:00Z',
+    '2026-05-01T12:00:00Z',
+  ]);
+});
+
 test('#seed refuses a token with no holder', () => {
   const github = createFakeGitHub();
 

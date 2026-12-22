@@ -1,4 +1,5 @@
 import type { FakeState } from '../state/types.ts';
+import { submoduleMode } from './constants.ts';
 
 // The shas of the trees and blobs that the repo holds: those its commits reach, and those posted
 // to it. The fake keeps the objects of every repo in one store.
@@ -11,7 +12,10 @@ export function collectRepoObjects(state: FakeState, repo: string): ReadonlySet<
   // A set's iterator also visits what is added while it runs.
   for (const sha of held) {
     for (const entry of state.trees.get(sha)?.values() ?? []) {
-      held.add(entry.sha);
+      // A submodule's sha names a commit of another repo.
+      if (entry.mode !== submoduleMode) {
+        held.add(entry.sha);
+      }
     }
   }
 
