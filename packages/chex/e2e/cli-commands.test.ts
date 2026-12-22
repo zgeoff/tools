@@ -335,3 +335,25 @@ test.each([
     refused: row.ran === null,
   });
 });
+
+test('it refuses the tracked shell scripts chex.config.ts does not allow', async () => {
+  const ctx = await setupTest();
+
+  await writeTreeFiles(ctx.repo, {
+    'chex.config.ts':
+      "export default { shellScripts: { allowed: { 'deploy/brew.sh': 'runs with no Bun', 'gone.sh': 'kept' } } };\n",
+    'deploy/brew.sh': 'echo brew\n',
+    'bin/pour': '#!/usr/bin/env bash\necho pour\n',
+  });
+
+  await commitAllFiles(ctx.repo, ctx.env, 'chore: add the scripts');
+
+  const result = await ctx.runChex(['shell-scripts']);
+
+  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringMatching(
+      /^bin\/pour is a shell script, .*\n.*lists gone\.sh, which names no tracked shell script\..*\nbounced: shell-scripts\n$/u,
+    ),
+  });
+});
