@@ -14,7 +14,10 @@ test('it returns the messages of each target under its name, in the order given'
 
   expect(result).toStrictEqual([
     { target: 'pan.ts', messages: [] },
-    { target: 'mug.ts', messages: [expect.objectContaining({ ruleId: 'zgeoff/no-class' })] },
+    {
+      target: 'mug.ts',
+      messages: [expect.objectContaining({ ruleId: 'zgeoff/no-class', line: 1, severity: 2 })],
+    },
   ]);
 });
 

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { analyze } from '@typescript-eslint/scope-manager';
 import type { TSESTree } from '@typescript-eslint/types';
 import { visitorKeys } from '@typescript-eslint/visitor-keys';
@@ -7,7 +7,6 @@ import { isRecord } from '@zgeoff/std';
 import type { ESLint } from 'eslint';
 import { Linter } from 'eslint';
 import { parseSync } from 'oxc-parser';
-import invariant from 'tiny-invariant';
 import buildMaxTestTimeout from '../../build-max-test-timeout.js';
 import buildTestBesideModule from '../../build-test-beside-module.js';
 import plugin from '../../plugin.js';
@@ -47,10 +46,14 @@ export async function runESLintVerify(
   rigLanes: RigLanes = null,
 ): Promise<VerifiedFile[]> {
   if (oncePerRunRules.some((rule) => rule in rules)) {
-    // a second run over one tree would drop a report that oxlint makes in every run
-    invariant(!linted.has(directory), `${directory} was linted before; lint a fresh tree`);
+    const tree = resolve(directory);
 
-    linted.add(directory);
+    // a second run over one tree would drop a report that oxlint makes in every run
+    if (linted.has(tree)) {
+      throw new Error(`${tree} was linted before; lint a fresh tree`);
+    }
+
+    linted.add(tree);
   }
 
   const zgeoffPlugin = buildZgeoffPlugin(rigLanes);
