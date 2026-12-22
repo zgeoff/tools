@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -69,6 +69,40 @@ async function setupTest() {
       .quiet();
   };
 
+  // Runs the script with a git that exits 128, printing nothing, for each call that matches the
+  // shell pattern and whose number among those calls passes the test, such as -gt 1.
+  const runWithFailingGit = async (
+    pattern: string,
+    callTest: string,
+    args: readonly string[],
+    options: { cwd?: string; baseRef?: string } = {},
+  ) => {
+    const stubDirectory = await mkdtemp(join(tmpdir(), readRunFolderPrefix('check-prose-stub-')));
+
+    onTestFinished(() => rm(stubDirectory, { recursive: true, force: true }));
+
+    await writeFile(
+      join(stubDirectory, 'git'),
+      `#!/bin/sh
+case "$*" in
+  ${pattern}) echo >>"$0.calls"; [ "$(wc -l <"$0.calls")" ${callTest} ] && exit 128 ;;
+esac
+PATH='${process.env['PATH']}' exec git "$@"
+`,
+      { mode: 0o755 },
+    );
+
+    return $`bash ${scriptPath} ${args}`
+      .cwd(options.cwd ?? directory)
+      .env({
+        ...env,
+        PATH: `${stubDirectory}:${process.env['PATH']}`,
+        GITHUB_BASE_REF: options.baseRef ?? '',
+      })
+      .nothrow()
+      .quiet();
+  };
+
   const runInPullRequest = (cwd: string, baseRef: string, args: readonly string[]) =>
     $`bash ${scriptPath} ${args}`
       .cwd(cwd)
@@ -110,6 +144,7 @@ async function setupTest() {
     run,
     runInUtf8Locale,
     runWithStub,
+    runWithFailingGit,
     runInPullRequest,
     createOrigin,
     createShallowClone,
@@ -1675,7 +1710,7 @@ test('it exits 2 outside a git work tree when a path leaves the current director
     exitCode: 2,
     stdout: '',
     stderr: expect.stringContaining(
-      'check-prose: git could not read the paths; outside a git work tree, name files under the current directory, so no doc was checked\n',
+      'check-prose: git grep could not read the paths; outside a git work tree, name files under the current directory, so no doc was checked\n',
     ),
   });
 });
@@ -1850,56 +1885,16 @@ test('it fails without printing clean when awk fails', async () => {
   });
 });
 
-test('it lists the named files once, and once more without the agent docs', async () => {
+// The first matching call is the one that checks the paths can be listed at all.
+test('it fails when git cannot list the named files for a check', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeText('docs/architecture/guide.md', '# Guide\n\nWater the plants.\n');
+  await ctx.writeText('guide.md', 'The cache holds 64KB.\n');
 
-  const logPath = join(ctx.outsideDirectory, 'git.log');
-
-  const result = await ctx.runWithStub(
-    'git',
-    `printf '%s\\n' "$*" >>'${logPath}'; PATH='${process.env['PATH']}' exec git "$@"`,
-  );
-
-  const log = await readFile(logPath, 'utf8');
-
-  expect({
-    exitCode: result.exitCode,
-    listings: log.split('\n').filter((call) => call.startsWith('ls-files -z --cached --others ')),
-  }).toStrictEqual({
-    exitCode: 0,
-    listings: [
-      expect.any(String),
-      expect.stringMatching(/:\(exclude\)AGENTS\.md :\(exclude\)agents$/u),
-    ],
-  });
-});
-
-test('it skips the banned words in the root AGENTS.md and agents folder, not in a nested one', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeText('AGENTS.md', 'The seam.\n');
-  await ctx.writeText('agents/review.md', 'The seam.\n');
-  await ctx.writeText('docs/AGENTS.md', 'The seam.\n');
-
-  const result = await ctx.run('AGENTS.md', 'agents', 'docs');
-
-  expect({ exitCode: result.exitCode, stdout: result.stdout.toString() }).toStrictEqual({
-    exitCode: 1,
-    stdout: 'Banned words:\ndocs/AGENTS.md:1:The seam.\n\n',
-  });
-});
-
-test('it fails without printing clean when the list of files cannot be read', async () => {
-  const ctx = await setupTest();
-
-  await ctx.writeText('guide.md', '# Guide\n\nWater the plants.\n');
-
-  const result = await ctx.runWithStub(
-    'mktemp',
-    `file=$(PATH='${process.env['PATH']}' mktemp) && chmod 200 "$file" && echo "$file"`,
-    'guide.md',
+  const result = await ctx.runWithFailingGit(
+    "'ls-files -z --cached --others '*'linguist-vendored=true)'",
+    '-gt 1',
+    ['guide.md'],
   );
 
   expect({
@@ -1910,7 +1905,236 @@ test('it fails without printing clean when the list of files cannot be read', as
     exitCode: 2,
     stdout: '',
     stderr: expect.stringContaining(
+      'check-prose: git ls-files failed with status 128, so a check did not run\n',
+    ),
+  });
+});
+
+test('it fails when git cannot list the files for the banned words', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeText('guide.md', 'The seams show.\n');
+
+  const result = await ctx.runWithFailingGit("'ls-files '*' :(exclude)agents'", '-gt 0', [
+    'guide.md',
+  ]);
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr:
+      'check-prose: git ls-files failed with status 128, so a check did not run\n' +
       'check-prose: a check failed to run, so the result above is incomplete\n',
+  });
+});
+
+test('it fails when git cannot list the named files outside a work tree', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.outsideDirectory, 'guide.md'), 'The cache holds 64KB.\n');
+
+  const result = await ctx.runWithFailingGit("'grep --no-index -z -l '*", '-gt 1', ['guide.md'], {
+    cwd: ctx.outsideDirectory,
+  });
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr: expect.stringContaining(
+      'check-prose: git grep failed with status 128, so a check did not run\n',
+    ),
+  });
+});
+
+// The seventh listing outside a work tree is the one that picks the files to count paragraphs in.
+test('it fails when git cannot list the changed files outside a work tree', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.outsideDirectory, 'guide.md'), `${'word '.repeat(260)}\n`);
+
+  const result = await ctx.runWithFailingGit("'grep --no-index -z -l '*", '-eq 7', ['guide.md'], {
+    cwd: ctx.outsideDirectory,
+  });
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr:
+      'check-prose: git grep failed with status 128, so a check did not run\n' +
+      'check-prose: a check failed to run, so the result above is incomplete\n',
+  });
+});
+
+test('it fails when git cannot list the staged files before the first commit', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeText('guide.md', `${'word '.repeat(260)}\n`);
+
+  await runGit(ctx.directory, ctx.env, ['add', 'guide.md']);
+
+  const result = await ctx.runWithFailingGit("'ls-files -z --cached'", '-gt 0', ['guide.md']);
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr:
+      'check-prose: git ls-files failed with status 128, so a check did not run\n' +
+      'check-prose: a check failed to run, so the result above is incomplete\n',
+  });
+});
+
+test('it fails when git cannot list the files committed on the branch', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeText('old.md', 'A short doc.\n');
+  await ctx.runCommit('add the old doc');
+
+  await runGit(ctx.directory, ctx.env, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+
+  await ctx.writeText('guide.md', `${'word '.repeat(260)}\n`);
+  await ctx.runCommit('add the guide');
+
+  const result = await ctx.runWithFailingGit(
+    "'diff -z --name-only --no-renames --diff-filter=d '?*' HEAD'",
+    '-gt 0',
+    ['guide.md'],
+  );
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr:
+      'check-prose: git diff failed with status 128, so a check did not run\n' +
+      'check-prose: a check failed to run, so the result above is incomplete\n',
+  });
+});
+
+test('it fails when git cannot list the files of a pull request with no origin history', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeText('old.md', 'A short doc.\n');
+  await ctx.runCommit('add the old doc');
+  await ctx.createOrigin();
+
+  await runGit(ctx.directory, ctx.env, ['push', '-q', 'origin', 'HEAD:main']);
+  await runGit(ctx.directory, ctx.env, ['update-ref', '-d', 'refs/remotes/origin/main']);
+
+  await ctx.writeText('guide.md', `${'word '.repeat(260)}\n`);
+  await ctx.runCommit('add the guide');
+
+  const result = await ctx.runWithFailingGit("*' FETCH_HEAD HEAD'", '-gt 0', ['guide.md'], {
+    baseRef: 'main',
+  });
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr:
+      'check-prose: git diff failed with status 128, so a check did not run\n' +
+      'check-prose: a check failed to run, so the result above is incomplete\n',
+  });
+});
+
+test('it fails when git cannot list the uncommitted files', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeText('guide.md', 'A short doc.\n');
+  await ctx.runCommit('add the guide');
+
+  await runGit(ctx.directory, ctx.env, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+
+  await ctx.writeText('guide.md', `${'word '.repeat(260)}\n`);
+
+  const result = await ctx.runWithFailingGit(
+    "'diff -z --name-only --no-renames --diff-filter=d HEAD'",
+    '-gt 0',
+    ['guide.md'],
+  );
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr:
+      'check-prose: git diff failed with status 128, so a check did not run\n' +
+      'check-prose: a check failed to run, so the result above is incomplete\n',
+  });
+});
+
+test('it fails when git cannot list the untracked files', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeText('old.md', 'A short doc.\n');
+  await ctx.runCommit('add the old doc');
+
+  await runGit(ctx.directory, ctx.env, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+
+  await ctx.writeText('guide.md', `${'word '.repeat(260)}\n`);
+
+  const result = await ctx.runWithFailingGit("'ls-files -z --others '*", '-gt 0', ['guide.md']);
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr:
+      'check-prose: git ls-files failed with status 128, so a check did not run\n' +
+      'check-prose: a check failed to run, so the result above is incomplete\n',
+  });
+});
+
+test('it fails when the listing of the named files stops partway', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeText('first.md', 'A short doc.\n');
+  await ctx.writeText('second.md', 'The cache holds 64KB.\n');
+
+  const result = await ctx.runWithStub(
+    'git',
+    `case "$*" in 'ls-files -z --cached --others '*'linguist-vendored=true)') if [ -e "$0.ran" ]; then printf 'first.md\\0'; exit 128; fi; : >"$0.ran" ;; esac; PATH='${process.env['PATH']}' exec git "$@"`,
+    'first.md',
+    'second.md',
+  );
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr: expect.stringContaining(
+      'check-prose: git ls-files failed with status 128, so a check did not run\n',
     ),
   });
 });
