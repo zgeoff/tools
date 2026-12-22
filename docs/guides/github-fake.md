@@ -72,8 +72,10 @@ Over GraphQL, it answers:
 - `updateRefs`;
 - `enablePullRequestAutoMerge` and `disablePullRequestAutoMerge`.
 
-A request for any other route or field fails the test through msw, and gets 501 from the server.
-Auto-merge is only recorded: the fake never merges a pull request by itself.
+A request for any other route or root field, or for any other object on `repository` or on its
+`pullRequest`, fails the test through msw, and gets 501 from the server. A value that the fake
+doesn't hold on an object it answers, such as `repository { diskUsage }`, is left out of the answer
+with no error. Auto-merge is only recorded: the fake never merges a pull request by itself.
 
 A root review comment that you seed opens a thread, so seed the comment and then change the thread
 with `github.reviewThreads.update`. A delivery's ID is a string, which keeps every digit of an ID
