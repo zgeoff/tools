@@ -214,3 +214,17 @@ test('#seed refuses a pull request with the number of an issue', () => {
     ctx.github.pulls.seed({ repo: 'acme/kiln', number: 3, head: 'a', files: { 'b.txt': 'b' } }),
   ).toThrow('has an issue 3');
 });
+
+test('it sorts issues by their comments', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln' });
+  ctx.github.issues.seed({ repo: 'acme/kiln' });
+  ctx.github.issues.seed({ repo: 'acme/kiln' });
+  ctx.github.issueComments.seed({ repo: 'acme/kiln', number: 1, body: 'a' });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/issues?sort=comments');
+  const body = await response.json();
+
+  expect(body).toMatchObject([{ number: 1 }, { number: 2 }]);
+});

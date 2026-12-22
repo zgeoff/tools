@@ -17,9 +17,9 @@ import { answerCombinedStatus } from './answer-combined-status.ts';
 
 const contentsRead = { name: 'contents', level: 'read' } as const;
 
-// GitHub's limits for a compare with no page asked.
+// GitHub's limits for a compare or a commit with no page asked.
 const maxComparedCommits = 250;
-const maxComparedFiles = 300;
+const maxListedFiles = 300;
 
 export const historyRoutes: readonly Route[] = [
   {
@@ -70,21 +70,18 @@ function answerComparison(call: RepoCall): Response {
     return answerNotFound();
   }
 
-  const isPaged = call.url.searchParams.has('page') || call.url.searchParams.has('per_page');
-
-  const page = isPaged
+  const page = isPaged(call)
     ? pickPage(call, range.ahead)
     : { items: range.ahead.slice(-maxComparedCommits), headers: {} };
 
   // Only the first page lists the files.
   const isFirstPage = Number(call.url.searchParams.get('page') ?? '1') <= 1;
-  const listed = isFirstPage ? maxComparedFiles : 0;
 
   const files = collectFileChanges(
     call.state,
     collectTreeFiles(call.state, mergeBase.tree),
     collectTreeFiles(call.state, commits.get(head.sha)?.tree ?? ''),
-  ).slice(0, listed);
+  ).slice(0, maxListedFiles);
 
   const spec = `${encodePath(baseRef)}...${encodePath(headRef)}`;
   const html = `${call.htmlBase}/${call.repo.fullName}/compare/${spec}`;
@@ -103,10 +100,14 @@ function answerComparison(call: RepoCall): Response {
     behind_by: range.behindBy,
     total_commits: range.ahead.length,
     commits: page.items.map((commit) => renderCommit(call, commit)),
-    files: files.map((file) => renderDiffEntry(call, file, head.sha)),
+    ...(isFirstPage && { files: files.map((file) => renderDiffEntry(call, file, head.sha)) }),
   };
 
   return answerJSON(answer, 200, page.headers);
+}
+
+function isPaged(call: RepoCall): boolean {
+  return call.url.searchParams.has('page') || call.url.searchParams.has('per_page');
 }
 
 function pickComparisonStatus(
@@ -145,11 +146,15 @@ function answerCommit(call: RepoCall): Response {
   const additions = files.reduce((sum, file) => sum + file.additions, 0);
   const deletions = files.reduce((sum, file) => sum + file.deletions, 0);
 
+  const page = isPaged(call)
+    ? pickPage(call, files)
+    : { items: files.slice(0, maxListedFiles), headers: {} };
+
   const answer: components['schemas']['commit'] = {
     ...renderCommit(call, commit),
     stats: { additions, deletions, total: additions + deletions },
-    files: files.map((file) => renderDiffEntry(call, file, commit.sha)),
+    files: page.items.map((file) => renderDiffEntry(call, file, commit.sha)),
   };
 
-  return answerJSON(answer);
+  return answerJSON(answer, 200, page.headers);
 }

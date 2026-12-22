@@ -2,6 +2,7 @@ import { answerNotFound } from '../http/answer-not-found.ts';
 import { answerPage } from '../http/answer-page.ts';
 import type { RepoCall, Route } from '../http/types.ts';
 import { renderReviewComment } from '../render/render-review-comment.ts';
+import { collectOldestFirst } from '../state/collect-oldest-first.ts';
 import { answerEditedReviewComment } from './answer-edited-review-comment.ts';
 import { answerNewReply } from './answer-new-reply.ts';
 import { answerNewReviewComment } from './answer-new-review-comment.ts';
@@ -59,7 +60,18 @@ function answerReviewComments(call: RepoCall): Response {
       Date.parse(comment.updatedAt) >= since,
   );
 
-  return call.url.searchParams.get('direction') === 'desc'
-    ? answerPage(call, comments.toReversed(), (comment) => renderReviewComment(call, comment))
-    : answerPage(call, comments, (comment) => renderReviewComment(call, comment));
+  // With no sort the comments are in the order of their ids.
+  const sort = call.url.searchParams.get('sort');
+
+  const ascending =
+    sort === null
+      ? comments
+      : collectOldestFirst(comments, (comment) =>
+          sort === 'updated' ? comment.updatedAt : comment.createdAt,
+        );
+
+  const sorted =
+    call.url.searchParams.get('direction') === 'desc' ? ascending.toReversed() : ascending;
+
+  return answerPage(call, sorted, (comment) => renderReviewComment(call, comment));
 }

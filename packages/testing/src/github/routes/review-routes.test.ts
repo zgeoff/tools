@@ -157,3 +157,23 @@ test('#seed refuses a reply to a comment of another pull request', () => {
     ctx.github.reviewComments.seed({ repo: 'acme/kiln', number: 1, path: 'a', inReplyTo: 9 }),
   ).toThrow('no review comment 9');
 });
+
+test('it sorts review comments by when they were updated', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'glaze.ts': 'blue' } });
+  ctx.github.pulls.seed({ repo: 'acme/kiln', head: 'fire', files: { 'glaze.ts': 'red' } });
+
+  const place = { repo: 'acme/kiln', number: 1, path: 'glaze.ts' };
+
+  ctx.github.reviewComments.seed({ ...place, updatedAt: '2026-05-02T00:00:00Z' });
+  ctx.github.reviewComments.seed({ ...place, updatedAt: '2026-05-01T00:00:00Z' });
+
+  const response = await fetch(
+    'https://api.github.com/repos/acme/kiln/pulls/1/comments?sort=updated',
+  );
+
+  const body = await response.json();
+
+  expect(body).toMatchObject([{ id: 2 }, { id: 1 }]);
+});

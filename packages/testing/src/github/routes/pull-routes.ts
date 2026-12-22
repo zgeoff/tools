@@ -8,7 +8,10 @@ import { readPull } from '../pulls/read-pull.ts';
 import { renderCommit } from '../render/render-commit.ts';
 import { renderDiffEntry } from '../render/render-diff-entry.ts';
 import { renderPull, renderPullSummary } from '../render/render-pull.ts';
+import { countComments } from '../state/count-comments.ts';
+import { formatTimestamp } from '../state/format-timestamp.ts';
 import { isSameName } from '../state/is-same-name.ts';
+import type { StoredPull } from '../state/types.ts';
 import type { PullRecord } from '../types.ts';
 import { answerEditedPull } from './answer-edited-pull.ts';
 import { answerMerge } from './answer-merge.ts';
@@ -94,19 +97,46 @@ function answerPulls(call: RepoCall): Response {
 
   const sort = query.get('sort') ?? 'created';
   const direction = query.get('direction') ?? (sort === 'created' ? 'desc' : 'asc');
-
-  // The fake stores each timestamp in one fixed form, so the strings sort by time.
-  const ascending = matching.toSorted(
-    (left, right) =>
-      (sort === 'updated' ? left.updatedAt.localeCompare(right.updatedAt) : 0) ||
-      left.number - right.number,
-  );
-
+  const ascending = collectSortedPulls(call, matching, sort);
   const sorted = direction === 'asc' ? ascending : ascending.toReversed();
 
   return answerPage(call, sorted, (stored) =>
     renderPullSummary(call, readPull(call.state, stored)),
   );
+}
+
+// A month, as long-running counts it.
+const monthMs = 30 * 86_400_000;
+
+// Oldest or fewest first. long-running also leaves out a pull request that is not open, is a month
+// old or less, or has had no activity within the month.
+function collectSortedPulls(
+  call: RepoCall,
+  pulls: readonly StoredPull[],
+  sort: string,
+): StoredPull[] {
+  const monthAgo = formatTimestamp(call.state.settings.now() - monthMs);
+
+  const listed =
+    sort === 'long-running'
+      ? pulls.filter(
+          (pull) =>
+            pull.state === 'open' && pull.createdAt < monthAgo && pull.updatedAt >= monthAgo,
+        )
+      : pulls;
+
+  return listed.toSorted((left, right) => {
+    const comments = () =>
+      countComments(call.state.issueComments, left) -
+      countComments(call.state.issueComments, right);
+
+    const times = () =>
+      sort === 'updated'
+        ? left.updatedAt.localeCompare(right.updatedAt)
+        : left.createdAt.localeCompare(right.createdAt);
+
+    return (sort === 'popularity' ? comments() : times()) || left.number - right.number;
+  });
 }
 
 function answerFromPull(call: RepoCall, answer: (pull: PullRecord) => Response): Response {

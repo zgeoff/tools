@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { answerError } from '../http/answer-error.ts';
 import { answerJSON } from '../http/answer-json.ts';
 import { answerNotFound } from '../http/answer-not-found.ts';
 import { parseBody } from '../http/parse-body.ts';
@@ -21,6 +22,10 @@ export function answerNewReply(call: RepoCall): Response {
 
   if (!body.isValid) {
     return body.refusal;
+  }
+
+  if (parent.inReplyTo !== null) {
+    return answerError(422, 'Validation Failed: a reply cannot be replied to');
   }
 
   const comment = createReviewComment(call.state, {

@@ -6,6 +6,7 @@ import { parseBody } from '../http/parse-body.ts';
 import type { RepoCall, Route } from '../http/types.ts';
 import { createIssue } from '../records/issues/create-issue.ts';
 import { renderIssue } from '../render/render-issue.ts';
+import { countComments } from '../state/count-comments.ts';
 import { findIssueView } from '../state/find-issue-view.ts';
 import type { IssueView } from '../state/find-issue-view.ts';
 import { createCallerUser } from './create-caller-user.ts';
@@ -43,7 +44,7 @@ function answerIssues(call: RepoCall): Response {
   const state = query.get('state') ?? 'open';
   const labels = query.get('labels')?.split(',') ?? [];
   const since = Date.parse(query.get('since') ?? '1970-01-01T00:00:00Z');
-  const sort = query.get('sort') === 'updated' ? 'updatedAt' : 'createdAt';
+  const sort = query.get('sort') ?? 'created';
   const direction = query.get('direction') ?? 'desc';
 
   const numbers = [...call.state.issues.values(), ...call.state.pulls.values()].flatMap((issue) =>
@@ -63,12 +64,26 @@ function answerIssues(call: RepoCall): Response {
         Date.parse(issue.updatedAt) >= since,
     )
 
-    // The fake stores each timestamp in one fixed form, so the strings sort by time.
-    .toSorted((left, right) => left[sort].localeCompare(right[sort]) || left.number - right.number);
+    .toSorted(
+      (left, right) => compareIssues(call, sort, left, right) || left.number - right.number,
+    );
 
   const sorted = direction === 'asc' ? ascending : ascending.toReversed();
 
   return answerPage(call, sorted, (issue) => renderIssue(call, issue));
+}
+
+// The fake stores each timestamp in one fixed form, so the strings sort by time.
+function compareIssues(call: RepoCall, sort: string, left: IssueView, right: IssueView): number {
+  if (sort === 'comments') {
+    const comments = call.state.issueComments;
+
+    return countComments(comments, left) - countComments(comments, right);
+  }
+
+  const field = sort === 'updated' ? 'updatedAt' : 'createdAt';
+
+  return left[field].localeCompare(right[field]);
 }
 
 function answerNewIssue(call: RepoCall): Response {

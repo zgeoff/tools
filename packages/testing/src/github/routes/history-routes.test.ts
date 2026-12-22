@@ -187,3 +187,32 @@ test('it combines statuses whose contexts differ only by case into the newest', 
 
   expect(body).toMatchObject({ state: 'success', total_count: 1 });
 });
+
+test('it pages the files of a commit', async () => {
+  const ctx = { github: createFakeGitHub() };
+
+  network.use(...ctx.github.handlers);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'a', 'b.txt': 'b' } });
+
+  const response = await fetch(
+    'https://api.github.com/repos/acme/kiln/commits/main?per_page=1&page=2',
+  );
+
+  const body = await response.json();
+
+  expect(body).toMatchObject({ stats: { additions: 2 }, files: [{ filename: 'b.txt' }] });
+  expect(response.headers.get('link')).toContain('rel="prev"');
+});
+
+test('it leaves the files out of a later page of a comparison', async () => {
+  const ctx = { github: createFakeGitHub() };
+
+  network.use(...ctx.github.handlers);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'a' } });
+  ctx.github.branches.seed({ repo: 'acme/kiln', name: 'fire', files: { 'b.txt': 'b' } });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/compare/main...fire?page=2');
+  const body = await response.json();
+
+  expect(body).not.toHaveProperty('files');
+});

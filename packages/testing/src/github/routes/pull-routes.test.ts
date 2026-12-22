@@ -224,3 +224,34 @@ test.each([
 
   expect(body.map((pull) => pull.number)).toStrictEqual(numbers);
 });
+
+test.each([
+  ['?sort=created', [1, 2, 3]],
+  ['?sort=popularity&direction=desc', [2, 3, 1]],
+  ['?sort=long-running', [3, 1]],
+])('it sorts the pull requests of "%s" as GitHub documents', async (query, numbers) => {
+  const clock = createFakeClock({ startMs: Date.parse('2026-05-01T00:00:00Z') });
+  const ctx = { github: createFakeGitHub({ clock }) };
+
+  network.use(...ctx.github.handlers);
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln' } });
+
+  for (const seed of [
+    { head: 'one', createdAt: '2026-03-03T00:00:00Z', updatedAt: '2026-04-20T00:00:00Z' },
+    { head: 'two', createdAt: '2026-03-02T00:00:00Z', updatedAt: '2026-03-02T00:00:00Z' },
+    { head: 'three', createdAt: '2026-03-01T00:00:00Z', updatedAt: '2026-04-20T00:00:00Z' },
+  ]) {
+    ctx.github.pulls.seed({ repo: 'acme/kiln', files: { [seed.head]: 'a' }, ...seed });
+  }
+
+  ctx.github.issueComments.seed({ repo: 'acme/kiln', number: 2, body: 'a' });
+  ctx.github.issueComments.seed({ repo: 'acme/kiln', number: 2, body: 'b' });
+  ctx.github.issueComments.seed({ repo: 'acme/kiln', number: 3, body: 'c' });
+
+  const response = await fetch(`https://api.github.com/repos/acme/kiln/pulls${query}`);
+  const bodyJSON = await response.json();
+
+  const body = z.array(z.object({ number: z.number() })).parse(bodyJSON);
+
+  expect(body.map((pull) => pull.number)).toStrictEqual(numbers);
+});
