@@ -1,4 +1,5 @@
 import type { SyncPullRequest } from './parse-sync-pull-requests.ts';
+import { renderSyncAlarmTitle } from './render-sync-alarm-title.ts';
 
 export interface SyncAlarmFacts {
   // The open pull requests of the sync branch.
@@ -26,7 +27,7 @@ export function pickSyncAlarm(facts: Readonly<SyncAlarmFacts>): SyncAlarm {
     return { kind: 'quiet' };
   }
 
-  const title = `repo-sync: pull request #${stuck.number} is red for more than a day`;
+  const title = renderSyncAlarmTitle(stuck.number);
 
   if (facts.issueTitles.includes(title)) {
     return { kind: 'quiet' };
@@ -38,7 +39,7 @@ export function pickSyncAlarm(facts: Readonly<SyncAlarmFacts>): SyncAlarm {
     body: [
       `The repo-sync pull request ${stuck.url}, opened at ${stuck.createdAt}, has a failing check, so it does not merge and this repo stops taking the shared files from zgeoff/tools.`,
       '',
-      'Read the failing check and fix its cause: in this repo when the synced files break a check here, or in zgeoff/tools when the shared files are wrong. A fix in zgeoff/tools reaches this pull request in the next sync run. Close this issue once the pull request merges.',
+      'Read the failing check and fix its cause: in this repo when the synced files break a check here, or in zgeoff/tools when the shared files are wrong. A fix in zgeoff/tools reaches this pull request in the next sync run. A later sync run closes this issue once the pull request merges or closes.',
     ].join('\n'),
   };
 }

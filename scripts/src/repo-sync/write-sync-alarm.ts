@@ -1,6 +1,8 @@
 import { runCheckedCommand } from '../ci/run-checked-command.ts';
 import type { CommandResult, RunCommand } from '../ci/run-command.ts';
 import { runCommand } from '../ci/run-command.ts';
+import { collectClearedSyncAlarms } from './collect-cleared-sync-alarms.ts';
+import { parseOpenIssues } from './parse-open-issues.ts';
 import { parseSyncPullRequests } from './parse-sync-pull-requests.ts';
 import { pickSyncAlarm } from './pick-sync-alarm.ts';
 
@@ -42,7 +44,7 @@ export async function writeSyncAlarm(options: Readonly<WriteSyncAlarmOptions>): 
     return 1;
   }
 
-  const issues = await runAlarmCommand(options, [
+  const listedIssues = await runAlarmCommand(options, [
     'gh',
     'issue',
     'list',
@@ -51,34 +53,54 @@ export async function writeSyncAlarm(options: Readonly<WriteSyncAlarmOptions>): 
     '--limit',
     '1000',
     '--json',
-    'title',
-    '--jq',
-    '.[].title',
+    'number,title,author',
   ]);
+
+  const listedIssuesValue: unknown = JSON.parse(listedIssues.stdout);
+  const issues = parseOpenIssues(listedIssuesValue);
+
+  if (issues === null) {
+    options.writeOutput('::error::gh issue list printed no list of issues\n');
+
+    return 1;
+  }
 
   const alarm = pickSyncAlarm({
     pullRequests,
-    issueTitles: issues.stdout.split('\n'),
+    issueTitles: issues.map((issue) => issue.title),
     now: options.now,
   });
 
   if (alarm.kind === 'quiet') {
     options.writeOutput('No new sync pull request is red for more than a day.\n');
+  } else {
+    const created = await runAlarmCommand(options, [
+      'gh',
+      'issue',
+      'create',
+      '--title',
+      alarm.title,
+      '--body',
+      alarm.body,
+    ]);
 
-    return 0;
+    options.writeOutput(`::warning::Opened ${created.stdout.trim()}: ${alarm.title}\n`);
   }
 
-  const created = await runAlarmCommand(options, [
-    'gh',
-    'issue',
-    'create',
-    '--title',
-    alarm.title,
-    '--body',
-    alarm.body,
-  ]);
+  for (const cleared of collectClearedSyncAlarms({ pullRequests, issues })) {
+    await runAlarmCommand(options, [
+      'gh',
+      'issue',
+      'close',
+      String(cleared.issueNumber),
+      '--comment',
+      `Pull request #${cleared.pullRequestNumber} is no longer open, so this alarm is over.`,
+    ]);
 
-  options.writeOutput(`::warning::Opened ${created.stdout.trim()}: ${alarm.title}\n`);
+    options.writeOutput(
+      `Closed issue #${cleared.issueNumber}: pull request #${cleared.pullRequestNumber} is no longer open.\n`,
+    );
+  }
 
   return 0;
 }
