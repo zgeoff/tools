@@ -32,9 +32,11 @@ export function createHandlers(fake: Fake): readonly RequestHandler[] {
   const graphql = http.post(
     new RegExp(`^${RegExp.escape(graphqlURL)}(?:\\?.*)?$`, 'u'),
     async (info) => {
+      const arrivedAt = fake.state.resets;
+
       const text = await info.request.clone().text();
 
-      return isRoutedRequest(text) ? answerArrival(fake, info.request) : undefined;
+      return isRoutedRequest(text) ? answerArrival(fake, info.request, arrivedAt) : undefined;
     },
   );
 

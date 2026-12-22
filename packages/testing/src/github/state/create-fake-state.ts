@@ -29,5 +29,6 @@ export function createFakeState(settings: FakeSettings): FakeState {
     counters: new Map(),
     requests: [],
     interceptors: [],
+    resets: 0,
   };
 }

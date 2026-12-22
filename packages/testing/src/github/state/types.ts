@@ -90,4 +90,7 @@ export interface FakeState {
   readonly counters: Map<string, number>;
   readonly requests: RecordedRequest[];
   readonly interceptors: InterceptHandler[];
+
+  // How many times the state was reset.
+  resets: number;
 }

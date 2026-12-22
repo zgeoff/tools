@@ -10,4 +10,5 @@ export function removeFakeRecords(state: FakeState): void {
 
   state.requests.length = 0;
   state.interceptors.length = 0;
+  state.resets += 1;
 }

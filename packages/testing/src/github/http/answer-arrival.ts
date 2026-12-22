@@ -1,9 +1,18 @@
 import { answerRequest } from './answer-request.ts';
 import type { Fake } from './answer-request.ts';
+import { answerReset } from './answer-reset.ts';
 
 // Records the request, then answers it through the wrappers, the newest first. Each wrapper and the
-// fake read their own copy of the request.
-export async function answerArrival(fake: Fake, request: Request): Promise<Response> {
+// fake read their own copy of the request. arrivedAt is the reset count when the request came in.
+export async function answerArrival(
+  fake: Fake,
+  request: Request,
+  arrivedAt = fake.state.resets,
+): Promise<Response> {
+  if (fake.state.resets !== arrivedAt) {
+    return answerReset();
+  }
+
   const requests = fake.state.requests;
 
   const url = new URL(request.url);
@@ -18,9 +27,16 @@ export async function answerArrival(fake: Fake, request: Request): Promise<Respo
   // The slot is taken on arrival, so a request whose body streams in slowly keeps its place.
   const slot = requests.push(arrived) - 1;
 
-  requests[slot] = { ...arrived, body: await request.clone().text() };
+  const body = await request.clone().text();
 
-  let answer = () => answerRequest(fake, request.clone());
+  // A reset empties the log and the records, which are then another test's.
+  if (fake.state.resets !== arrivedAt) {
+    return answerReset();
+  }
+
+  requests[slot] = { ...arrived, body };
+
+  let answer = () => answerRequest(fake, request.clone(), arrivedAt);
 
   for (const wrap of fake.state.interceptors) {
     const inner = answer;
