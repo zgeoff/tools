@@ -58,22 +58,16 @@ const [thread] = github.reviewThreads.list({ rootCommentID: comment.id });
 github.reviewThreads.update(thread.id, { isResolved: true });
 ```
 
-To give a pull request a commit SHA that you choose, seed its commits and branches first, and then
-the pull request with no `files`:
+To choose the SHAs of a pull request, seed the base commit and its branch first, and name the head
+in the pull request:
 
 ```ts
 const [base, head] = ['a'.repeat(40), 'b'.repeat(40)];
 
-github.commits.seed({ repo: 'acme/kiln', sha: base, files: { 'glaze.ts': 'blue' } });
-github.branches.seed({ repo: 'acme/kiln', name: 'main', sha: base });
-github.commits.seed({
-  repo: 'acme/kiln',
-  sha: head,
-  parents: [base],
-  files: { 'glaze.ts': 'red' },
-});
-github.branches.seed({ repo: 'acme/kiln', name: 'glaze', sha: head });
-github.pulls.seed({ repo: 'acme/kiln', head: 'glaze' }); // its headSHA is head
+github.repos.seed({ fullName: 'acme/vase' });
+github.commits.seed({ repo: 'acme/vase', sha: base, files: { 'glaze.ts': 'blue' } });
+github.branches.seed({ repo: 'acme/vase', name: 'main', sha: base });
+github.pulls.seed({ repo: 'acme/vase', headSHA: head, files: { 'glaze.ts': 'red' } });
 ```
 
 To check what your client sent, read `github.requests`. It lists the method, path, headers and body
@@ -81,8 +75,16 @@ of each request that reached the fake, including one that the fake refused or th
 answered. It leaves out a request that another msw handler answered, and one to a route that the
 fake lacks.
 
+Anyone can read a public repo, so a client that sends no token still passes. To check that your
+client signs in, seed the repo with `private: true`.
+
 ## Change what it does
 
+- When your code runs on a test clock, make a fake in each test with that clock, as
+  `createFakeGitHub({ clock })`. The fake checks the times in an app's JWT and expires each
+  installation token after an hour, so on another clock it answers 401.
+- To test paging with a few records, set a small page, such as
+  `createFakeGitHub({ maxPageSize: 2 })`.
 - To stage a race, a rate limit or a failure, wrap the fake with `github.intercept`. Call `answer()`
   for the fake's own answer, or return yours:
 
@@ -112,11 +114,12 @@ the number of rewritten lines.
 Over REST, the fake answers for:
 
 - apps and installation tokens;
-- repos, branches, branch rules, collaborators, git data, contents and compare;
+- repos, branches, branch rules (a `deletion` rule refuses the delete of its branch), collaborators,
+  git data, contents and compare;
 - pull requests, with their files, commits, merge, review comments, replies and reviews;
 - issues and issue comments;
 - check runs and statuses;
-- releases by ID and by tag;
+- releases by ID and by tag, with a draft only by ID and only for a token that can write contents;
 - workflow runs, by ID and by workflow;
 - an app's webhook deliveries, one by one and a page at a time by cursor, each with a string for its
   ID, which keeps every digit of an ID above 2^53;
