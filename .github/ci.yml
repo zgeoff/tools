@@ -30,12 +30,4 @@ slow-tests:
   test-browser: always
   test-e2e: always
   test-host: always
-  # The Windows half of the file lock runs nowhere else.
-  test-windows:
-    run-when-changed:
-      - packages/std/**
-      - bun.lock
-      - bunfig.toml
-      - package.json
-      - .bun-version
-      - .github/workflows/main.yml
+  test-windows: always
