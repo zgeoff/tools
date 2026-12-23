@@ -1,6 +1,6 @@
 import { FFIType, dlopen, ptr } from 'bun:ffi';
 import { closeSync, openSync, writeFileSync } from 'node:fs';
-import { toNamespacedPath } from 'node:path';
+import { resolve, toNamespacedPath } from 'node:path';
 import type { LockFile } from './types.ts';
 
 const genericReadWrite = 0xc0_00_00_00;
@@ -12,7 +12,10 @@ const invalidHandle = -1n;
 
 // Node and Bun have no lock binding for Windows, so the lock calls LockFileEx through Bun's FFI.
 // The handle has no security attributes, so a process that the callback starts never inherits it.
-export function openWindowsLockFile(path: string): LockFile {
+export function openWindowsLockFile(lockPath: string): LockFile {
+  // The record is written by path, so a callback that changes the working folder must not move it.
+  const path = resolve(lockPath);
+
   // Creates a missing file, and fails with Node's own error for a path that can't be opened.
   closeSync(openSync(path, 'a'));
 

@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { createLockHolder } from '../test-utils/create-lock-holder.ts';
 import { readRunFolderPrefix } from '../test-utils/read-run-folder-prefix.ts';
 import { runLockContender } from '../test-utils/run-lock-contender.ts';
@@ -231,4 +231,26 @@ test('it keeps the holder record for each caller that finds the lock busy', asyn
     kind: 'busy',
     holder: expect.objectContaining({ pid: holder.pid }),
   });
+});
+
+test('it clears its record at a relative path after the callback changes the working folder', async () => {
+  const ctx = await setupTest();
+
+  const folder = process.cwd();
+
+  onTestFinished(() => {
+    process.chdir(folder);
+  });
+
+  process.chdir(dirname(ctx.lockPath));
+
+  await withFileLock(basename(ctx.lockPath), () => {
+    process.chdir(folder);
+
+    return Promise.resolve();
+  });
+
+  const record = await readFile(ctx.lockPath, 'utf8');
+
+  expect(record).toBe('');
 });

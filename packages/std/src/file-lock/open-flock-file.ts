@@ -27,7 +27,10 @@ export function openFlockFile(path: string): LockFile {
     },
     writeText: (text) => {
       ftruncateSync(descriptor, 0);
-      writeSync(descriptor, text);
+
+      if (text !== '') {
+        writeSync(descriptor, text);
+      }
     },
     close: () => {
       closeSync(descriptor);
