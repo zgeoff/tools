@@ -76,7 +76,8 @@ answered. It leaves out a request that another msw handler answered, and one to 
 fake lacks.
 
 Most reads of a public repo need no token, so a test can pass while your client sends none. To check
-that your client signs in, seed the repo with `private: true`.
+that your client signs in, seed the repo with `private: true`. Its owner can read it, and so can
+each collaborator that you seed.
 
 ## Change what it does
 
@@ -118,7 +119,9 @@ Over REST, the fake answers for:
 - apps and installation tokens;
 - repos, branches, branch rules (you can't delete a branch that has a `deletion` rule),
   collaborators, git data, contents and compare;
-- pull requests, with their files, commits, merge, review comments, replies and reviews;
+- pull requests, with their files, commits, merge, review comments, replies and reviews, where a
+  file that moves unchanged is a rename, and one that moves and changes is a removal and an
+  addition;
 - issues and issue comments;
 - check runs and statuses;
 - releases by ID and by tag, with a draft only by ID and only for a token that can write contents;
