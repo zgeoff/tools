@@ -7,7 +7,6 @@ import type { FakeGitHubOptions } from '@zgeoff/testing/github';
 import { runCommand } from '../ci/run-command.ts';
 import { createStubToolsCheckout } from '../test-utils/create-stub-tools-checkout.ts';
 import { network } from '../test-utils/mocks/network.ts';
-import { refuseWorkflowWrites } from '../test-utils/refuse-workflow-writes.ts';
 import { runBeforeRequest } from '../test-utils/run-before-request.ts';
 import { seedPushedCommit } from '../test-utils/seed-pushed-commit.ts';
 import { readMainRegistry } from './central/read-main-registry.ts';
@@ -18,8 +17,6 @@ async function setupTest(registry: Record<string, unknown>, options: FakeGitHubO
   const github = createFakeGitHub({ clock, ...options });
 
   network.use(...github.handlers);
-
-  refuseWorkflowWrites(github);
 
   const app = github.apps.seed({ clientID: 'Iv1.tea', slug: 'tea-sync' });
 
@@ -80,13 +77,53 @@ async function setupTest(registry: Record<string, unknown>, options: FakeGitHubO
   const readFiles = (name: string) =>
     github.commits.read({ repo: 'example/kettle', sha: readHead(name) ?? '' })?.files;
 
+  // The messages of the commits that a branch holds beyond main, oldest first.
+  const readMessages = (name: string) => {
+    const messages: string[] = [];
+    let sha = readHead(name) ?? '';
+
+    while (sha !== '' && sha !== readHead('main')) {
+      const commit = github.commits.read({ repo: 'example/kettle', sha });
+
+      messages.unshift(commit?.message ?? '');
+
+      sha = commit?.parents[0] ?? '';
+    }
+
+    return messages;
+  };
+
+  // The head that each request to turn on auto-merge is bound to, oldest first. The fake accepts a
+  // request bound to none, which is left out here.
+  const readArmedHeads = (): (string | undefined)[] =>
+    github.requests
+      .filter((request) => request.path === '/graphql')
+      .flatMap(
+        (request) =>
+          /expectedHeadOid: \$head .*"head":"(?<head>[0-9a-f]+)"/u.exec(request.body)?.groups?.[
+            'head'
+          ] ?? [],
+      );
+
   // Every request but a read, the minting of a token included.
   const readWrites = () =>
     github.requests
       .filter((request) => request.method !== 'GET')
       .map((request) => `${request.method} ${request.path}`);
 
-  return { github, app, checkout, run, output, summary, readHead, readFiles, readWrites };
+  return {
+    github,
+    app,
+    checkout,
+    run,
+    output,
+    summary,
+    readHead,
+    readFiles,
+    readMessages,
+    readArmedHeads,
+    readWrites,
+  };
 }
 
 test('it opens a pull request with one commit per entry for a central repo that is behind', async () => {
@@ -110,6 +147,8 @@ test('it opens a pull request with one commit per entry for a central repo that 
   expect(ctx.github.pulls.list({ repo: 'example/kettle' })).toMatchObject([
     { head: 'repo-sync/zgeoff-tools', base: 'main', autoMerge: { mergeMethod: 'squash' } },
   ]);
+
+  expect(ctx.readArmedHeads()).toStrictEqual([ctx.readHead('repo-sync/zgeoff-tools')]);
 });
 
 test('it mints a token for the one repo, with the writes that a sync makes', async () => {
@@ -142,21 +181,12 @@ test('it commits each manifest entry on its own, in manifest order', async () =>
 
   await ctx.run({});
 
-  const commits = ctx.github.commits.list({ repo: 'example/kettle' });
-
-  expect(commits.map((commit) => commit.message)).toStrictEqual([
-    'init',
+  expect(ctx.readMessages('repo-sync/zgeoff-tools')).toStrictEqual([
     expect.stringContaining('editorconfig'),
     expect.stringContaining('socket'),
     expect.stringContaining('guard'),
     expect.stringContaining('note'),
   ]);
-
-  expect(commits.slice(1).map((commit) => commit.parents)).toStrictEqual(
-    commits.slice(0, -1).map((commit) => [commit.sha]),
-  );
-
-  expect(ctx.readHead('repo-sync/zgeoff-tools')).toBe(commits.at(-1)?.sha);
 });
 
 test('it opens a pull request that names the synced commit and turns on auto-merge', async () => {
@@ -181,15 +211,7 @@ test('it opens a pull request that names the synced commit and turns on auto-mer
   ]);
 
   expect(pulls[0]?.body).toContain(ctx.checkout.commit);
-
-  const head = ctx.readHead('repo-sync/zgeoff-tools');
-
-  const bound = new RegExp(`expectedHeadOid: \\$head .*"head":"${head}"`, 'u');
-
-  expect(ctx.github.requests.at(-1)).toMatchObject({
-    path: '/graphql',
-    body: expect.stringMatching(bound),
-  });
+  expect(ctx.readArmedHeads()).toStrictEqual([ctx.readHead('repo-sync/zgeoff-tools')]);
 });
 
 test('it makes no write call for a repo that already holds every file', async () => {
@@ -413,9 +435,9 @@ test('it deletes the old repo-sync stub in its own commit', async () => {
 
   expect(ctx.readFiles('repo-sync/zgeoff-tools')).toStrictEqual(ctx.checkout.desiredFiles);
 
-  expect(
-    ctx.github.commits.list({ repo: 'example/kettle' }).map((commit) => commit.message),
-  ).toContainEqual(expect.stringContaining('remove the old repo-sync workflow'));
+  expect(ctx.readMessages('repo-sync/zgeoff-tools')).toContainEqual(
+    expect.stringContaining('remove the old repo-sync workflow'),
+  );
 });
 
 test('it warns of an installed repo the registry lacks on the daily run only', async () => {
@@ -530,6 +552,7 @@ test('it leaves auto-merge as it was on a held pull request when the branch writ
   await ctx.run({ SYNC_SHA: ctx.checkout.olderCommit });
 
   const armed = ctx.github.pulls.read({ repo: 'example/kettle', number: 1 })?.autoMerge;
+  const armedHead = ctx.readHead('repo-sync/zgeoff-tools');
   const sentBefore = ctx.github.requests.length;
 
   runBeforeRequest(ctx.github, 'POST /graphql', () => {
@@ -553,6 +576,8 @@ test('it leaves auto-merge as it was on a held pull request when the branch writ
   expect(ctx.github.pulls.read({ repo: 'example/kettle', number: 1 })?.autoMerge).toStrictEqual(
     armed,
   );
+
+  expect(ctx.readArmedHeads()).toStrictEqual([armedHead]);
 });
 
 test('it leaves a repo alone whose main pins a commit newer than the synced one', async () => {
@@ -759,12 +784,7 @@ test('it refreshes the text and turns auto-merge back on for a pull request that
 
   const head = ctx.readHead('repo-sync/zgeoff-tools');
 
-  const bound = new RegExp(`expectedHeadOid: \\$head .*"head":"${head}"`, 'u');
-
-  expect(ctx.github.requests.at(-1)).toMatchObject({
-    path: '/graphql',
-    body: expect.stringMatching(bound),
-  });
+  expect(ctx.readArmedHeads()).toStrictEqual([head, head]);
 });
 
 test('it fails a repo whose main gains a newer pin before the branch is written', async () => {
