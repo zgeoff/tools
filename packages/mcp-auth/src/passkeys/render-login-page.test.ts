@@ -59,5 +59,5 @@ test('it offers no sign-in and says how to enroll when no passkey is enrolled', 
   });
 
   expect(page).not.toInclude('<form');
-  expect(page).toInclude('make an enrollment token with its passkeys command');
+  expect(page).toInclude('run its command that enrolls a passkey');
 });
