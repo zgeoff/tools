@@ -4,15 +4,12 @@ import { isRecord } from '@zgeoff/std';
 export const baselinePackages = ['@zgeoff/chex', '@zgeoff/rig', '@zgeoff/diet'] as const;
 export const docsScript = 'chex prose length links readmes skill';
 
-// A script that init writes for a tool the repo installs and has no script for. It starts with
-// chex ci-only, so a whole-repo run happens only in CI and the push hook.
+// A script that init writes for a tool the repo installs and has no script for. The lint starts with
+// chex ci-only, so a whole-repo run happens only in CI and the push hook. The typecheck reads the
+// whole repo in one compiler run, which is cheap enough to run by hand.
 export const toolScripts = [
   { name: 'lint', tool: 'oxlint', body: 'chex ci-only lint -- oxlint' },
-  {
-    name: 'typecheck',
-    tool: '@typescript/native-preview',
-    body: 'chex ci-only typecheck -- tsgo --noEmit',
-  },
+  { name: 'typecheck', tool: 'tsrs', body: 'tsrs --fast -p tsconfig.json --noEmit' },
 ] as const;
 
 export type PackageOutcome =

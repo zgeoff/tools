@@ -115,7 +115,6 @@
         "@zgeoff/tools-scripts": "workspace:*",
         "msw": "catalog:",
         "tiny-invariant": "catalog:",
-        "tsrs": "catalog:",
         "typescript": "catalog:",
         "zod": "catalog:",
       },
@@ -129,7 +128,6 @@
         "@commitlint/load": "catalog:",
         "@types/bun": "catalog:",
         "tiny-invariant": "catalog:",
-        "tsrs": "catalog:",
         "typescript": "catalog:",
       },
       "peerDependencies": {
@@ -146,7 +144,6 @@
         "@types/bun": "catalog:",
         "@zgeoff/testing": "workspace:*",
         "tiny-invariant": "catalog:",
-        "tsrs": "catalog:",
         "typescript": "catalog:",
       },
     },
@@ -266,7 +263,6 @@
       "version": "0.1.2",
       "devDependencies": {
         "@types/bun": "catalog:",
-        "tsrs": "catalog:",
         "typescript": "catalog:",
       },
       "peerDependencies": {
@@ -289,7 +285,6 @@
         "@zgeoff/std": "workspace:*",
         "@zgeoff/testing": "workspace:*",
         "eslint": "catalog:",
-        "tsrs": "catalog:",
         "typescript": "catalog:",
       },
       "peerDependencies": {
@@ -302,7 +297,6 @@
       "devDependencies": {
         "@types/bun": "catalog:",
         "ajv": "catalog:",
-        "tsrs": "catalog:",
         "typescript": "catalog:",
       },
     },
@@ -417,7 +411,6 @@
       },
       "devDependencies": {
         "@types/bun": "catalog:",
-        "tsrs": "catalog:",
         "typescript": "catalog:",
       },
     },
@@ -435,7 +428,6 @@
         "@types/bun": "catalog:",
         "@zgeoff/testing": "workspace:*",
         "msw": "catalog:",
-        "tsrs": "catalog:",
       },
     },
     "sync": {
@@ -447,7 +439,6 @@
         "@zgeoff/testing": "workspace:*",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
-        "tsrs": "catalog:",
       },
     },
   },

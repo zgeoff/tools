@@ -1,4 +1,43 @@
 {
   "extends": "./tsconfig.base.json",
-  "include": ["rig.config.ts", "*.test.ts", ".claude/hooks/*.ts"]
+  "compilerOptions": {
+    "allowJs": true,
+    // each package's exports point its types at dist/, so these send an import to the source and
+    // the check needs no build
+    "paths": {
+      "@zgeoff/*": ["./packages/*/src/index.ts"],
+      "@zgeoff/bun-test-react/*": ["./packages/bun-test-react/src/*.ts"],
+      "@zgeoff/mcp-auth/elysia": ["./packages/mcp-auth/src/elysia/index.ts"],
+      "@zgeoff/mcp-auth/testing": ["./packages/mcp-auth/src/test-utils/index.ts"],
+      "@zgeoff/rig/bench": ["./packages/rig/src/bench/index.ts"],
+      "@zgeoff/rig/e2e": ["./packages/rig/src/programs/index.ts"],
+      "@zgeoff/std/with-file-lock": ["./packages/std/src/file-lock/with-file-lock.ts"],
+      "@zgeoff/storyboard/*": [
+        "./packages/storyboard/src/*.ts",
+        "./packages/storyboard/src/*/index.ts"
+      ],
+      "@zgeoff/testing/*": ["./packages/testing/src/*/index.ts"],
+      // msw types its interceptors from this package's browser declarations; see
+      // packages/testing/tsconfig.json
+      "@mswjs/interceptors": [
+        "./packages/testing/node_modules/@mswjs/interceptors/lib/browser/index.d.ts"
+      ]
+    }
+  },
+  "include": [
+    ".claude/hooks/*.ts",
+    "packages/*/*.js",
+    "packages/*/*.test.ts",
+    "packages/*/bench",
+    "packages/*/e2e",
+    "packages/*/src",
+    "packages/oxlint-config/import-zones",
+    "scripts/*.ts",
+    "scripts/src",
+    "sync/*.ts",
+    "sync/src",
+    "*.ts"
+  ],
+  // browser code, which tsconfig.web.json checks
+  "exclude": ["**/dist", "packages/bun-test-react", "packages/rig", "packages/storyboard"]
 }

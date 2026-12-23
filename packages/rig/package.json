@@ -43,8 +43,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "rm -rf dist && bun build src/index.ts --outdir dist --target node --packages external && tsrs -p tsconfig.build.json",
-    "typecheck": "tsrs --fast"
+    "build": "rm -rf dist && bun build src/index.ts --outdir dist --target node --packages external && tsrs -p tsconfig.build.json"
   },
   "dependencies": {
     "@zgeoff/diet": "workspace:*",

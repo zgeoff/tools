@@ -77,9 +77,6 @@
   "publishConfig": {
     "access": "public"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast"
-  },
   "dependencies": {
     "@zgeoff/commitlint-config": "workspace:*",
     "@zgeoff/std": "workspace:*",
@@ -96,7 +93,6 @@
     "@zgeoff/tools-scripts": "workspace:*",
     "msw": "catalog:",
     "tiny-invariant": "catalog:",
-    "tsrs": "catalog:",
     "typescript": "catalog:",
     "zod": "catalog:"
   },

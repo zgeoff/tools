@@ -29,8 +29,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "rm -rf dist && tsrs -p tsconfig.build.json",
-    "typecheck": "tsrs --fast"
+    "build": "rm -rf dist && tsrs -p tsconfig.build.json"
   },
   "devDependencies": {
     "@types/bun": "catalog:",
