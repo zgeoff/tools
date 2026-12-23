@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.29...@zgeoff/rig@0.4.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **rig:** fail a lane that holds no tests ([#1023](https://github.com/zgeoff/tools/issues/1023))
+
+### Bug Fixes
+
+* **rig:** fail a lane that holds no tests ([#1023](https://github.com/zgeoff/tools/issues/1023)) ([24abd27](https://github.com/zgeoff/tools/commit/24abd27b86d059b409757fffdecc92815c5c6bea))
+
 ## [0.3.29](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.28...@zgeoff/rig@0.3.29) (2026-12-23)
 
 
