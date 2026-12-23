@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { collectRange } from '../git/collect-range.ts';
 import { answerError } from '../http/answer-error.ts';
 import { answerJSON } from '../http/answer-json.ts';
+import { markdownSchema } from '../http/markdown-schema.ts';
 import { parseBody } from '../http/parse-body.ts';
 import type { RepoCall } from '../http/types.ts';
 import { collectPullCommits } from '../pulls/collect-pull-commits.ts';
@@ -15,7 +16,7 @@ const createSchema = z.object({
   title: z.string(),
   head: z.string(),
   base: z.string(),
-  body: z.string().nullable().optional(),
+  body: markdownSchema.nullable().optional(),
   draft: z.boolean().optional(),
   maintainer_can_modify: z.boolean().optional(),
   head_repo: z.string().optional(),

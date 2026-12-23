@@ -1,4 +1,4 @@
-import { buildKey } from '../state/build-key.ts';
+import { pickRepoRole } from '../state/pick-repo-role.ts';
 import type { FakeState } from '../state/types.ts';
 import type { RepoRecord } from '../types.ts';
 import { answerError } from './answer-error.ts';
@@ -87,8 +87,7 @@ function pickGrantedLevel(
   }
 
   if (caller.kind === 'user') {
-    const collaborator = state.collaborators.get(buildKey(repo.fullName, caller.login));
-    const level = userLevels[collaborator?.permission ?? 'none'];
+    const level = userLevels[pickRepoRole(state, repo, caller.login) ?? 'none'];
 
     return level === 'none' ? null : level;
   }

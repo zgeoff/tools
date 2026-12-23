@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { answerError } from '../http/answer-error.ts';
 import { answerJSON } from '../http/answer-json.ts';
 import { answerNotFound } from '../http/answer-not-found.ts';
+import { markdownSchema } from '../http/markdown-schema.ts';
 import { parseBody } from '../http/parse-body.ts';
 import type { RepoCall } from '../http/types.ts';
 import { writePull } from '../pulls/write-pull.ts';
@@ -11,7 +12,7 @@ import { readRoutePull } from './read-route-pull.ts';
 
 const editSchema = z.object({
   title: z.string().optional(),
-  body: z.string().nullable().optional(),
+  body: markdownSchema.nullable().optional(),
   state: z.enum(['open', 'closed']).optional(),
   base: z.string().optional(),
   maintainer_can_modify: z.boolean().optional(),

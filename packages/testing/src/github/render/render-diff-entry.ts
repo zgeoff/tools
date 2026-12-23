@@ -25,5 +25,6 @@ export function renderDiffEntry(
     raw_url: `${html}/raw/${ref}/${path}`,
     contents_url: `${call.apiBase}/repos/${call.repo.fullName}/contents/${path}?ref=${encodePath(ref)}`,
     ...(patch !== null && { patch }),
+    ...(change.previousPath !== undefined && { previous_filename: change.previousPath }),
   };
 }

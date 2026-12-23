@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { answerJSON } from '../http/answer-json.ts';
 import { answerNotFound } from '../http/answer-not-found.ts';
 import { answerPage } from '../http/answer-page.ts';
+import { markdownSchema } from '../http/markdown-schema.ts';
 import { parseBody } from '../http/parse-body.ts';
 import type { RepoCall, Route } from '../http/types.ts';
 import { createIssueComment } from '../records/issues/create-issue-comment.ts';
@@ -11,7 +12,7 @@ import { formatTimestamp } from '../state/format-timestamp.ts';
 import { issueCommentsRead, issueCommentsWrite } from './constants.ts';
 import { createCallerUser } from './create-caller-user.ts';
 
-const bodySchema = z.object({ body: z.string() });
+const bodySchema = z.object({ body: markdownSchema });
 
 export const issueCommentRoutes: readonly Route[] = [
   {

@@ -82,14 +82,6 @@ test('#seed refuses a repo id that another repo has', () => {
   expect(() => ctx.github.repos.seed({ id: 3, fullName: 'acme/glaze' })).toThrow();
 });
 
-test('#update keeps the id of a repo', () => {
-  const ctx = setupTest();
-
-  ctx.github.repos.seed({ id: 3, fullName: 'acme/kiln' });
-
-  expect(ctx.github.repos.update('acme/kiln', { id: 4 }).id).toBe(3);
-});
-
 test.each([
   [
     'a branch seed',
@@ -109,4 +101,59 @@ test.each([
 
   expect(() => seedNested(github)).toThrow();
   expect(github.branches.list().map((branch) => branch.name)).toStrictEqual(['main', 'topic']);
+});
+
+test('#update gives the name of a repo to another id', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', id: 41 });
+  ctx.github.repos.update('acme/kiln', { id: 42 });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln');
+  const body = await response.json();
+
+  expect(body).toMatchObject({ full_name: 'acme/kiln', id: 42 });
+});
+
+test('#update keeps the id of a repo when it names none', () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', id: 41 });
+
+  expect(ctx.github.repos.update('acme/kiln', { private: true })).toMatchObject({ id: 41 });
+});
+
+test('#update refuses an id that another repo has', () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', id: 41 });
+  ctx.github.repos.seed({ fullName: 'acme/shed', id: 42 });
+
+  expect(() => ctx.github.repos.update('acme/kiln', { id: 42 })).toThrow('has the id 42 already');
+  expect(ctx.github.repos.read('acme/kiln')?.id).toBe(41);
+});
+
+test('#seed never repeats an id that an update gave', () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', id: 41 });
+  ctx.github.repos.update('acme/kiln', { id: 42 });
+
+  expect(ctx.github.repos.seed({ fullName: 'acme/shed' }).id).toBe(43);
+});
+
+test('#update keeps the id of a repo when its files clash with a branch', () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', id: 41, files: { 'a.txt': 'a' } });
+
+  expect(() =>
+    ctx.github.repos.update('acme/kiln', {
+      id: 42,
+      defaultBranch: 'main/nested',
+      files: { 'a.txt': 'b' },
+    }),
+  ).toThrow();
+
+  expect(ctx.github.repos.read('acme/kiln')?.id).toBe(41);
 });
