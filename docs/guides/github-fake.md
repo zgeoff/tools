@@ -75,16 +75,17 @@ of each request that reached the fake, including one that the fake refused or th
 answered. It leaves out a request that another msw handler answered, and one to a route that the
 fake lacks.
 
-Anyone can read a public repo, so a client that sends no token still passes. To check that your
-client signs in, seed the repo with `private: true`.
+Most reads of a public repo need no token, so a test can pass while your client sends none. To check
+that your client signs in, seed the repo with `private: true`.
 
 ## Change what it does
 
 - Some options need a fake of their own. Make it inside the test, and add its handlers with
   `network.use(...own.handlers)`, because the preload connects and resets only the first fake.
 - When your code runs on a test clock, make a fake with that clock, as
-  `createFakeGitHub({ clock })`. The fake checks the times in an app's JWT and expires each
-  installation token after an hour, so on another clock it answers 401.
+  `createFakeGitHub({ clock })`. The fake checks the times in an app's JWT against its own clock,
+  and expires each token it mints for an installation after an hour. When your code's clock differs,
+  it can get a 401.
 - To test paging with a few records, make a fake with a small page, such as
   `createFakeGitHub({ maxPageSize: 2 })`.
 - To stage a race, a rate limit or a failure, wrap the fake with `github.intercept`. Call `answer()`
