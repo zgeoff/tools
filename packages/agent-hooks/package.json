@@ -32,7 +32,7 @@
   },
   "scripts": {
     "build": "rm -rf dist && bun run build:outdir dist",
-    "build:outdir": "sh -c 'bun build src/index.ts src/cli.ts --target bun --outdir \"$0\" && tsc -p tsconfig.build.json --outDir \"$0\"'",
+    "build:outdir": "sh -c 'bun build src/index.ts src/cli.ts --target bun --outdir \"$0\" && tsrs -p tsconfig.build.json --outDir \"$0\"'",
     "typecheck": "tsrs --fast"
   },
   "devDependencies": {

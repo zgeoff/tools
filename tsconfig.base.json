@@ -12,6 +12,6 @@
     "types": ["bun"]
   },
   // inherited by every package (relative to this file) so the jest-extended
-  // matcher augmentation is visible to per-package tsc
+  // matcher augmentation is visible to each package's type check
   "files": ["packages/bun-test-extended/src/augment-bun-test.ts"]
 }
