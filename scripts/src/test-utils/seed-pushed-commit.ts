@@ -1,13 +1,11 @@
 import type { BranchKey, CommitSeed, FakeGitHub } from '@zgeoff/testing/github';
 import invariant from 'tiny-invariant';
 
-export type PushedCommit = Omit<CommitSeed, 'repo' | 'sha' | 'parents'>;
-
 // Adds a commit on top of a branch and moves the branch to it, as a push does. Returns the new head.
 export function seedPushedCommit(
   github: FakeGitHub,
   branch: BranchKey,
-  commit: PushedCommit,
+  commit: Omit<CommitSeed, 'repo' | 'sha' | 'parents'>,
 ): string {
   const current = github.branches.read(branch);
 
