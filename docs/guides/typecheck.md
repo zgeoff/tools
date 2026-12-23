@@ -21,14 +21,15 @@ compiler run, plus a second run when the repo holds [browser code](#browser-code
 
 In one pass, a global that one package declares reaches every other file, so `typecheck` accepts
 code that uses it with no import. The lint checks each file under the nearest `tsconfig.json` and
-fails that code. It reads the files at the root under the root config, so there neither check
-catches it. The [pre-push baseline](../../packages/chex/lefthook.yml) runs the lint on the files
-your branch changes, and CI runs it on every file.
+fails that code. It reads the files at the root and in `.claude/hooks/` under the root config, so
+there neither check catches it. The [pre-push baseline](../../packages/chex/lefthook.yml) runs the
+lint on the files your branch changes, and CI runs it on every file.
 
 ## Browser code
 
-Browser types change `fetch`, `WebSocket` and `Blob` for every file in the pass, so correct server
-code fails, and server code that reads `document` passes. Check browser code in a second pass:
+When a pass includes browser types, server code that reads `document` passes, and correct server
+code fails because those types change `fetch`, `WebSocket` and `Blob` for every file. Check browser
+code in a second pass:
 
 1. Exclude each browser package from the root `tsconfig.json`.
 2. Add a `tsconfig.web.json` at the root that includes those packages, with `DOM` in `lib` and with
