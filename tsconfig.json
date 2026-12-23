@@ -29,20 +29,8 @@
       ]
     }
   },
-  "include": [
-    ".claude/hooks/*.ts",
-    "packages/*/*.js",
-    "packages/*/*.test.ts",
-    "packages/*/bench",
-    "packages/*/e2e",
-    "packages/*/src",
-    "packages/oxlint-config/import-zones",
-    "scripts/*.ts",
-    "scripts/src",
-    "sync/*.ts",
-    "sync/src",
-    "*.ts"
-  ],
+  // a wildcard skips a dot-named folder
+  "include": ["**/*", ".claude/hooks/*.ts"],
   // browser code, which tsconfig.web.json checks
   "exclude": ["**/dist", "packages/bun-test-react", "packages/rig", "packages/storyboard"]
 }

@@ -7,8 +7,13 @@ compiler run, plus a second run when the repo holds [browser code](#browser-code
 { "scripts": { "typecheck": "tsrs --fast -p tsconfig.json --noEmit" } }
 ```
 
-1. Under `include` in the root `tsconfig.json`, list every folder that holds TypeScript and no
-   browser code: each package's source and tests, `scripts/`, and the config files at the root.
+1. In the root `tsconfig.json`, include everything, and exclude build output. Name `.claude/hooks/`
+   too, because a wildcard skips a folder whose name starts with a dot:
+
+   ```json
+   { "include": ["**/*", ".claude/hooks/*.ts"], "exclude": ["**/dist"] }
+   ```
+
 2. Keep a `tsconfig.json` in each package and in `scripts/`, and give no package a `typecheck`
    script. Your editor and the type-aware lint read those configs.
 3. Run the type-aware lint in CI with `--type-check`, and list `lint:full` in `.github/ci.yml`:
@@ -19,11 +24,22 @@ compiler run, plus a second run when the repo holds [browser code](#browser-code
    }
    ```
 
+Exclude any other folder only when it can't pass with the rest, such as a generated SDK or a folder
+with an install of its own, and write the reason in a comment above `exclude`.
+
 In one pass, a global that one package declares reaches every other file, so `typecheck` accepts
 code that uses it with no import. The lint checks each file under the nearest `tsconfig.json` and
 fails that code. It reads the files at the root and in `.claude/hooks/` under the root config, so
 there neither check catches it. The [pre-push baseline](../../packages/chex/lefthook.yml) runs the
 lint on the files your branch changes, and CI runs it on every file.
+
+Nothing fails when both passes leave a file out. To keep every file in a pass:
+
+- When you add a folder whose name starts with a dot, name it in `include`. Until then, the lint
+  checks it only under the nearest `tsconfig.json` that includes it. With none, the lint misses
+  errors that only the strict options catch.
+- When you exclude a browser package from `tsconfig.json`, include it in `tsconfig.web.json`. If you
+  forget, the lint still checks it under the package's own `tsconfig.json`.
 
 ## Browser code
 
@@ -32,9 +48,9 @@ code fails because those types change `fetch`, `WebSocket` and `Blob` for every 
 code in a second pass:
 
 1. Exclude each browser package from the root `tsconfig.json`.
-2. Add a `tsconfig.web.json` at the root that includes those packages, with `DOM` in `lib` and with
-   `jsx`. When one app holds all the browser code, extend that app's config and set only `types`,
-   which TypeScript looks up from the root folder:
+2. Add a `tsconfig.web.json` at the root that includes the whole folder of each of those packages,
+   with `DOM` in `lib` and with `jsx`. When one app holds all the browser code, extend that app's
+   config and set only `types`, which TypeScript looks up from the root folder:
 
    ```json
    {
