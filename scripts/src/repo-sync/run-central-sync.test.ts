@@ -87,22 +87,23 @@ async function setupTest(registry: Record<string, unknown>, options: FakeGitHubO
 
       messages.unshift(commit?.message ?? '');
 
-      sha = commit?.parents[0] ?? '';
+      // A merge commit ends the walk, so the messages under it go missing from the result.
+      sha = commit?.parents.length === 1 ? (commit.parents[0] ?? '') : '';
     }
 
     return messages;
   };
 
   // The head that each request to turn on auto-merge is bound to, oldest first. The fake accepts a
-  // request bound to none, which is left out here.
+  // request bound to none, which shows here as undefined.
   const readArmedHeads = (): (string | undefined)[] =>
     github.requests
-      .filter((request) => request.path === '/graphql')
-      .flatMap(
+      .filter((request) => request.body.includes('enablePullRequestAutoMerge'))
+      .map(
         (request) =>
           /expectedHeadOid: \$head .*"head":"(?<head>[0-9a-f]+)"/u.exec(request.body)?.groups?.[
             'head'
-          ] ?? [],
+          ],
       );
 
   // Every request but a read, the minting of a token included.
