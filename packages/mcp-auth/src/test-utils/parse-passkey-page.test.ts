@@ -1,5 +1,6 @@
-import { expect, test } from 'bun:test';
-import { parsePasskeyPage } from './parse-passkey-page.ts';
+import { expect, expectTypeOf, test } from 'bun:test';
+import type { buildStubAuthenticator } from '@zgeoff/mcp-auth/testing';
+import { parsePasskeyPage } from '@zgeoff/mcp-auth/testing';
 
 test('it reads the request options of a sign-in page', () => {
   const page = parsePasskeyPage(
@@ -30,4 +31,18 @@ test('it throws on a ceremony of neither kind', () => {
       '<script type="application/json" id="mcp-auth-passkey">{"mode":"other","options":{}}</script>',
     ),
   ).toThrow();
+});
+
+test('it types the options of each kind of page for the stub authenticator', () => {
+  type Page = ReturnType<typeof parsePasskeyPage>;
+
+  type Authenticator = ReturnType<typeof buildStubAuthenticator>;
+
+  expectTypeOf<Extract<Page, { mode: 'create' }>['options']>().toExtend<
+    Parameters<Authenticator['create']>[0]
+  >();
+
+  expectTypeOf<Extract<Page, { mode: 'get' }>['options']>().toExtend<
+    Parameters<Authenticator['signAssertion']>[0]
+  >();
 });
