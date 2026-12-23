@@ -8,13 +8,28 @@ import { runLockContender } from '../test-utils/run-lock-contender.ts';
 import { withFileLock } from './with-file-lock.ts';
 
 async function setupTest() {
+  const stack = new AsyncDisposableStack();
+
+  onTestFinished(() => stack.disposeAsync());
+
   const directory = await mkdtemp(join(tmpdir(), readRunFolderPrefix('with-file-lock-')));
 
-  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+  stack.defer(() => rm(directory, { recursive: true, force: true }));
+
+  const lockPath = join(directory, 'build.lock');
 
   return {
-    lockPath: join(directory, 'build.lock'),
+    lockPath,
     logPath: join(directory, 'holders.log'),
+
+    // The stack ends the holder before it removes the folder: Windows keeps an open file.
+    createHolder: async () => {
+      const holder = await createLockHolder(lockPath);
+
+      stack.defer(holder.kill);
+
+      return holder;
+    },
   };
 }
 
@@ -27,10 +42,7 @@ test('it runs the callback and returns its value', async () => {
 
 test('it reports busy, with the holder, while another process holds the lock', async () => {
   const ctx = await setupTest();
-  const holder = await createLockHolder(ctx.lockPath);
-
-  onTestFinished(holder.kill);
-
+  const holder = await ctx.createHolder();
   const result = await withFileLock(ctx.lockPath, () => Promise.resolve('built'));
 
   expect(result).toStrictEqual({
@@ -46,9 +58,7 @@ test('it reports busy, with the holder, while another process holds the lock', a
 
 test('it takes the lock once its holder lets go within the wait', async () => {
   const ctx = await setupTest();
-  const holder = await createLockHolder(ctx.lockPath);
-
-  onTestFinished(holder.kill);
+  const holder = await ctx.createHolder();
 
   const pending = withFileLock(ctx.lockPath, () => Promise.resolve('built'), { waitMs: 5000 });
 
@@ -61,7 +71,7 @@ test('it takes the lock once its holder lets go within the wait', async () => {
 
 test('it takes the lock of a holder that was killed', async () => {
   const ctx = await setupTest();
-  const holder = await createLockHolder(ctx.lockPath);
+  const holder = await ctx.createHolder();
 
   await holder.kill();
 
@@ -72,9 +82,7 @@ test('it takes the lock of a holder that was killed', async () => {
 
 test('it lets one contender at a time take the lock of a killed holder', async () => {
   const ctx = await setupTest();
-  const holder = await createLockHolder(ctx.lockPath);
-
-  onTestFinished(holder.kill);
+  const holder = await ctx.createHolder();
 
   const names = ['a', 'b', 'c', 'd', 'e'];
 
@@ -98,9 +106,8 @@ test('it lets one contender at a time take the lock of a killed holder', async (
 
 test('it reports busy to a contender that gives up while the holder runs', async () => {
   const ctx = await setupTest();
-  const holder = await createLockHolder(ctx.lockPath);
 
-  onTestFinished(holder.kill);
+  await ctx.createHolder();
 
   const kind = await runLockContender({
     lockPath: ctx.lockPath,
@@ -192,9 +199,8 @@ test('it takes a lock whose file holds a partial record', async () => {
 
 test('it reports busy with no holder when the record is partial', async () => {
   const ctx = await setupTest();
-  const holder = await createLockHolder(ctx.lockPath);
 
-  onTestFinished(holder.kill);
+  await ctx.createHolder();
 
   await writeFile(ctx.lockPath, '{"pid":12');
 
@@ -215,9 +221,7 @@ test('it clears its record when it lets go', async () => {
 
 test('it keeps the holder record for each caller that finds the lock busy', async () => {
   const ctx = await setupTest();
-  const holder = await createLockHolder(ctx.lockPath);
-
-  onTestFinished(holder.kill);
+  const holder = await ctx.createHolder();
 
   await withFileLock(ctx.lockPath, () => Promise.resolve('built'));
 
