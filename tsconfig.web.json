@@ -4,13 +4,6 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx"
   },
-  "include": [
-    "packages/bun-test-react/src",
-    "packages/rig/bench",
-    "packages/rig/e2e",
-    "packages/rig/src",
-    "packages/storyboard/e2e",
-    "packages/storyboard/src"
-  ],
+  "include": ["packages/bun-test-react", "packages/rig", "packages/storyboard"],
   "exclude": ["**/dist"]
 }
