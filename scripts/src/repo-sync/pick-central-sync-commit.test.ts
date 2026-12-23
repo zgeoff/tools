@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { createFakeGitHub } from '@zgeoff/testing/github';
 import type { FakeGitHubOptions } from '@zgeoff/testing/github';
+import { HttpResponse, http } from 'msw';
+import { buildMockWorkflowRun } from '../test-utils/build-mock-workflow-run.ts';
 import { network } from '../test-utils/mocks/network.ts';
 import { stageFailure } from '../test-utils/stage-failure.ts';
 import {
@@ -10,12 +12,10 @@ import {
 } from './pick-central-sync-commit.ts';
 
 test('it collects the commit of each run that passed, newest first', () => {
-  const ctx = setupTest();
-
   const runs = [
-    ctx.buildRun({ head_sha: 'b'.repeat(40), conclusion: 'failure' }),
-    ctx.buildRun({ head_sha: 'c'.repeat(40) }),
-    ctx.buildRun({ head_sha: 'd'.repeat(40) }),
+    buildMockWorkflowRun({ head_sha: 'b'.repeat(40), conclusion: 'failure' }),
+    buildMockWorkflowRun({ head_sha: 'c'.repeat(40) }),
+    buildMockWorkflowRun({ head_sha: 'd'.repeat(40) }),
   ];
 
   expect(collectPassedCommits(runs, 'example/tools')).toStrictEqual([
@@ -43,9 +43,9 @@ test.each([
   ['a run that was cancelled', { conclusion: 'cancelled' }],
   ['a run of a fork', { head_repository: { full_name: 'someone/tools' } }],
 ])('it skips %s', (_title, overrides) => {
-  const ctx = setupTest();
-
-  expect(collectPassedCommits([ctx.buildRun(overrides)], 'example/tools')).toStrictEqual([]);
+  expect(collectPassedCommits([buildMockWorkflowRun(overrides)], 'example/tools')).toStrictEqual(
+    [],
+  );
 });
 
 function setupTest(options: FakeGitHubOptions = {}) {
@@ -63,20 +63,6 @@ function setupTest(options: FakeGitHubOptions = {}) {
   });
 
   github.tokens.seed({ token: 'ghs_read', installationID: installation.id });
-
-  let nextRunID = 1;
-
-  const buildRun = (overrides: Record<string, unknown>) => ({
-    id: nextRunID++,
-    created_at: '2026-01-01T00:00:00Z',
-    name: 'Main',
-    event: 'push',
-    head_branch: 'main',
-    conclusion: 'success',
-    head_sha: 'a'.repeat(40),
-    head_repository: { full_name: 'example/tools' },
-    ...overrides,
-  });
 
   const outputs: string[] = [];
   const logs: string[] = [];
@@ -98,7 +84,7 @@ function setupTest(options: FakeGitHubOptions = {}) {
       },
     });
 
-  return { github, buildRun, outputs, logs, run };
+  return { github, outputs, logs, run };
 }
 
 test('it writes the sha output of the newest passed run that holds the sync script', async () => {
@@ -154,6 +140,55 @@ test('it finds a run with the sync script on a later page after a page of runs w
   const exitCode = await ctx.run([older]);
 
   expect([exitCode, ctx.outputs]).toStrictEqual([0, [`sha=${older}\n`]]);
+});
+
+test('it finds a passed run on a later page after a page of failed runs', async () => {
+  const ctx = setupTest({ maxPageSize: 1 });
+  const older = 'f'.repeat(40);
+
+  ctx.github.repos.seed({ fullName: 'example/tools', private: true });
+
+  ctx.github.workflowRuns.seed({
+    repo: 'example/tools',
+    name: 'Main',
+    conclusion: 'success',
+    sha: older,
+    createdAt: '2026-01-01T00:00:00Z',
+  });
+
+  ctx.github.workflowRuns.seed({
+    repo: 'example/tools',
+    name: 'Main',
+    conclusion: 'success',
+    sha: 'b'.repeat(40),
+    createdAt: '2026-01-02T00:00:00Z',
+  });
+
+  // The fake keeps failed runs out of the listing, so the first page is staged.
+  network.use(
+    http.get(
+      'https://api.github.com/repos/example/tools/actions/workflows/main.yml/runs',
+      () =>
+        HttpResponse.json({
+          workflow_runs: [
+            buildMockWorkflowRun({
+              id: 99,
+              conclusion: 'failure',
+              created_at: '2026-01-02T00:00:00Z',
+            }),
+          ],
+        }),
+      { once: true },
+    ),
+  );
+
+  const exitCode = await ctx.run([older]);
+
+  expect([exitCode, ctx.outputs]).toStrictEqual([0, [`sha=${older}\n`]]);
+
+  expect(ctx.github.requests.map((request) => request.path)).toStrictEqual([
+    expect.stringMatching(/[?&]page=2(?:&|$)/u),
+  ]);
 });
 
 test('it skips a passed run whose commit lacks the sync script and takes the next one', async () => {
@@ -250,7 +285,7 @@ test('it exits 1 and logs an error when a query past the listing limit returns n
 });
 
 test('it finds a qualifying run beyond the ten pages that one listing holds', async () => {
-  const ctx = setupTest({ maxPageSize: 1 });
+  const ctx = setupTest({ maxPageSize: 2 });
   const sha = '9'.repeat(40);
 
   ctx.github.repos.seed({ fullName: 'example/tools', private: true });
@@ -263,12 +298,12 @@ test('it finds a qualifying run beyond the ten pages that one listing holds', as
     createdAt: '2025-06-01T00:00:00Z',
   });
 
-  for (let hour = 10; hour < 20; hour += 1) {
+  for (let day = 10; day < 30; day += 1) {
     ctx.github.workflowRuns.seed({
       repo: 'example/tools',
       name: 'Main',
       conclusion: 'success',
-      createdAt: `2026-01-01T${hour}:00:00Z`,
+      createdAt: `2026-01-${day}T00:00:00Z`,
     });
   }
 
@@ -285,7 +320,6 @@ test('it finds a qualifying run beyond the ten pages that one listing holds', as
   // GitHub lists no run past the tenth page, so the next query starts at the oldest run read.
   expect(queries.slice(9)).toStrictEqual([
     [null, '10'],
-    ['<=2026-01-01T10:00:00Z', '1'],
-    ['<=2026-01-01T10:00:00Z', '2'],
+    ['<=2026-01-10T00:00:00Z', '1'],
   ]);
 });
