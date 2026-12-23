@@ -1,7 +1,7 @@
 {
   "packages/bun-test-extended": "0.2.5",
   "packages/format-codemod": "0.4.2",
-  "packages/oxlint-config": "0.16.23",
+  "packages/oxlint-config": "0.16.24",
   "packages/tsconfig": "4.0.0",
   "packages/commitlint-config": "0.1.2",
   "packages/oxfmt-config": "0.1.2",
@@ -10,13 +10,13 @@
   "packages/std": "0.8.5",
   "packages/mcp-auth": "0.5.9",
   "packages/kysely-bun-sqlite": "0.5.7",
-  "packages/skill-gate": "0.2.67",
+  "packages/skill-gate": "0.2.68",
   "packages/diet": "0.3.21",
-  "packages/agent-hooks": "0.3.33",
-  "packages/rig": "0.3.29",
-  "packages/chex": "0.10.23",
+  "packages/agent-hooks": "0.3.34",
+  "packages/rig": "0.4.0",
+  "packages/chex": "0.10.24",
   "packages/testing": "0.5.15",
-  "packages/storyboard": "0.2.25",
+  "packages/storyboard": "0.2.26",
   "packages/gunshi-schema": "0.2.8",
   "packages/orpc-cli": "0.5.9"
 }
