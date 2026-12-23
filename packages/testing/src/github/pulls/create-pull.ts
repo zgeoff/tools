@@ -35,12 +35,14 @@ export function createPull(state: FakeState, input: PullSeed): PullRecord {
   const head = input.head ?? `change-${number}`;
   const base = input.base ?? repo.defaultBranch;
   const headRepo = input.headRepo ?? repo.fullName;
-  const headSHA = writeHead(state, repo, { headRepo, head, base, files: input.files });
+  const needsCommit = input.head === undefined || input.headSHA !== undefined;
+  const files = input.files ?? (needsCommit ? {} : undefined);
+  const headSHA = writeHead(state, repo, { headRepo, head, base, files, sha: input.headSHA });
   const createdAt = toTimestamp(input.createdAt ?? formatTimestamp(state.settings.now()));
   const user = createUser(state, input.user ?? repo.fullName.split('/')[0] ?? '').login;
   const isMerged = input.merged ?? false;
   const isClosed = isMerged || input.state === 'closed';
-  const { files, ...fields } = input;
+  const { files: _files, ...fields } = input;
 
   const stored: StoredPull = {
     title: head,
@@ -85,6 +87,7 @@ interface HeadSeed {
   readonly head: string;
   readonly base: string;
   readonly files: PullSeed['files'];
+  readonly sha: string | undefined;
 }
 
 // The head's sha. A missing fork starts from the repo, and a missing branch from the base.
@@ -129,6 +132,7 @@ function writeHead(state: FakeState, repo: RepoRecord, seed: HeadSeed): string {
     repo: seed.headRepo,
     branch: seed.head,
     files: seed.files,
+    sha: seed.sha,
     message: 'change',
   });
 }

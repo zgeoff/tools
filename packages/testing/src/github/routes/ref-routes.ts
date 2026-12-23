@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { collectAncestors } from '../git/collect-ancestors.ts';
 import { hasClashingBranch } from '../git/has-clashing-branch.ts';
 import { isRefName } from '../git/is-ref-name.ts';
+import { pickDeleteRefusal } from '../git/pick-delete-refusal.ts';
 import { removeBranch } from '../git/remove-branch.ts';
 import { answerError } from '../http/answer-error.ts';
 import { answerJSON } from '../http/answer-json.ts';
@@ -156,17 +157,18 @@ function answerMovedRef(call: RepoCall): Response {
 
 function answerRemovedRef(call: RepoCall): Response {
   const empty = pickEmptyRefusal(call);
-  const branch = readBranch(call);
+  const name = call.params['branch'] ?? '';
+  const refusal = pickDeleteRefusal(call.state, call.repo, name);
 
-  if (empty !== null || branch === undefined) {
-    return empty ?? answerError(422, 'Reference does not exist');
+  if (empty !== null) {
+    return empty;
   }
 
-  if (branch.name === call.repo.defaultBranch) {
-    return answerError(422, 'Cannot delete the default branch');
+  if (refusal !== null) {
+    return answerError(422, refusal);
   }
 
-  removeBranch(call.state, branch);
+  removeBranch(call.state, { repo: call.repo.fullName, name });
 
   return new Response(null, { status: 204 });
 }
