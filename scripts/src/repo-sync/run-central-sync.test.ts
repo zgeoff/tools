@@ -7,6 +7,7 @@ import type { FakeGitHubOptions } from '@zgeoff/testing/github';
 import { runCommand } from '../ci/run-command.ts';
 import { createStubToolsCheckout } from '../test-utils/create-stub-tools-checkout.ts';
 import { network } from '../test-utils/mocks/network.ts';
+import { refuseWorkflowWrites } from '../test-utils/refuse-workflow-writes.ts';
 import { runBeforeRequest } from '../test-utils/run-before-request.ts';
 import { seedPushedCommit } from '../test-utils/seed-pushed-commit.ts';
 import { readMainRegistry } from './central/read-main-registry.ts';
@@ -17,6 +18,8 @@ async function setupTest(registry: Record<string, unknown>, options: FakeGitHubO
   const github = createFakeGitHub({ clock, ...options });
 
   network.use(...github.handlers);
+
+  refuseWorkflowWrites(github);
 
   const app = github.apps.seed({ clientID: 'Iv1.tea', slug: 'tea-sync' });
 
