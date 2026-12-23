@@ -64,3 +64,46 @@ test('it shows a file that moved and changed as a removal and an addition', asyn
     { filename: 'b.txt', status: 'added' },
   ]);
 });
+
+test('it pairs an added file with the removed one of the same name first', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({
+    fullName: 'acme/kiln',
+    files: { 'a/ash.txt': 'clay', 'b/memo.txt': 'clay' },
+  });
+
+  ctx.github.pulls.seed({
+    repo: 'acme/kiln',
+    head: 'fire',
+    files: { 'a/ash.txt': null, 'b/memo.txt': null, 'c/memo.txt': 'clay' },
+  });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/pulls/1/files');
+  const body = await response.json();
+
+  expect(body).toMatchObject([
+    { filename: 'a/ash.txt', status: 'removed' },
+    { filename: 'c/memo.txt', status: 'renamed', previous_filename: 'b/memo.txt' },
+  ]);
+});
+
+test('it pairs no file with a symlink that holds the same text', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'fire.md' } });
+
+  ctx.github.pulls.seed({
+    repo: 'acme/kiln',
+    head: 'fire',
+    files: { 'a.txt': null, 'link.md': { symlink: 'fire.md' } },
+  });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/pulls/1/files');
+  const body = await response.json();
+
+  expect(body).toMatchObject([
+    { filename: 'a.txt', status: 'removed' },
+    { filename: 'link.md', status: 'added' },
+  ]);
+});

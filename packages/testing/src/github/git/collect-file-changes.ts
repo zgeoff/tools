@@ -1,3 +1,4 @@
+import { basename } from 'node:path/posix';
 import type { FakeState, TreeEntry } from '../state/types.ts';
 import { buildPatch } from './build-patch.ts';
 
@@ -65,30 +66,39 @@ export function collectFileChanges(
   });
 }
 
-// The new path of each renamed file, with its old one. Each removed file is paired once.
+// The new path of each renamed file, with its old one. Each removed file is paired once, first with
+// an added file of the same name, as git pairs them.
 function collectRenames(
   before: ReadonlyMap<string, TreeEntry>,
   after: ReadonlyMap<string, TreeEntry>,
 ): Map<string, string> {
-  const removed = [...before].filter(([path]) => !after.has(path)).toSorted(comparePaths);
-  const added = [...after].filter(([path]) => !before.has(path)).toSorted(comparePaths);
+  const removed = Map.groupBy(
+    [...before.keys()].filter((path) => !after.has(path)).toSorted(),
+    (path) => toContentKey(before.get(path)),
+  );
+
+  const added = [...after.keys()].filter((path) => !before.has(path)).toSorted();
 
   const renames = new Map<string, string>();
 
-  for (const [path, entry] of added) {
-    const index = removed.findIndex(([, old]) => old.sha === entry.sha);
-    const [source] = index === -1 ? [] : removed.splice(index, 1);
+  for (const path of added) {
+    const sources = removed.get(toContentKey(after.get(path))) ?? [];
+    const sameName = sources.findIndex((source) => basename(source) === basename(path));
+    const [source] = sources.splice(Math.max(sameName, 0), 1);
 
     if (source !== undefined) {
-      renames.set(path, source[0]);
+      renames.set(path, source);
     }
   }
 
   return renames;
 }
 
-function comparePaths(left: [string, TreeEntry], right: [string, TreeEntry]): number {
-  return left[0] < right[0] ? -1 : 1;
+// Git never pairs a file with a symlink or a submodule, even when their contents match.
+function toContentKey(entry: TreeEntry | undefined): string {
+  const kind = entry?.mode.startsWith('100') === true ? 'file' : entry?.mode;
+
+  return `${kind}:${entry?.sha}`;
 }
 
 // null for a binary file, which holds a NUL byte, as git decides it. A missing side is empty.

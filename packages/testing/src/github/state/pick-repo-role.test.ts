@@ -42,11 +42,11 @@ test('it answers the owner of a repo as its admin', async () => {
 test('it keeps the permission that a test seeds for the owner', async () => {
   const ctx = setupTest();
 
-  ctx.github.repos.seed({ fullName: 'mira/kiln', private: true });
-  ctx.github.collaborators.seed({ repo: 'mira/kiln', login: 'mira', permission: 'none' });
+  ctx.github.repos.seed({ fullName: 'Mira/kiln', private: true });
+  ctx.github.collaborators.seed({ repo: 'Mira/kiln', login: 'Mira', permission: 'none' });
   ctx.github.tokens.seed({ token: 'ghp_mira', user: 'mira' });
 
-  const response = await fetch('https://api.github.com/repos/mira/kiln', {
+  const response = await fetch('https://api.github.com/repos/Mira/kiln', {
     headers: { authorization: 'Bearer ghp_mira' },
   });
 
