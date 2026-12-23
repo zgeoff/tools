@@ -80,10 +80,12 @@ client signs in, seed the repo with `private: true`.
 
 ## Change what it does
 
-- When your code runs on a test clock, make a fake in each test with that clock, as
+- Some options need a fake of their own. Make it inside the test, and add its handlers with
+  `network.use(...own.handlers)`, because the preload connects and resets only the first fake.
+- When your code runs on a test clock, make a fake with that clock, as
   `createFakeGitHub({ clock })`. The fake checks the times in an app's JWT and expires each
   installation token after an hour, so on another clock it answers 401.
-- To test paging with a few records, set a small page, such as
+- To test paging with a few records, make a fake with a small page, such as
   `createFakeGitHub({ maxPageSize: 2 })`.
 - To stage a race, a rate limit or a failure, wrap the fake with `github.intercept`. Call `answer()`
   for the fake's own answer, or return yours:
@@ -99,9 +101,8 @@ client signs in, seed the repo with `private: true`.
 - For a program that msw can't reach, call `github.startServer()`, and give the program the `url` it
   returns. The server listens on loopback and stops after the test. Pass `tls` with a certificate
   and its key to serve HTTPS.
-- For a GitHub Enterprise client, make a second fake, such as
-  `createFakeGitHub({ apiURL: 'https://ghe.example/api/v3' })`, and add its handlers with
-  `network.use`. Make it inside the test, because the `afterEach` above resets only the first fake.
+- For a GitHub Enterprise client, make a fake at its address, such as
+  `createFakeGitHub({ apiURL: 'https://ghe.example/api/v3' })`.
 
 ## Keep the diffed files small
 
@@ -114,8 +115,8 @@ the number of rewritten lines.
 Over REST, the fake answers for:
 
 - apps and installation tokens;
-- repos, branches, branch rules (a `deletion` rule refuses the delete of its branch), collaborators,
-  git data, contents and compare;
+- repos, branches, branch rules (you can't delete a branch that has a `deletion` rule),
+  collaborators, git data, contents and compare;
 - pull requests, with their files, commits, merge, review comments, replies and reviews;
 - issues and issue comments;
 - check runs and statuses;
