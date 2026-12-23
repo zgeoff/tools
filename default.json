@@ -50,13 +50,13 @@
   ],
   "packageRules": [
     {
-      "description": "A catalog bump changes package.json only, so bun install refreshes bun.lock in the same commit. It needs self-hosted Renovate that allows the command.",
+      "description": "A catalog bump changes package.json only, so bun install refreshes bun.lock in the same commit. The task runs once per update, because a branch-mode task runs only when the group's first package by name has it. It needs self-hosted Renovate that allows the command.",
       "matchManagers": ["custom.regex"],
       "matchDatasources": ["npm"],
       "postUpgradeTasks": {
         "commands": ["bun install --ignore-scripts"],
         "fileFilters": ["**/bun.lock"],
-        "executionMode": "branch",
+        "executionMode": "update",
         "installTools": {
           "bun": {}
         }
@@ -120,7 +120,7 @@
       "minimumReleaseAge": null
     },
     {
-      "description": "A bump of @zgeoff/agent-hooks runs its init, so the pull request carries the wiring the new version writes. bun run --if-present skips a version that has no agent-hooks bin. The task replaces the catalog rule's, so it runs bun install itself, and the self-hosted run must allow both commands. Renovate merges the pull request itself, because the platform's native auto-merge waits only for the checks a repo requires, and would merge a branch whose init failed. The three packages with an init share a group of their own, because the first-party group would otherwise wait for Renovate's next run to merge.",
+      "description": "A bump of @zgeoff/agent-hooks runs its init, so the pull request carries the wiring the new version writes. bun run --if-present skips a version that has no agent-hooks bin. The task replaces the catalog rule's, so it runs bun install itself, and the self-hosted run must allow both commands. Renovate merges the pull request itself, because the platform's native auto-merge waits only for the checks a repo requires, and would merge a branch whose init failed. The three packages with an init share a group of their own, because a group takes platformAutomerge from its first package by name, so one shared group could merge natively.",
       "matchPackageNames": ["@zgeoff/agent-hooks"],
       "groupName": "first-party packages with init",
       "platformAutomerge": false,
