@@ -77,10 +77,10 @@
       "schedule": ["at any time"]
     },
     {
-      "description": "Each @wringer/* driver peer-depends on @wringer/core and a repo pins their exact versions, so their bumps below major arrive in one pull request and the packages never mix versions. The rule sits after the weekly rule, which would otherwise take their bumps. The group opens at any time, as a minor bump does.",
+      "description": "Each @wringer/* driver peer-depends on @wringer/core and a repo pins their exact versions, so their bumps below major arrive in one pull request and the packages never mix versions. They share the first-party group below, because they pin @zgeoff/std too. The rule sits after the weekly rule, which would otherwise take their bumps. The group opens at any time, as a minor bump does.",
       "matchPackageNames": ["@wringer/**"],
       "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest", "digest"],
-      "groupName": "wringer packages",
+      "groupName": "first-party packages",
       "schedule": ["at any time"]
     },
     {
@@ -97,7 +97,7 @@
       "enabled": false
     },
     {
-      "description": "First-party packages (zgeoff, impz, heynixie, atcx, pepys and boxxy) bump at any level as soon as they publish, each in its own PR unless a group rule below joins a scope's packages, and merge on green CI. bun install still needs the package in the repo's minimumReleaseAgeExcludes. A limit of 0 lets the branch open while the repo's other update branches fill the concurrent limit.",
+      "description": "First-party packages (zgeoff, impz, heynixie, atcx, pepys and boxxy) bump at any level as soon as they publish, in one PR, and merge on green CI. They pin each other's exact versions, so two PRs cut from the same main can each add the same bun.lock key on different lines. Git joins them without a conflict, and bun install then fails on main with 'Duplicate package path'. A bump that fails CI holds the rest of the group. bun install still needs the package in the repo's minimumReleaseAgeExcludes. A limit of 0 lets the branch open while the repo's other update branches fill the concurrent limit.",
       "matchPackageNames": [
         "@zgeoff/**",
         "@impz/**",
@@ -110,41 +110,19 @@
       "prConcurrentLimit": 0,
       "branchConcurrentLimit": 0,
       "schedule": ["at any time"],
-      "groupName": null,
+      "groupName": "first-party packages",
+      "separateMajorMinor": false,
       "automerge": true
     },
     {
-      "description": "wringer packages are first party too, so their bumps wait for no release age. The wringer packages group still holds their patch and minor bumps in one pull request. bun install still needs each package in the repo's minimumReleaseAgeExcludes.",
+      "description": "wringer packages are first party too, so their bumps wait for no release age. bun install still needs each package in the repo's minimumReleaseAgeExcludes.",
       "matchPackageNames": ["@wringer/**"],
       "minimumReleaseAge": null
     },
     {
-      "description": "The @atcx/* packages publish together at one version and depend on each other's types, so a bump at any level, major or not, arrives in one pull request and a repo takes each release of the scope whole. The rule sits after the first-party rule, which would otherwise keep each package in its own pull request.",
-      "matchPackageNames": ["@atcx/**"],
-      "groupName": "atcx packages",
-      "separateMajorMinor": false
-    },
-    {
-      "description": "The @boxxy/* packages publish together at one version and depend on each other's types, so a bump at any level, major or not, arrives in one pull request and a repo takes each release of the scope whole. The rule sits after the first-party rule, which would otherwise keep each package in its own pull request.",
-      "matchPackageNames": ["@boxxy/**"],
-      "groupName": "boxxy packages",
-      "separateMajorMinor": false
-    },
-    {
-      "description": "The @impz/* packages publish together at one version and depend on each other's types, so a bump at any level, major or not, arrives in one pull request and a repo takes each release of the scope whole. The rule sits after the first-party rule, which would otherwise keep each package in its own pull request.",
-      "matchPackageNames": ["@impz/**"],
-      "groupName": "impz packages",
-      "separateMajorMinor": false
-    },
-    {
-      "description": "The @pepys/* packages publish together at one version and depend on each other's types, so a bump at any level, major or not, arrives in one pull request and a repo takes each release of the scope whole. The rule sits after the first-party rule, which would otherwise keep each package in its own pull request.",
-      "matchPackageNames": ["@pepys/**"],
-      "groupName": "pepys packages",
-      "separateMajorMinor": false
-    },
-    {
-      "description": "A bump of @zgeoff/agent-hooks runs its init, so the pull request carries the wiring the new version writes. bun run --if-present skips a version that has no agent-hooks bin. The task replaces the catalog rule's, so it runs bun install itself, and the self-hosted run must allow both commands. Renovate merges the pull request itself, because the platform's native auto-merge waits only for the checks a repo requires, and would merge a branch whose init failed.",
+      "description": "A bump of @zgeoff/agent-hooks runs its init, so the pull request carries the wiring the new version writes. bun run --if-present skips a version that has no agent-hooks bin. The task replaces the catalog rule's, so it runs bun install itself, and the self-hosted run must allow both commands. Renovate merges the pull request itself, because the platform's native auto-merge waits only for the checks a repo requires, and would merge a branch whose init failed. The three packages with an init share a group of their own, because the first-party group would otherwise wait for Renovate's next run to merge.",
       "matchPackageNames": ["@zgeoff/agent-hooks"],
+      "groupName": "first-party packages with init",
       "platformAutomerge": false,
       "postUpgradeTasks": {
         "commands": [
@@ -161,6 +139,7 @@
     {
       "description": "A bump of @zgeoff/chex runs its init, as the agent-hooks rule does.",
       "matchPackageNames": ["@zgeoff/chex"],
+      "groupName": "first-party packages with init",
       "platformAutomerge": false,
       "postUpgradeTasks": {
         "commands": [
@@ -177,6 +156,7 @@
     {
       "description": "A bump of @zgeoff/rig runs its init, as the agent-hooks rule does.",
       "matchPackageNames": ["@zgeoff/rig"],
+      "groupName": "first-party packages with init",
       "platformAutomerge": false,
       "postUpgradeTasks": {
         "commands": [
