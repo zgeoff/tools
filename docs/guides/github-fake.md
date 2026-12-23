@@ -76,8 +76,9 @@ answered. It leaves out a request that another msw handler answered, and one to 
 fake lacks.
 
 Most reads of a public repo need no token, so a test can pass while your client sends none. To check
-that your client signs in, seed the repo with `private: true`. Its owner can read it, and so can
-each collaborator that you seed, unless you seed them with the permission `none`.
+that your client signs in, seed the repo with `private: true`. The fake then answers 404, unless the
+token belongs to the repo's owner, to a collaborator that you seed, or to an app installed on the
+repo. To shut the owner out, seed them as a collaborator with the permission `none`.
 
 ## Change what it does
 
