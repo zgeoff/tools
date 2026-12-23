@@ -90,3 +90,13 @@ test('it replaces a symlink at the path of a symlink entry', async () => {
 
   expect(readlinkSync(join(ctx.directory, 'config/current'))).toBe('second');
 });
+
+test('it writes bytes as they are', async () => {
+  const directory = createTempDir('bytes');
+
+  await writeTreeFiles(directory.path, { 'a.bin': new Uint8Array([0, 255]) });
+
+  const bytes = await Bun.file(`${directory.path}/a.bin`).bytes();
+
+  expect([...bytes]).toStrictEqual([0, 255]);
+});

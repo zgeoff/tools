@@ -28,6 +28,7 @@ See how the shared files and packages in tools work and what to do when you cont
   [an import-zones edge](./guides/testing-folder.md).
 - Declare the [programs your `e2e/` tests run](./guides/e2e-programs.md) and find each command with
   `resolveProgram`.
+- [Test a GitHub client](./guides/github-fake.md) against the fake in `@zgeoff/testing/github`.
 
 ## Runbooks
 
@@ -47,3 +48,5 @@ See how the shared files and packages in tools work and what to do when you cont
   see why production code takes its clock from `@zgeoff/std` and why `sleep` resolves on abort.
 - See why [agents install shared skills](./decisions/0007-agents-install-the-shared-skills.md)
   outside the repo.
+- See why
+  [fakes of outside services live in `@zgeoff/testing`](./decisions/0008-fakes-of-outside-services-live-in-testing.md).
