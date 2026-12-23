@@ -29,9 +29,10 @@ with an install of its own, and write the reason in a comment above `exclude`.
 
 In one pass, a global that one package declares reaches every other file, so `typecheck` accepts
 code that uses it with no import. The lint checks each file under the nearest `tsconfig.json` and
-fails that code. It reads the files at the root and in `.claude/hooks/` under the root config, so
-there neither check catches it. The [pre-push baseline](../../packages/chex/lefthook.yml) runs the
-lint on the files your branch changes, and CI runs it on every file.
+fails that code. Neither check catches that code in a file at the root, which the lint reads under
+the root config, or in `.claude/`, which the lint reads under the same config or skips. The
+[pre-push baseline](../../packages/chex/lefthook.yml) runs the lint on the files your branch
+changes, and CI runs it on every file.
 
 Nothing fails when both passes leave a file out. To keep every file in a pass:
 
