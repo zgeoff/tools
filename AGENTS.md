@@ -125,8 +125,9 @@ changes every repo that takes it. Change skill text in zgeoff/skills, as
   script sets `TSRS_FAST=1`, tsrs's fast mode. `lint:full` is CI-only: never run it locally.
 - `bun run typecheck` runs `tsrs --fast` twice: over `tsconfig.json`, then over `tsconfig.web.json`
   for the packages that hold browser code. Both read each package's source, so they need no build.
-  Add a package's new subpath export to `paths` in `tsconfig.json`, unless a pattern there covers
-  it. [One pass misses some mistakes](docs/guides/typecheck.md) that `lint:full` catches in CI.
+  When you import a package's subpath for the first time, add that subpath to `paths` in
+  `tsconfig.json`. [One pass misses some mistakes](docs/guides/typecheck.md) that `lint:full`
+  catches in CI.
 - `bun run check:sync` checks `sync/manifest.json` against the rules repo-sync assumes, and
   `sync/repos.json` against the manifest's entry names. Run it after you change the manifest, the
   registry or a file an entry lists. CI runs it, and the pre-push hook does not.

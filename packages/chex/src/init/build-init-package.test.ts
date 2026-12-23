@@ -86,10 +86,27 @@ test('it adds a ci-only lint script and a typecheck script for a repo with the t
     }),
   );
 
-  expect(outcome).toMatchObject({
+  expect(outcome).toStrictEqual({
     kind: 'changed',
     added: ['lint', 'typecheck'],
-    text: expect.stringContaining('"lint": "chex ci-only lint -- oxlint"'),
+    text: `${JSON.stringify(
+      {
+        devDependencies: {
+          '@zgeoff/chex': '0.1.0',
+          '@zgeoff/diet': '0.1.2',
+          '@zgeoff/rig': '0.0.2',
+          oxlint: '1.0.0',
+          tsrs: '7.1.0',
+        },
+        scripts: {
+          'check:docs': 'chex length',
+          lint: 'chex ci-only lint -- oxlint',
+          typecheck: 'tsrs --fast -p tsconfig.json --noEmit',
+        },
+      },
+      null,
+      2,
+    )}\n`,
   });
 });
 
@@ -106,10 +123,25 @@ test('it adds a typecheck script that checks the whole repo in one run', () => {
     }),
   );
 
-  expect(outcome).toMatchObject({
+  expect(outcome).toStrictEqual({
     kind: 'changed',
     added: ['typecheck'],
-    text: expect.stringContaining('"typecheck": "tsrs --fast -p tsconfig.json --noEmit"'),
+    text: `${JSON.stringify(
+      {
+        devDependencies: {
+          '@zgeoff/chex': '0.1.0',
+          '@zgeoff/diet': '0.1.2',
+          '@zgeoff/rig': '0.0.2',
+          tsrs: '7.1.0',
+        },
+        scripts: {
+          'check:docs': 'chex length',
+          typecheck: 'tsrs --fast -p tsconfig.json --noEmit',
+        },
+      },
+      null,
+      2,
+    )}\n`,
   });
 });
 
