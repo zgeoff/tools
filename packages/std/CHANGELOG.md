@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.5](https://github.com/zgeoff/tools/compare/@zgeoff/std@0.8.4...@zgeoff/std@0.8.5) (2026-12-23)
+
+
+### Features
+
+* **std:** lock files on windows ([#1009](https://github.com/zgeoff/tools/issues/1009)) ([43a60ad](https://github.com/zgeoff/tools/commit/43a60ad0516053c34478a0e18d6b6f4712aa16d0))
+
 ## [0.8.4](https://github.com/zgeoff/tools/compare/@zgeoff/std@0.8.3...@zgeoff/std@0.8.4) (2026-12-22)
 
 

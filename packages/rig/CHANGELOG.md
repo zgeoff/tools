@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.27](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.26...@zgeoff/rig@0.3.27) (2026-12-23)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zgeoff/diet bumped to 0.3.19
+    * @zgeoff/std bumped to 0.8.5
+  * devDependencies
+    * @zgeoff/std bumped to 0.8.5
+    * @zgeoff/testing bumped to 0.5.13
+
 ## [0.3.26](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.3.25...@zgeoff/rig@0.3.26) (2026-12-23)
 
 
