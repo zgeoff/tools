@@ -30,7 +30,7 @@
     }
   },
   // a wildcard skips a dot-named folder
-  "include": ["**/*", ".claude/hooks/*.ts"],
-  // browser code, which tsconfig.web.json checks
+  "include": ["**/*", ".claude/hooks/**/*.ts"],
+  // build output, which git ignores, and browser code, which tsconfig.web.json checks
   "exclude": ["**/dist", "packages/bun-test-react", "packages/rig", "packages/storyboard"]
 }

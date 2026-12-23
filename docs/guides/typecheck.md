@@ -7,11 +7,11 @@ compiler run, plus a second run when the repo holds [browser code](#browser-code
 { "scripts": { "typecheck": "tsrs --fast -p tsconfig.json --noEmit" } }
 ```
 
-1. In the root `tsconfig.json`, include everything, and exclude build output. Name `.claude/hooks/`
-   too, because a wildcard skips a folder whose name starts with a dot:
+1. In the root `tsconfig.json`, include everything, and exclude the build output that git ignores.
+   Name `.claude/hooks/` too, because a wildcard skips a folder whose name starts with a dot:
 
    ```json
-   { "include": ["**/*", ".claude/hooks/*.ts"], "exclude": ["**/dist"] }
+   { "include": ["**/*", ".claude/hooks/**/*.ts"], "exclude": ["**/dist"] }
    ```
 
 2. Keep a `tsconfig.json` in each package and in `scripts/`, and give no package a `typecheck`
