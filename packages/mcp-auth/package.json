@@ -1,6 +1,6 @@
 {
   "name": "@zgeoff/mcp-auth",
-  "version": "0.5.7",
+  "version": "0.5.8",
   "description": "A shared OAuth server for the MCP route of an app, built on better-auth, with passkey sign-in for the owner",
   "keywords": [
     "better-auth",
@@ -38,7 +38,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && tsrs -p tsconfig.build.json",
     "typecheck": "tsrs --fast"
   },
   "dependencies": {

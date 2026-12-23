@@ -34,6 +34,7 @@ export function startStubServer(
 
     // a stub that never answers must hold its connection open
     idleTimeout: 0,
+    ...(options.tls !== undefined && { tls: options.tls }),
     routes: { '/*': handleRequest },
   });
 
@@ -42,7 +43,7 @@ export function startStubServer(
   };
 
   return {
-    url: `http://127.0.0.1:${server.port}`,
+    url: `${options.tls === undefined ? 'http' : 'https'}://127.0.0.1:${server.port}`,
     requests,
     stop: options.cleanup === 'manual' ? stopServer : registerTestCleanup(stopServer),
   };

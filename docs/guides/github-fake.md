@@ -1,0 +1,146 @@
+# Test a GitHub client against the fake
+
+`createFakeGitHub` from `@zgeoff/testing/github` is a small GitHub that holds state. Seed it, run
+your client against it, and read back what changed. Install the `graphql`, `msw` and `zod` peers
+beside the testing package.
+
+## Set it up
+
+Add a module like this to `preload` under `[test]` in `bunfig.toml`:
+
+```ts
+import { afterEach } from 'bun:test';
+import { createTestNetwork } from '@zgeoff/testing/fetch';
+import { createFakeGitHub } from '@zgeoff/testing/github';
+
+export const github = createFakeGitHub();
+export const network = createTestNetwork({ handlers: github.handlers });
+
+afterEach(github.reset); // removes every record, so seed in each test
+```
+
+## Seed, run and read back
+
+```ts
+const app = github.apps.seed({ clientID: 'Iv1.kiln' }); // app.privateKey signs its JWT
+github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln' } });
+github.installations.seed({
+  appID: app.id,
+  repos: ['acme/kiln'],
+  permissions: { contents: 'write' },
+});
+const pull = github.pulls.seed({ repo: 'acme/kiln', head: 'glaze', files: { 'glaze.ts': '' } });
+
+await client.mergePull('acme/kiln', pull.number); // your client, signed in as the app
+
+github.pulls.read({ repo: 'acme/kiln', number: pull.number })?.merged; // true
+```
+
+The fake checks access on every request, as GitHub does, and answers 401 to a token it doesn't know.
+When a test sends a made-up token, seed it first, with the `user` or the `installationID` it belongs
+to:
+
+```ts
+github.tokens.seed({ token: 'ghp_kiln', user: 'mira' });
+```
+
+To start with a resolved review thread, seed a review comment, which opens the thread, and then
+update the thread:
+
+```ts
+const comment = github.reviewComments.seed({
+  repo: 'acme/kiln',
+  number: pull.number,
+  path: 'glaze.ts',
+});
+const [thread] = github.reviewThreads.list({ rootCommentID: comment.id });
+
+github.reviewThreads.update(thread.id, { isResolved: true });
+```
+
+To give a pull request a commit SHA that you choose, seed its commits and branches first, and then
+the pull request with no `files`:
+
+```ts
+const [base, head] = ['a'.repeat(40), 'b'.repeat(40)];
+
+github.commits.seed({ repo: 'acme/kiln', sha: base, files: { 'glaze.ts': 'blue' } });
+github.branches.seed({ repo: 'acme/kiln', name: 'main', sha: base });
+github.commits.seed({
+  repo: 'acme/kiln',
+  sha: head,
+  parents: [base],
+  files: { 'glaze.ts': 'red' },
+});
+github.branches.seed({ repo: 'acme/kiln', name: 'glaze', sha: head });
+github.pulls.seed({ repo: 'acme/kiln', head: 'glaze' }); // its headSHA is head
+```
+
+To check what your client sent, read `github.requests`. It lists the method, path, headers and body
+of each request that reached the fake, including one that the fake refused or that `intercept`
+answered. It leaves out a request that another msw handler answered, and one to a route that the
+fake lacks.
+
+## Change what it does
+
+- To stage a race, a rate limit or a failure, wrap the fake with `github.intercept`. Call `answer()`
+  for the fake's own answer, or return yours:
+
+  ```ts
+  github.intercept((request, answer) =>
+    request.url.endsWith('/pulls/1/merge') ? new Response(null, { status: 429 }) : answer(),
+  );
+  ```
+
+- To choose the tokens an installation mints, list them in its `tokens`. The fake hands out each one
+  once, and then makes its own.
+- For a program that msw can't reach, call `github.startServer()`, and give the program the `url` it
+  returns. The server listens on loopback and stops after the test. Pass `tls` with a certificate
+  and its key to serve HTTPS.
+- For a GitHub Enterprise client, make a second fake, such as
+  `createFakeGitHub({ apiURL: 'https://ghe.example/api/v3' })`, and add its handlers with
+  `network.use`. Make it inside the test, because the `afterEach` above resets only the first fake.
+
+## Keep the diffed files small
+
+Keep each text file that a test rewrites small. A test that rewrites many thousands of lines of one
+file is slow or gets killed, because the memory for the fake's line diff grows with the square of
+the number of rewritten lines.
+
+## What it answers
+
+Over REST, the fake answers for:
+
+- apps and installation tokens;
+- repos, branches, branch rules, collaborators, git data, contents and compare;
+- pull requests, with their files, commits, merge, review comments, replies and reviews;
+- issues and issue comments;
+- check runs and statuses;
+- releases by ID and by tag;
+- workflow runs, by ID and by workflow;
+- an app's webhook deliveries, one by one and a page at a time by cursor, each with a string for its
+  ID, which keeps every digit of an ID above 2^53;
+- raw file downloads, through msw only.
+
+A route that the fake lacks fails the test through msw, and gets 501 from the server. A token
+without the permission gets GitHub's 403, or 404 for a private repo that it can't see.
+
+Over GraphQL, it answers:
+
+- the `repository` query, for a pull request's review threads and for a release by its tag;
+- `resolveReviewThread` and `unresolveReviewThread`, for an app with write access to both contents
+  and pull requests, as App owners report that GitHub requires;
+- `updateRefs`;
+- `enablePullRequestAutoMerge` and `disablePullRequestAutoMerge`.
+
+The fake parses, validates and runs a GraphQL request with the `graphql` package, against the part
+of GitHub's schema that the fake covers. An answer holds only the fields that you select. A request
+can fail in these ways:
+
+- A field or a fragment type that the fake lacks fails the test through msw, and gets 501 from the
+  server, which names what is missing. A misspelled field fails the same way, even under `@skip`.
+- A request that is invalid in another way, such as one with an argument that the fake doesn't take,
+  gets 200 with `errors`, in the words of the `graphql` package.
+- A refusal, such as a missing permission, gets 200 with GitHub's `type` and `path` in `errors`.
+
+Auto-merge is only recorded: the fake never merges a pull request by itself.

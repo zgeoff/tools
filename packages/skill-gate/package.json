@@ -1,6 +1,6 @@
 {
   "name": "@zgeoff/skill-gate",
-  "version": "0.2.63",
+  "version": "0.2.64",
   "description": "Moved to @zgeoff/agent-hooks: this release runs the skill gate from that package",
   "keywords": [
     "claude-code",
@@ -28,7 +28,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "rm -rf dist && bun build src/index.ts --target bun --outdir dist --packages external && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && bun build src/index.ts --target bun --outdir dist --packages external && tsrs -p tsconfig.build.json",
     "typecheck": "tsrs --fast"
   },
   "dependencies": {

@@ -1,5 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '../core/wait-for.ts';
+import { createTempDir } from '../fs/create-temp-dir.ts';
+import { run } from '../process/run.ts';
 import { startStubServer } from './start-stub-server.ts';
 
 test('it listens on the loopback interface and gives a URL with no trailing slash', async () => {
@@ -140,4 +142,24 @@ test('it keeps arrival order when an earlier request body finishes after a later
   await first;
 
   expect(api.requests.map((request) => request.path)).toStrictEqual(['/v1/first', '/v1/second']);
+});
+
+test('it speaks HTTPS with a certificate and its key', async () => {
+  const folder = createTempDir('tls');
+
+  const openssl =
+    'openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=127.0.0.1 -addext subjectAltName=IP:127.0.0.1 -keyout key.pem -out cert.pem';
+
+  await run(openssl.split(' '), { cwd: folder.path, timeoutMs: 20_000 });
+
+  const cert = await Bun.file(`${folder.path}/cert.pem`).text();
+  const key = await Bun.file(`${folder.path}/key.pem`).text();
+
+  const api = startStubServer(() => new Response('sealed'), { tls: { cert, key } });
+
+  const response = await fetch(api.url, { tls: { ca: cert } });
+  const text = await response.text();
+
+  expect(api.url).toStartWith('https://127.0.0.1:');
+  expect(text).toBe('sealed');
 });

@@ -1,6 +1,6 @@
 {
   "name": "@zgeoff/rig",
-  "version": "0.3.25",
+  "version": "0.3.26",
   "description": "Run every test lane of a repo from one declaration of its limits, with a browser lane built in",
   "keywords": [
     "bun",
@@ -43,7 +43,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "rm -rf dist && bun build src/index.ts --outdir dist --target node --packages external && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && bun build src/index.ts --outdir dist --target node --packages external && tsrs -p tsconfig.build.json",
     "typecheck": "tsrs --fast"
   },
   "dependencies": {

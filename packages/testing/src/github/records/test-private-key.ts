@@ -1,0 +1,31 @@
+// The key of an app that a seed gives none. It signs nothing outside a test, so the secret scan
+// is told to pass it, on the line that ends the key, the only place a comment can join the match.
+// oxlint-disable eslint/no-inline-comments
+export const testPrivateKey = `-----BEGIN PRIVATE KEY-----
+MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQD1GikN4KQp1aAo
+yago79hlNLtM/eDmicXX8gnhjac6MCQkbx9xNzMmqnyD1J1JviLW5O24xhuWvOO+
+gE/c3b97C+RDU+DQHDhxwCeIfFENzpGAw8mKEcuxFZ/3bQlx9tuB24zuIRCKIg7U
+zcomQZe47R1GaJpSrXdRkFqw1M5F2hdK9WdbKYyx8mv/3c51XQIpn7jdLER6fxCf
+7/Q/RXyT8r1mwhx37QmdBlR3v/wSh6WON0LAzoan7bqcoeyN7qZQkbMauRhMVBtw
+/P3sDjE8luyyIvLfp55kR0wxVHUxKFObGHafZuVU/KH1q9fibcsEig5PwmzYwxlp
+NiydAvLDAgMBAAECggEABQqnIHlNknOp0phA8rj4+UxuylYbfgJ9AupNcsne9ddk
+BBsidmB6tYWMHgNCd1lwwxPmEvfrD9TCt3K6sdEAduVNyGbfWOamDpQ7OC4F+55P
+fluQKLa379VyVXF1JBpU0AhaB5b7lRy/SmkvmbclNyfQg1f0TaEQpD/cqfAIjIW2
+IsvqVhLqxH6D+0vUgJZhnXatOcSPh2yFe4lxE1Bqr1AlGuGekxprVCdmlHfRj0UY
+qsSWI5GpWXybD5+JphpsHdi9pW3ElbS0LooTUjyPJeMeHWtn1kb2DTifYSPXgVOB
+ZtiVwPiu+f5t+tPelkbzj0gh0fYgsr4k/4pbN9f1MQKBgQD+3BbTz0XCN+Lpv4e/
+zTNIlvo84bEpc7+8xSY4ADEna/IhbJJjnT2LwyYyEhcwzqBb/0k/n/c1fMPuCaHq
+1J63wIU8CBOCpdmubngyT2VU6XMK8GajvxB7GRAfPs+GJVcyec8g0HJ7uoDlFw/3
+a8xIXqRdqMKqsTbIiiyoXXFjuwKBgQD2MuUnLlqODehSIUXGaiGwLJdHPTG8UAG4
+zgXoVspzFAFsbfqV6430BKH2vpHgps68HiV7QzIM165+MLfCL5MX5jPFUGX0E3YI
+4os73QacV+Sk1H4yGVKzA/l6KPIg0D3Fm74iYmR/nYAiBDoh2fh7th6szZIDvX1I
+2sfjvhmImQKBgEzExQeGTvAC35IjhGONDx6Vg8kk/rWKzT2ycSG7RRMn2+afirUA
+31IjNXUtp9im1P0BN/I3YEK3U1l3g1N2Ol0FW9zKXf4jsR9u3TviWJasP2ATLAe0
+/OTnlsiipeY1hz+IG5E52NJWSo83VDLmQMGn6IDh3cmG2gasQGlyxD4TAoGBAJg+
+yuQazxbPVN4NA0f6c5CtUnNUTUBFPXtZs9+EZDcbpPG3ZOF2w9alUr7yA+WnYWqF
+PepmmDnG2nngiJIFt3FtApC+8f0oV7KQ3UcMnDzsQVEIsm0qqbBYAdtgHLLb84cS
+k1ZSABHGhOkEMiqizv05luiHSwcTE7mMyVV1RfbpAoGAdyMluyPmL87kpBwNP6Es
+e7oJYFgaziv20TesHqgHu0gpWVB1UvkawJcExH+5cvtiGZzevYCG6COJt08W+H1L
+eHM7Pu6et5Y9LpoBkKPyskbmJyeDEAUPiRIwTPYJwPb1iKgPrLx5IO3er6EIXZOT
+wRPB5Cl56o7U6VcPwvDYN6M=
+-----END PRIVATE KEY-----`; // gitleaks:allow

@@ -120,8 +120,9 @@ async function applyFiles(
       return [];
     }
 
-    const mode = typeof content === 'string' ? fileMode : symlinkMode;
-    const text = typeof content === 'string' ? content : content.symlink;
+    const isLink = typeof content === 'object' && 'symlink' in content;
+    const mode = isLink ? symlinkMode : fileMode;
+    const text = isLink ? content.symlink : content;
 
     return [{ path, mode, text, blobPath: join(blobFolder, String(position)) }];
   });
