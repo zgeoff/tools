@@ -11,7 +11,7 @@ import { renderEnrollPage } from './render-enroll-page.ts';
 import { verifyPasskeyRegistration } from './verify-passkey-registration.ts';
 
 const INVALID_TOKEN_MESSAGE =
-  'That enrollment token is unknown, used, or expired. Make a new one on the host, with the command that enrolls a passkey.';
+  'That enrollment token is unknown, used, or expired. Make a new one, then try again.';
 
 export async function answerEnrollRequest(
   ctx: RouteContext,

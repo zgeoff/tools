@@ -59,5 +59,8 @@ test('it offers no sign-in and says how to enroll when no passkey is enrolled', 
   });
 
   expect(page).not.toInclude('<form');
-  expect(page).toInclude('run its command that enrolls a passkey');
+
+  expect(page).toInclude(
+    '<p class="error">No passkey is enrolled, so nobody can sign in. Have Notes make an enrollment token, then use it to enroll a passkey.</p>',
+  );
 });

@@ -23,7 +23,7 @@ export function renderLoginPage(view: LoginPageView): string {
 
   const signIn =
     view.options === null
-      ? `<p class="error">No passkey is enrolled, so nobody can sign in. On the host that runs ${product}, run its command that enrolls a passkey, then follow what it prints.</p>`
+      ? `<p class="error">No passkey is enrolled, so nobody can sign in. Have ${product} make an enrollment token, then use it to enroll a passkey.</p>`
       : `<script type="application/json" id="mcp-auth-passkey">${toScriptJSON({ mode: 'get', options: view.options })}</script>
 <form method="post" action="${toHTMLText(view.loginPath)}" id="mcp-auth-passkey-form">
 <input type="hidden" name="oauth_query" value="${toHTMLText(view.oauthQuery)}">

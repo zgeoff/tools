@@ -19,7 +19,7 @@ export function renderEnrollPage(view: EnrollPageView): string {
 
   const step =
     view.ceremony === null
-      ? `<p>Type the enrollment token that ${product} printed on its host.</p>
+      ? `<p>Type the enrollment token that ${product} gave you.</p>
 <form method="post" action="${action}">
 <label>Enrollment token <input name="token" autocomplete="off" autofocus required></label>
 <button type="submit">Continue</button>
