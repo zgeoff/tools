@@ -34,6 +34,26 @@ test('it lists the newest run of a name from each check suite', async () => {
   });
 });
 
+test('it lists every run of a name in a check suite when the client asks for all', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'a' } });
+
+  const sha = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
+  const run = { repo: 'acme/kiln', sha, name: 'build', suiteID: 70 };
+
+  ctx.github.checkRuns.seed({ ...run, id: 1, conclusion: 'failure' });
+  ctx.github.checkRuns.seed({ ...run, id: 2, conclusion: 'success' });
+
+  const response = await fetch(
+    `https://api.github.com/repos/acme/kiln/commits/${sha}/check-runs?filter=all`,
+  );
+
+  const body = await response.json();
+
+  expect(body).toMatchObject({ total_count: 2, check_runs: [{ id: 1 }, { id: 2 }] });
+});
+
 test('it puts the runs of one app on a commit in one check suite when the seeds name none', () => {
   const ctx = setupTest();
 

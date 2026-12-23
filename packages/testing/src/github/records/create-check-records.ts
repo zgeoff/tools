@@ -75,20 +75,16 @@ export function createCheckRun(state: FakeState, input: CheckRunSeed): CheckRunR
   const startedAt = toTimestamp(input.startedAt ?? formatTimestamp(state.settings.now()));
   const appID = input.appID ?? null;
 
-  const first = [...state.checkRuns.values()].find(
-    (run) => run.repo === input.repo && run.sha === input.sha && run.appID === appID,
-  );
-
   const value: CheckRunRecord = {
     detailsURL: null,
     externalID: null,
     title: null,
     summary: null,
     text: null,
-    suiteID: first?.suiteID ?? id,
     ...input,
     id,
     appID,
+    suiteID: input.suiteID ?? findSuiteID(state, input, appID) ?? id,
     status,
     conclusion,
     startedAt,
@@ -97,4 +93,15 @@ export function createCheckRun(state: FakeState, input: CheckRunSeed): CheckRunR
   };
 
   return addRecord(state.checkRuns, id, value, 'check run');
+}
+
+// The suite of the app's first run on the commit.
+function findSuiteID(
+  state: FakeState,
+  input: CheckRunSeed,
+  appID: number | null,
+): number | undefined {
+  return [...state.checkRuns.values()].find(
+    (run) => run.repo === input.repo && run.sha === input.sha && run.appID === appID,
+  )?.suiteID;
 }
