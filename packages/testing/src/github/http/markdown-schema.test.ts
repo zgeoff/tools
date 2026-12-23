@@ -7,28 +7,51 @@ function setupTest() {
 
   network.use(...github.handlers);
 
-  return { github };
+  return {
+    github,
+    listTexts: () =>
+      [
+        github.pulls.list(),
+        github.issues.list(),
+        github.reviews.list(),
+        github.reviewComments.list(),
+        github.issueComments.list(),
+      ].map((records) => records.map((record) => record.body)),
+  };
 }
 
 test.each([
-  ['PATCH', '/pulls/1'],
-  ['POST', '/issues/1/comments'],
-  ['POST', '/pulls/1/reviews'],
-])('it answers 422 to a %s of %s with a body over 65,536 characters', async (method, path) => {
+  ['POST', '/pulls', { title: 'Glaze', head: 'glaze', base: 'main' }],
+  ['PATCH', '/pulls/1', {}],
+  ['POST', '/pulls/1/comments', { path: 'a.txt', line: 1, commit_id: 'b'.repeat(40) }],
+  ['POST', '/pulls/1/comments/5/replies', {}],
+  ['PATCH', '/pulls/comments/5', {}],
+  ['POST', '/pulls/1/reviews', { event: 'COMMENT' }],
+  ['POST', '/issues', { title: 'Crack' }],
+  ['POST', '/issues/1/comments', {}],
+  ['PATCH', '/issues/comments/6', {}],
+])('it refuses a %s of %s with a body over 65,536 characters', async (method, path, fields) => {
   const ctx = setupTest();
+  const repo = 'mira/kiln';
 
-  ctx.github.repos.seed({ fullName: 'mira/kiln', files: { 'a.txt': 'a' } });
-  ctx.github.pulls.seed({ repo: 'mira/kiln', body: 'short' });
+  ctx.github.repos.seed({ fullName: repo, files: { 'a.txt': 'a' } });
+  ctx.github.pulls.seed({ repo, body: 'short', files: { 'a.txt': 'b' } });
+  ctx.github.reviewComments.seed({ id: 5, repo, number: 1, path: 'a.txt', body: 'short' });
+  ctx.github.issueComments.seed({ id: 6, repo, number: 1, body: 'short' });
   ctx.github.tokens.seed({ token: 'ghp_mira', user: 'mira' });
 
-  const response = await fetch(`https://api.github.com/repos/mira/kiln${path}`, {
+  const before = ctx.listTexts();
+
+  const response = await fetch(`https://api.github.com/repos/${repo}${path}`, {
     method,
     headers: { authorization: 'Bearer ghp_mira' },
-    body: JSON.stringify({ body: 'x'.repeat(65_537), event: 'COMMENT' }),
+    body: JSON.stringify({ ...fields, body: 'x'.repeat(65_537) }),
   });
 
-  expect(response.status).toBe(422);
-  expect(ctx.github.pulls.read({ repo: 'mira/kiln', number: 1 })?.body).toBe('short');
+  const answer = await response.json();
+
+  expect([response.status, answer]).toMatchObject([422, { message: 'Invalid request: body' }]);
+  expect(ctx.listTexts()).toStrictEqual(before);
 });
 
 test('it takes a body of 65,536 characters', async () => {

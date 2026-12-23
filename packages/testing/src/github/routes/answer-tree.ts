@@ -52,7 +52,7 @@ export function answerNewTree(call: RepoCall): Response {
   const base = body.data.base_tree;
   const tree = body.data.tree;
 
-  if (!canWriteWorkflows(call) && tree.some((change) => change.path.startsWith(workflowFolder))) {
+  if (!canWriteWorkflows(call) && tree.some((change) => isWorkflowPath(change.path))) {
     return answerError(403, 'Resource not accessible by integration');
   }
 
@@ -96,6 +96,11 @@ export function answerNewTree(call: RepoCall): Response {
   writeUpload(call.state, call.repo.fullName, written);
 
   return answerJSON(renderTree(call, written, false), 201);
+}
+
+// A path in the workflows folder, or a folder that holds it and so replaces it whole.
+function isWorkflowPath(path: string): boolean {
+  return path.startsWith(workflowFolder) || workflowFolder.startsWith(`${path}/`);
 }
 
 // An app writes a workflow file only with the workflows permission. The fake holds no scopes for a

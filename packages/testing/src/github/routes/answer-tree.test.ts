@@ -177,3 +177,61 @@ test.each([
     expect(response.status).toBe(status);
   },
 );
+
+test('it writes nothing for a tree that lacks the workflows permission', async () => {
+  const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+
+  await fetch('https://api.github.com/repos/acme/kiln/git/trees', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghs_potter' },
+    body: JSON.stringify({
+      tree: [{ path: '.github/workflows/fire.yml', mode: '100644', content: 'blue\n' }],
+    }),
+  });
+
+  // git hash-object gives this sha for "blue" and a newline.
+  const blob = await fetch(
+    'https://api.github.com/repos/acme/kiln/git/blobs/24560d9b8c9e940ee4b193aa7268f9164080def4',
+  );
+
+  expect(blob.status).toBe(404);
+});
+
+test('it refuses a folder put in place of the workflows, without the permission', async () => {
+  const ctx = setupTest();
+  const app = ctx.github.apps.seed({ slug: 'potter' });
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'fire.yml': 'on: push\n' } });
+
+  ctx.github.installations.seed({
+    id: 7,
+    appID: app.id,
+    repos: ['acme/kiln'],
+    permissions: { contents: 'write' },
+  });
+
+  ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+
+  const head = ctx.github.branches.read({ repo: 'acme/kiln', name: 'main' })?.sha ?? '';
+  const sha = ctx.github.commits.read({ repo: 'acme/kiln', sha: head })?.tree;
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/git/trees', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ghs_potter' },
+    body: JSON.stringify({ tree: [{ path: '.github/workflows', mode: '040000', sha }] }),
+  });
+
+  expect(response.status).toBe(403);
+});

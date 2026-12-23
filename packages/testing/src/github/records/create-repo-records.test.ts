@@ -132,3 +132,28 @@ test('#update refuses an id that another repo has', () => {
   expect(() => ctx.github.repos.update('acme/kiln', { id: 42 })).toThrow('has the id 42 already');
   expect(ctx.github.repos.read('acme/kiln')?.id).toBe(41);
 });
+
+test('#seed never repeats an id that an update gave', () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', id: 41 });
+  ctx.github.repos.update('acme/kiln', { id: 42 });
+
+  expect(ctx.github.repos.seed({ fullName: 'acme/shed' }).id).toBe(43);
+});
+
+test('#update keeps the id of a repo when its files clash with a branch', () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', id: 41, files: { 'a.txt': 'a' } });
+
+  expect(() =>
+    ctx.github.repos.update('acme/kiln', {
+      id: 42,
+      defaultBranch: 'main/nested',
+      files: { 'a.txt': 'b' },
+    }),
+  ).toThrow();
+
+  expect(ctx.github.repos.read('acme/kiln')?.id).toBe(41);
+});

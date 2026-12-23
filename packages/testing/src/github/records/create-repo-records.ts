@@ -29,9 +29,8 @@ export function createRepoRecords(
         }
 
         // Another id means that another repo took the name.
-        const next = { ...current, ...fields, fullName: current.fullName };
-
-        state.repos.set(current.fullName, next);
+        const id = changes.id === undefined ? current.id : createID(state, 'repo', changes.id);
+        const next = { ...current, ...fields, fullName: current.fullName, id };
 
         if (files !== undefined) {
           writeBranchCommit(state, {
@@ -41,6 +40,8 @@ export function createRepoRecords(
             message: 'change',
           });
         }
+
+        state.repos.set(current.fullName, next);
 
         return next;
       },
