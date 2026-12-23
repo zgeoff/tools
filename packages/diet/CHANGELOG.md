@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.21](https://github.com/zgeoff/tools/compare/@zgeoff/diet@0.3.20...@zgeoff/diet@0.3.21) (2026-12-23)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/testing bumped to 0.5.15
+
 ## [0.3.20](https://github.com/zgeoff/tools/compare/@zgeoff/diet@0.3.19...@zgeoff/diet@0.3.20) (2026-12-23)
 
 

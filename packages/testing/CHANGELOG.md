@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.15](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.14...@zgeoff/testing@0.5.15) (2026-12-23)
+
+
+### Features
+
+* **testing:** cover renames and refusals in the github fake ([#1014](https://github.com/zgeoff/tools/issues/1014)) ([4e180b7](https://github.com/zgeoff/tools/commit/4e180b73c1270847b7929fcaed3b04a748c26388))
+
 ## [0.5.14](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.13...@zgeoff/testing@0.5.14) (2026-12-23)
 
 
