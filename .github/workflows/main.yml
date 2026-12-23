@@ -127,6 +127,17 @@ jobs:
         run: bun run --silent ci:install-tool actionlint
       - run: bun run test:host
 
+  test-windows:
+    needs: [pick-tests, checks]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-windows'] }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *setup-bun
+      - run: bun install --frozen-lockfile
+      - run: bun run test:windows
+
   # Packs each public package with no credential, so a package's build script never shares a runner
   # with one. The release publishes these tarballs, after it checks their digests.
   pack:
@@ -165,7 +176,8 @@ jobs:
   # apart from the sync of the release PR.
   # chex-allow release-shape: publish needs release, so release cannot need publish
   release:
-    needs: [pick-tests, checks, renovate-config, test-browser, test-e2e, test-host, pack]
+    needs:
+      [pick-tests, checks, renovate-config, test-browser, test-e2e, test-host, test-windows, pack]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
       !contains(needs.*.result, 'cancelled') }}

@@ -30,3 +30,4 @@ slow-tests:
   test-browser: always
   test-e2e: always
   test-host: always
+  test-windows: always

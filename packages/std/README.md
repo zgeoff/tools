@@ -111,7 +111,7 @@ await readOptionalText('lefthook.yml'); // the text, or undefined when it doesn'
 
 writeStdout('cleared: prose\n'); // writes exactly this, and adds no newline
 
-// { kind: 'ran', value } or { kind: 'busy', holder }
+// { kind: 'ran', value } or { kind: 'busy', holder }, on Linux, macOS and Windows
 await withFileLock('.cache/build.lock', () => Promise.resolve(build()));
 ```
 
