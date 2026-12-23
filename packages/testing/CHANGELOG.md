@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.14](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.13...@zgeoff/testing@0.5.14) (2026-12-23)
+
+
+### Features
+
+* **testing:** name a pull request's head sha in the github fake ([#1010](https://github.com/zgeoff/tools/issues/1010)) ([f24bcb6](https://github.com/zgeoff/tools/commit/f24bcb681f1bf074aabbe2e499a8cfa454b710f5))
+
 ## [0.5.13](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.12...@zgeoff/testing@0.5.13) (2026-12-23)
 
 
