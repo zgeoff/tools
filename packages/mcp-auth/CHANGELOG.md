@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.8](https://github.com/zgeoff/tools/compare/@zgeoff/mcp-auth@0.5.7...@zgeoff/mcp-auth@0.5.8) (2026-12-23)
+
+
+### Features
+
+* **mcp-auth:** export the passkey page parser for tests ([#1003](https://github.com/zgeoff/tools/issues/1003)) ([2e49ba3](https://github.com/zgeoff/tools/commit/2e49ba3678e0ecadd11749a5eb9112b1e71cd1b8))
+
 ## [0.5.7](https://github.com/zgeoff/tools/compare/@zgeoff/mcp-auth@0.5.6...@zgeoff/mcp-auth@0.5.7) (2026-12-22)
 
 
