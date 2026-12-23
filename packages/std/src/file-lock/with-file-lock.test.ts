@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { createLockHolder } from '../test-utils/create-lock-holder.ts';
@@ -75,7 +75,8 @@ test('it takes the lock of a holder that was killed', async () => {
 
   await holder.kill();
 
-  const result = await withFileLock(ctx.lockPath, () => Promise.resolve('built'));
+  // Windows may free the lock of a dead process a moment after its exit.
+  const result = await withFileLock(ctx.lockPath, () => Promise.resolve('built'), { waitMs: 5000 });
 
   expect(result).toStrictEqual({ kind: 'ran', value: 'built' });
 });
@@ -234,18 +235,24 @@ test('it keeps the holder record for each caller that finds the lock busy', asyn
 });
 
 test('it clears its record at a relative path after the callback changes the working folder', async () => {
-  const ctx = await setupTest();
-
   const folder = process.cwd();
 
+  // Registered first, because Windows keeps a folder that a process works in.
   onTestFinished(() => {
     process.chdir(folder);
   });
 
-  process.chdir(dirname(ctx.lockPath));
+  const ctx = await setupTest();
+
+  const lockFolder = dirname(ctx.lockPath);
+  const otherFolder = join(lockFolder, 'other');
+
+  await mkdir(otherFolder);
+
+  process.chdir(lockFolder);
 
   await withFileLock(basename(ctx.lockPath), () => {
-    process.chdir(folder);
+    process.chdir(otherFolder);
 
     return Promise.resolve();
   });
