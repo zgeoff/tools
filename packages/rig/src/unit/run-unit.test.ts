@@ -63,7 +63,7 @@ test('it says so and exits 1 when git tracks no unit test file', async () => {
   expect(exitCode).toBe(1);
 
   expect(ctx.output.err).toHaveBeenCalledExactlyOnceWith(
-    'rig: the unit lane has no tests, so this run checked nothing: track a test file for it that rig.config.ts does not ignore, or remove the script that runs it\n',
+    'rig: the unit lane has no tests, so this run checked nothing: track a test file for it that rig.config.ts does not ignore, or remove its script and any entry for it in rig.config.ts\n',
   );
 
   expect(ctx.runCommand).not.toHaveBeenCalled();

@@ -1,13 +1,13 @@
 import { collectBenchFiles } from '../bench/collect-bench-files.ts';
 import { collectEvalFiles } from '../eval/collect-eval-files.ts';
 import { standardLanes } from '../lanes/standard-lanes.ts';
-import { pickE2EDirs } from '../programs/pick-e2e-dirs.ts';
 import type { ResolvedLane, RigConfig } from '../types.ts';
+import { collectLaneTestFiles } from '../unit/collect-lane-test-files.ts';
 
 export type PackageScripts = Readonly<Record<string, string>>;
 
-// A lane the config adds always gets its script. A built-in lane gets one only when git tracks a
-// test file for it, so a repo without browser tests has no `test:browser` job to run.
+// A lane the config adds always gets its script. A built-in lane gets one only when it holds a test
+// file, so a repo without browser tests has no `test:browser` job, which would fail.
 export function buildInitScripts(
   oldScripts: PackageScripts,
   config: RigConfig,
@@ -15,7 +15,9 @@ export function buildInitScripts(
   isWorkspaceRepo: boolean,
 ): PackageScripts {
   const laneScripts = config.lanes
-    .filter((lane) => lane.name !== 'unit' && isLaneWanted(lane, trackedFiles, isWorkspaceRepo))
+    .filter(
+      (lane) => lane.name !== 'unit' && isLaneWanted(lane, config, trackedFiles, isWorkspaceRepo),
+    )
     .map((lane): [string, string] => [`test:${lane.name}`, `rig ${lane.name}`]);
 
   const benchScripts =
@@ -41,6 +43,7 @@ export function buildInitScripts(
 
 function isLaneWanted(
   lane: ResolvedLane,
+  config: RigConfig,
   trackedFiles: readonly string[],
   isWorkspaceRepo: boolean,
 ): boolean {
@@ -48,13 +51,5 @@ function isLaneWanted(
     return true;
   }
 
-  if (lane.suffix === null) {
-    return pickE2EDirs(trackedFiles, isWorkspaceRepo).length > 0;
-  }
-
-  const suffix = lane.suffix;
-
-  return trackedFiles.some(
-    (file) => file.endsWith(`${suffix}.test.ts`) || file.endsWith(`${suffix}.test.tsx`),
-  );
+  return collectLaneTestFiles({ config, lane, isWorkspaceRepo, trackedFiles }).length > 0;
 }

@@ -39,6 +39,20 @@ test('it adds no e2e script for a root e2e folder in a workspace repo', () => {
   expect(scripts['test:e2e']).toBeUndefined();
 });
 
+test('it adds no script for a built-in lane when the config ignores every one of its test files', () => {
+  const config = defineRig({ ignore: ['docs/drafts/**'] });
+  const files = ['docs/drafts/glaze.docker.test.ts', 'docs/drafts/e2e/fire.test.ts'];
+  const scripts = buildInitScripts({}, config, files, false);
+
+  expect(Object.keys(scripts)).toStrictEqual(['test', 'test:related']);
+});
+
+test('it adds no e2e script for an e2e folder that holds no test file', () => {
+  const scripts = buildInitScripts({}, defineRig({}), ['e2e/README.md'], false);
+
+  expect(scripts['test:e2e']).toBeUndefined();
+});
+
 test('it adds a script for a lane the config declares, even with no test file yet', () => {
   const config = defineRig({ lanes: { kiln: { limit: '15s' } } });
   const scripts = buildInitScripts({}, config, [], false);
