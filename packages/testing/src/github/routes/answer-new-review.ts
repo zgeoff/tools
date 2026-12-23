@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { answerError } from '../http/answer-error.ts';
 import { answerJSON } from '../http/answer-json.ts';
 import { answerNotFound } from '../http/answer-not-found.ts';
+import { markdownSchema } from '../http/markdown-schema.ts';
 import { parseBody } from '../http/parse-body.ts';
 import type { RepoCall } from '../http/types.ts';
 import { collectPullChanges } from '../pulls/collect-pull-changes.ts';
@@ -17,7 +18,7 @@ import { toCommentPlace } from './to-comment-place.ts';
 
 const bodySchema = z.object({
   commit_id: z.string().optional(),
-  body: z.string().optional(),
+  body: markdownSchema.optional(),
   event: z.enum(['APPROVE', 'REQUEST_CHANGES', 'COMMENT']).optional(),
   comments: z.array(commentPlaceSchema).optional(),
 });
