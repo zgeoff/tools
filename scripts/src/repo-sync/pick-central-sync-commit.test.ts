@@ -1,6 +1,10 @@
 import { expect, test } from 'bun:test';
+import { createFakeGitHub } from '@zgeoff/testing/github';
+import type { FakeGitHubOptions } from '@zgeoff/testing/github';
 import { HttpResponse, http } from 'msw';
+import { buildMockWorkflowRun } from '../test-utils/build-mock-workflow-run.ts';
 import { network } from '../test-utils/mocks/network.ts';
+import { stageFailure } from '../test-utils/stage-failure.ts';
 import {
   collectPassedCommits,
   pickCentralSyncCommit,
@@ -8,12 +12,10 @@ import {
 } from './pick-central-sync-commit.ts';
 
 test('it collects the commit of each run that passed, newest first', () => {
-  const ctx = setupTest();
-
   const runs = [
-    ctx.buildRun({ head_sha: 'b'.repeat(40), conclusion: 'failure' }),
-    ctx.buildRun({ head_sha: 'c'.repeat(40) }),
-    ctx.buildRun({ head_sha: 'd'.repeat(40) }),
+    buildMockWorkflowRun({ head_sha: 'b'.repeat(40), conclusion: 'failure' }),
+    buildMockWorkflowRun({ head_sha: 'c'.repeat(40) }),
+    buildMockWorkflowRun({ head_sha: 'd'.repeat(40) }),
   ];
 
   expect(collectPassedCommits(runs, 'example/tools')).toStrictEqual([
@@ -41,36 +43,31 @@ test.each([
   ['a run that was cancelled', { conclusion: 'cancelled' }],
   ['a run of a fork', { head_repository: { full_name: 'someone/tools' } }],
 ])('it skips %s', (_title, overrides) => {
-  const ctx = setupTest();
-
-  expect(collectPassedCommits([ctx.buildRun(overrides)], 'example/tools')).toStrictEqual([]);
+  expect(collectPassedCommits([buildMockWorkflowRun(overrides)], 'example/tools')).toStrictEqual(
+    [],
+  );
 });
 
-interface RunListingQuery {
-  readonly page: number;
-  readonly created: string | null;
-}
+function setupTest(options: FakeGitHubOptions = {}) {
+  const github = createFakeGitHub(options);
 
-function setupTest() {
-  const repo = 'example/tools';
-  let nextRunID = 1;
+  network.use(...github.handlers);
 
-  const buildRun = (overrides: Record<string, unknown>) => ({
-    id: nextRunID++,
-    created_at: '2026-01-01T00:00:00Z',
-    name: 'Main',
-    event: 'push',
-    head_branch: 'main',
-    conclusion: 'success',
-    head_sha: 'a'.repeat(40),
-    head_repository: { full_name: repo },
-    ...overrides,
+  const app = github.apps.seed({});
+
+  // The token of a workflow job reads the runs of its own repo.
+  const installation = github.installations.seed({
+    appID: app.id,
+    repos: ['example/tools'],
+    permissions: { actions: 'read' },
   });
+
+  github.tokens.seed({ token: 'ghs_read', installationID: installation.id });
 
   const outputs: string[] = [];
   const logs: string[] = [];
 
-  const runWithoutHandler = (commitsWithScript: readonly string[] = []) =>
+  const run = (commitsWithScript: readonly string[] = []) =>
     writeCentralSyncCommit({
       repo: 'example/tools',
       token: 'ghs_read',
@@ -87,89 +84,173 @@ function setupTest() {
       },
     });
 
-  const runListing = (
-    listRuns: (query: RunListingQuery) => unknown[],
-    commitsWithScript: readonly string[] = [],
-  ) => {
-    network.use(
-      http.get(
-        'https://api.github.com/repos/example/tools/actions/workflows/main.yml/runs',
-        (info) => {
-          const params = new URL(info.request.url).searchParams;
-
-          const query = { page: Number(params.get('page')), created: params.get('created') };
-
-          return HttpResponse.json({ workflow_runs: listRuns(query) });
-        },
-      ),
-    );
-
-    return runWithoutHandler(commitsWithScript);
-  };
-
-  const run = (pages: unknown[][], commitsWithScript: readonly string[] = []) =>
-    runListing((query) => pages[query.page - 1] ?? [], commitsWithScript);
-
-  return { buildRun, outputs, logs, run, runListing, runWithoutHandler };
+  return { github, outputs, logs, run };
 }
 
 test('it writes the sha output of the newest passed run that holds the sync script', async () => {
   const ctx = setupTest();
-  const sha = 'e'.repeat(40);
+  const older = 'd'.repeat(40);
+  const newest = 'e'.repeat(40);
 
-  const exitCode = await ctx.run([[ctx.buildRun({ head_sha: sha })]], [sha]);
+  ctx.github.repos.seed({ fullName: 'example/tools', private: true });
 
-  expect(exitCode).toBe(0);
-  expect(ctx.outputs).toStrictEqual([`sha=${sha}\n`]);
+  ctx.github.workflowRuns.seed({
+    repo: 'example/tools',
+    name: 'Main',
+    conclusion: 'success',
+    sha: older,
+    createdAt: '2026-01-01T00:00:00Z',
+  });
+
+  ctx.github.workflowRuns.seed({
+    repo: 'example/tools',
+    name: 'Main',
+    conclusion: 'success',
+    sha: newest,
+    createdAt: '2026-01-02T00:00:00Z',
+  });
+
+  const exitCode = await ctx.run([older, newest]);
+
+  expect([exitCode, ctx.outputs]).toStrictEqual([0, [`sha=${newest}\n`]]);
+});
+
+test('it finds a run with the sync script on a later page after a page of runs without it', async () => {
+  const ctx = setupTest({ maxPageSize: 1 });
+  const older = 'f'.repeat(40);
+
+  ctx.github.repos.seed({ fullName: 'example/tools', private: true });
+
+  ctx.github.workflowRuns.seed({
+    repo: 'example/tools',
+    name: 'Main',
+    conclusion: 'success',
+    sha: older,
+    createdAt: '2026-01-01T00:00:00Z',
+  });
+
+  ctx.github.workflowRuns.seed({
+    repo: 'example/tools',
+    name: 'Main',
+    conclusion: 'success',
+    sha: 'b'.repeat(40),
+    createdAt: '2026-01-02T00:00:00Z',
+  });
+
+  const exitCode = await ctx.run([older]);
+
+  expect([exitCode, ctx.outputs]).toStrictEqual([0, [`sha=${older}\n`]]);
 });
 
 test('it finds a passed run on a later page after a page of failed runs', async () => {
-  const ctx = setupTest();
-  const failed = ctx.buildRun({ conclusion: 'failure' });
-  const sha = 'f'.repeat(40);
+  const ctx = setupTest({ maxPageSize: 1 });
+  const older = 'f'.repeat(40);
 
-  const exitCode = await ctx.run([[failed, failed], [ctx.buildRun({ head_sha: sha })]], [sha]);
+  ctx.github.repos.seed({ fullName: 'example/tools', private: true });
 
-  expect([exitCode, ctx.outputs]).toStrictEqual([0, [`sha=${sha}\n`]]);
+  ctx.github.workflowRuns.seed({
+    repo: 'example/tools',
+    name: 'Main',
+    conclusion: 'success',
+    sha: older,
+    createdAt: '2026-01-01T00:00:00Z',
+  });
+
+  ctx.github.workflowRuns.seed({
+    repo: 'example/tools',
+    name: 'Main',
+    conclusion: 'success',
+    sha: 'b'.repeat(40),
+    createdAt: '2026-01-02T00:00:00Z',
+  });
+
+  // The fake keeps failed runs out of the listing, so the first page is staged.
+  network.use(
+    http.get(
+      'https://api.github.com/repos/example/tools/actions/workflows/main.yml/runs',
+      () =>
+        HttpResponse.json({
+          workflow_runs: [
+            buildMockWorkflowRun({
+              id: 99,
+              conclusion: 'failure',
+              created_at: '2026-01-02T00:00:00Z',
+            }),
+          ],
+        }),
+      { once: true },
+    ),
+  );
+
+  const exitCode = await ctx.run([older]);
+
+  expect([exitCode, ctx.outputs]).toStrictEqual([0, [`sha=${older}\n`]]);
+
+  expect(ctx.github.requests.map((request) => request.path)).toStrictEqual([
+    expect.stringMatching(/[?&]page=2(?:&|$)/u),
+  ]);
 });
 
 test('it skips a passed run whose commit lacks the sync script and takes the next one', async () => {
   const ctx = setupTest();
   const early = 'a'.repeat(40);
-  const later = 'b'.repeat(40);
 
-  const exitCode = await ctx.run(
-    [[ctx.buildRun({ head_sha: later }), ctx.buildRun({ head_sha: early })]],
-    [early],
-  );
+  ctx.github.repos.seed({ fullName: 'example/tools', private: true });
+
+  ctx.github.workflowRuns.seed({
+    repo: 'example/tools',
+    name: 'Main',
+    conclusion: 'success',
+    sha: early,
+    createdAt: '2026-01-01T00:00:00Z',
+  });
+
+  ctx.github.workflowRuns.seed({
+    repo: 'example/tools',
+    name: 'Main',
+    conclusion: 'success',
+    sha: 'b'.repeat(40),
+    createdAt: '2026-01-02T00:00:00Z',
+  });
+
+  const exitCode = await ctx.run([early]);
 
   expect([exitCode, ctx.outputs]).toStrictEqual([0, [`sha=${early}\n`]]);
 });
 
 test('it writes no sha, warns and exits 0 when no run qualifies', async () => {
   const ctx = setupTest();
+  const sha = 'a'.repeat(40);
 
-  const exitCode = await ctx.run([[ctx.buildRun({ conclusion: 'failure' })]]);
+  ctx.github.repos.seed({ fullName: 'example/tools', private: true });
 
-  expect(exitCode).toBe(0);
-  expect(ctx.outputs).toStrictEqual([]);
+  ctx.github.workflowRuns.seed({
+    repo: 'example/tools',
+    name: 'Main',
+    conclusion: 'failure',
+    sha,
+  });
 
-  expect(ctx.logs).toStrictEqual([
-    '::warning::No Main push run on main has passed with the sync script in its commit, so nothing syncs.\n',
+  const exitCode = await ctx.run([sha]);
+
+  expect([exitCode, ctx.outputs, ctx.logs]).toStrictEqual([
+    0,
+    [],
+    [
+      '::warning::No Main push run on main has passed with the sync script in its commit, so nothing syncs.\n',
+    ],
   ]);
 });
 
 test('it exits 1 and logs an error when GitHub fails to list the runs', async () => {
   const ctx = setupTest();
 
-  network.use(
-    http.get(
-      'https://api.github.com/repos/example/tools/actions/workflows/main.yml/runs',
-      () => new HttpResponse(null, { status: 503 }),
-    ),
-  );
+  ctx.github.repos.seed({ fullName: 'example/tools', private: true });
+  ctx.github.workflowRuns.seed({ repo: 'example/tools', name: 'Main', conclusion: 'success' });
 
-  const exitCode = await ctx.runWithoutHandler();
+  stageFailure(ctx.github, 'GET /repos/example/tools/actions/workflows/main.yml/runs', 503);
+
+  const exitCode = await ctx.run();
 
   expect([exitCode, ctx.outputs, ctx.logs]).toStrictEqual([
     1,
@@ -179,13 +260,20 @@ test('it exits 1 and logs an error when GitHub fails to list the runs', async ()
 });
 
 test('it exits 1 and logs an error when a query past the listing limit returns no new run', async () => {
-  const ctx = setupTest();
+  const ctx = setupTest({ maxPageSize: 1 });
 
-  const pages = Array.from({ length: 10 }, () =>
-    Array.from({ length: 100 }, () => ctx.buildRun({})),
-  );
+  ctx.github.repos.seed({ fullName: 'example/tools', private: true });
 
-  const exitCode = await ctx.run(pages);
+  for (let count = 0; count < 10; count += 1) {
+    ctx.github.workflowRuns.seed({
+      repo: 'example/tools',
+      name: 'Main',
+      conclusion: 'success',
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+  }
+
+  const exitCode = await ctx.run();
 
   expect([exitCode, ctx.outputs, ctx.logs]).toStrictEqual([
     1,
@@ -196,30 +284,42 @@ test('it exits 1 and logs an error when a query past the listing limit returns n
   ]);
 });
 
-test('it finds a qualifying run beyond the 1000 runs that one listing holds', async () => {
-  const ctx = setupTest();
+test('it finds a qualifying run beyond the ten pages that one listing holds', async () => {
+  const ctx = setupTest({ maxPageSize: 2 });
   const sha = '9'.repeat(40);
-  const oldestCreatedAt = '2025-06-01T00:00:00Z';
 
-  const firstQuery = Array.from({ length: 1000 }, (_unused, index) =>
-    ctx.buildRun({
+  ctx.github.repos.seed({ fullName: 'example/tools', private: true });
+
+  ctx.github.workflowRuns.seed({
+    repo: 'example/tools',
+    name: 'Main',
+    conclusion: 'success',
+    sha,
+    createdAt: '2025-06-01T00:00:00Z',
+  });
+
+  for (let day = 10; day < 30; day += 1) {
+    ctx.github.workflowRuns.seed({
+      repo: 'example/tools',
+      name: 'Main',
       conclusion: 'success',
-      created_at: index === 999 ? oldestCreatedAt : '2026-01-01T00:00:00Z',
-    }),
-  );
+      createdAt: `2026-01-${day}T00:00:00Z`,
+    });
+  }
 
-  const exitCode = await ctx.runListing(
-    (query) => {
-      if (query.created === null) {
-        return firstQuery.slice((query.page - 1) * 100, query.page * 100);
-      }
+  const exitCode = await ctx.run([sha]);
 
-      return query.created === `<=${oldestCreatedAt}` && query.page === 1
-        ? [ctx.buildRun({ head_sha: sha })]
-        : [];
-    },
-    [sha],
-  );
+  const queries = ctx.github.requests.map((request) => {
+    const params = new URL(request.path, 'https://api.github.com').searchParams;
+
+    return [params.get('created'), params.get('page')];
+  });
 
   expect([exitCode, ctx.outputs]).toStrictEqual([0, [`sha=${sha}\n`]]);
+
+  // GitHub lists no run past the tenth page, so the next query starts at the oldest run read.
+  expect(queries.slice(9)).toStrictEqual([
+    [null, '10'],
+    ['<=2026-01-10T00:00:00Z', '1'],
+  ]);
 });
