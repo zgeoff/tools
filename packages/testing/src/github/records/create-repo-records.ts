@@ -23,7 +23,13 @@ export function createRepoRecords(
       add: (input) => createRepo(state, input),
       change: (current, changes) => {
         const { files, ...fields } = changes;
-        const next = { ...current, ...fields, fullName: current.fullName, id: current.id };
+
+        if ([...state.repos.values()].some((repo) => repo !== current && repo.id === changes.id)) {
+          throw new Error(`a repo has the id ${changes.id} already`);
+        }
+
+        // Another id means that another repo took the name.
+        const next = { ...current, ...fields, fullName: current.fullName };
 
         state.repos.set(current.fullName, next);
 
