@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.12](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.11...@zgeoff/testing@0.5.12) (2026-12-23)
+
+
+### Features
+
+* **testing:** add a stateful fake of github ([#1004](https://github.com/zgeoff/tools/issues/1004)) ([313c55b](https://github.com/zgeoff/tools/commit/313c55b29f13a3f48c392b9c707617281f91e2e0))
+
 ## [0.5.11](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.10...@zgeoff/testing@0.5.11) (2026-12-22)
 
 
