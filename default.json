@@ -10,9 +10,8 @@
   "internalChecksFilter": "strict",
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
-    "description": "Renovate forces this task over every package rule's, so it also runs the init of a package whose rule runs one. Each init command compiles to an empty string, which Renovate skips, for any other package. The task runs once per update, so depName names one package.",
+    "description": "The package rules decide whether a security bump merges on green CI, so a major bump of a third-party package waits for review. An automerge value here would override every rule, a repo's own holds included. Renovate forces this task over every package rule's, so it also runs the init of a package whose rule runs one. Each init command compiles to an empty string, which Renovate skips, for any other package. The task runs once per update, so depName names one package.",
     "addLabels": ["security"],
-    "automerge": true,
     "postUpgradeTasks": {
       "commands": [
         "bun install --ignore-scripts --minimum-release-age=0",
