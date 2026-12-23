@@ -1,38 +1,36 @@
 import { expect, test } from 'bun:test';
-import { HttpResponse, http } from 'msw';
+import { createFakeGitHub } from '@zgeoff/testing/github';
 import { z } from 'zod';
 import { network } from '../../test-utils/mocks/network.ts';
+import { stageFailure } from '../../test-utils/stage-failure.ts';
 import { createGitHubClient, readJSON, readOptionalJSON, runGraphQL } from './github-client.ts';
 
 function setupTest() {
-  return { client: createGitHubClient({ token: 'ghs_tea', fetch }) };
+  const github = createFakeGitHub();
+
+  network.use(...github.handlers);
+  github.tokens.seed({ token: 'ghp_tea', user: 'mira' });
+
+  return { github, client: createGitHubClient({ token: 'ghp_tea', fetch }) };
 }
 
 test('it sends the token as a bearer credential', async () => {
   const ctx = setupTest();
-  const seen: (string | null)[] = [];
 
-  network.use(
-    http.get('https://api.github.com/repos/example/a', (info) => {
-      seen.push(info.request.headers.get('authorization'));
+  ctx.github.repos.seed({ fullName: 'example/a', private: true });
+  ctx.github.collaborators.seed({ repo: 'example/a', login: 'mira', permission: 'read' });
 
-      return HttpResponse.json({ name: 'a' });
-    }),
-  );
+  const read = await readJSON(ctx.client, '/repos/example/a', z.object({ name: z.string() }));
 
-  await readJSON(ctx.client, '/repos/example/a', z.object({ name: z.string() }));
+  expect(read).toStrictEqual({ name: 'a' });
 
-  expect(seen).toStrictEqual(['Bearer ghs_tea']);
+  expect(ctx.github.requests.map((request) => request.headers['authorization'])).toStrictEqual([
+    'Bearer ghp_tea',
+  ]);
 });
 
 test('it returns null for a resource that answers 404', async () => {
   const ctx = setupTest();
-
-  network.use(
-    http.get('https://api.github.com/repos/example/a', () =>
-      HttpResponse.json({}, { status: 404 }),
-    ),
-  );
 
   const found = await readOptionalJSON(ctx.client, '/repos/example/a', z.object({}));
 
@@ -42,11 +40,9 @@ test('it returns null for a resource that answers 404', async () => {
 test('it throws for a resource that must exist and answers 500', async () => {
   const ctx = setupTest();
 
-  network.use(
-    http.get('https://api.github.com/repos/example/a', () =>
-      HttpResponse.json({}, { status: 500 }),
-    ),
-  );
+  ctx.github.repos.seed({ fullName: 'example/a' });
+
+  stageFailure(ctx.github, 'GET /repos/example/a', 500);
 
   const reading = readJSON(ctx.client, '/repos/example/a', z.object({}));
 
@@ -56,13 +52,14 @@ test('it throws for a resource that must exist and answers 500', async () => {
 test('it throws when GraphQL answers 200 with an errors list', async () => {
   const ctx = setupTest();
 
-  network.use(
-    http.post('https://api.github.com/graphql', () =>
-      HttpResponse.json({ errors: [{ message: 'stale head' }] }),
-    ),
+  const running = runGraphQL(
+    ctx.client,
+    'mutation($input: UpdateRefsInput!) { updateRefs(input: $input) { clientMutationId } }',
+    { input: { repositoryId: 'R_missing', refUpdates: [] } },
   );
 
-  const running = runGraphQL(ctx.client, 'mutation { x }', {});
-
-  await expect(running).rejects.toThrow('stale head');
+  await expect(running).rejects.toMatchObject({
+    status: 200,
+    message: expect.stringContaining('R_missing'),
+  });
 });
