@@ -145,3 +145,35 @@ test('it keeps an empty folder, with the shas git gives, through a base tree', a
     { sha: 'f4ec99e8174c01eab488469b4c2680500bbb18da', tree: [{ path: 'empty' }] },
   ]);
 });
+
+test.each([
+  ['without', {}, 403],
+  ['with', { workflows: 'write' }, 201],
+] as const)(
+  'it answers a tree that writes a workflow, %s the workflows permission, with %i',
+  async (_title, extra, status) => {
+    const ctx = setupTest();
+    const app = ctx.github.apps.seed({ slug: 'potter' });
+
+    ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
+
+    ctx.github.installations.seed({
+      id: 7,
+      appID: app.id,
+      repos: ['acme/kiln'],
+      permissions: { contents: 'write', ...extra },
+    });
+
+    ctx.github.tokens.seed({ token: 'ghs_potter', installationID: 7 });
+
+    const response = await fetch('https://api.github.com/repos/acme/kiln/git/trees', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ghs_potter' },
+      body: JSON.stringify({
+        tree: [{ path: '.github/workflows/fire.yml', mode: '100644', content: 'on: push\n' }],
+      }),
+    });
+
+    expect(response.status).toBe(status);
+  },
+);

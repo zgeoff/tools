@@ -40,6 +40,8 @@ export function answerTree(call: RepoCall): Response {
   return answerJSON(renderTree(call, sha, call.url.searchParams.has('recursive')));
 }
 
+const workflowFolder = '.github/workflows/';
+
 export function answerNewTree(call: RepoCall): Response {
   const body = parseBody(bodySchema, call.body);
 
@@ -49,6 +51,11 @@ export function answerNewTree(call: RepoCall): Response {
 
   const base = body.data.base_tree;
   const tree = body.data.tree;
+
+  if (!canWriteWorkflows(call) && tree.some((change) => change.path.startsWith(workflowFolder))) {
+    return answerError(403, 'Resource not accessible by integration');
+  }
+
   const held = collectRepoObjects(call.state, call.repo.fullName);
 
   if (base !== undefined && !(call.state.trees.has(base) && held.has(base))) {
@@ -89,4 +96,10 @@ export function answerNewTree(call: RepoCall): Response {
   writeUpload(call.state, call.repo.fullName, written);
 
   return answerJSON(renderTree(call, written, false), 201);
+}
+
+// An app writes a workflow file only with the workflows permission. The fake holds no scopes for a
+// user's token, so a user who can write the contents can write a workflow too.
+function canWriteWorkflows(call: RepoCall): boolean {
+  return call.caller.kind !== 'installation' || call.caller.permissions['workflows'] === 'write';
 }
