@@ -1,4 +1,5 @@
 import type { CollaboratorRecord, RepoRecord } from '../types.ts';
+import { buildKey } from './build-key.ts';
 import { isSameName } from './is-same-name.ts';
 import type { FakeState } from './types.ts';
 
@@ -8,11 +9,14 @@ export function pickRepoRole(
   repo: RepoRecord,
   login: string,
 ): CollaboratorRecord['permission'] | null {
-  const seeded = [...state.collaborators.values()].find(
-    (collaborator) => collaborator.repo === repo.fullName && isSameName(collaborator.login, login),
-  )?.permission;
+  const seeded =
+    state.collaborators.get(buildKey(repo.fullName, login)) ??
+    [...state.collaborators.values()].find(
+      (collaborator) =>
+        collaborator.repo === repo.fullName && isSameName(collaborator.login, login),
+    );
 
   const [owner = ''] = repo.fullName.split('/');
 
-  return seeded ?? (isSameName(owner, login) ? 'admin' : null);
+  return seeded?.permission ?? (isSameName(owner, login) ? 'admin' : null);
 }
