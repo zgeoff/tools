@@ -66,9 +66,9 @@ export async function runLane(request: LaneRequest, run: RigRun, deps: LaneDeps)
   }
 
   if (selection.kind === 'empty') {
-    deps.output.out(formatNoTestsMessage(lane.name));
+    deps.output.err(formatNoTestsMessage(lane.name));
 
-    return 0;
+    return 1;
   }
 
   const e2eDirs = collectRunnableE2EDirs(

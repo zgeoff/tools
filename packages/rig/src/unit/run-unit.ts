@@ -48,9 +48,9 @@ export async function runUnit(
       return 1;
     })
     .with({ kind: 'empty' }, () => {
-      deps.output.out(formatNoTestsMessage('unit'));
+      deps.output.err(formatNoTestsMessage('unit'));
 
-      return 0;
+      return 1;
     })
     .with({ kind: 'files' }, (files) =>
       runUnitTests(

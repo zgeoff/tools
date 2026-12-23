@@ -164,7 +164,7 @@ test('it runs the e2e lane on the e2e folders that git tracks', async () => {
   ]);
 });
 
-test('it says so and exits 0 for the e2e lane of a repo with no e2e folder', async () => {
+test('it says so and exits 1 for the e2e lane of a repo with no e2e folder', async () => {
   const ctx = setupTest();
   const config = defineRig({});
   const lane = config.lanes.find((candidate) => candidate.name === 'e2e');
@@ -187,8 +187,12 @@ test('it says so and exits 0 for the e2e lane of a repo with no e2e folder', asy
     },
   );
 
-  expect(exitCode).toBe(0);
-  expect(ctx.output.out).toHaveBeenCalledExactlyOnceWith('rig: the e2e lane has no tests\n');
+  expect(exitCode).toBe(1);
+
+  expect(ctx.output.err).toHaveBeenCalledExactlyOnceWith(
+    'rig: the e2e lane has no tests, so this run checked nothing: track a test file for it that rig.config.ts does not ignore, or remove its script and any entry for it in rig.config.ts\n',
+  );
+
   expect(ctx.runCommand).not.toHaveBeenCalled();
 });
 
@@ -292,7 +296,7 @@ test('it keeps the --bail=3 that the caller passes', async () => {
   ]);
 });
 
-test('it says so and exits 0 before the start hook for a suffix lane that git tracks no test file of', async () => {
+test('it says so and exits 1 before the start hook for a suffix lane that git tracks no test file of', async () => {
   const ctx = setupTest();
 
   const config = defineRig({
@@ -319,8 +323,12 @@ test('it says so and exits 0 before the start hook for a suffix lane that git tr
     },
   );
 
-  expect(exitCode).toBe(0);
-  expect(ctx.output.out).toHaveBeenCalledExactlyOnceWith('rig: the kiln lane has no tests\n');
+  expect(exitCode).toBe(1);
+
+  expect(ctx.output.err).toHaveBeenCalledExactlyOnceWith(
+    'rig: the kiln lane has no tests, so this run checked nothing: track a test file for it that rig.config.ts does not ignore, or remove its script and any entry for it in rig.config.ts\n',
+  );
+
   expect(ctx.startKiln).not.toHaveBeenCalled();
   expect(ctx.runCommand).not.toHaveBeenCalled();
 });
@@ -783,7 +791,7 @@ test('it leaves the paths that the config ignores out of a suffix lane run', asy
   ]);
 });
 
-test('it finds a suffix lane empty when the config ignores every one of its test files', async () => {
+test('it says so and exits 1 for a suffix lane when the config ignores every one of its test files', async () => {
   const ctx = setupTest();
   const config = defineRig({ ignore: ['docs/drafts/**'], lanes: { kiln: { limit: '15s' } } });
   const lane = config.lanes.find((candidate) => candidate.name === 'kiln');
@@ -804,6 +812,11 @@ test('it finds a suffix lane empty when the config ignores every one of its test
     },
   );
 
-  expect(exitCode).toBe(0);
+  expect(exitCode).toBe(1);
+
+  expect(ctx.output.err).toHaveBeenCalledExactlyOnceWith(
+    'rig: the kiln lane has no tests, so this run checked nothing: track a test file for it that rig.config.ts does not ignore, or remove its script and any entry for it in rig.config.ts\n',
+  );
+
   expect(ctx.runCommand).not.toHaveBeenCalled();
 });
