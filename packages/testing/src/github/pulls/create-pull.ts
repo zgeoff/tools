@@ -35,7 +35,11 @@ export function createPull(state: FakeState, input: PullSeed): PullRecord {
   const head = input.head ?? `change-${number}`;
   const base = input.base ?? repo.defaultBranch;
   const headRepo = input.headRepo ?? repo.fullName;
-  const needsCommit = input.head === undefined || input.headSHA !== undefined;
+
+  const needsCommit =
+    input.headSHA !== undefined ||
+    (input.head === undefined && !state.branches.has(buildKey(headRepo, head)));
+
   const files = input.files ?? (needsCommit ? {} : undefined);
   const headSHA = writeHead(state, repo, { headRepo, head, base, files, sha: input.headSHA });
   const createdAt = toTimestamp(input.createdAt ?? formatTimestamp(state.settings.now()));

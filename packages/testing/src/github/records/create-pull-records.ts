@@ -25,6 +25,11 @@ export function createPullRecords(state: FakeState): FakeGitHubRecords['pulls'] 
         throw new Error(`no pull request ${current.number} in ${current.repo}`);
       }
 
+      // GitHub leaves the head of a closed pull request where it was, whatever its branch gains.
+      if (headSHA !== undefined && stored.state === 'closed') {
+        throw new Error(`pull request ${current.number} is closed, so its headSHA can't change`);
+      }
+
       if (files !== undefined || headSHA !== undefined) {
         writeBranchCommit(state, {
           repo: stored.headRepo,
