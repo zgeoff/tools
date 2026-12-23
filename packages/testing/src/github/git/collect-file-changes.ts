@@ -3,7 +3,10 @@ import { buildPatch } from './build-patch.ts';
 
 export interface FileChange {
   readonly path: string;
-  readonly status: 'added' | 'removed' | 'modified' | 'changed';
+  readonly status: 'added' | 'removed' | 'modified' | 'changed' | 'renamed';
+
+  // Where a renamed file was before.
+  readonly previousPath?: string;
   readonly sha: string;
   readonly additions: number;
   readonly deletions: number;
@@ -12,21 +15,36 @@ export interface FileChange {
   readonly patch: string | null;
 }
 
-// What differs between two trees' files, by path. A rename is a removal and an addition.
+// What differs between two trees' files, by path. A file that moves with its contents unchanged is a
+// rename. GitHub also pairs files that are only alike, which stay a removal and an addition here.
 export function collectFileChanges(
   state: FakeState,
   before: ReadonlyMap<string, TreeEntry>,
   after: ReadonlyMap<string, TreeEntry>,
 ): FileChange[] {
   const paths = [...new Set([...before.keys(), ...after.keys()])].toSorted();
+  const renames = collectRenames(before, after);
+
+  const sources = new Set(renames.values());
 
   return paths.flatMap((path) => {
     const old = before.get(path);
     const next = after.get(path);
     const sha = next?.sha ?? old?.sha;
+    const previousPath = renames.get(path);
 
     if (sha === undefined || (old?.sha === next?.sha && old?.mode === next?.mode)) {
       return [];
+    }
+
+    if (sources.has(path)) {
+      return [];
+    }
+
+    if (previousPath !== undefined) {
+      return [
+        { path, previousPath, status: 'renamed', sha, additions: 0, deletions: 0, patch: null },
+      ];
     }
 
     const oldText = toText(state, old);
@@ -45,6 +63,32 @@ export function collectFileChanges(
       },
     ];
   });
+}
+
+// The new path of each renamed file, with its old one. Each removed file is paired once.
+function collectRenames(
+  before: ReadonlyMap<string, TreeEntry>,
+  after: ReadonlyMap<string, TreeEntry>,
+): Map<string, string> {
+  const removed = [...before].filter(([path]) => !after.has(path)).toSorted(comparePaths);
+  const added = [...after].filter(([path]) => !before.has(path)).toSorted(comparePaths);
+
+  const renames = new Map<string, string>();
+
+  for (const [path, entry] of added) {
+    const index = removed.findIndex(([, old]) => old.sha === entry.sha);
+    const [source] = index === -1 ? [] : removed.splice(index, 1);
+
+    if (source !== undefined) {
+      renames.set(path, source[0]);
+    }
+  }
+
+  return renames;
+}
+
+function comparePaths(left: [string, TreeEntry], right: [string, TreeEntry]): number {
+  return left[0] < right[0] ? -1 : 1;
 }
 
 // null for a binary file, which holds a NUL byte, as git decides it. A missing side is empty.

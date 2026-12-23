@@ -9,6 +9,7 @@ import { renderRepo } from '../render/render-repo.ts';
 import { renderUser } from '../render/render-user.ts';
 import { buildKey } from '../state/build-key.ts';
 import { isSameName } from '../state/is-same-name.ts';
+import { pickRepoRole } from '../state/pick-repo-role.ts';
 
 const metadataRead = { name: 'metadata', level: 'read' } as const;
 const contentsRead = { name: 'contents', level: 'read' } as const;
@@ -73,10 +74,8 @@ function answerCollaboratorPermission(call: RepoCall): Response {
     return answerError(404, `${asked} is not a user`);
   }
 
-  const collaborator = call.state.collaborators.get(buildKey(call.repo.fullName, login));
-
   // Anyone reads a public repo.
-  const role = collaborator?.permission ?? (call.repo.private ? 'none' : 'read');
+  const role = pickRepoRole(call.state, call.repo, login) ?? (call.repo.private ? 'none' : 'read');
 
   const answer: components['schemas']['repository-collaborator-permission'] = {
     permission: permissionNames[role],

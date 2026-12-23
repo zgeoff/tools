@@ -150,7 +150,7 @@ test('it counts the comments of a pull request', async () => {
   expect(body).toMatchObject({ comments: 1, review_comments: 2 });
 });
 
-test('it shows a renamed file as a removal and an addition', async () => {
+test('it shows a file that moved unchanged as one rename', async () => {
   const ctx = setupTest();
 
   ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'README.md': '# kiln\n' } });
@@ -165,8 +165,7 @@ test('it shows a renamed file as a removal and an addition', async () => {
   const body = await response.json();
 
   expect(body).toMatchObject([
-    { filename: 'NOTES.md', status: 'added' },
-    { filename: 'README.md', status: 'removed' },
+    { filename: 'NOTES.md', previous_filename: 'README.md', status: 'renamed', changes: 0 },
   ]);
 });
 
