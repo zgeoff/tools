@@ -73,16 +73,22 @@ export function createCheckRun(state: FakeState, input: CheckRunSeed): CheckRunR
   const conclusion = input.conclusion ?? null;
   const status = input.status ?? (conclusion === null ? 'queued' : 'completed');
   const startedAt = toTimestamp(input.startedAt ?? formatTimestamp(state.settings.now()));
+  const appID = input.appID ?? null;
+
+  const first = [...state.checkRuns.values()].find(
+    (run) => run.repo === input.repo && run.sha === input.sha && run.appID === appID,
+  );
 
   const value: CheckRunRecord = {
-    appID: null,
     detailsURL: null,
     externalID: null,
     title: null,
     summary: null,
     text: null,
+    suiteID: first?.suiteID ?? id,
     ...input,
     id,
+    appID,
     status,
     conclusion,
     startedAt,

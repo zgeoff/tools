@@ -224,6 +224,10 @@ export interface CheckRunSeed {
   readonly sha: string;
   readonly name: string;
   readonly appID?: number | null;
+
+  // The check suite of the run, which a workflow run makes anew for itself. The suite of the app's
+  // first run on the commit when unset.
+  readonly suiteID?: number;
   readonly status?: 'queued' | 'in_progress' | 'completed';
   readonly conclusion?: CheckRunConclusion | null;
   readonly detailsURL?: string | null;
