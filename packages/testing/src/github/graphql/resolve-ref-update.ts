@@ -2,6 +2,7 @@ import { collectAncestors } from '../git/collect-ancestors.ts';
 import { hasClashingBranch } from '../git/has-clashing-branch.ts';
 import { isClashingBranchName } from '../git/is-clashing-branch-name.ts';
 import { isRefName } from '../git/is-ref-name.ts';
+import { pickDeleteRefusal } from '../git/pick-delete-refusal.ts';
 import { removeBranch } from '../git/remove-branch.ts';
 import { toNodeID } from '../render/to-node-id.ts';
 import { hasBranch } from '../routes/has-branch.ts';
@@ -124,11 +125,7 @@ function pickUpdateRefusal(
   }
 
   if (update.afterOid === zeroOid) {
-    if (current === undefined) {
-      return 'Reference does not exist';
-    }
-
-    return name === repo.defaultBranch ? 'Cannot delete the default branch' : null;
+    return pickDeleteRefusal(call.state, repo, name);
   }
 
   if (current === undefined && !hasBranch(call.state, repo.fullName)) {

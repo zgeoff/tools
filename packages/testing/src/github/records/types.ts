@@ -161,9 +161,13 @@ export interface PullSeed {
   readonly number?: number;
   readonly id?: number;
 
-  // A branch. With files, the seed adds a commit to it, and creates it when it is missing.
+  // A branch. With files or a headSHA, the seed adds a commit to it, and creates it when it is
+  // missing. The head is `change-<number>` when unset, and a missing one gets an empty commit.
   readonly head?: string;
   readonly files?: TreeFiles;
+
+  // The sha of the commit that the seed adds; git's own when unset.
+  readonly headSHA?: string;
 
   // A fork of the repo, created when it is missing.
   readonly headRepo?: string;

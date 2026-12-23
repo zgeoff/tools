@@ -60,6 +60,7 @@ export interface BranchChange {
   readonly repo: string;
   readonly branch: string;
   readonly files: TreeFiles;
+  readonly sha?: string | undefined;
   readonly message: string;
 }
 
@@ -76,7 +77,12 @@ export function writeBranchCommit(state: FakeState, change: BranchChange): strin
     requireFreeBranchName(state, { repo, name: branch });
   }
 
+  if (change.sha !== undefined && state.commits.get(repo)?.has(change.sha) === true) {
+    throw new Error(`a commit with the sha ${change.sha} exists already in ${repo}`);
+  }
+
   const commit = writeCommit(state, repo, {
+    sha: change.sha,
     tree: writeChangedTree(state, parent?.tree ?? null, change.files),
     parents: current === undefined ? [] : [current.sha],
     message: change.message,
