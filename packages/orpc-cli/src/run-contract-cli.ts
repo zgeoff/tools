@@ -13,6 +13,7 @@ import type { LeafCommand } from './run/build-entry-command.ts';
 import { findValuedBuiltInFlag } from './run/find-valued-built-in-flag.ts';
 import { readCommandInput } from './run/read-command-input.ts';
 import { runProcedure } from './run/run-procedure.ts';
+import { toDatedInput } from './run/to-dated-input.ts';
 import type {
   CommandResult,
   ContractCLIOptions,
@@ -91,7 +92,11 @@ async function runPlannedCLI<TClient>(options: RunOptions<TClient>): Promise<Exi
       return input;
     }
 
-    const output = await runProcedure(options.client, command.path, input.input);
+    const output = await runProcedure(
+      options.client,
+      command.path,
+      toDatedInput(command.inputSchema ?? {}, input.input),
+    );
 
     const format: unknown = command.override?.human;
     const isHuman = context.values['human'] === true;

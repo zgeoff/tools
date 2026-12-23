@@ -177,6 +177,9 @@ export interface GeneratedCommand {
   procedure: AnyProcedureContract;
   description: string | undefined;
   inputKind: InputKind;
+
+  // The JSON Schema of the whole input. A procedure with no input has none.
+  inputSchema: Readonly<Record<string, unknown>> | undefined;
   flags: GunshiFlags;
   override: PlanOverride | undefined;
 }
