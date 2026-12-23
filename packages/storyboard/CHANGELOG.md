@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.23](https://github.com/zgeoff/tools/compare/@zgeoff/storyboard@0.2.22...@zgeoff/storyboard@0.2.23) (2026-12-23)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zgeoff/rig bumped to 0.3.27
+    * @zgeoff/std bumped to 0.8.5
+    * @zgeoff/testing bumped to 0.5.13
+  * peerDependencies
+    * @zgeoff/rig bumped to 0.3.27
+
 ## [0.2.22](https://github.com/zgeoff/tools/compare/@zgeoff/storyboard@0.2.21...@zgeoff/storyboard@0.2.22) (2026-12-23)
 
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.6](https://github.com/zgeoff/tools/compare/@zgeoff/gunshi-schema@0.2.5...@zgeoff/gunshi-schema@0.2.6) (2026-12-23)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zgeoff/std bumped to 0.8.5
+  * devDependencies
+    * @zgeoff/testing bumped to 0.5.13
+
 ## [0.2.5](https://github.com/zgeoff/tools/compare/@zgeoff/gunshi-schema@0.2.4...@zgeoff/gunshi-schema@0.2.5) (2026-12-23)
 
 

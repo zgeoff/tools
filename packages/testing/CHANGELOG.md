@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.13](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.12...@zgeoff/testing@0.5.13) (2026-12-23)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zgeoff/std bumped to 0.8.5
+
 ## [0.5.12](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.11...@zgeoff/testing@0.5.12) (2026-12-23)
 
 
