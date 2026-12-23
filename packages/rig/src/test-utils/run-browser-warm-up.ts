@@ -17,8 +17,8 @@ export async function runBrowserWarmUp(
 ): Promise<void> {
   const markPath = join(repoRoot, 'warm-up.mark');
 
-  // rig runs only the test files that git tracks, and exits 0 before Chrome starts when a lane
-  // has none.
+  // rig runs only the test files that git tracks, and fails before Chrome starts when a lane has
+  // none.
   await createTrackedRepo(repoRoot, {
     'package.json': '{}\n',
     'warm-up.browser.test.ts': buildWarmUpSuite(markPath),

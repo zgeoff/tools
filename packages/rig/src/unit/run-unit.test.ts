@@ -41,7 +41,7 @@ test('it runs the unit tests with the worker count the host gets', async () => {
   expect(ctx.runCommand.mock.calls[0]?.[0]).toContain('--parallel=3');
 });
 
-test('it says so and exits 0 when git tracks no unit test file', async () => {
+test('it says so and exits 1 when git tracks no unit test file', async () => {
   const ctx = setupTest();
 
   ctx.readWorkerCount.mockResolvedValue({ kind: 'count', count: 3 });
@@ -60,8 +60,12 @@ test('it says so and exits 0 when git tracks no unit test file', async () => {
     },
   );
 
-  expect(exitCode).toBe(0);
-  expect(ctx.output.out).toHaveBeenCalledExactlyOnceWith('rig: the unit lane has no tests\n');
+  expect(exitCode).toBe(1);
+
+  expect(ctx.output.err).toHaveBeenCalledExactlyOnceWith(
+    'rig: the unit lane has no tests, so this run checked nothing: track a test file for it that rig.config.ts does not ignore, or remove the script that runs it\n',
+  );
+
   expect(ctx.runCommand).not.toHaveBeenCalled();
 });
 
