@@ -88,8 +88,8 @@ changes every repo that takes it. Change skill text in zgeoff/skills, as
   `dist/`. A package's `bin` that points at `dist/` gets no launcher in `node_modules/.bin` from the
   install that builds it, only from a later `bun install`. Nothing in this repo runs such a
   launcher: `format` and `format:check` run `format-codemod` from `src/cli.ts`, and the hook stub
-  loads the `agent-hooks` `dist/` file itself. `bun run typecheck`, `bun run lint:full` and the
-  pre-push hook run `bun run build` first, since packages import each other's `dist/` types.
+  loads the `agent-hooks` `dist/` file itself. `bun run lint:full` and the pre-push hook run
+  `bun run build` first, since the type-aware lint reads each package's `dist/` types.
   `bun run lint`, `lint:fix`, the pre-commit oxlint job and every `test*` script run
   `bun run build:rig` first, because oxlint loads `rig.config.ts` under Node. A `build:<package>`
   script builds one package unless `dist/.build-complete` exists. That marker is the last file a
@@ -123,9 +123,11 @@ changes every repo that takes it. Change skill text in zgeoff/skills, as
   oxlint runs those two through `tsrs-lint`, which the `tsrs` package ships and oxlint finds on its
   own, in tsgolint's place, because stock tsgolint runs out of memory under 2 GiB on impz. The
   script sets `TSRS_FAST=1`, tsrs's fast mode. `lint:full` is CI-only: never run it locally.
-- `bun run typecheck` runs `tsrs --fast` per workspace and over the root `rig.config.ts` and
-  `.claude/hooks/`. CI runs it beside `lint:full`, and when the two type checks disagree, `tsrs` is
-  right.
+- `bun run typecheck` runs `tsrs --fast` twice: over `tsconfig.json`, then over `tsconfig.web.json`
+  for the packages that hold browser code. Both read each package's source, so they need no build.
+  When you import a package's subpath for the first time, add that subpath to `paths` in
+  `tsconfig.json`. [One pass misses some mistakes](docs/guides/typecheck.md) that `lint:full`
+  catches in CI.
 - `bun run check:sync` checks `sync/manifest.json` against the rules repo-sync assumes, and
   `sync/repos.json` against the manifest's entry names. Run it after you change the manifest, the
   registry or a file an entry lists. CI runs it, and the pre-push hook does not.

@@ -9,7 +9,6 @@ function setupTest() {
     'build:rig': 'bash scripts/src/build/build-if-missing.sh packages/rig @zgeoff/rig',
     'build:agent-hooks':
       'bash scripts/src/build/build-if-missing.sh packages/agent-hooks @zgeoff/agent-hooks',
-    typecheck: "bun run build && bun run --filter '*' typecheck && tsrs --fast -p .",
     'lint:full':
       'bun run build && TSRS_FAST=1 oxlint --type-aware --type-check --report-unused-disable-directives-severity error',
     lint: 'bun run build:rig && oxlint',

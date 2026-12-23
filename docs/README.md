@@ -18,6 +18,8 @@ See how the shared files and packages in tools work and what to do when you cont
 
 - Set the scripts and slow tests that CI runs in `.github/ci.yml`. Check the settings with
   `chex ci-plan --json`.
+- [Type-check a repo](./guides/typecheck.md) in one compiler pass, with a second pass for browser
+  code.
 - Check the [peak memory budgets](./guides/memory-budgets.md) for a pre-push job and a test suite on
   each kind of host.
 - Write [skill-gate rules](./guides/skill-gate-rules.md) for paths and tools, and check which

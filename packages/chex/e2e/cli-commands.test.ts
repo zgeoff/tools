@@ -8,7 +8,6 @@ import { readRunFolderPrefix, writeTreeFiles } from '@zgeoff/testing/fs';
 import { readGitEnv } from '@zgeoff/testing/git';
 import { run } from '@zgeoff/testing/process';
 import { $ } from 'bun';
-import { toolScripts } from '../src/init/build-init-package.ts';
 import { buildInitGuardHooks } from '../src/test-utils/build-init-guard-hooks.ts';
 import { commitAllFiles } from '../src/test-utils/commit-all-files.ts';
 
@@ -278,13 +277,12 @@ test.each([
     env: {},
     ran: 'ran-oxlint in . with src/pour.ts',
   },
-])('it $title for the scripts that chex init writes', async (row) => {
+])('it $title for a script that starts with chex ci-only', async (row) => {
   const ctx = await setupTest();
   const chex = await resolveProgram('chex');
 
-  const [lint, typecheck] = toolScripts.map((entry) =>
-    entry.body.replace('chex', chex.command.join(' ')),
-  );
+  const lint = `${chex.command.join(' ')} ci-only lint -- oxlint`;
+  const typecheck = `${chex.command.join(' ')} ci-only typecheck -- tsgo --noEmit`;
 
   // A stand-in for a tool that rejects a package filter and says where it ran.
   const toolStub = [

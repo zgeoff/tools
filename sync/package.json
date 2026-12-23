@@ -3,16 +3,12 @@
   "private": true,
   "description": "The sources that repo-sync delivers to each repo, with their manifest and tests",
   "type": "module",
-  "scripts": {
-    "typecheck": "tsrs --fast"
-  },
   "devDependencies": {
     "@actions/expressions": "catalog:",
     "@types/bun": "catalog:",
     "@zgeoff/agent-hooks": "workspace:*",
     "@zgeoff/testing": "workspace:*",
     "tiny-invariant": "catalog:",
-    "ts-pattern": "catalog:",
-    "tsrs": "catalog:"
+    "ts-pattern": "catalog:"
   }
 }

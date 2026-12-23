@@ -1,4 +1,48 @@
 {
   "extends": "./tsconfig.base.json",
-  "include": ["rig.config.ts", "*.test.ts", ".claude/hooks/*.ts"]
+  "compilerOptions": {
+    "allowJs": true,
+    // each package's exports point its types at dist/, so these send an import to the source and
+    // the check needs no build
+    "paths": {
+      "@zgeoff/*": ["./packages/*/src/index.ts"],
+      "@zgeoff/mcp-auth/testing": ["./packages/mcp-auth/src/test-utils/index.ts"],
+      "@zgeoff/rig/bench": ["./packages/rig/src/bench/index.ts"],
+      "@zgeoff/rig/e2e": ["./packages/rig/src/programs/index.ts"],
+      "@zgeoff/std/with-file-lock": ["./packages/std/src/file-lock/with-file-lock.ts"],
+      "@zgeoff/storyboard/browser": ["./packages/storyboard/src/browser/index.ts"],
+      "@zgeoff/storyboard/checks": ["./packages/storyboard/src/checks/index.ts"],
+      // JSX imports this one, with no import in the source
+      "@zgeoff/storyboard/jsx-runtime": ["./packages/storyboard/src/jsx-runtime.ts"],
+      "@zgeoff/testing/bin": ["./packages/testing/src/bin/index.ts"],
+      "@zgeoff/testing/clock": ["./packages/testing/src/clock/index.ts"],
+      "@zgeoff/testing/fetch": ["./packages/testing/src/fetch/index.ts"],
+      "@zgeoff/testing/fs": ["./packages/testing/src/fs/index.ts"],
+      "@zgeoff/testing/git": ["./packages/testing/src/git/index.ts"],
+      "@zgeoff/testing/mocks": ["./packages/testing/src/mocks/index.ts"],
+      "@zgeoff/testing/process": ["./packages/testing/src/process/index.ts"],
+      "@zgeoff/testing/server": ["./packages/testing/src/server/index.ts"],
+      // msw types its interceptors from this package's browser declarations; see
+      // packages/testing/tsconfig.json
+      "@mswjs/interceptors": [
+        "./packages/testing/node_modules/@mswjs/interceptors/lib/browser/index.d.ts"
+      ]
+    }
+  },
+  "include": [
+    ".claude/hooks/*.ts",
+    "packages/*/*.js",
+    "packages/*/*.test.ts",
+    "packages/*/bench",
+    "packages/*/e2e",
+    "packages/*/src",
+    "packages/oxlint-config/import-zones",
+    "scripts/*.ts",
+    "scripts/src",
+    "sync/*.ts",
+    "sync/src",
+    "*.ts"
+  ],
+  // browser code, which tsconfig.web.json checks
+  "exclude": ["**/dist", "packages/bun-test-react", "packages/rig", "packages/storyboard"]
 }

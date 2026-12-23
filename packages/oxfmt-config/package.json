@@ -22,12 +22,8 @@
   "publishConfig": {
     "access": "public"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast"
-  },
   "devDependencies": {
     "@types/bun": "catalog:",
-    "tsrs": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {

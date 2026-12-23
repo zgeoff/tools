@@ -19,7 +19,6 @@ interface BuildRequirement {
 }
 
 const buildRequirements: readonly BuildRequirement[] = [
-  { script: 'typecheck', firstCommand: 'bun run build', lastCommand: 'tsrs --fast -p .' },
   {
     script: 'lint:full',
     firstCommand: 'bun run build',

@@ -20,15 +20,11 @@
   "publishConfig": {
     "access": "public"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast"
-  },
   "dependencies": {
     "@tsconfig/strictest": "catalog:"
   },
   "devDependencies": {
     "@types/bun": "catalog:",
-    "tsrs": "catalog:",
     "typescript": "catalog:"
   }
 }

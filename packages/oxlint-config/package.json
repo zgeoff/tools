@@ -137,9 +137,6 @@
   "publishConfig": {
     "access": "public"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast"
-  },
   "dependencies": {
     "@stylistic/eslint-plugin": "catalog:",
     "oxc-parser": "catalog:"
@@ -153,7 +150,6 @@
     "@zgeoff/std": "workspace:*",
     "@zgeoff/testing": "workspace:*",
     "eslint": "catalog:",
-    "tsrs": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {

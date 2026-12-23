@@ -72,44 +72,76 @@ test('it refuses a package.json whose scripts are not a JSON object', () => {
   });
 });
 
-test('it adds a lint and a typecheck script that start with chex ci-only for a repo with the tools and no scripts', () => {
+test('it adds a ci-only lint script and a typecheck script for a repo with the tools and no scripts', () => {
   const outcome = buildInitPackage(
     JSON.stringify({
       devDependencies: {
-        '@typescript/native-preview': '7.0.0',
         '@zgeoff/chex': '0.1.0',
         '@zgeoff/diet': '0.1.2',
         '@zgeoff/rig': '0.0.2',
         oxlint: '1.0.0',
+        tsrs: '7.1.0',
       },
       scripts: { 'check:docs': 'chex length' },
     }),
   );
 
-  expect(outcome).toMatchObject({
+  expect(outcome).toStrictEqual({
     kind: 'changed',
     added: ['lint', 'typecheck'],
-    text: expect.stringContaining('"lint": "chex ci-only lint -- oxlint"'),
+    text: `${JSON.stringify(
+      {
+        devDependencies: {
+          '@zgeoff/chex': '0.1.0',
+          '@zgeoff/diet': '0.1.2',
+          '@zgeoff/rig': '0.0.2',
+          oxlint: '1.0.0',
+          tsrs: '7.1.0',
+        },
+        scripts: {
+          'check:docs': 'chex length',
+          lint: 'chex ci-only lint -- oxlint',
+          typecheck: 'tsrs --fast -p tsconfig.json --noEmit',
+        },
+      },
+      null,
+      2,
+    )}\n`,
   });
 });
 
-test('it adds the typecheck script with the ci-only prefix', () => {
+test('it adds a typecheck script that checks the whole repo in one run', () => {
   const outcome = buildInitPackage(
     JSON.stringify({
       devDependencies: {
-        '@typescript/native-preview': '7.0.0',
         '@zgeoff/chex': '0.1.0',
         '@zgeoff/diet': '0.1.2',
         '@zgeoff/rig': '0.0.2',
+        tsrs: '7.1.0',
       },
       scripts: { 'check:docs': 'chex length' },
     }),
   );
 
-  expect(outcome).toMatchObject({
+  expect(outcome).toStrictEqual({
     kind: 'changed',
     added: ['typecheck'],
-    text: expect.stringContaining('"typecheck": "chex ci-only typecheck -- tsgo --noEmit"'),
+    text: `${JSON.stringify(
+      {
+        devDependencies: {
+          '@zgeoff/chex': '0.1.0',
+          '@zgeoff/diet': '0.1.2',
+          '@zgeoff/rig': '0.0.2',
+          tsrs: '7.1.0',
+        },
+        scripts: {
+          'check:docs': 'chex length',
+          typecheck: 'tsrs --fast -p tsconfig.json --noEmit',
+        },
+      },
+      null,
+      2,
+    )}\n`,
   });
 });
 

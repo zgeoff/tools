@@ -19,13 +19,9 @@
   "publishConfig": {
     "access": "public"
   },
-  "scripts": {
-    "typecheck": "tsrs --fast"
-  },
   "devDependencies": {
     "@types/bun": "catalog:",
     "ajv": "catalog:",
-    "tsrs": "catalog:",
     "typescript": "catalog:"
   }
 }

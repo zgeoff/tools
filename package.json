@@ -74,7 +74,7 @@
     "postinstall": "[ -n \"$CI\" ] || bun run build:agent-hooks",
     "build:rig": "bash scripts/src/build/build-if-missing.sh packages/rig @zgeoff/rig",
     "build:agent-hooks": "bash scripts/src/build/build-if-missing.sh packages/agent-hooks @zgeoff/agent-hooks",
-    "typecheck": "bun run build && bun run --filter '*' typecheck && tsrs --fast -p .",
+    "typecheck": "tsrs --fast -p tsconfig.json --noEmit && tsrs --fast -p tsconfig.web.json --noEmit",
     "test": "bun run build:rig && bun scripts/src/test-cleanup/run-test-folder-sweep.ts && rig unit",
     "test:related": "bun run build:rig && bun scripts/src/test-cleanup/run-test-folder-sweep.ts && rig related",
     "test:browser": "bun run build:rig && bun scripts/src/test-cleanup/run-test-folder-sweep.ts && rig browser",
