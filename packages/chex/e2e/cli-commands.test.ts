@@ -10,6 +10,7 @@ import { run } from '@zgeoff/testing/process';
 import { $ } from 'bun';
 import { buildInitGuardHooks } from '../src/test-utils/build-init-guard-hooks.ts';
 import { commitAllFiles } from '../src/test-utils/commit-all-files.ts';
+import { linkCommitlint } from '../src/test-utils/link-commitlint.ts';
 
 // The repo has an origin and a feature branch, as a pushed branch does.
 async function setupTest() {
@@ -81,6 +82,8 @@ test('it prints each check of a list on its own line and exits 1 when one bounce
 test('it runs gh for pr and passes its output and exit code through', async () => {
   const ctx = await setupTest();
 
+  await linkCommitlint(ctx.repo, join(import.meta.dir, '../../..'));
+
   const gh = createStubBin(join(ctx.repo, '..', 'gh-bin'), 'gh', {
     answers: [
       {
@@ -114,6 +117,8 @@ test('it runs gh for pr and passes its output and exit code through', async () =
 test('it reads the body for pr from stdin once and gives gh the same bytes', async () => {
   const ctx = await setupTest();
 
+  await linkCommitlint(ctx.repo, join(import.meta.dir, '../../..'));
+
   const gh = createStubBin(join(ctx.repo, '..', 'gh-bin'), 'gh', { recordStdin: true });
   const body = '## Description\n\nA retry budget for uploads.\n';
 
@@ -125,9 +130,11 @@ test('it reads the body for pr from stdin once and gives gh the same bytes', asy
 
   expect({
     exitCode: result.exitCode,
+    stderr: result.stderr,
     calls: gh.readCalls().map((call) => ({ argv: call.argv, stdin: call.stdin })),
   }).toStrictEqual({
     exitCode: 0,
+    stderr: '',
     calls: [{ argv: ['pr', 'create', '-t', 'feat: add a retry', '--body-file', '-'], stdin: body }],
   });
 });
