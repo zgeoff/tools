@@ -946,7 +946,77 @@ test('it warns about a reference that SKILL.md does not list under References', 
   }).toStrictEqual({
     exitCode: 0,
     stdout:
-      '.claude/skills/demo/references/database.md: SKILL.md does not list it under ## References; add a line naming the task that needs it (warning)\n' +
+      '.claude/skills/demo/references/database.md: SKILL.md does not list it under ## References, and no reference listed there links it; add a line naming the task that needs it (warning)\n' +
+      'check-skill: 1 skills, 0 errors, 1 warnings\n',
+    stderr: '',
+  });
+});
+
+test('it accepts a reference that a listed reference links', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writePage('.claude/skills/demo/SKILL.md', [
+    '---',
+    'name: demo',
+    'description:',
+    '  Commands and traps for the demo service. Load it before running or writing a demo test.',
+    '---',
+    '',
+    '## References',
+    '',
+    '- [Features](./references/features.md): the map of each feature.',
+  ]);
+
+  await ctx.writePage('.claude/skills/demo/references/features.md', ['- [Search](./search.md)']);
+  await ctx.writePage('.claude/skills/demo/references/search.md', ['# Search']);
+
+  const result = await ctx.run();
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
+    stderr: '',
+  });
+});
+
+test.each([
+  ['more than one link past a listed reference', '- [Search](./search.md)'],
+  ['only inside a code block of a listed reference', '```md\n[Ranking](./ranking.md)\n```'],
+])('it warns about a reference linked %s', async (_case, index) => {
+  const ctx = await setupTest();
+
+  await ctx.writePage('.claude/skills/demo/SKILL.md', [
+    '---',
+    'name: demo',
+    'description:',
+    '  Commands and traps for the demo service. Load it before running or writing a demo test.',
+    '---',
+    '',
+    '## References',
+    '',
+    '- [Features](./references/features.md): the map of each feature.',
+    '- [Setup](./references/setup.md): how to start the service.',
+  ]);
+
+  await ctx.writePage('.claude/skills/demo/references/features.md', [index]);
+  await ctx.writePage('.claude/skills/demo/references/setup.md', ['See [search](./search.md).']);
+  await ctx.writePage('.claude/skills/demo/references/search.md', ['See [ranking](./ranking.md).']);
+  await ctx.writePage('.claude/skills/demo/references/ranking.md', ['# Ranking']);
+
+  const result = await ctx.run();
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      '.claude/skills/demo/references/ranking.md: SKILL.md does not list it under ## References, and no reference listed there links it; add a line naming the task that needs it (warning)\n' +
       'check-skill: 1 skills, 0 errors, 1 warnings\n',
     stderr: '',
   });
@@ -980,7 +1050,7 @@ test('it warns about a long reference with no contents list', async () => {
     exitCode: 0,
     stdout:
       '.claude/skills/demo/references/e2e.md: 101 lines with no contents list near the top; open with links to its headings (warning)\n' +
-      '.claude/skills/demo/references/e2e.md: SKILL.md does not list it under ## References; add a line naming the task that needs it (warning)\n' +
+      '.claude/skills/demo/references/e2e.md: SKILL.md does not list it under ## References, and no reference listed there links it; add a line naming the task that needs it (warning)\n' +
       'check-skill: 1 skills, 0 errors, 2 warnings\n',
     stderr: '',
   });
@@ -1048,8 +1118,8 @@ test('it passes a reference that links to a sibling reference', async () => {
   }).toStrictEqual({
     exitCode: 0,
     stdout:
-      '.claude/skills/demo/references/frontend.md: SKILL.md does not list it under ## References; add a line naming the task that needs it (warning)\n' +
-      '.claude/skills/demo/references/http.md: SKILL.md does not list it under ## References; add a line naming the task that needs it (warning)\n' +
+      '.claude/skills/demo/references/frontend.md: SKILL.md does not list it under ## References, and no reference listed there links it; add a line naming the task that needs it (warning)\n' +
+      '.claude/skills/demo/references/http.md: SKILL.md does not list it under ## References, and no reference listed there links it; add a line naming the task that needs it (warning)\n' +
       'check-skill: 1 skills, 0 errors, 2 warnings\n',
     stderr: '',
   });

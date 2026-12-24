@@ -11,7 +11,8 @@
 # key, frontmatter that Bun.YAML.parse refuses (at the line it fails on), a link with a line anchor outside code, a
 # coined term outside code, such as "the unit limit", and a SKILL.md body over 1,700 words.
 # Warns on: a SKILL.md body over 1,500 words, a SKILL.md over 500
-# lines, a reference that SKILL.md does not list under ## References, a reference over 100 lines
+# lines, a reference that SKILL.md does not list under ## References and that no reference listed
+# there links, a reference over 100 lines
 # with two or more headings and no contents list near its top, a code-formatted span outside a table that names an existing repo file, and a bullet in
 # a rule set's SKILL.md that opens with an article or "Each" and a noun, a code span and a verb, or a
 # label and a colon.
@@ -147,9 +148,14 @@ sub check_skill {
     check_markdown($dir, $file, $file eq $skill);
   }
 
+  # A listed reference can be an index, so a reference that it links is one more step away and counts
+  # as listed. A chain of any more links hides a file from the agent, so it does not count.
   my %listed = map { $_ => 1 } list_references($skill, @lines);
+  for my $index (grep { $files{$_} } sort keys %listed) {
+    $listed{$_} = 1 for list_links($index, read_lines($index));
+  }
   for my $file (sort grep { m{^\Q$dir\E/references/[^/]+\.md\z} } keys %files) {
-    warn_about($file, "SKILL.md does not list it under ## References; add a line naming the task that needs it")
+    warn_about($file, "SKILL.md does not list it under ## References, and no reference listed there links it; add a line naming the task that needs it")
       unless $listed{$file};
   }
 }
@@ -275,15 +281,32 @@ sub split_flow_entries {
 # Returns the files that the links under the ## References heading of SKILL.md point at.
 sub list_references {
   my ($skill, @lines) = @_;
-  my ($in_section, @found) = (0);
+  my ($in_section, @section) = (0);
   for my $line (@lines) {
     if ($line =~ /^##\s+(.*?)\s*$/) {
       $in_section = $1 eq "References";
       next;
     }
-    next unless $in_section;
+    push @section, $line if $in_section;
+  }
+  return list_links($skill, @section);
+}
+
+# Returns the repo path of each file that the lines link, leaving out links inside a code block.
+sub list_links {
+  my ($file, @lines) = @_;
+  my ($open, @found) = ("");
+  for my $line (@lines) {
+    if ($line =~ /^\s*(`{3,}|~{3,})(.*)$/) {
+      my ($marker, $rest) = ($1, $2);
+      if ($open eq "") { $open = $marker }
+      elsif (substr($marker, 0, 1) eq substr($open, 0, 1) && length($marker) >= length($open)
+        && $rest =~ /^\s*$/) { $open = "" }
+      next;
+    }
+    next if $open ne "";
     while ($line =~ /\]\(\s*([^()\s#]+)/g) {
-      my $resolved = resolve_path($skill, $1);
+      my $resolved = resolve_path($file, $1);
       push @found, $resolved if defined $resolved;
     }
   }
