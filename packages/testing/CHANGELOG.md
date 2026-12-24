@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.16](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.15...@zgeoff/testing@0.5.16) (2026-12-24)
+
+
+### Bug Fixes
+
+* **testing:** keep a check run per suite in the github fake ([#1019](https://github.com/zgeoff/tools/issues/1019)) ([351613d](https://github.com/zgeoff/tools/commit/351613de557831023b6823836ff9efd63c71fc5d))
+
 ## [0.5.15](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.14...@zgeoff/testing@0.5.15) (2026-12-23)
 
 

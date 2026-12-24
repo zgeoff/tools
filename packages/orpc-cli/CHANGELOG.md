@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.5.10](https://github.com/zgeoff/tools/compare/@zgeoff/orpc-cli@0.5.9...@zgeoff/orpc-cli@0.5.10) (2026-12-24)
+
+
+### Features
+
+* **orpc-cli:** take dates in an input and print them ([#1022](https://github.com/zgeoff/tools/issues/1022)) ([6be2182](https://github.com/zgeoff/tools/commit/6be218230ff3f3a8aea4bc7f0a74ab4be0f35905))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @zgeoff/gunshi-schema bumped to 0.2.9
+  * devDependencies
+    * @zgeoff/testing bumped to 0.5.16
+
 ## [0.5.9](https://github.com/zgeoff/tools/compare/@zgeoff/orpc-cli@0.5.8...@zgeoff/orpc-cli@0.5.9) (2026-12-23)
 
 
