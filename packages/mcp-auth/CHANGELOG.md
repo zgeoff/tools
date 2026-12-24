@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.10](https://github.com/zgeoff/tools/compare/@zgeoff/mcp-auth@0.5.9...@zgeoff/mcp-auth@0.5.10) (2026-12-24)
+
+
+### Bug Fixes
+
+* **mcp-auth:** name no command that a program may not have ([#1024](https://github.com/zgeoff/tools/issues/1024)) ([39b597a](https://github.com/zgeoff/tools/commit/39b597a0d3894425350a92794adacdac200a4d45))
+
 ## [0.5.9](https://github.com/zgeoff/tools/compare/@zgeoff/mcp-auth@0.5.8...@zgeoff/mcp-auth@0.5.9) (2026-12-23)
 
 
