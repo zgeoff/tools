@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runBashScript } from '@zgeoff/testing/bin';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { $ } from 'bun';
 import invariant from 'tiny-invariant';
@@ -44,7 +45,18 @@ async function setupTest() {
   };
 
   const run = (...args: readonly string[]) =>
-    $`bash ${scriptPath} ${args}`.cwd(directory).env(env).nothrow().quiet();
+    runBashScript({
+      script: scriptPath,
+      args,
+      stubDirectory: join(outsideDirectory, 'stubs'),
+      tempDirectory: outsideDirectory,
+      commands: ['bash', 'bun', 'dirname', 'git', 'perl', 'sed', 'sort'],
+      env: {
+        GIT_CONFIG_GLOBAL: env.GIT_CONFIG_GLOBAL,
+        GIT_CONFIG_NOSYSTEM: env.GIT_CONFIG_NOSYSTEM,
+      },
+      cwd: directory,
+    });
 
   // A PATH that holds the commands the script calls, linked from this host's PATH, but no bun.
   const noBunPath = join(outsideDirectory, 'bin');
@@ -86,8 +98,8 @@ test('it passes a skill with a name, a description, and short files', async () =
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
@@ -104,8 +116,8 @@ test('it fails a skill with no description', async () => {
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 1,
     stdout:
@@ -129,8 +141,8 @@ test('it reads a name and description past quotes and trailing comments', async 
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
@@ -164,8 +176,8 @@ test.each([
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 1,
     stdout:
@@ -236,8 +248,8 @@ test.each([
 
     expect({
       exitCode: result.exitCode,
-      stdout: result.stdout.toString(),
-      stderr: result.stderr.toString(),
+      stdout: result.stdout,
+      stderr: result.stderr,
     }).toStrictEqual({
       exitCode: 1,
       stdout:
@@ -284,8 +296,8 @@ test.each([
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
@@ -331,8 +343,8 @@ test('it passes a colon and a space inside a literal block description', async (
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
@@ -378,8 +390,8 @@ test('it passes a colon and a space inside a quoted or block description, on eit
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: 4 skills, 0 errors, 0 warnings\n',
@@ -401,8 +413,8 @@ test('it passes a plain description whose colons have no space after them', asyn
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
@@ -419,8 +431,8 @@ test('it checks a skill base under sync/skills/', async () => {
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 1,
     stdout:
@@ -445,8 +457,8 @@ test('it reads no colon in a comment after a plain description line', async () =
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
@@ -468,8 +480,8 @@ test('it fails a description that holds only a comment', async () => {
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 1,
     stdout:
@@ -493,8 +505,8 @@ test('it fails a description that YAML reads as null', async () => {
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 1,
     stdout:
@@ -519,8 +531,8 @@ test('it reads a null followed by a folded line as text', async () => {
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
@@ -542,8 +554,8 @@ test('it reads a null with a hash and no space before it as text', async () => {
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
@@ -568,8 +580,8 @@ test('it fails a line anchor in a single-quoted HTML link', async () => {
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 1,
     stdout:
@@ -594,8 +606,8 @@ test('it fails a name that differs from the folder', async () => {
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 1,
     stdout:
@@ -622,8 +634,8 @@ test('it fails a folded description over 1,024 characters', async () => {
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 1,
     stdout:
@@ -674,8 +686,8 @@ test('it fails a link with a line anchor, but not one inside code', async () => 
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 1,
     stdout:
@@ -708,8 +720,8 @@ test('it fails a coined term in a skill and names its plain wording', async () =
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 1,
     stdout:
@@ -755,8 +767,8 @@ test('it passes each term that rig defines, in a skill and in a reference', asyn
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
@@ -795,8 +807,8 @@ test('it fails a coined term in a reference, a footnote, the description, after 
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 1,
     stdout:
@@ -833,8 +845,8 @@ test('it reads the indented text of a list item, and skips each line of an inden
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 1,
     stdout:
@@ -879,8 +891,8 @@ test('it passes a coined term inside code, a link target or label, an HTML tag, 
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
@@ -904,8 +916,8 @@ test('it warns and passes when SKILL.md is over 500 lines', async () => {
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout:
@@ -941,12 +953,130 @@ test('it warns about a reference that SKILL.md does not list under References', 
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout:
-      '.claude/skills/demo/references/database.md: SKILL.md does not list it under ## References; add a line naming the task that needs it (warning)\n' +
+      '.claude/skills/demo/references/database.md: SKILL.md does not list it under ## References, and no reference listed there links it; add a line there, or a link from one of those references, that names the task that needs it (warning)\n' +
+      'check-skill: 1 skills, 0 errors, 1 warnings\n',
+    stderr: '',
+  });
+});
+
+test.each([
+  ['an inline link', '- [Search](./search.md)'],
+  ['a link to a heading', '- [Search](./search.md#ranking)'],
+  ['a reference-style link', '- [Search][search]\n\n[search]: ./search.md'],
+])('it accepts a reference that a listed reference holds %s to', async (_case, index) => {
+  const ctx = await setupTest();
+
+  await ctx.writePage('.claude/skills/demo/SKILL.md', [
+    '---',
+    'name: demo',
+    'description:',
+    '  Commands and traps for the demo service. Load it before running or writing a demo test.',
+    '---',
+    '',
+    '## References',
+    '',
+    '- [Features](./references/features.md): the map of each feature.',
+  ]);
+
+  await ctx.writePage('.claude/skills/demo/references/features.md', [index]);
+  await ctx.writePage('.claude/skills/demo/references/search.md', ['# Search']);
+
+  const result = await ctx.run();
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
+    stderr: '',
+  });
+});
+
+test.each([
+  ['more than one link past a listed reference', '- [Search](./search.md)'],
+  ['only inside a code block of a listed reference', '```md\n[Ranking](./ranking.md)\n```'],
+  ['only inside a code span of a listed reference', 'Write `[Ranking](./ranking.md)`.'],
+  ['only inside a comment of a listed reference', '<!-- [Ranking](./ranking.md) -->'],
+])('it warns about a reference linked %s', async (_case, index) => {
+  const ctx = await setupTest();
+
+  await ctx.writePage('.claude/skills/demo/SKILL.md', [
+    '---',
+    'name: demo',
+    'description:',
+    '  Commands and traps for the demo service. Load it before running or writing a demo test.',
+    '---',
+    '',
+    '## References',
+    '',
+    '- [Features](./references/features.md): the map of each feature.',
+    '- [Setup](./references/setup.md): how to start the service.',
+  ]);
+
+  await ctx.writePage('.claude/skills/demo/references/features.md', [index]);
+  await ctx.writePage('.claude/skills/demo/references/setup.md', ['See [search](./search.md).']);
+  await ctx.writePage('.claude/skills/demo/references/search.md', ['See [ranking](./ranking.md).']);
+  await ctx.writePage('.claude/skills/demo/references/ranking.md', ['# Ranking']);
+
+  const result = await ctx.run();
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  }).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      '.claude/skills/demo/references/ranking.md: SKILL.md does not list it under ## References, and no reference listed there links it; add a line there, or a link from one of those references, that names the task that needs it (warning)\n' +
+      'check-skill: 1 skills, 0 errors, 1 warnings\n',
+    stderr: '',
+  });
+});
+
+test('it warns about a reference linked outside References when References links SKILL.md itself', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writePage('.claude/skills/demo/SKILL.md', [
+    '---',
+    'name: demo',
+    'description:',
+    '  Commands and traps for the demo service. Load it before running or writing a demo test.',
+    '---',
+    '',
+    '```md',
+    '## References',
+    '',
+    '- [Search](./references/search.md)',
+    '```',
+    '',
+    '## References',
+    '',
+    '- [This skill](./SKILL.md)',
+    '',
+    '## Details',
+    '',
+    '<!--',
+    '## References',
+    '-->',
+    '',
+    'See [search](./references/search.md).',
+  ]);
+
+  await ctx.writePage('.claude/skills/demo/references/search.md', ['# Search']);
+
+  const result = await ctx.run();
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      '.claude/skills/demo/references/search.md: SKILL.md does not list it under ## References, and no reference listed there links it; add a line there, or a link from one of those references, that names the task that needs it (warning)\n' +
       'check-skill: 1 skills, 0 errors, 1 warnings\n',
     stderr: '',
   });
@@ -974,13 +1104,13 @@ test('it warns about a long reference with no contents list', async () => {
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout:
       '.claude/skills/demo/references/e2e.md: 101 lines with no contents list near the top; open with links to its headings (warning)\n' +
-      '.claude/skills/demo/references/e2e.md: SKILL.md does not list it under ## References; add a line naming the task that needs it (warning)\n' +
+      '.claude/skills/demo/references/e2e.md: SKILL.md does not list it under ## References, and no reference listed there links it; add a line there, or a link from one of those references, that names the task that needs it (warning)\n' +
       'check-skill: 1 skills, 0 errors, 2 warnings\n',
     stderr: '',
   });
@@ -1016,8 +1146,8 @@ test('it accepts a long reference that opens with a contents list', async () => 
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
@@ -1043,13 +1173,13 @@ test('it passes a reference that links to a sibling reference', async () => {
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout:
-      '.claude/skills/demo/references/frontend.md: SKILL.md does not list it under ## References; add a line naming the task that needs it (warning)\n' +
-      '.claude/skills/demo/references/http.md: SKILL.md does not list it under ## References; add a line naming the task that needs it (warning)\n' +
+      '.claude/skills/demo/references/frontend.md: SKILL.md does not list it under ## References, and no reference listed there links it; add a line there, or a link from one of those references, that names the task that needs it (warning)\n' +
+      '.claude/skills/demo/references/http.md: SKILL.md does not list it under ## References, and no reference listed there links it; add a line there, or a link from one of those references, that names the task that needs it (warning)\n' +
       'check-skill: 1 skills, 0 errors, 2 warnings\n',
     stderr: '',
   });
@@ -1075,8 +1205,8 @@ test('it warns about a code-formatted path to a repo file, but not a linked one'
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout:
@@ -1107,8 +1237,8 @@ test('it reads no code-formatted path in a table row as a missing link', async (
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
@@ -1126,8 +1256,8 @@ test('it skips a skill that git marks linguist-vendored', async () => {
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: no skills to check\n',
@@ -1156,8 +1286,8 @@ test('it skips a vendored reference inside a skill it checks', async () => {
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
@@ -1182,8 +1312,8 @@ test('it checks only the skill folders it is given', async () => {
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
@@ -1200,8 +1330,8 @@ test('it rejects a folder with no SKILL.md', async () => {
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 2,
     stdout: '',
@@ -1229,8 +1359,8 @@ test('it reads no link inside an HTML comment', async () => {
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
@@ -1256,8 +1386,8 @@ test('it reads a link after a comment marker inside inline code', async () => {
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 1,
     stdout:
@@ -1284,8 +1414,8 @@ test('it passes a SKILL.md body of 1,500 words', async () => {
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
@@ -1310,8 +1440,8 @@ test('it warns and passes when a SKILL.md body is over 1,500 words', async () =>
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout:
@@ -1348,8 +1478,8 @@ test('it fails a SKILL.md body over 1,700 words, and counts no word of the front
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 1,
     stdout:
@@ -1390,7 +1520,7 @@ test.each([
 
     const result = await ctx.run();
 
-    expect({ exitCode: result.exitCode, stdout: result.stdout.toString() }).toStrictEqual({
+    expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
       exitCode,
       stdout,
     });
@@ -1431,7 +1561,7 @@ test.each([
 
   const result = await ctx.run();
 
-  expect(result.stdout.toString()).toBe(
+  expect(result.stdout).toBe(
     `skills/demo/SKILL.md:${bulletLine}: bullet opens with "A" and a noun; open it with what the agent does, a ban such as "Never", or a condition such as "When" (warning)\n` +
       'check-skill: 1 skills, 0 errors, 1 warnings\n',
   );
@@ -1458,7 +1588,7 @@ test.each([
 
   const result = await ctx.run();
 
-  expect(result.stdout.toString()).toBe('check-skill: 1 skills, 0 errors, 0 warnings\n');
+  expect(result.stdout).toBe('check-skill: 1 skills, 0 errors, 0 warnings\n');
 });
 
 test('it accepts a long reference with fewer than two headings to list', async () => {
@@ -1485,8 +1615,8 @@ test('it accepts a long reference with fewer than two headings to list', async (
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
@@ -1513,8 +1643,8 @@ test('it reads a bare file name with no folder as a generic name, not a path', a
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 0,
     stdout: 'check-skill: 1 skills, 0 errors, 0 warnings\n',
@@ -1531,8 +1661,8 @@ test('it exits 2 and checks nothing when git cannot list the files', async () =>
 
   expect({
     exitCode: result.exitCode,
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
+    stdout: result.stdout,
+    stderr: result.stderr,
   }).toStrictEqual({
     exitCode: 2,
     stdout: '',
@@ -1567,7 +1697,7 @@ test('it warns on a rule-set bullet that opens with a thing or a label', async (
   const fix =
     '; open it with what the agent does, a ban such as "Never", or a condition such as "When" (warning)\n';
 
-  expect({ exitCode: result.exitCode, stdout: result.stdout.toString() }).toStrictEqual({
+  expect({ exitCode: result.exitCode, stdout: result.stdout }).toStrictEqual({
     exitCode: 0,
     stdout:
       `skills/demo/SKILL.md:11: bullet opens with "A" and a noun${fix}` +
@@ -1612,7 +1742,7 @@ test('it passes a rule-set bullet that opens with an action, a ban or a conditio
 
   const result = await ctx.run();
 
-  expect(result.stdout.toString()).toBe('check-skill: 1 skills, 0 errors, 0 warnings\n');
+  expect(result.stdout).toBe('check-skill: 1 skills, 0 errors, 0 warnings\n');
 });
 
 test('it ignores the bullet openers of a skill that is not a rule set', async () => {
@@ -1632,7 +1762,7 @@ test('it ignores the bullet openers of a skill that is not a rule set', async ()
 
   const result = await ctx.run();
 
-  expect(result.stdout.toString()).toBe('check-skill: 1 skills, 0 errors, 0 warnings\n');
+  expect(result.stdout).toBe('check-skill: 1 skills, 0 errors, 0 warnings\n');
 });
 
 test('it exits 2 and asks for a git work tree when run outside one', async () => {

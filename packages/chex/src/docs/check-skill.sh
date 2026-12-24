@@ -11,7 +11,8 @@
 # key, frontmatter that Bun.YAML.parse refuses (at the line it fails on), a link with a line anchor outside code, a
 # coined term outside code, such as "the unit limit", and a SKILL.md body over 1,700 words.
 # Warns on: a SKILL.md body over 1,500 words, a SKILL.md over 500
-# lines, a reference that SKILL.md does not list under ## References, a reference over 100 lines
+# lines, a reference that SKILL.md does not list under ## References and that no reference listed
+# there links, a reference over 100 lines
 # with two or more headings and no contents list near its top, a code-formatted span outside a table that names an existing repo file, and a bullet in
 # a rule set's SKILL.md that opens with an article or "Each" and a noun, a code span and a verb, or a
 # label and a colon.
@@ -143,13 +144,20 @@ sub check_skill {
   }
   close $list;
 
+  # Each file maps to the paths it links. SKILL.md keeps only the links under ## References.
+  my %links;
   for my $file (sort keys %files) {
-    check_markdown($dir, $file, $file eq $skill);
+    $links{$file} = [check_markdown($dir, $file, $file eq $skill)];
   }
 
-  my %listed = map { $_ => 1 } list_references($skill, @lines);
+  # A listed reference can be an index, so a reference that it links is one more step away and counts
+  # as listed. A chain of any more links hides a file from the agent, so it does not count.
+  my %listed = map { $_ => 1 } @{$links{$skill} // []};
+  for my $index (grep { $_ ne $skill && $links{$_} } sort keys %listed) {
+    $listed{$_} = 1 for @{$links{$index}};
+  }
   for my $file (sort grep { m{^\Q$dir\E/references/[^/]+\.md\z} } keys %files) {
-    warn_about($file, "SKILL.md does not list it under ## References; add a line naming the task that needs it")
+    warn_about($file, "SKILL.md does not list it under ## References, and no reference listed there links it; add a line there, or a link from one of those references, that names the task that needs it")
       unless $listed{$file};
   }
 }
@@ -270,24 +278,6 @@ sub split_flow_entries {
     $entry .= $char;
   }
   return (@entries, $entry);
-}
-
-# Returns the files that the links under the ## References heading of SKILL.md point at.
-sub list_references {
-  my ($skill, @lines) = @_;
-  my ($in_section, @found) = (0);
-  for my $line (@lines) {
-    if ($line =~ /^##\s+(.*?)\s*$/) {
-      $in_section = $1 eq "References";
-      next;
-    }
-    next unless $in_section;
-    while ($line =~ /\]\(\s*([^()\s#]+)/g) {
-      my $resolved = resolve_path($skill, $1);
-      push @found, $resolved if defined $resolved;
-    }
-  }
-  return @found;
 }
 
 # Reads the frontmatter block: a name, and a description that may fold over indented lines.
@@ -416,6 +406,8 @@ sub unquote {
   return $text;
 }
 
+# Checks one Markdown file, and returns the repo path of each file it links. For SKILL.md, it returns
+# only the links under ## References.
 sub check_markdown {
   my ($dir, $file, $is_skill) = @_;
   my @lines = read_lines($file);
@@ -427,6 +419,7 @@ sub check_markdown {
   my $in_comment = 0;
   my ($open_span, $in_list, $in_indented_code, $after_blank) = ("", 0, 0, 1);
   my ($tail, $tail_line) = ("", 0);
+  my ($section, @linked) = ("");
 
   for my $line (@lines) {
     $line_number++;
@@ -473,6 +466,7 @@ sub check_markdown {
     $visible =~ s/<!--.*?-->//g;
     $in_comment = 1 if $visible =~ s/<!--.*\z//;
     $visible =~ s/\x{1}//g;
+    $section = $1 if $visible =~ /^##\s+(.*?)\s*$/;
 
     my $text = $visible;
     my @spans;
@@ -498,6 +492,9 @@ sub check_markdown {
       $target =~ s/^<(.*)>$/$1/;
       fail("$file:$line_number", "link $target has a line anchor; name the target in the link text instead")
         if $target =~ /#L[0-9]+/;
+      next if $is_skill && $section ne "References";
+      my $resolved = resolve_path($file, $target =~ s/#.*\z//r);
+      push @linked, $resolved if defined $resolved;
     }
 
     # A link target, a reference label, an HTML tag and a URL hold paths and anchors, such as #lanes,
@@ -539,6 +536,7 @@ sub check_markdown {
   if ($reference && @lines > 100 && $headings >= 2 && $contents_links < 2) {
     warn_about($file, scalar(@lines) . " lines with no contents list near the top; open with links to its headings");
   }
+  return @linked;
 }
 
 # Returns true when a line of the same paragraph holds a backtick run as long as the one given.
