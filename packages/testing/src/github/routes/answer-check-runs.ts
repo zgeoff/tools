@@ -47,7 +47,10 @@ function isAsked(wanted: string | null, value: string): boolean {
   return wanted === null || wanted === value;
 }
 
-// The newest run of each name of each app.
+// The newest run of each name in each check suite. A suite belongs to one app, but a seed can give
+// two apps the same one.
 function collectLatest(runs: readonly CheckRunRecord[]): CheckRunRecord[] {
-  return [...new Map(runs.map((run) => [`${run.appID}\0${run.name}`, run])).values()];
+  return [
+    ...new Map(runs.map((run) => [`${run.appID}\0${run.suiteID}\0${run.name}`, run])).values(),
+  ];
 }

@@ -36,7 +36,7 @@ export function renderCheckRun(
       annotations_url: `${url}/annotations`,
     },
     name: run.name,
-    check_suite: { id: run.id },
+    check_suite: { id: run.suiteID },
     app: app === null ? null : renderIntegration(call, app),
     pull_requests: [],
   };
