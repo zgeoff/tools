@@ -236,8 +236,30 @@ test('it sorts the commands by their words, whatever the order of the contract',
   ]);
 });
 
+test('it marks the output of a transform, whose type nothing states', () => {
+  const size = z.string().transform((text) => text.length);
+
+  const snapshot: unknown = JSON.parse(
+    buildCLISnapshot({ name: 'library', contract: { measure: oc.output(size) } }),
+  );
+
+  expect(snapshot).toMatchObject({
+    commands: { measure: { output: { 'x-unrepresentable': 'transform' } } },
+  });
+});
+
+test('it throws for a date in a union, naming the procedure', () => {
+  const until = z.union([z.date(), z.number()]);
+  const contract = { hold: oc.input(z.object({ until })) };
+
+  expect(() => buildCLISnapshot({ name: 'library', contract })).toThrowWithMessage(
+    Error,
+    /`hold`.*takes a date inside a union/v,
+  );
+});
+
 test('it throws for an output with no JSON Schema form', () => {
-  const output = z.object({ since: z.date() });
+  const output = z.object({ shelves: z.map(z.string(), z.number()) });
 
   const config: CLIConfig<AnyContractRouter> = {
     name: 'library',
@@ -246,7 +268,7 @@ test('it throws for an output with no JSON Schema form', () => {
 
   expect(() => buildCLISnapshot(config)).toThrowWithMessage(
     Error,
-    /The output of the procedure `search` has no JSON Schema form: Date cannot be/v,
+    /The output of the procedure `search` has no JSON Schema form: Map cannot be/v,
   );
 });
 
@@ -331,7 +353,7 @@ test('it throws for two procedures that share their words', () => {
 });
 
 test('it throws for an input with no JSON Schema form', () => {
-  const input = z.object({ since: z.date() });
+  const input = z.object({ shelves: z.map(z.string(), z.number()) });
 
   const config: CLIConfig<AnyContractRouter> = {
     name: 'library',
@@ -340,7 +362,7 @@ test('it throws for an input with no JSON Schema form', () => {
 
   expect(() => buildCLISnapshot(config)).toThrowWithMessage(
     Error,
-    /The input of the procedure `search` has no JSON Schema form: Date cannot be/v,
+    /The input of the procedure `search` has no JSON Schema form: Map cannot be/v,
   );
 });
 

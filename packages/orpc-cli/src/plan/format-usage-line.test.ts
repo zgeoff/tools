@@ -61,6 +61,7 @@ test.each([
     procedure: oc,
     description: undefined,
     inputKind: 'object',
+    inputSchema: undefined,
     flags: buildGunshiFlags(
       { type: 'object', properties: row.properties, required: row.required },
       row.options,
@@ -79,6 +80,7 @@ test('it shows --input and --input-file for an input that is no object', () => {
     procedure: oc,
     description: undefined,
     inputKind: 'value',
+    inputSchema: undefined,
     flags: buildGunshiFlags({}),
     override: undefined,
   });

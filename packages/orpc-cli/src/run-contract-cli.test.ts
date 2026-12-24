@@ -777,6 +777,84 @@ test.each([
   });
 });
 
+test.each([
+  { source: 'a flag', argv: ['--until', '2026-03-14T14:00:00+02:00'] },
+  { source: '--input', argv: ['--input', '{"until":"2026-03-14T12:00:00Z"}'] },
+  { source: 'the file of --input-file', argv: ['--input-file', 'hold.json'] },
+])('it gives a procedure the date in $source, and prints a date as text', async (row) => {
+  const ctx = setupTest();
+
+  await Bun.write(join(ctx.folder, 'hold.json'), '{"until":"2026-03-14T12:00:00Z"}');
+
+  const dates = z.object({ until: z.date() });
+  const contract = { hold: oc.input(dates).output(dates) };
+  const library = implement(contract);
+
+  const handler = new RPCHandler(
+    library.router({ hold: library.hold.handler((options) => options.input) }),
+  );
+
+  network.use(
+    http.all('https://library.test/rpc/*', async (info) => {
+      const handled = await handler.handle(info.request, { prefix: '/rpc' });
+
+      return handled.response;
+    }),
+  );
+
+  const argv = row.argv.map((word) => (word === 'hold.json' ? join(ctx.folder, word) : word));
+
+  const run = await ctx.run({
+    name: 'library',
+    contract,
+    client: createORPCClient<ContractRouterClient<typeof contract>>(
+      new RPCLink({ origin: 'https://library.test', url: '/rpc' }),
+    ),
+    argv: ['hold', ...argv],
+  });
+
+  expect(run).toStrictEqual({
+    exitCode: 0,
+    stdout: '{"until":"2026-03-14T12:00:00.000Z"}\n',
+    stderr: '',
+  });
+});
+
+test('it exits 2 with the flag of a date that the text does not hold', async () => {
+  const ctx = setupTest();
+  const dates = z.object({ until: z.date() });
+  const contract = { hold: oc.input(dates).output(dates) };
+  const library = implement(contract);
+
+  const handler = new RPCHandler(
+    library.router({ hold: library.hold.handler((options) => options.input) }),
+  );
+
+  network.use(
+    http.all('https://library.test/rpc/*', async (info) => {
+      const handled = await handler.handle(info.request, { prefix: '/rpc' });
+
+      return handled.response;
+    }),
+  );
+
+  const run = await ctx.run({
+    name: 'library',
+    contract,
+    client: createORPCClient<ContractRouterClient<typeof contract>>(
+      new RPCLink({ origin: 'https://library.test', url: '/rpc' }),
+    ),
+    argv: ['hold', '--until', 'tomorrow'],
+  });
+
+  expect(run).toStrictEqual({
+    exitCode: 2,
+    stdout: '',
+    stderr:
+      '{"error":{"kind":"usage","message":"Input validation failed","issues":[{"flag":"--until","message":"Invalid input: expected date, received string"}]}}\n',
+  });
+});
+
 test('it exits 1 with the code and data of an error the procedure declares', async () => {
   const ctx = setupTest();
 
@@ -1918,7 +1996,7 @@ test('it throws at start-up for two procedures that share their words', async ()
 });
 
 test('it throws at start-up for an input with no JSON Schema form', async () => {
-  const input = z.object({ since: z.date() });
+  const input = z.object({ shelves: z.map(z.string(), z.number()) });
 
   const config: CLIConfig<AnyContractRouter> = {
     name: 'library',
@@ -1931,7 +2009,7 @@ test('it throws at start-up for an input with no JSON Schema form', async () => 
 
   await expect(run).rejects.toThrowWithMessage(
     Error,
-    /The input of the procedure `search` has no JSON Schema form: Date cannot be/v,
+    /The input of the procedure `search` has no JSON Schema form: Map cannot be/v,
   );
 });
 

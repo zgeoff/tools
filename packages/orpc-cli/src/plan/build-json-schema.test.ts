@@ -246,14 +246,62 @@ test('it gives the output form for the output direction', () => {
   });
 });
 
-test('it throws for a schema with no JSON Schema form', () => {
-  const schema = z.object({ since: z.date() });
-
-  expect(() => buildJSONSchema([schema], 'input')).toThrowWithMessage(
-    Error,
-    /Date cannot be represented/v,
+test('it describes a date in an input as date-time text that is marked as a date', () => {
+  const jsonSchema = buildJSONSchema(
+    [z.object({ since: z.date().describe('The start') })],
+    'input',
   );
+
+  expect(jsonSchema).toStrictEqual({
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    type: 'object',
+    properties: {
+      since: {
+        description: 'The start',
+        type: 'string',
+        format: 'date-time',
+        'x-native-type': 'date',
+      },
+    },
+    required: ['since'],
+  });
 });
+
+test('it describes a date in an output as date-time text', () => {
+  const jsonSchema = buildJSONSchema([z.object({ since: z.date() })], 'output');
+
+  expect(jsonSchema).toStrictEqual({
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    type: 'object',
+    properties: { since: { type: 'string', format: 'date-time' } },
+    required: ['since'],
+    additionalProperties: false,
+  });
+});
+
+test('it marks the output of a transform, whose type nothing states', () => {
+  const schema = z.object({ size: z.string().transform((text) => text.length) });
+
+  expect(buildJSONSchema([schema], 'output')).toStrictEqual({
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    type: 'object',
+    properties: { size: { 'x-unrepresentable': 'transform' } },
+    required: ['size'],
+    additionalProperties: false,
+  });
+});
+
+test.each(['input', 'output'] as const)(
+  'it throws for a schema with no JSON Schema form as an %s',
+  (direction) => {
+    const schema = z.object({ shelves: z.map(z.string(), z.number()) });
+
+    expect(() => buildJSONSchema([schema], direction)).toThrowWithMessage(
+      Error,
+      /Map cannot be represented/v,
+    );
+  },
+);
 
 test('it throws for a schema whose library gives no Standard JSON Schema', () => {
   const schema: AnySchema = {

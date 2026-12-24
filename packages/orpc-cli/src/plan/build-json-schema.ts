@@ -1,14 +1,19 @@
 import type { AnySchema } from '@orpc/contract';
 import { isRecord } from '@zgeoff/std';
-import { jsonSchemaTarget } from '../constants.ts';
+import {
+  dataKeywords,
+  jsonSchemaTarget,
+  nativeTypeKeyword,
+  schemaMapKeywords,
+} from '../constants.ts';
 
 type JSONSchema = Record<string, unknown>;
 
-// Throws when a schema has no JSON Schema form, such as one with a `Date` field.
-export function buildJSONSchema(
-  schemas: readonly AnySchema[],
-  direction: 'input' | 'output',
-): JSONSchema {
+type Direction = 'input' | 'output';
+
+// A `Date` becomes date-time text, and a transform's output, whose type zod can't know, is marked as
+// one. Throws when a schema has no JSON Schema form, such as one with a `Map` field.
+export function buildJSONSchema(schemas: readonly AnySchema[], direction: Direction): JSONSchema {
   const parts = schemas.map((schema) => buildOneJSONSchema(schema, direction));
   const [first] = parts;
 
@@ -32,7 +37,12 @@ export function buildJSONSchema(
   };
 }
 
-function buildOneJSONSchema(schema: AnySchema, direction: 'input' | 'output'): JSONSchema {
+// What zod hands its `unrepresentable` option. Another schema library reads other options.
+interface UnrepresentableContext {
+  zodSchema: { def: { type: string } };
+}
+
+function buildOneJSONSchema(schema: AnySchema, direction: Direction): JSONSchema {
   const converters: unknown = Reflect.get(schema['~standard'], 'jsonSchema');
   const convert: unknown = isRecord(converters) ? converters[direction] : undefined;
 
@@ -40,7 +50,13 @@ function buildOneJSONSchema(schema: AnySchema, direction: 'input' | 'output'): J
     throw new Error('its schema library gives no Standard JSON Schema');
   }
 
-  const jsonSchema = convert.call(converters, { target: jsonSchemaTarget });
+  const jsonSchema = convert.call(converters, {
+    target: jsonSchemaTarget,
+    libraryOptions: {
+      unrepresentable: (context: UnrepresentableContext) =>
+        pickSubstituteSchema(context.zodSchema.def.type, direction),
+    },
+  });
 
   if (!isRecord(jsonSchema)) {
     throw new Error('its JSON Schema is no object');
@@ -51,10 +67,26 @@ function buildOneJSONSchema(schema: AnySchema, direction: 'input' | 'output'): J
 
 interface ConvertOptions {
   target: string;
+  libraryOptions: Readonly<Record<string, unknown>>;
 }
 
 function isConverter(value: unknown): value is (this: unknown, options: ConvertOptions) => unknown {
   return typeof value === 'function';
+}
+
+// The JSON Schema of a type that zod refuses, or `throw` to refuse it too.
+function pickSubstituteSchema(type: string, direction: Direction): JSONSchema | 'throw' {
+  if (type === 'date') {
+    return {
+      type: 'string',
+      format: 'date-time',
+      ...(direction === 'input' ? { [nativeTypeKeyword]: 'date' } : {}),
+    };
+  }
+
+  return type === 'transform' && direction === 'output'
+    ? { 'x-unrepresentable': 'transform' }
+    : 'throw';
 }
 
 interface ScopedPart {
@@ -113,12 +145,6 @@ function buildScopedPart(resource: JSONSchema, scope: string): ScopedPart {
 }
 
 type ToReference = (reference: string) => string;
-
-// The keywords whose value is data, where a `$ref` key is no reference.
-const dataKeywords = new Set(['const', 'default', 'enum', 'examples']);
-
-// The keywords whose value maps names to schemas, where a key is a name and no keyword.
-const schemaMapKeywords = new Set(['$defs', 'dependentSchemas', 'patternProperties', 'properties']);
 
 function toScopedSchema(schema: JSONSchema, toReference: ToReference): JSONSchema {
   if (isResource(schema)) {

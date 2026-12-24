@@ -117,8 +117,6 @@ $ echo $?
 2
 $ library book lend-out b-7 --member m-2 --days soon
 {"error":{"kind":"usage","message":"--days: Give it a number, not `soon`.","issues":[{"flag":"--days","message":"Give it a number, not `soon`."}]}}
-$ library book lend-out b-7 --member m-2 --days soon --human
---days: Give it a number, not `soon`.
 ```
 
 Each `FlagIssue` has a `message` and can include a `flag`, a `positional` or a `path` to the
@@ -186,9 +184,14 @@ test('cli.json matches the contract and the CLI config', async () => {
   line of JSON on stderr. For usage errors, `--human` prints one line per issue or the error message
   when there are no issues. A positional appears as `<book>` in the text.
 - `runContractCLI` and `buildCLISnapshot` throw at start-up on a config that gives no working CLI,
-  such as two commands that share their words.
+  such as two commands that share their words. They also throw on an input whose dates the CLI can't
+  tell from other text: a `Date` in a union with anything but null, under the key pattern of
+  `z.looseRecord`, or in a procedure with two `.input()` schemas.
 - A procedure that an override hides, or whose output is an event iterator, gets no command, and the
   snapshot lists it.
+- Write a `Date` as `2026-03-14`, which means midnight in UTC, or as a date and time with its
+  offset, such as `2026-03-14T12:00:00Z`. The server refuses any other text. For the flag of a field
+  that may be null, write JSON: `--due '"2026-03-14"'` or `--due null`.
 
 The server validates the full input against the procedure's schema and returns `BAD_REQUEST` for
 invalid input. The CLI counts as a connection error any error whose `code` or `cause.code` is

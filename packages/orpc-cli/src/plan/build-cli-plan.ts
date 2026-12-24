@@ -15,6 +15,7 @@ import { collectProcedures } from './collect-procedures.ts';
 import type { ContractProcedure } from './collect-procedures.ts';
 import { findDescription } from './find-description.ts';
 import { findFlagClash } from './find-flag-clash.ts';
+import { hasAmbiguousDate } from './has-ambiguous-date.ts';
 import { pickInputKind } from './pick-input-kind.ts';
 
 // Throws on a config that gives no working CLI, with the procedure or command and the clash.
@@ -119,6 +120,13 @@ function buildGeneratedCommand(
   const path = entry.path.join('.');
   const inputSchemas = entry.procedure['~orpc'].inputSchemas ?? [];
   const jsonSchema = inputSchemas.length === 0 ? undefined : buildInputSchema(entry);
+
+  if (jsonSchema !== undefined && hasAmbiguousDate(jsonSchema)) {
+    throw new Error(
+      `The procedure \`${path}\` gives no command: its input takes a date inside a union, a pattern record or one of several joined schemas, where the CLI can't tell date text from other text. Give the date a field of its own, or hide the procedure with an override.`,
+    );
+  }
+
   const inputKind = pickInputKind(jsonSchema);
   const flagSchema = inputKind === 'object' ? jsonSchema : {};
 
@@ -145,6 +153,7 @@ function buildGeneratedCommand(
       procedure: entry.procedure,
       description: findDescription(entry.procedure),
       inputKind,
+      inputSchema: jsonSchema,
       flags,
       override,
     };
