@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.25](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.24...@zgeoff/chex@0.10.25) (2026-12-24)
+
+
+### Bug Fixes
+
+* **chex:** count references that a listed reference links ([#1027](https://github.com/zgeoff/tools/issues/1027)) ([ca1a030](https://github.com/zgeoff/tools/commit/ca1a030520b744fc5a48174802306cc0c1824ae6))
+
 ## [0.10.24](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.23...@zgeoff/chex@0.10.24) (2026-12-23)
 
 
