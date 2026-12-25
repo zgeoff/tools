@@ -156,7 +156,7 @@ test('it reads each file at the tools URL and doubles the wait after each passin
   ]);
 
   const urls: string[] = [];
-  const waits: number[] = [];
+  const waitsMs: number[] = [];
 
   const readToolsFile = makeToolsFileReader({
     toolsURL: 'https://raw.example/acme/tools/cafe12',
@@ -168,7 +168,7 @@ test('it reads each file at the tools URL and doubles the wait after each passin
       return Promise.resolve(answerURL());
     },
     wait: (delayMs) => {
-      waits.push(delayMs);
+      waitsMs.push(delayMs);
 
       return Promise.resolve();
     },
@@ -176,17 +176,18 @@ test('it reads each file at the tools URL and doubles the wait after each passin
 
   const text = await readToolsFile('scripts/kettle/boil.ts');
 
-  expect(text).toBe('// boil\n');
-
-  expect(urls).toStrictEqual(
-    Array.from({ length: 4 }, () => 'https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts'),
-  );
-
-  expect(waits).toStrictEqual([2000, 4000, 8000]);
+  expect({ text, urls, waitsMs }).toStrictEqual({
+    text: '// boil\n',
+    urls: Array.from(
+      { length: 4 },
+      () => 'https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts',
+    ),
+    waitsMs: [2000, 4000, 8000],
+  });
 });
 
 test('it fails at once, with no wait, on a file the tools commit lacks', async () => {
-  const waits: number[] = [];
+  const waitsMs: number[] = [];
 
   const readToolsFile = makeToolsFileReader({
     toolsURL: 'https://raw.example/acme/tools/cafe12',
@@ -194,7 +195,7 @@ test('it fails at once, with no wait, on a file the tools commit lacks', async (
     firstRetryDelayMs: 2000,
     readURL: () => Promise.resolve({ kind: 'refused', reason: 'HTTP 404' }),
     wait: (delayMs) => {
-      waits.push(delayMs);
+      waitsMs.push(delayMs);
 
       return Promise.resolve();
     },
@@ -204,7 +205,7 @@ test('it fails at once, with no wait, on a file the tools commit lacks', async (
     'could not download https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts: HTTP 404',
   );
 
-  expect(waits).toStrictEqual([]);
+  expect(waitsMs).toStrictEqual([]);
 });
 
 test('it fails once every attempt meets a passing fault', async () => {
@@ -434,7 +435,7 @@ test('it downloads the set through a minute of passing faults on every file', as
 
   const faultsByURL = new Map<string, number>();
 
-  const waits: number[] = [];
+  const waitsMs: number[] = [];
 
   const exitCode = await runDownloadStep({
     args: ['pick-tests'],
@@ -449,7 +450,7 @@ test('it downloads the set through a minute of passing faults on every file', as
         : readStubURL(url);
     },
     wait: (delayMs) => {
-      waits.push(delayMs);
+      waitsMs.push(delayMs);
 
       return Promise.resolve();
     },
@@ -458,9 +459,9 @@ test('it downloads the set through a minute of passing faults on every file', as
     writeError: () => {},
   });
 
-  expect({ exitCode, waits }).toStrictEqual({
+  expect({ exitCode, waitsMs }).toStrictEqual({
     exitCode: 0,
-    waits: expect.toIncludeSameMembers(
+    waitsMs: expect.toIncludeSameMembers(
       [...faultsByURL.keys()].flatMap(() => [2000, 4000, 8000, 16_000, 32_000]),
     ),
   });

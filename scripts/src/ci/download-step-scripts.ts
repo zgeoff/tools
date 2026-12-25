@@ -147,7 +147,6 @@ export interface ToolsFileReaderOptions {
 
   readonly attempts: number;
 
-  // The wait after the first passing fault; each later wait doubles the one before it.
   readonly firstRetryDelayMs: number;
 
   readonly readURL: (url: string) => Promise<URLOutcome>;
