@@ -127,13 +127,12 @@ jobs:
       # through toJSON. The job sets up tools' Bun, because the caller's
       # checkout, and its .bun-version, comes only with a release PR.
       - name: Download the step script downloader
-        timeout-minutes: 4
         env: &tools-url
           TOOLS_URL:
             https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
             fromJSON(toJSON(job)).workflow_sha }}
         run:
-          curl -fsSL --retry 6 --retry-all-errors --create-dirs -o "$RUNNER_TEMP/tools/.bun-version"
+          curl -fsSL --retry 3 --retry-all-errors --create-dirs -o "$RUNNER_TEMP/tools/.bun-version"
           "$TOOLS_URL/.bun-version" -o "$RUNNER_TEMP/tools/package.json" "$TOOLS_URL/package.json"
           -o "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
           "$TOOLS_URL/scripts/src/ci/download-step-scripts.ts"
@@ -147,7 +146,6 @@ jobs:
           no-cache: true
 
       - name: Download the release scripts
-        timeout-minutes: 2
         working-directory: ${{ runner.temp }}/tools
         env: *tools-url
         run: bun run --silent ci:download-step-scripts release

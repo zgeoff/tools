@@ -32,7 +32,7 @@ export async function installPinnedTool(install: Readonly<ToolInstall>): Promise
 
   await runCheckedCommand(
     install.runCommand,
-    ['curl', '-fsSL', '--retry', '6', '--retry-all-errors', '-o', download, install.pin.url],
+    ['curl', '-fsSL', '--retry', '3', '--retry-all-errors', '-o', download, install.pin.url],
     options,
   );
 

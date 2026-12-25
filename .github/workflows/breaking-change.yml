@@ -30,7 +30,7 @@ on:
 jobs:
   breaking-change:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
       contents: read
     steps:
@@ -45,13 +45,12 @@ jobs:
       # actionlint does not know job.workflow_repository or job.workflow_sha,
       # so the step reads them through toJSON.
       - name: Download the step script downloader
-        timeout-minutes: 3
         env: &tools-url
           TOOLS_URL:
             https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
             fromJSON(toJSON(job)).workflow_sha }}
         run:
-          curl -fsSL --retry 6 --retry-all-errors --create-dirs -o "$RUNNER_TEMP/tools/.bun-version"
+          curl -fsSL --retry 3 --retry-all-errors --create-dirs -o "$RUNNER_TEMP/tools/.bun-version"
           "$TOOLS_URL/.bun-version" -o "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
           "$TOOLS_URL/scripts/src/ci/download-step-scripts.ts"
 
@@ -64,7 +63,6 @@ jobs:
             format('{0}/tools/.bun-version', runner.temp) }}
 
       - name: Download the compare script
-        timeout-minutes: 2
         env: *tools-url
         run: bun "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts" breaking-change
 

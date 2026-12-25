@@ -50,7 +50,7 @@ test('it installs a binary release into a runner folder on the PATH when the che
   expect(githubPath).toBe(`${join(ctx.runnerTemp, 'shfmt-bin')}\n`);
 });
 
-test('it installs a release that the host serves only after six passing faults', async () => {
+test('it installs a release that the host serves only after three passing faults', async () => {
   const ctx = await setupTest();
 
   let answeredCount = 0;
@@ -58,12 +58,12 @@ test('it installs a release that the host serves only after six passing faults',
   const server = startStubServer(() => {
     answeredCount += 1;
 
-    return answeredCount <= 6
+    return answeredCount <= 3
       ? new Response('busy', { status: 503 })
       : new Response('fake shfmt\n');
   });
 
-  // curl's own waits span 63 s over six faults, so a .curlrc shortens each one. curl before 8.16.0
+  // curl's own waits span 7 s over three faults, so a .curlrc shortens each one. curl before 8.16.0
   // rejects a fractional delay and keeps those waits; retry-max-time fails it in about 3 s.
   await writeFile(join(ctx.directory, '.curlrc'), 'retry-delay = 0.2\nretry-max-time = 3\n');
 
@@ -86,7 +86,7 @@ test('it installs a release that the host serves only after six passing faults',
 
   expect({ installed, answeredCount }).toStrictEqual({
     installed: 'fake shfmt\n',
-    answeredCount: 7,
+    answeredCount: 4,
   });
 });
 
