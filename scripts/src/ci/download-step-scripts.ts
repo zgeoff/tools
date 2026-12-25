@@ -147,7 +147,8 @@ export interface ToolsFileReaderOptions {
 
   readonly attempts: number;
 
-  readonly retryDelayMs: number;
+  // The wait after the first passing fault; each later wait doubles the one before it.
+  readonly firstRetryDelayMs: number;
 
   readonly readURL: (url: string) => Promise<URLOutcome>;
 
@@ -171,7 +172,7 @@ export function makeToolsFileReader(options: Readonly<ToolsFileReaderOptions>): 
         throw new Error(`could not download ${url}: ${outcome.reason}`);
       }
 
-      await options.wait(options.retryDelayMs);
+      await options.wait(options.firstRetryDelayMs * 2 ** (attempt - 1));
     }
   };
 }
@@ -269,10 +270,12 @@ export async function runDownloadStep(step: Readonly<DownloadStep>): Promise<num
     return 1;
   }
 
+  // raw.githubusercontent.com has answered 503 for longer than six seconds, so the waits span
+  // about a minute.
   const readToolsFile = makeToolsFileReader({
     toolsURL,
-    attempts: 4,
-    retryDelayMs: 2000,
+    attempts: 6,
+    firstRetryDelayMs: 2000,
     readURL: step.readURL,
     wait: step.wait,
   });

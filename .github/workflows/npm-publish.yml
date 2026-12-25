@@ -82,7 +82,7 @@ jobs:
             https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
             fromJSON(toJSON(job)).workflow_sha }}
         run:
-          curl -fsSL --retry 3 --retry-all-errors --create-dirs -o
+          curl -fsSL --retry 6 --retry-all-errors --create-dirs -o
           "$RUNNER_TEMP/tools/publish-npm-tarballs.sh"
           "$TOOLS_URL/scripts/src/release/publish-npm-tarballs.sh"
       # A rerun skips the versions npm holds already. A package whose release has no tag for its

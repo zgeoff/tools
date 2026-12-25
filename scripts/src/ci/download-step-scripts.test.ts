@@ -147,10 +147,11 @@ test('it refuses a step script that imports a package, which no caller installs'
   );
 });
 
-test('it reads each file at the tools URL and waits the retry delay after each passing fault', async () => {
+test('it reads each file at the tools URL and doubles the wait after each passing fault', async () => {
   const answerURL = makeAnswerQueue<URLOutcome>([
     { kind: 'failed', reason: 'HTTP 503' },
     { kind: 'failed', reason: 'HTTP 429' },
+    { kind: 'failed', reason: 'HTTP 503' },
     { kind: 'read', text: '// boil\n' },
   ]);
 
@@ -159,8 +160,8 @@ test('it reads each file at the tools URL and waits the retry delay after each p
 
   const readToolsFile = makeToolsFileReader({
     toolsURL: 'https://raw.example/acme/tools/cafe12',
-    attempts: 3,
-    retryDelayMs: 2000,
+    attempts: 4,
+    firstRetryDelayMs: 2000,
     readURL: (url) => {
       urls.push(url);
 
@@ -178,10 +179,10 @@ test('it reads each file at the tools URL and waits the retry delay after each p
   expect(text).toBe('// boil\n');
 
   expect(urls).toStrictEqual(
-    Array.from({ length: 3 }, () => 'https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts'),
+    Array.from({ length: 4 }, () => 'https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts'),
   );
 
-  expect(waits).toStrictEqual([2000, 2000]);
+  expect(waits).toStrictEqual([2000, 4000, 8000]);
 });
 
 test('it fails at once, with no wait, on a file the tools commit lacks', async () => {
@@ -190,7 +191,7 @@ test('it fails at once, with no wait, on a file the tools commit lacks', async (
   const readToolsFile = makeToolsFileReader({
     toolsURL: 'https://raw.example/acme/tools/cafe12',
     attempts: 3,
-    retryDelayMs: 2000,
+    firstRetryDelayMs: 2000,
     readURL: () => Promise.resolve({ kind: 'refused', reason: 'HTTP 404' }),
     wait: (delayMs) => {
       waits.push(delayMs);
@@ -212,7 +213,7 @@ test('it fails once every attempt meets a passing fault', async () => {
   const readToolsFile = makeToolsFileReader({
     toolsURL: 'https://raw.example/acme/tools/cafe12',
     attempts: 2,
-    retryDelayMs: 0,
+    firstRetryDelayMs: 0,
     readURL: (url) => {
       urls.push(url);
 
@@ -423,6 +424,46 @@ test('it downloads the set from the tools commit into the runner folder', async 
 
   expect(contents).toStrictEqual(repoContents);
   expect(output).toStrictEqual([`downloaded ${downloaded.length} files from ${toolsURL}\n`]);
+});
+
+test('it downloads the set through a minute of passing faults on every file', async () => {
+  const ctx = await setupTest();
+
+  const toolsURL = `https://raw.githubusercontent.com/acme/tools/${'c3'.repeat(20)}`;
+  const readStubURL = makeStubToolsURLReader(toolsURL, join(import.meta.dir, '../../..'));
+
+  const faultsByURL = new Map<string, number>();
+
+  const waits: number[] = [];
+
+  const exitCode = await runDownloadStep({
+    args: ['pick-tests'],
+    env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
+    readURL: (url) => {
+      const faults = faultsByURL.get(url) ?? 0;
+
+      faultsByURL.set(url, faults + 1);
+
+      return faults < 5
+        ? Promise.resolve({ kind: 'failed', reason: 'HTTP 503' })
+        : readStubURL(url);
+    },
+    wait: (delayMs) => {
+      waits.push(delayMs);
+
+      return Promise.resolve();
+    },
+    writeFile: nodeFileSystem.writeText,
+    writeOutput: () => {},
+    writeError: () => {},
+  });
+
+  expect({ exitCode, waits }).toStrictEqual({
+    exitCode: 0,
+    waits: expect.toIncludeSameMembers(
+      [...faultsByURL.keys()].flatMap(() => [2000, 4000, 8000, 16_000, 32_000]),
+    ),
+  });
 });
 
 // The workflow files name the scripts their steps run, so a script that a step runs and a set
