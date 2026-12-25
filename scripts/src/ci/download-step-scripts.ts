@@ -147,7 +147,7 @@ export interface ToolsFileReaderOptions {
 
   readonly attempts: number;
 
-  readonly retryDelayMs: number;
+  readonly firstRetryDelayMs: number;
 
   readonly readURL: (url: string) => Promise<URLOutcome>;
 
@@ -155,7 +155,8 @@ export interface ToolsFileReaderOptions {
 }
 
 // raw.githubusercontent.com answers a missing file with 404 and a passing fault with a 5xx or 429,
-// so only those, and a failed connection, try again.
+// so only those, and a failed connection, try again. A fault can last half a minute, so the waits
+// double to reach past it.
 export function makeToolsFileReader(options: Readonly<ToolsFileReaderOptions>): ReadToolsFile {
   return async (path) => {
     const url = `${options.toolsURL}/${path}`;
@@ -171,7 +172,7 @@ export function makeToolsFileReader(options: Readonly<ToolsFileReaderOptions>): 
         throw new Error(`could not download ${url}: ${outcome.reason}`);
       }
 
-      await options.wait(options.retryDelayMs);
+      await options.wait(options.firstRetryDelayMs * 2 ** (attempt - 1));
     }
   };
 }
@@ -269,10 +270,11 @@ export async function runDownloadStep(step: Readonly<DownloadStep>): Promise<num
     return 1;
   }
 
+  // Six waits of 1 s to 32 s give a fault 63 s to pass; one main run met 503s for about 26 s.
   const readToolsFile = makeToolsFileReader({
     toolsURL,
-    attempts: 4,
-    retryDelayMs: 2000,
+    attempts: 7,
+    firstRetryDelayMs: 1000,
     readURL: step.readURL,
     wait: step.wait,
   });
