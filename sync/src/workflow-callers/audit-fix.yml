@@ -7,7 +7,7 @@
 # nothing, because the job audits only the default branch. A failed run of a
 # pull request, or from another repository, starts nothing either, because a
 # fork's branch can be named main. It needs Bun 1.4.0 or newer in .bun-version
-# and the repo-sync App secrets.
+# and the repo-sync App secrets in the repo-sync environment.
 name: Audit fix
 
 on:

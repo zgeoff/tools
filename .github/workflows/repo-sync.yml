@@ -21,7 +21,10 @@
 # commit it syncs from.
 #
 # Callers install sync/src/repo-sync.yml as .github/workflows/repo-sync.yml and set
-# the REPO_SYNC_APP_CLIENT_ID and REPO_SYNC_APP_PRIVATE_KEY secrets. The job
+# the REPO_SYNC_APP_CLIENT_ID and REPO_SYNC_APP_PRIVATE_KEY secrets in their own
+# repo-sync environment, which admits main alone: with a repository secret, any
+# branch's workflow could read the key, which can write to every repo the App is
+# installed on. The job
 # mints a GitHub App token from them to push the branch and open the pull
 # request, so the caller's own workflows run on it; a push with the default
 # GITHUB_TOKEN starts no workflow run. This repository is public, so reading
@@ -145,6 +148,8 @@ jobs:
     # The job runs with no entry too, since it still removes retired files.
     if: ${{ success() }}
     runs-on: ubuntu-latest
+    # The caller's environment, which holds the App's key.
+    environment: repo-sync
     timeout-minutes: 15
     # Two runs at once could push one commit's files and then write the other
     # commit's title and body. The group names only the caller, so runs of every
