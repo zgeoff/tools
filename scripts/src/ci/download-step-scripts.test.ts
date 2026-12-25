@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { readRunFolderPrefix, writeTreeFiles } from '@zgeoff/testing/fs';
 import { makeAnswerQueue } from '@zgeoff/testing/mocks';
 import { HttpResponse, http } from 'msw';
+import { makeOutageURLReader } from '../test-utils/make-outage-url-reader.ts';
 import { makeStubToolsURLReader } from '../test-utils/make-stub-tools-url-reader.ts';
 import { network } from '../test-utils/mocks/network.ts';
 import {
@@ -176,13 +177,14 @@ test('it reads each file at the tools URL and doubles the wait after each passin
 
   const text = await readToolsFile('scripts/kettle/boil.ts');
 
-  expect(text).toBe('// boil\n');
-
-  expect(urls).toStrictEqual(
-    Array.from({ length: 4 }, () => 'https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts'),
-  );
-
-  expect(waits).toStrictEqual([2000, 4000, 8000]);
+  expect({ text, urls, waits }).toStrictEqual({
+    text: '// boil\n',
+    urls: Array.from(
+      { length: 4 },
+      () => 'https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts',
+    ),
+    waits: [2000, 4000, 8000],
+  });
 });
 
 test('it fails at once, with no wait, on a file the tools commit lacks', async () => {
@@ -224,7 +226,10 @@ test('it fails once every attempt meets a passing fault', async () => {
 
   await expect(readToolsFile('scripts/kettle/boil.ts')).rejects.toThrow('HTTP 502');
 
-  expect(urls).toHaveLength(2);
+  expect(urls).toStrictEqual([
+    'https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts',
+    'https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts',
+  ]);
 });
 
 test.each([
@@ -431,34 +436,34 @@ test('it downloads the set once a passing fault of 30 seconds is over', async ()
   const ctx = await setupTest();
 
   const toolsURL = `https://raw.githubusercontent.com/acme/tools/${'a1'.repeat(20)}`;
-  const readStubURL = makeStubToolsURLReader(toolsURL, join(import.meta.dir, '../../..'));
+  const root = join(import.meta.dir, '../../..');
+  const outage = makeOutageURLReader(30_000, makeStubToolsURLReader(toolsURL, root));
   const output: string[] = [];
-  let waitedMs = 0;
+  const errors: string[] = [];
 
   const exitCode = await runDownloadStep({
     args: ['pick-tests'],
     env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
-    readURL: (url) =>
-      waitedMs < 30_000
-        ? Promise.resolve({ kind: 'failed', reason: 'HTTP 503' })
-        : readStubURL(url),
-    wait: (delayMs) => {
-      waitedMs += delayMs;
-
-      return Promise.resolve();
-    },
+    readURL: outage.readURL,
+    wait: outage.wait,
     writeFile: nodeFileSystem.writeText,
     writeOutput: (text) => {
       output.push(text);
     },
     writeError: (text) => {
-      output.push(text);
+      errors.push(text);
     },
   });
 
-  expect({ exitCode, output }).toStrictEqual({
+  const downloaded = await Array.fromAsync(
+    new Bun.Glob('**/*').scan({ cwd: join(ctx.destination, 'tools') }),
+  );
+
+  expect({ exitCode, downloaded, output, errors }).toStrictEqual({
     exitCode: 0,
-    output: [expect.stringMatching(/^downloaded \d+ files from /u)],
+    downloaded: expect.arrayContaining(['scripts/src/pick-tests/pick-slow-tests.ts']),
+    output: [`downloaded ${downloaded.length} files from ${toolsURL}\n`],
+    errors: [],
   });
 });
 
