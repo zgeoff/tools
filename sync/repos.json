@@ -69,7 +69,7 @@
     "include": ["hook-start", "workflow-audit-fix", "knip-runner"],
     "skip": []
   },
-  "zgeoff/preview": {
+  "zgeoff/stickybeak": {
     "central": false,
     "include": ["workflow-pr", "workflow-audit-fix", "knip-runner", "hook-start"],
     "skip": []
