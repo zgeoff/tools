@@ -1,5 +1,6 @@
 import type { Route } from '../http/types.ts';
 import { appRoutes } from './app-routes.ts';
+import { archiveRoutes } from './archive-routes.ts';
 import { checkRunRoutes } from './check-run-routes.ts';
 import { contentRoutes } from './content-routes.ts';
 import { deliveryRoutes } from './delivery-routes.ts';
@@ -18,6 +19,7 @@ import { workflowRunRoutes } from './workflow-run-routes.ts';
 export const apiRoutes: readonly Route[] = [
   ...appRoutes,
   ...repoRoutes,
+  ...archiveRoutes,
   ...historyRoutes,
   ...checkRunRoutes,
   ...refRoutes,

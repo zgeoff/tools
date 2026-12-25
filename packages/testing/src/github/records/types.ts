@@ -151,6 +151,21 @@ export interface BranchRecord extends BranchKey {
   readonly requiredChecks: readonly string[];
 }
 
+export interface TagKey {
+  readonly repo: string;
+  readonly name: string;
+}
+
+// A lightweight tag.
+export interface TagSeed extends TagKey {
+  // The head of the default branch when unset.
+  readonly sha?: string;
+}
+
+export interface TagRecord extends TagKey {
+  readonly sha: string;
+}
+
 export interface PullKey {
   readonly repo: string;
   readonly number: number;

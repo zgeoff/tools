@@ -190,3 +190,34 @@ test('it gives a folder as an object with entries to the object media type', asy
     entries: [{ name: 'a', path: 'folder/a', type: 'file' }],
   });
 });
+
+test('it reads a file at a tag', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'clay' } });
+  ctx.github.tags.seed({ repo: 'acme/kiln', name: 'v1' });
+  ctx.github.branches.update({ repo: 'acme/kiln', name: 'main' }, { files: { 'a.txt': 'blue' } });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/contents/a.txt?ref=v1');
+  const body: unknown = await response.json();
+
+  const api = 'https://api.github.com/repos/acme/kiln';
+  const self = `${api}/contents/a.txt?ref=v1`;
+  const git = `${api}/git/blobs/47c3f4c9b149eeaf0476d80ea6fd1da5a4d73232`;
+  const html = 'https://github.com/acme/kiln/blob/v1/a.txt';
+
+  expect(body).toStrictEqual({
+    type: 'file',
+    encoding: 'base64',
+    content: 'Y2xheQ==\n',
+    name: 'a.txt',
+    path: 'a.txt',
+    size: 4,
+    sha: '47c3f4c9b149eeaf0476d80ea6fd1da5a4d73232',
+    url: self,
+    git_url: git,
+    html_url: html,
+    download_url: 'https://raw.githubusercontent.com/acme/kiln/v1/a.txt',
+    _links: { self, git, html },
+  });
+});

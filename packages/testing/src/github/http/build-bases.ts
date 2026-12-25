@@ -10,9 +10,12 @@ export interface Bases {
 
   // Where raw file downloads are.
   readonly rawBase: string;
+
+  // Where source archive downloads are.
+  readonly codeloadBase: string;
 }
 
-// The web and raw hosts that go with an API address: github.com's, or those of a GitHub
+// The web, raw and archive hosts that go with an API address: github.com's, or those of a GitHub
 // Enterprise host, whose API is below /api/v3.
 export function buildBases(apiURL: URL): Bases {
   const prefix = apiURL.pathname.replace(/\/+$/u, '');
@@ -23,10 +26,17 @@ export function buildBases(apiURL: URL): Bases {
       graphqlPath: '/graphql',
       htmlBase: `${apiURL.protocol}//${apiURL.host.replace(/^api\./u, '')}`,
       rawBase: 'https://raw.githubusercontent.com',
+      codeloadBase: 'https://codeload.github.com',
     };
   }
 
   const graphqlPath = `${prefix.replace(/\/v3$/u, '')}/graphql`;
 
-  return { prefix, graphqlPath, htmlBase: apiURL.origin, rawBase: `${apiURL.origin}/raw` };
+  return {
+    prefix,
+    graphqlPath,
+    htmlBase: apiURL.origin,
+    rawBase: `${apiURL.origin}/raw`,
+    codeloadBase: `${apiURL.origin}/_codeload`,
+  };
 }

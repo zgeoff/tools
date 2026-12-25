@@ -12,6 +12,7 @@ import { parseBody } from '../http/parse-body.ts';
 import type { RepoCall, Route } from '../http/types.ts';
 import { renderRef } from '../render/render-ref.ts';
 import { buildKey } from '../state/build-key.ts';
+import type { BranchRecord, TagRecord } from '../types.ts';
 import { pickEmptyRefusal } from './pick-empty-refusal.ts';
 
 const createSchema = z.object({ ref: z.string(), sha: z.string() });
@@ -30,7 +31,7 @@ export const refRoutes: readonly Route[] = [
 
       return (
         pickEmptyRefusal(call) ??
-        (branch === undefined ? answerNotFound() : answerJSON(renderRef(call, branch)))
+        (branch === undefined ? answerNotFound() : answerJSON(renderBranchRef(call, branch)))
       );
     },
   },
@@ -48,8 +49,37 @@ export const refRoutes: readonly Route[] = [
         .toSorted((left, right) => (left.name < right.name ? -1 : 1));
 
       return (
-        pickEmptyRefusal(call) ?? answerPage(call, branches, (branch) => renderRef(call, branch))
+        pickEmptyRefusal(call) ??
+        answerPage(call, branches, (branch) => renderBranchRef(call, branch))
       );
+    },
+  },
+  {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/git/ref/tags/{tag+}',
+    auth: contentsRead,
+    answer: (call) => {
+      const tag = call.state.tags.get(buildKey(call.repo.fullName, call.params['tag'] ?? ''));
+
+      return (
+        pickEmptyRefusal(call) ??
+        (tag === undefined ? answerNotFound() : answerJSON(renderTagRef(call, tag)))
+      );
+    },
+  },
+  {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/git/matching-refs/tags/{prefix*}',
+    auth: contentsRead,
+    answer: (call) => {
+      const tags = [...call.state.tags.values()]
+        .filter(
+          (tag) =>
+            tag.repo === call.repo.fullName && tag.name.startsWith(call.params['prefix'] ?? ''),
+        )
+        .toSorted((left, right) => (left.name < right.name ? -1 : 1));
+
+      return pickEmptyRefusal(call) ?? answerPage(call, tags, (tag) => renderTagRef(call, tag));
     },
   },
   {
@@ -74,6 +104,14 @@ export const refRoutes: readonly Route[] = [
 
 function readBranch(call: RepoCall) {
   return call.state.branches.get(buildKey(call.repo.fullName, call.params['branch'] ?? ''));
+}
+
+function renderBranchRef(call: RepoCall, branch: BranchRecord) {
+  return renderRef(call, { ...branch, kind: 'heads' });
+}
+
+function renderTagRef(call: RepoCall, tag: TagRecord) {
+  return renderRef(call, { ...tag, kind: 'tags' });
 }
 
 function answerNewRef(call: RepoCall): Response {
@@ -116,7 +154,7 @@ function answerNewRef(call: RepoCall): Response {
 
   call.state.branches.set(buildKey(call.repo.fullName, name), branch);
 
-  return answerJSON(renderRef(call, branch), 201);
+  return answerJSON(renderBranchRef(call, branch), 201);
 }
 
 function answerMovedRef(call: RepoCall): Response {
@@ -152,7 +190,7 @@ function answerMovedRef(call: RepoCall): Response {
 
   call.state.branches.set(buildKey(branch.repo, branch.name), next);
 
-  return answerJSON(renderRef(call, next));
+  return answerJSON(renderBranchRef(call, next));
 }
 
 function answerRemovedRef(call: RepoCall): Response {

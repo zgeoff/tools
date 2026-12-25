@@ -18,6 +18,7 @@ import type {
   ReviewRecord,
   ReviewThreadRecord,
   StatusRecord,
+  TagRecord,
   TokenRecord,
   UserRecord,
   WorkflowRunRecord,
@@ -54,6 +55,12 @@ export type StoredPull = Omit<PullRecord, 'baseSHA' | 'mergeable'> & {
   readonly mergeable: boolean | null | undefined;
 };
 
+export interface ArchiveToken {
+  // The one repo the token opens.
+  readonly repo: string;
+  readonly expiresAtMs: number;
+}
+
 export interface FakeState {
   readonly settings: FakeSettings;
   readonly apps: Map<number, AppRecord>;
@@ -73,6 +80,7 @@ export interface FakeState {
   // By repo, then by sha.
   readonly commits: Map<string, Map<string, StoredCommit>>;
   readonly branches: Map<string, BranchRecord>;
+  readonly tags: Map<string, TagRecord>;
   readonly branchRules: Map<number, BranchRuleRecord>;
   readonly pulls: Map<string, StoredPull>;
   readonly checkRuns: Map<number, CheckRunRecord>;
@@ -85,6 +93,9 @@ export interface FakeState {
   readonly releases: Map<number, ReleaseRecord>;
   readonly workflowRuns: Map<number, WorkflowRunRecord>;
   readonly deliveries: Map<string, DeliveryRecord>;
+
+  // By the token in a private repo's archive URL.
+  readonly archiveTokens: Map<string, ArchiveToken>;
 
   // The highest number that each counter handed out or was given.
   readonly counters: Map<string, number>;

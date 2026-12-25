@@ -35,6 +35,17 @@ export function answerRoute(route: Route, call: Call): Response {
       : answerNotFound();
   }
 
+  const token = route.takesArchiveToken === true ? call.url.searchParams.get('token') : null;
+
+  // The link's own token decides, so an old link fails even for a caller that still sends its
+  // authorization.
+  if (repo.private && token !== null) {
+    const link = state.archiveTokens.get(token);
+    const isOpen = link?.repo === repo.fullName && state.settings.now() < link.expiresAtMs;
+
+    return isOpen ? route.answer({ ...call, repo }) : answerNotFound();
+  }
+
   const refusal = pickRepoRefusal(state, {
     caller,
     repo,

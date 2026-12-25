@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
+import { z } from 'zod';
 import { network } from '../../test-utils/mocks/network.ts';
 import { createFakeGitHub } from '../create-fake-github.ts';
+import type { FakeGitHub } from '../types.ts';
 
 function setupTest() {
   const github = createFakeGitHub();
@@ -259,4 +261,114 @@ test('it lists no more than 3000 files of a commit', async () => {
   const body = await response.json();
 
   expect(body).toMatchObject({ files: [], stats: { additions: 3001 } });
+});
+
+test.each([
+  ['a tag', 'v1', 'clay'],
+  ['a tag under tags/', 'tags/v1', 'clay'],
+  ['a tag by its full ref', 'refs/tags/v1', 'clay'],
+  ['a name that a branch and a tag share', 'both', 'branch'],
+  ['a shared name under tags/', 'tags/both', 'clay'],
+])('it reads the commit of %s', async (_title, ref, expected) => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'clay' } });
+
+  const clay = ctx.github.tags.seed({ repo: 'acme/kiln', name: 'v1' }).sha;
+
+  ctx.github.tags.seed({ repo: 'acme/kiln', name: 'both' });
+
+  const branch = ctx.github.branches.seed({
+    repo: 'acme/kiln',
+    name: 'both',
+    files: { 'a.txt': 'blue' },
+  }).sha;
+
+  const bySHA = await fetch(
+    `https://api.github.com/repos/acme/kiln/commits/${{ clay, branch }[expected]}`,
+  );
+
+  const commit: unknown = await bySHA.json();
+  const response = await fetch(`https://api.github.com/repos/acme/kiln/commits/${ref}`);
+  const body: unknown = await response.json();
+
+  expect(commit).toMatchObject({
+    sha: { clay, branch }[expected],
+    commit: { tree: { sha: expect.any(String) } },
+  });
+
+  expect(body).toStrictEqual(commit);
+});
+
+test('it compares a tag with a branch', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'clay' } });
+
+  const tag = ctx.github.tags.seed({ repo: 'acme/kiln', name: 'v1' });
+
+  ctx.github.branches.update({ repo: 'acme/kiln', name: 'main' }, { files: { 'b.txt': 'b' } });
+
+  const bySHA = await fetch(`https://api.github.com/repos/acme/kiln/compare/${tag.sha}...main`);
+  const shaBody: unknown = await bySHA.json();
+
+  const comparison = z.looseObject({}).parse(shaBody);
+  const asked = 'https://github.com/acme/kiln/compare/v1...main';
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/compare/v1...main');
+  const body: unknown = await response.json();
+
+  expect(comparison).toMatchObject({ status: 'ahead', ahead_by: 1, behind_by: 0 });
+
+  // The URLs name the refs as they were asked for, and the rest is the comparison of the commits.
+  expect(body).toStrictEqual({
+    ...comparison,
+    url: 'https://api.github.com/repos/acme/kiln/compare/v1...main',
+    html_url: asked,
+    permalink_url: asked,
+    diff_url: `${asked}.diff`,
+    patch_url: `${asked}.patch`,
+  });
+});
+
+test.each([
+  [
+    'a full tag ref that only a branch is named after',
+    'refs/tags/pick',
+    (github: FakeGitHub) => github.branches.seed({ repo: 'acme/kiln', name: 'refs/tags/pick' }),
+  ],
+  [
+    'a full branch ref that only a tag is named after',
+    'refs/heads/press',
+    (github: FakeGitHub) => github.tags.seed({ repo: 'acme/kiln', name: 'refs/heads/press' }),
+  ],
+])('it finds no commit for %s', async (_title, ref, seed) => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'clay' } });
+
+  seed(ctx.github);
+
+  const response = await fetch(`https://api.github.com/repos/acme/kiln/commits/${ref}`);
+
+  expect(response.status).toBe(422);
+});
+
+test('it reads the commit of a branch whose name starts with tags/', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'clay' } });
+
+  const branch = ctx.github.branches.seed({
+    repo: 'acme/kiln',
+    name: 'tags/season',
+    files: { 'a.txt': 'blue' },
+  });
+
+  const bySHA = await fetch(`https://api.github.com/repos/acme/kiln/commits/${branch.sha}`);
+  const commit: unknown = await bySHA.json();
+  const response = await fetch('https://api.github.com/repos/acme/kiln/commits/tags/season');
+  const body: unknown = await response.json();
+
+  expect(body).toStrictEqual(commit);
 });

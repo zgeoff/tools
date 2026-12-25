@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { z } from 'zod';
 import { network } from '../../test-utils/mocks/network.ts';
 import { createFakeGitHub } from '../create-fake-github.ts';
 
@@ -274,4 +275,88 @@ test.each([
 
   expect(response.status).toBe(422);
   expect(ctx.github.branches.read({ repo: 'acme/kiln', name })).toBeUndefined();
+});
+
+test('it reads the ref of a tag', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'a' } });
+
+  const tag = ctx.github.tags.seed({ repo: 'acme/kiln', name: 'release/v1' });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/git/ref/tags/release/v1');
+  const body: unknown = await response.json();
+
+  expect(body).toStrictEqual({
+    ref: 'refs/tags/release/v1',
+    node_id: expect.any(String),
+    url: 'https://api.github.com/repos/acme/kiln/git/refs/tags/release/v1',
+    object: {
+      type: 'commit',
+      sha: tag.sha,
+      url: `https://api.github.com/repos/acme/kiln/git/commits/${tag.sha}`,
+    },
+  });
+});
+
+test('it lists the tag refs that start with a prefix', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'a' } });
+
+  const second = ctx.github.tags.seed({ repo: 'acme/kiln', name: 'v2' });
+  const first = ctx.github.tags.seed({ repo: 'acme/kiln', name: 'v1' });
+
+  ctx.github.tags.seed({ repo: 'acme/kiln', name: 'old' });
+
+  const response = await fetch('https://api.github.com/repos/acme/kiln/git/matching-refs/tags/v');
+  const body: unknown = await response.json();
+
+  const api = 'https://api.github.com/repos/acme/kiln/git';
+
+  expect(body).toStrictEqual(
+    [first, second].map((tag) => ({
+      ref: `refs/tags/${tag.name}`,
+      node_id: expect.any(String),
+      url: `${api}/refs/tags/${tag.name}`,
+      object: { type: 'commit', sha: tag.sha, url: `${api}/commits/${tag.sha}` },
+    })),
+  );
+});
+
+test.each([
+  ['the ref of a missing tag', 'ref/tags/nope', false, 404],
+  ['a tag of a private repo and no token', 'ref/tags/v1', true, 404],
+  ['the tags of a private repo and no token', 'matching-refs/tags/', true, 404],
+])('it answers %s with the status', async (_title, path, isPrivate, status) => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', private: isPrivate, files: { 'a.txt': 'a' } });
+  ctx.github.tags.seed({ repo: 'acme/kiln', name: 'v1' });
+
+  const response = await fetch(`https://api.github.com/repos/acme/kiln/git/${path}`);
+
+  expect(response.status).toBe(status);
+});
+
+test('it gives a branch and a tag different node ids when their names could be read as one', async () => {
+  const ctx = setupTest();
+
+  ctx.github.repos.seed({ fullName: 'acme/kiln', files: { 'a.txt': 'a' } });
+  ctx.github.branches.seed({ repo: 'acme/kiln', name: 'tags/season' });
+  ctx.github.tags.seed({ repo: 'acme/kiln', name: 'season' });
+
+  const api = 'https://api.github.com/repos/acme/kiln/git/ref';
+  const schema = z.object({ node_id: z.string() });
+
+  const ids = await Promise.all(
+    ['heads/tags/season', 'tags/season'].map(async (ref) => {
+      const response = await fetch(`${api}/${ref}`);
+      const body: unknown = await response.json();
+
+      return schema.parse(body).node_id;
+    }),
+  );
+
+  expect(new Set(ids).size).toBe(2);
 });

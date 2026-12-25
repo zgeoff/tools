@@ -11,9 +11,11 @@ import { createCheckRecords } from './records/create-check-records.ts';
 import { createCommitRecords } from './records/create-commit-records.ts';
 import { createPullRecords } from './records/create-pull-records.ts';
 import { createRepoRecords } from './records/create-repo-records.ts';
+import { createTagRecords } from './records/create-tag-records.ts';
 import { createIssueRecords } from './records/issues/create-issue-records.ts';
 import { createReviewRecords } from './records/reviews/create-review-records.ts';
 import { apiRoutes } from './routes/api-routes.ts';
+import { codeloadRoutes } from './routes/codeload-routes.ts';
 import { rawRoutes } from './routes/raw-routes.ts';
 import { createFakeState } from './state/create-fake-state.ts';
 import { removeFakeRecords } from './state/remove-fake-records.ts';
@@ -37,6 +39,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
     bases: buildBases(apiURL),
     api: compileRoutes(apiRoutes),
     raw: compileRoutes(rawRoutes),
+    codeload: compileRoutes(codeloadRoutes),
   };
 
   return {
@@ -47,6 +50,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
     ...createReviewRecords(state),
     ...createActivityRecords(state),
     commits: createCommitRecords(state),
+    tags: createTagRecords(state),
     pulls: createPullRecords(state),
     handlers: createHandlers(fake),
     startServer: (serverOptions) =>
