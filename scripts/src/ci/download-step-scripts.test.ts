@@ -467,6 +467,26 @@ test('it downloads the set once a passing fault of 30 seconds is over', async ()
   });
 });
 
+// curl exits with the last transfer's status, so without --fail-early a missing .bun-version
+// passes the step and setup-bun installs the latest Bun.
+test('it fails each workflow curl step on its first failed file, after a minute of retries', async () => {
+  const workflowsDirectory = join(import.meta.dir, '../../../.github/workflows');
+
+  const workflows = await Array.fromAsync(new Bun.Glob('*.yml').scan({ cwd: workflowsDirectory }));
+
+  const texts = await Promise.all(
+    workflows.map((workflow) => readFile(join(workflowsDirectory, workflow), 'utf8')),
+  );
+
+  const curls = texts.flatMap((text) => text.match(/curl [^\n]*/gu) ?? []);
+
+  expect(curls).not.toBeEmpty();
+
+  expect(curls).toSatisfyAll(
+    (curl: string) => curl.includes('--fail-early') && curl.includes('--retry 6'),
+  );
+});
+
 // The workflow files name the scripts their steps run, so a script that a step runs and a set
 // lacks fails here, and so does a set entry that no step runs.
 test.each<[StepScriptSet, string]>([
