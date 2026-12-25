@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.17](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.16...@zgeoff/testing@0.5.17) (2026-12-25)
+
+
+### Features
+
+* **testing:** answer source archives and tags in the github fake ([b5aed60](https://github.com/zgeoff/tools/commit/b5aed602cb8627e686e280807c429ef0253d7627))
+* **testing:** serve source archives and tags in the fake github ([#1033](https://github.com/zgeoff/tools/issues/1033)) ([b5aed60](https://github.com/zgeoff/tools/commit/b5aed602cb8627e686e280807c429ef0253d7627))
+
 ## [0.5.16](https://github.com/zgeoff/tools/compare/@zgeoff/testing@0.5.15...@zgeoff/testing@0.5.16) (2026-12-24)
 
 
