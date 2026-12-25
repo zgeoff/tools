@@ -22,10 +22,9 @@
 #
 # Callers install sync/src/repo-sync.yml as .github/workflows/repo-sync.yml and set
 # the REPO_SYNC_APP_CLIENT_ID and REPO_SYNC_APP_PRIVATE_KEY secrets in their own
-# repo-sync environment, which admits main alone: with a repository secret, any
-# branch's workflow could read the key, which can write to every repo the App is
-# installed on. The job
-# mints a GitHub App token from them to push the branch and open the pull
+# repo-sync environment, which admits main alone: a workflow on any branch can
+# read a repository secret, and the key writes to every repo with the App. The
+# job mints a GitHub App token from them to push the branch and open the pull
 # request, so the caller's own workflows run on it; a push with the default
 # GITHUB_TOKEN starts no workflow run. This repository is public, so reading
 # it needs no token.
