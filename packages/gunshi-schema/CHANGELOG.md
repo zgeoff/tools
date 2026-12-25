@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0](https://github.com/zgeoff/tools/compare/@zgeoff/gunshi-schema@0.2.10...@zgeoff/gunshi-schema@0.3.0) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* **gunshi-schema:** the field memberID gives the flag --member-id in place of --member-i-d, and orpc-cli names a command and a positional the same way.
+
+### Bug Fixes
+
+* **gunshi-schema:** keep an acronym whole in a flag name ([#1038](https://github.com/zgeoff/tools/issues/1038)) ([a94cec7](https://github.com/zgeoff/tools/commit/a94cec744805e99dd5c34aacb98874c498a1d143))
+
 ## [0.2.10](https://github.com/zgeoff/tools/compare/@zgeoff/gunshi-schema@0.2.9...@zgeoff/gunshi-schema@0.2.10) (2026-12-25)
 
 
