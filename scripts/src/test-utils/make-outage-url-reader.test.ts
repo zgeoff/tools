@@ -1,9 +1,12 @@
 import { expect, test } from 'bun:test';
+import { makeResolvingStub } from '@zgeoff/testing/mocks';
+import type { URLOutcome } from '../ci/download-step-scripts.ts';
 import { makeOutageURLReader } from './make-outage-url-reader.ts';
 
 test('it answers HTTP 503 while the waits fall short of the outage', async () => {
-  const reader = makeOutageURLReader(30_000, () =>
-    Promise.resolve({ kind: 'read', text: '// boil\n' }),
+  const reader = makeOutageURLReader(
+    30_000,
+    makeResolvingStub<URLOutcome>({ kind: 'read', text: '// boil\n' }),
   );
 
   await reader.wait(29_999);

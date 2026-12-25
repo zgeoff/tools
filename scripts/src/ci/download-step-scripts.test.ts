@@ -7,6 +7,8 @@ import { HttpResponse, http } from 'msw';
 import { makeOutageURLReader } from '../test-utils/make-outage-url-reader.ts';
 import { makeStubToolsURLReader } from '../test-utils/make-stub-tools-url-reader.ts';
 import { network } from '../test-utils/mocks/network.ts';
+import { readCurlRetryPolicy } from '../test-utils/read-curl-retry-policy.ts';
+import { readWorkflowSteps } from '../test-utils/read-workflow-steps.ts';
 import {
   downloadStepScripts,
   isToolsURL,
@@ -432,12 +434,13 @@ test('it downloads the set from the tools commit into the runner folder', async 
 });
 
 // raw.githubusercontent.com answered 503 for about 26 s in the main run that this test came from.
-test('it downloads the set once a passing fault of 30 seconds is over', async () => {
+test('it downloads the whole set on the last attempt, after a passing fault of 63 seconds', async () => {
   const ctx = await setupTest();
 
   const toolsURL = `https://raw.githubusercontent.com/acme/tools/${'a1'.repeat(20)}`;
   const root = join(import.meta.dir, '../../..');
-  const outage = makeOutageURLReader(30_000, makeStubToolsURLReader(toolsURL, root));
+  const outage = makeOutageURLReader(63_000, makeStubToolsURLReader(toolsURL, root));
+  const waits: number[] = [];
   const output: string[] = [];
   const errors: string[] = [];
 
@@ -445,7 +448,11 @@ test('it downloads the set once a passing fault of 30 seconds is over', async ()
     args: ['pick-tests'],
     env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
     readURL: outage.readURL,
-    wait: outage.wait,
+    wait: (delayMs) => {
+      waits.push(delayMs);
+
+      return outage.wait(delayMs);
+    },
     writeFile: nodeFileSystem.writeText,
     writeOutput: (text) => {
       output.push(text);
@@ -459,31 +466,63 @@ test('it downloads the set once a passing fault of 30 seconds is over', async ()
     new Bun.Glob('**/*').scan({ cwd: join(ctx.destination, 'tools') }),
   );
 
-  expect({ exitCode, downloaded, output, errors }).toStrictEqual({
+  expect({ exitCode, waits, downloaded: downloaded.toSorted(), output, errors }).toStrictEqual({
     exitCode: 0,
-    downloaded: expect.arrayContaining(['scripts/src/pick-tests/pick-slow-tests.ts']),
-    output: [`downloaded ${downloaded.length} files from ${toolsURL}\n`],
+    waits: [1000, 2000, 4000, 8000, 16_000, 32_000],
+    downloaded: [
+      'packages/chex/src/output/write-step-outputs.ts',
+      'packages/chex/src/output/write-text-file.ts',
+      'packages/rig/src/browser/remove-path.ts',
+      'scripts/src/ci/node-file-system.ts',
+      'scripts/src/ci/run-checked-command.ts',
+      'scripts/src/ci/run-command.ts',
+      'scripts/src/paths-changed/run-path-match.ts',
+      'scripts/src/pick-tests/format-log-text.ts',
+      'scripts/src/pick-tests/is-lockfile-or-toolchain-file.ts',
+      'scripts/src/pick-tests/is-pin-only-change.ts',
+      'scripts/src/pick-tests/parse-slow-tests.ts',
+      'scripts/src/pick-tests/pick-slow-test-runs.ts',
+      'scripts/src/pick-tests/pick-slow-tests.ts',
+      'scripts/src/pick-tests/read-pick-base.ts',
+      'scripts/src/pick-tests/read-push-facts.ts',
+      'scripts/src/pick-tests/run-pick-step.ts',
+    ],
+    output: [`downloaded 16 files from ${toolsURL}\n`],
     errors: [],
   });
 });
 
 // curl exits with the last transfer's status, so without --fail-early a missing .bun-version
 // passes the step and setup-bun installs the latest Bun.
-test('it fails each workflow curl step on its first failed file, after a minute of retries', async () => {
+test('it gives every curl step of each workflow that downloads from the tools commit --fail-early and --retry 6', async () => {
   const workflowsDirectory = join(import.meta.dir, '../../../.github/workflows');
 
   const workflows = await Array.fromAsync(new Bun.Glob('*.yml').scan({ cwd: workflowsDirectory }));
 
-  const texts = await Promise.all(
-    workflows.map((workflow) => readFile(join(workflowsDirectory, workflow), 'utf8')),
+  const stepsByWorkflow = await Promise.all(
+    workflows.map(async (workflow) => {
+      const text = await readFile(join(workflowsDirectory, workflow), 'utf8');
+
+      return [workflow, readWorkflowSteps(text)] as const;
+    }),
   );
 
-  const curls = texts.flatMap((text) => text.match(/curl [^\n]*/gu) ?? []);
+  const downloading = stepsByWorkflow.filter(([, steps]) =>
+    steps.some((step) => step.envNames.includes('TOOLS_URL')),
+  );
 
-  expect(curls).not.toBeEmpty();
+  const policies = Object.fromEntries(
+    downloading.map(([workflow, steps]) => {
+      const curls = steps.map((step) => step.run ?? '').filter((run) => run.startsWith('curl '));
 
-  expect(curls).toSatisfyAll(
-    (curl: string) => curl.includes('--fail-early') && curl.includes('--retry 6'),
+      return [workflow, [...new Set(curls.map((curl) => readCurlRetryPolicy(curl)))]];
+    }),
+  );
+
+  expect(downloading).not.toBeEmpty();
+
+  expect(policies).toStrictEqual(
+    Object.fromEntries(downloading.map(([workflow]) => [workflow, ['--fail-early, --retry 6']])),
   );
 });
 
