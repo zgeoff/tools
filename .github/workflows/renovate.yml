@@ -80,4 +80,11 @@ jobs:
           RENOVATE_ALLOWED_COMMANDS: >-
             ["^bun install --ignore-scripts( --minimum-release-age=0)?$", "^bun run --if-present
             node_modules/\\.bin/(agent-hooks|chex|rig) init$"]
+          # Docker Hub refuses an anonymous reader past the 10th page, at 100 tags a page. This Renovate
+          # version then drops every release date it read, and minimumReleaseAge holds each update of
+          # that image for good. Docker Hub lists the latest pushed tags first, so the first 1,000
+          # hold each new release. The limit also caps the pages that Renovate reads from other
+          # registries, except a few such as ghcr.io and quay.io. Remove it once renovate-version is
+          # 45.29.0 or later, which keeps the pages it read.
+          RENOVATE_DOCKER_MAX_PAGES: '10'
           RENOVATE_DRY_RUN: ${{ inputs.dry-run != 'off' && inputs.dry-run || '' }}
