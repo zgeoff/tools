@@ -493,7 +493,8 @@ test('it downloads the whole set on the last attempt, after a passing fault of 6
 });
 
 // curl exits with the last transfer's status, so without --fail-early a missing .bun-version
-// passes the step and setup-bun installs the latest Bun.
+// passes the step. The jobs are listed, not read from the workflows, so a job that loses its
+// bootstrap step and every trace of the download still fails here.
 test('it gives each job that downloads from the tools commit one curl step, with --fail-early and --retry 6', async () => {
   const workflowsDirectory = join(import.meta.dir, '../../../.github/workflows');
 
@@ -508,16 +509,39 @@ test('it gives each job that downloads from the tools commit one curl step, with
   );
 
   const downloadingJobs = [
-    ...new Set(
-      steps
-        .flat()
-        .filter((keyed) => keyed.step.envNames.includes('TOOLS_URL'))
-        .map((keyed) => keyed.key),
-    ),
+    'audit-fix.yml audit-fix',
+    'breaking-change.yml breaking-change',
+    'bun-checks.yml checks',
+    'bun-checks.yml static',
+    'bun-checks.yml test',
+    'bun-checks.yml test-lane',
+    'checks.yml checks',
+    'npm-publish.yml publish',
+    'paths-changed.yml changes',
+    'pick-tests.yml pick',
+    'pr-body-check.yml pr-body',
+    'pr-body-check.yml tick-chex',
+    'pr-gate.yml checks',
+    'pr-title-check.yml pr-title',
+    'release-assets.yml attach',
+    'release-please.yml release',
+    'repo-sync-guard.yml hold',
+    'repo-sync.yml alarm',
+    'repo-sync.yml prepare',
+    'repo-sync.yml sync',
   ];
 
+  const jobsReadingTheTools = steps
+    .flat()
+    .filter(
+      (keyed) =>
+        keyed.step.envNames.includes('TOOLS_URL') ||
+        (keyed.step.run ?? '').includes('$RUNNER_TEMP/tools/'),
+    )
+    .map((keyed) => keyed.key);
+
   const policies = Object.fromEntries(
-    downloadingJobs.map((job) => [
+    [...new Set([...downloadingJobs, ...jobsReadingTheTools])].map((job) => [
       job,
       steps
         .flat()
@@ -525,8 +549,6 @@ test('it gives each job that downloads from the tools commit one curl step, with
         .map((keyed) => readCurlRetryPolicy(keyed.step.run ?? '')),
     ]),
   );
-
-  expect(downloadingJobs).not.toBeEmpty();
 
   expect(policies).toStrictEqual(
     Object.fromEntries(downloadingJobs.map((job) => [job, ['--fail-early, --retry 6']])),
