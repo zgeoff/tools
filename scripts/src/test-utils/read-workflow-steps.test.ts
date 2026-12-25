@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readWorkflowSteps } from './read-workflow-steps.ts';
 
-test('it lists the steps of every job, with an aliased run resolved', () => {
+test('it lists the steps of every job under their job, with an aliased run resolved', () => {
   const steps = readWorkflowSteps(`
 jobs:
   boil:
@@ -18,9 +18,19 @@ jobs:
 `);
 
   expect(steps).toStrictEqual([
-    { name: 'Fill', run: 'curl -fsSL -o water "$KETTLE_URL/water"', envNames: ['KETTLE_URL'] },
-    { name: null, run: null, envNames: [] },
-    { name: 'Fill again', run: 'curl -fsSL -o water "$KETTLE_URL/water"', envNames: [] },
+    {
+      job: 'boil',
+      name: 'Fill',
+      run: 'curl -fsSL -o water "$KETTLE_URL/water"',
+      envNames: ['KETTLE_URL'],
+    },
+    { job: 'boil', name: null, run: null, envNames: [] },
+    {
+      job: 'pour',
+      name: 'Fill again',
+      run: 'curl -fsSL -o water "$KETTLE_URL/water"',
+      envNames: [],
+    },
   ]);
 });
 

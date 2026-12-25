@@ -494,35 +494,42 @@ test('it downloads the whole set on the last attempt, after a passing fault of 6
 
 // curl exits with the last transfer's status, so without --fail-early a missing .bun-version
 // passes the step and setup-bun installs the latest Bun.
-test('it gives every curl step of each workflow that downloads from the tools commit --fail-early and --retry 6', async () => {
+test('it gives each job that downloads from the tools commit one curl step, with --fail-early and --retry 6', async () => {
   const workflowsDirectory = join(import.meta.dir, '../../../.github/workflows');
 
   const workflows = await Array.fromAsync(new Bun.Glob('*.yml').scan({ cwd: workflowsDirectory }));
 
-  const stepsByWorkflow = await Promise.all(
+  const steps = await Promise.all(
     workflows.map(async (workflow) => {
       const text = await readFile(join(workflowsDirectory, workflow), 'utf8');
 
-      return [workflow, readWorkflowSteps(text)] as const;
+      return readWorkflowSteps(text).map((step) => ({ key: `${workflow} ${step.job}`, step }));
     }),
   );
 
-  const downloading = stepsByWorkflow.filter(([, steps]) =>
-    steps.some((step) => step.envNames.includes('TOOLS_URL')),
-  );
+  const downloadingJobs = [
+    ...new Set(
+      steps
+        .flat()
+        .filter((keyed) => keyed.step.envNames.includes('TOOLS_URL'))
+        .map((keyed) => keyed.key),
+    ),
+  ];
 
   const policies = Object.fromEntries(
-    downloading.map(([workflow, steps]) => {
-      const curls = steps.map((step) => step.run ?? '').filter((run) => run.startsWith('curl '));
-
-      return [workflow, [...new Set(curls.map((curl) => readCurlRetryPolicy(curl)))]];
-    }),
+    downloadingJobs.map((job) => [
+      job,
+      steps
+        .flat()
+        .filter((keyed) => keyed.key === job && (keyed.step.run ?? '').startsWith('curl '))
+        .map((keyed) => readCurlRetryPolicy(keyed.step.run ?? '')),
+    ]),
   );
 
-  expect(downloading).not.toBeEmpty();
+  expect(downloadingJobs).not.toBeEmpty();
 
   expect(policies).toStrictEqual(
-    Object.fromEntries(downloading.map(([workflow]) => [workflow, ['--fail-early, --retry 6']])),
+    Object.fromEntries(downloadingJobs.map((job) => [job, ['--fail-early, --retry 6']])),
   );
 });
 
