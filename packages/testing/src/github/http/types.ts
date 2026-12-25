@@ -28,6 +28,9 @@ export interface Call {
 
   // Where raw file downloads are.
   readonly rawBase: string;
+
+  // Where source archive downloads are.
+  readonly codeloadBase: string;
   readonly headers: Headers;
 
   // The parsed JSON body, or null with none.
@@ -80,5 +83,8 @@ export type Route =
 
       // Refuses a caller with no token, even on a public repo.
       readonly needsToken?: boolean;
+
+      // Lets in a request whose URL carries an archive token of the repo.
+      readonly takesArchiveToken?: boolean;
       readonly answer: (call: RepoCall) => Response;
     });

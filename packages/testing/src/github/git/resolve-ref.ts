@@ -8,7 +8,7 @@ export interface ResolvedRef {
   readonly sha: string;
 }
 
-// A branch name, a ref, a sha or a unique prefix of one, or owner:branch for a fork.
+// A branch or tag name, a ref, a sha or a unique prefix of one, or owner:ref for a fork.
 export function resolveRef(state: FakeState, repo: string, ref: string): ResolvedRef | undefined {
   const colon = ref.indexOf(':');
 
@@ -18,12 +18,11 @@ export function resolveRef(state: FakeState, repo: string, ref: string): Resolve
     return fork === undefined ? undefined : resolveRef(state, fork, ref.slice(colon + 1));
   }
 
-  const name = ref.replace(/^(?:refs\/)?heads\//u, '');
-  const branch = state.branches.get(buildKey(repo, name));
+  const named = findNamedSHA(state, repo, ref);
   const commits = state.commits.get(repo);
 
-  if (branch !== undefined) {
-    return { repo, sha: branch.sha };
+  if (named !== undefined) {
+    return { repo, sha: named };
   }
 
   if (commits?.has(ref) === true) {
@@ -49,4 +48,20 @@ function findFork(state: FakeState, repo: string, owner: string): string | undef
 
   return family.find((candidate) => isSameName(candidate.fullName.split('/')[0] ?? '', owner))
     ?.fullName;
+}
+
+// The commit of the branch or tag that the ref names. A full ref means only what it says. A bare
+// name that both have means the branch, as GitHub reads it for a commit, a comparison and contents.
+function findNamedSHA(state: FakeState, repo: string, ref: string): string | undefined {
+  const pickBranchSHA = (name: string) => state.branches.get(buildKey(repo, name))?.sha;
+  const pickTagSHA = (name: string) => state.tags.get(buildKey(repo, name))?.sha;
+  const groups = /^(?<full>refs\/)?(?<kind>heads|tags)\/(?<name>.+)$/u.exec(ref)?.groups;
+  const name = groups?.['name'] ?? '';
+  const short = groups?.['kind'] === 'tags' ? pickTagSHA : pickBranchSHA;
+
+  if (groups?.['full'] !== undefined) {
+    return short(name);
+  }
+
+  return (groups === undefined ? undefined : short(name)) ?? pickBranchSHA(ref) ?? pickTagSHA(ref);
 }

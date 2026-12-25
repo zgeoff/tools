@@ -93,7 +93,7 @@ export function writeBranchCommit(state: FakeState, change: BranchChange): strin
   return commit.sha;
 }
 
-// A fork starts with its parent's commits and branches.
+// A fork starts with its parent's commits, branches and tags.
 function writeForkHistory(state: FakeState, parent: string, fork: string): void {
   state.commits.set(fork, new Map(state.commits.get(parent)));
 
@@ -104,5 +104,9 @@ function writeForkHistory(state: FakeState, parent: string, fork: string): void 
       sha: branch.sha,
       requiredChecks: [],
     });
+  }
+
+  for (const tag of [...state.tags.values()].filter((value) => value.repo === parent)) {
+    state.tags.set(buildKey(fork, tag.name), { repo: fork, name: tag.name, sha: tag.sha });
   }
 }

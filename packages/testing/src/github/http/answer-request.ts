@@ -12,6 +12,7 @@ export interface Fake {
   readonly bases: Bases;
   readonly api: readonly CompiledRoute[];
   readonly raw: readonly CompiledRoute[];
+  readonly codeload: readonly CompiledRoute[];
 }
 
 // The fake's own answer to a request, with no wrapper around it.
@@ -28,15 +29,13 @@ export async function answerRequest(
     return answerGraphQLRequest(fake, request, arrivedAt);
   }
 
-  const rawPrefix = new URL(bases.rawBase).pathname.replace(/\/$/u, '');
-
-  const isRaw = `${url.origin}${url.pathname}`.startsWith(`${bases.rawBase}/`);
-  const prefix = isRaw ? rawPrefix : bases.prefix;
+  const target = pickRouteSet(fake, url);
+  const prefix = target.prefix;
 
   // A request outside the prefix matches no route.
   const path = url.pathname.startsWith(`${prefix}/`) ? url.pathname.slice(prefix.length) : '';
 
-  const found = (isRaw ? fake.raw : fake.api).find(
+  const found = target.routes.find(
     (compiled) => compiled.route.method === request.method && compiled.pattern.test(path),
   );
 
@@ -75,6 +74,7 @@ export async function answerRequest(
     apiBase: `${url.origin}${bases.prefix}`,
     htmlBase: bases.htmlBase,
     rawBase: bases.rawBase,
+    codeloadBase: pickCodeloadBase(fake, url),
     headers: request.headers,
     body,
   });
@@ -103,6 +103,54 @@ async function answerGraphQLRequest(
   );
 }
 
+// The loopback server has one origin, so there the archives are below this path.
+const serverCodeloadPrefix = '/_codeload';
+
+interface RouteSet {
+  readonly routes: readonly CompiledRoute[];
+
+  // What comes before a route's path in the URL.
+  readonly prefix: string;
+}
+
+// The routes of the host that the request is for.
+function pickRouteSet(fake: Fake, url: URL): RouteSet {
+  const address = `${url.origin}${url.pathname}`;
+  const bases = fake.bases;
+
+  if (address.startsWith(`${bases.rawBase}/`)) {
+    return { routes: fake.raw, prefix: new URL(bases.rawBase).pathname.replace(/\/$/u, '') };
+  }
+
+  const codeloadPrefix = address.startsWith(`${bases.codeloadBase}/`)
+    ? new URL(bases.codeloadBase).pathname.replace(/\/$/u, '')
+    : serverCodeloadPrefix;
+
+  // An API address may have the path of codeload, so there a path that names an archive is one only
+  // when no API route has it.
+  const isArchive =
+    !isSharedAPIPath(fake, url) &&
+    url.pathname.startsWith(`${codeloadPrefix}/`) &&
+    fake.codeload.some((compiled) =>
+      compiled.pattern.test(url.pathname.slice(codeloadPrefix.length)),
+    );
+
+  return isArchive
+    ? { routes: fake.codeload, prefix: codeloadPrefix }
+    : { routes: fake.api, prefix: bases.prefix };
+}
+
+// Whether an API route has the path, on an origin that the API and the archives share.
+function isSharedAPIPath(fake: Fake, url: URL): boolean {
+  const prefix = fake.bases.prefix;
+
+  return (
+    url.origin !== 'https://codeload.github.com' &&
+    url.pathname.startsWith(`${prefix}/`) &&
+    fake.api.some((compiled) => compiled.pattern.test(url.pathname.slice(prefix.length)))
+  );
+}
+
 // null for no body, and undefined for one that is not JSON.
 function parseJSON(text: string): unknown {
   if (text === '') {
@@ -116,4 +164,12 @@ function parseJSON(text: string): unknown {
   } catch {
     return undefined;
   }
+}
+
+// A request that came to another origin than the API's address came to the server, which answers
+// for the archives itself.
+function pickCodeloadBase(fake: Fake, url: URL): string {
+  return url.origin === fake.state.settings.apiURL.origin
+    ? fake.bases.codeloadBase
+    : `${url.origin}${serverCodeloadPrefix}`;
 }

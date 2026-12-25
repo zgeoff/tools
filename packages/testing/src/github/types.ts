@@ -39,6 +39,9 @@ import type {
   ReviewThreadRecord,
   StatusRecord,
   StatusSeed,
+  TagKey,
+  TagRecord,
+  TagSeed,
   TokenRecord,
   TokenSeed,
   UserRecord,
@@ -63,10 +66,10 @@ export interface FakeGitHubOptions {
 }
 
 export interface FakeGitHub extends FakeGitHubRecords {
-  // msw handlers for the API, GraphQL and raw file downloads.
+  // msw handlers for the API, GraphQL, raw file downloads and source archives.
   readonly handlers: readonly RequestHandler[];
 
-  // The API and GraphQL on a loopback server.
+  // The API, GraphQL and source archives on a loopback server.
   readonly startServer: (options?: StartStubServerOptions) => StubServer;
 
   // Through either door, in arrival order.
@@ -106,6 +109,7 @@ export interface FakeGitHubRecords {
   readonly collaborators: FakeRecords<CollaboratorRecord, CollaboratorKey, CollaboratorRecord>;
   readonly commits: FakeRecords<CommitSeed, CommitKey, CommitRecord>;
   readonly branches: FakeRecords<BranchSeed, BranchKey, BranchRecord>;
+  readonly tags: FakeRecords<TagSeed, TagKey, TagRecord>;
   readonly branchRules: FakeRecords<BranchRuleSeed, number, BranchRuleRecord>;
   readonly pulls: FakeRecords<PullSeed, PullKey, PullRecord>;
   readonly checkRuns: FakeRecords<CheckRunSeed, number, CheckRunRecord>;

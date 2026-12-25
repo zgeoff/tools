@@ -70,6 +70,13 @@ github.branches.seed({ repo: 'acme/vase', name: 'main', sha: base });
 github.pulls.seed({ repo: 'acme/vase', headSHA: head, files: { 'glaze.ts': 'red' } });
 ```
 
+To give a repo a tag, seed it. With no `sha`, the tag points at the head of the default branch:
+
+```ts
+github.repos.seed({ fullName: 'acme/urn', files: { 'glaze.ts': 'blue' } });
+github.tags.seed({ repo: 'acme/urn', name: 'v1.0.0' });
+```
+
 To check what your client sent, read `github.requests`. It lists the method, path, headers and body
 of each request that reached the fake, including one that the fake refused or that `intercept`
 answered. It leaves out a request that another msw handler answered, and one to a route that the
@@ -120,6 +127,13 @@ Over REST, the fake answers for:
 - apps and installation tokens;
 - repos, branches, branch rules (you can't delete a branch that has a `deletion` rule),
   collaborators, git data, contents and compare;
+- lightweight tags, which you seed with `github.tags`: a client can read their refs, or name a
+  commit by a tag. A bare name that a branch and a tag share means the branch, except for a source
+  archive, which gets GitHub's 300;
+- source archives as gzipped tars, through a redirect to `codeload.github.com`. A fake at a GitHub
+  Enterprise address redirects to `/_codeload` on that host, and the server redirects to its own
+  `/_codeload`. A private repo's redirect carries a token in its URL, and the link works for five
+  minutes;
 - pull requests, with their files, commits, merge, review comments, replies and reviews, where a
   file that moves unchanged is a rename, and one that moves and changes is a removal and an
   addition;

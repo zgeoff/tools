@@ -56,5 +56,6 @@ export function createHandlers(fake: Fake): readonly RequestHandler[] {
     graphql,
     ...fake.api.map(build(`${origin}${fake.bases.prefix}`)),
     ...fake.raw.map(build(fake.bases.rawBase)),
+    ...fake.codeload.map(build(fake.bases.codeloadBase)),
   ];
 }
