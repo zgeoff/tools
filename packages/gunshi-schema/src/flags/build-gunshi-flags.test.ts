@@ -467,6 +467,27 @@ test('it has gunshi take a camel-case field as a kebab-case flag, with its short
 });
 
 test.each([
+  { field: 'memberID', flag: 'member-id' },
+  { field: 'coverURL', flag: 'cover-url' },
+  { field: 'coverURLText', flag: 'cover-url-text' },
+  { field: 'memberIDs', flag: 'member-ids' },
+  { field: 'ISBN', flag: 'isbn' },
+  { field: 'isAShelf', flag: 'is-a-shelf' },
+  { field: 'level2Shelf', flag: 'level2-shelf' },
+  { field: 'caféName', flag: 'café-name' },
+])('it has gunshi take the field $field as the flag --$flag', (row) => {
+  const flags = buildGunshiFlags({
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    type: 'object',
+    properties: { [row.field]: { type: 'string' } },
+  });
+
+  const parsed = resolveArgs(flags.args, parseArgs([`--${row.flag}`, 'a']));
+
+  expect(parsed.values).toStrictEqual({ [row.flag]: 'a' });
+});
+
+test.each([
   {
     name: 'two fields map to one flag name',
     properties: { dryRun: { type: 'boolean' }, 'dry-run': { type: 'boolean' } },
