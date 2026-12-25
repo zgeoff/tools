@@ -79,7 +79,7 @@ jobs:
   prepare:
     name: Read the manifest
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 9
     permissions:
       contents: read
     outputs:
@@ -92,6 +92,7 @@ jobs:
       # actionlint does not know job.workflow_repository or job.workflow_sha,
       # so the step reads them through toJSON.
       - name: Download the step script downloader
+        timeout-minutes: 2
         env: &tools-url
           TOOLS_URL:
             https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
@@ -110,6 +111,7 @@ jobs:
           no-cache: true
 
       - name: Download the sync scripts
+        timeout-minutes: 2
         env: *tools-url
         run: bun "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts" repo-sync
 
@@ -196,6 +198,7 @@ jobs:
       # actionlint does not know job.workflow_repository or job.workflow_sha,
       # so the step reads them through toJSON.
       - name: Download the step script downloader
+        timeout-minutes: 2
         env: &sync-tools-url
           TOOLS_URL:
             https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
@@ -214,6 +217,7 @@ jobs:
           no-cache: true
 
       - name: Download the sync scripts
+        timeout-minutes: 2
         env: *sync-tools-url
         run: bun "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts" repo-sync
 
@@ -254,7 +258,7 @@ jobs:
   alarm:
     name: Raise a red sync pull request
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 9
     # The job reads the open issues and then opens or closes some, so two runs
     # at once could both open one. A waiting run that a newer one replaces loses
     # nothing, since each run checks the same pull request.
@@ -271,6 +275,7 @@ jobs:
       actions: read
     steps:
       - name: Download the step script downloader
+        timeout-minutes: 2
         env: *tools-url
         run:
           curl -fsSL --retry 6 --retry-all-errors --create-dirs -o "$RUNNER_TEMP/tools/.bun-version"
@@ -284,6 +289,7 @@ jobs:
           no-cache: true
 
       - name: Download the sync scripts
+        timeout-minutes: 2
         env: *tools-url
         run: bun "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts" repo-sync
 

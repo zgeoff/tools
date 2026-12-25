@@ -145,9 +145,13 @@ export type URLOutcome =
 export interface ToolsFileReaderOptions {
   readonly toolsURL: string;
 
-  readonly attempts: number;
-
   readonly firstRetryDelayMs: number;
+
+  // No retry starts whose wait would end after this time, so the files that later batches import
+  // share one budget.
+  readonly deadlineMs: number;
+
+  readonly readNowMs: () => number;
 
   readonly readURL: (url: string) => Promise<URLOutcome>;
 
@@ -167,11 +171,13 @@ export function makeToolsFileReader(options: Readonly<ToolsFileReaderOptions>): 
         return outcome.text;
       }
 
-      if (outcome.kind === 'refused' || attempt >= options.attempts) {
+      const delayMs = options.firstRetryDelayMs * 2 ** (attempt - 1);
+
+      if (outcome.kind === 'refused' || options.readNowMs() + delayMs > options.deadlineMs) {
         throw new Error(`could not download ${url}: ${outcome.reason}`);
       }
 
-      await options.wait(options.firstRetryDelayMs * 2 ** (attempt - 1));
+      await options.wait(delayMs);
     }
   };
 }
@@ -242,6 +248,8 @@ export interface DownloadStep {
 
   readonly wait: (delayMs: number) => Promise<void>;
 
+  readonly readNowMs: () => number;
+
   readonly writeFile: WriteFile;
 
   readonly writeOutput: (text: string) => void;
@@ -269,12 +277,14 @@ export async function runDownloadStep(step: Readonly<DownloadStep>): Promise<num
     return 1;
   }
 
-  // raw.githubusercontent.com has answered 503 for longer than six seconds, so the waits span
-  // about a minute.
+  // raw.githubusercontent.com has answered 503 for longer than six seconds, so a file's waits of
+  // 2, 4, 8, 16 and 32 s span about a minute. Each workflow stops this step after two minutes; the
+  // deadline ends the retries first, so the step fails with the HTTP error and not a timeout.
   const readToolsFile = makeToolsFileReader({
     toolsURL,
-    attempts: 6,
     firstRetryDelayMs: 2000,
+    deadlineMs: step.readNowMs() + 90_000,
+    readNowMs: step.readNowMs,
     readURL: step.readURL,
     wait: step.wait,
   });
@@ -297,6 +307,7 @@ if (import.meta.main) {
     env: process.env,
     readURL,
     wait: (delayMs) => Bun.sleep(delayMs),
+    readNowMs: () => Date.now(),
     writeFile: async (path, text) => {
       await mkdir(dirname(path), { recursive: true });
       await writeFile(path, text);

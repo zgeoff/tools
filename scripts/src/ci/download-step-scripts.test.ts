@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { readRunFolderPrefix, writeTreeFiles } from '@zgeoff/testing/fs';
 import { makeAnswerQueue } from '@zgeoff/testing/mocks';
 import { HttpResponse, http } from 'msw';
+import { z } from 'zod';
 import { makeStubToolsURLReader } from '../test-utils/make-stub-tools-url-reader.ts';
 import { network } from '../test-utils/mocks/network.ts';
 import {
@@ -42,7 +43,7 @@ async function setupTest() {
     return [...new Set(paths)].filter((path) => path !== 'scripts/src/ci/download-step-scripts.ts');
   };
 
-  return { source, destination, readSourceFile, readWorkflowScripts };
+  return { source, destination, readSourceFile, readWorkflowScripts, workflowsDirectory };
 }
 
 test('it writes each entry and every file it imports at its repo path under the destination', async () => {
@@ -160,8 +161,9 @@ test('it reads each file at the tools URL and doubles the wait after each passin
 
   const readToolsFile = makeToolsFileReader({
     toolsURL: 'https://raw.example/acme/tools/cafe12',
-    attempts: 4,
     firstRetryDelayMs: 2000,
+    deadlineMs: 60_000,
+    readNowMs: () => 0,
     readURL: (url) => {
       urls.push(url);
 
@@ -191,8 +193,9 @@ test('it fails at once, with no wait, on a file the tools commit lacks', async (
 
   const readToolsFile = makeToolsFileReader({
     toolsURL: 'https://raw.example/acme/tools/cafe12',
-    attempts: 3,
     firstRetryDelayMs: 2000,
+    deadlineMs: 60_000,
+    readNowMs: () => 0,
     readURL: () => Promise.resolve({ kind: 'refused', reason: 'HTTP 404' }),
     wait: (delayMs) => {
       waitsMs.push(delayMs);
@@ -208,24 +211,32 @@ test('it fails at once, with no wait, on a file the tools commit lacks', async (
   expect(waitsMs).toStrictEqual([]);
 });
 
-test('it fails once every attempt meets a passing fault', async () => {
-  const urls: string[] = [];
+test('it fails with the last fault, and no wait, when the next wait would pass the deadline', async () => {
+  let nowMs = 0;
+  const waitsMs: number[] = [];
 
   const readToolsFile = makeToolsFileReader({
     toolsURL: 'https://raw.example/acme/tools/cafe12',
-    attempts: 2,
-    firstRetryDelayMs: 0,
-    readURL: (url) => {
-      urls.push(url);
+    firstRetryDelayMs: 2000,
+    deadlineMs: 10_000,
+    readNowMs: () => nowMs,
+    readURL: () => Promise.resolve({ kind: 'failed', reason: 'HTTP 503' }),
+    wait: (delayMs) => {
+      waitsMs.push(delayMs);
 
-      return Promise.resolve({ kind: 'failed', reason: 'HTTP 502' });
+      nowMs += delayMs;
+
+      return Promise.resolve();
     },
-    wait: () => Promise.resolve(),
   });
 
-  await expect(readToolsFile('scripts/kettle/boil.ts')).rejects.toThrow('HTTP 502');
+  const reading = readToolsFile('scripts/kettle/boil.ts');
 
-  expect(urls).toHaveLength(2);
+  await expect(reading).rejects.toThrow(
+    'could not download https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts: HTTP 503',
+  );
+
+  expect(waitsMs).toStrictEqual([2000, 4000]);
 });
 
 test.each([
@@ -308,6 +319,7 @@ test('it fails the step and downloads nothing when TOOLS_URL names no commit', a
       return Promise.resolve({ kind: 'read', text: '' });
     },
     wait: () => Promise.resolve(),
+    readNowMs: () => 0,
     writeFile: (path) => {
       written.push(path);
 
@@ -342,6 +354,7 @@ test('it fails the step and downloads nothing when the runner gives no RUNNER_TE
       return Promise.resolve({ kind: 'read', text: '' });
     },
     wait: () => Promise.resolve(),
+    readNowMs: () => 0,
     writeFile: () => Promise.resolve(),
     writeOutput: () => {},
     writeError: () => {},
@@ -367,6 +380,7 @@ test('it refuses an unknown set with the usage and downloads nothing', async () 
       return Promise.resolve({ kind: 'read', text: '' });
     },
     wait: () => Promise.resolve(),
+    readNowMs: () => 0,
     writeFile: () => Promise.resolve(),
     writeOutput: () => {},
     writeError: (text) => {
@@ -394,6 +408,7 @@ test('it downloads the set from the tools commit into the runner folder', async 
     env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
     readURL: makeStubToolsURLReader(toolsURL, root),
     wait: () => Promise.resolve(),
+    readNowMs: () => 0,
     writeFile: nodeFileSystem.writeText,
     writeOutput: (text) => {
       output.push(text);
@@ -427,44 +442,196 @@ test('it downloads the set from the tools commit into the runner folder', async 
   expect(output).toStrictEqual([`downloaded ${downloaded.length} files from ${toolsURL}\n`]);
 });
 
-test('it downloads the set through a minute of passing faults on every file', async () => {
+test('it downloads a set whose host answers HTTP 503 five times before it serves the file', async () => {
   const ctx = await setupTest();
 
   const toolsURL = `https://raw.githubusercontent.com/acme/tools/${'c3'.repeat(20)}`;
-  const readStubURL = makeStubToolsURLReader(toolsURL, join(import.meta.dir, '../../..'));
-
-  const faultsByURL = new Map<string, number>();
-
+  let attemptCount = 0;
+  let nowMs = 0;
   const waitsMs: number[] = [];
 
+  network.use(
+    http.get(`${toolsURL}/scripts/src/pr-checks/lint-pr-title.sh`, () => {
+      attemptCount += 1;
+
+      return attemptCount <= 5
+        ? HttpResponse.text('busy', { status: 503 })
+        : HttpResponse.text('# lint\n');
+    }),
+  );
+
   const exitCode = await runDownloadStep({
-    args: ['pick-tests'],
+    args: ['pr-title-check'],
     env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
-    readURL: (url) => {
-      const faults = faultsByURL.get(url) ?? 0;
-
-      faultsByURL.set(url, faults + 1);
-
-      return faults < 5
-        ? Promise.resolve({ kind: 'failed', reason: 'HTTP 503' })
-        : readStubURL(url);
-    },
+    readURL,
     wait: (delayMs) => {
       waitsMs.push(delayMs);
 
+      nowMs += delayMs;
+
       return Promise.resolve();
     },
+    readNowMs: () => nowMs,
     writeFile: nodeFileSystem.writeText,
     writeOutput: () => {},
     writeError: () => {},
   });
 
-  expect({ exitCode, waitsMs }).toStrictEqual({
+  const written = await readFile(
+    join(ctx.destination, 'tools/scripts/src/pr-checks/lint-pr-title.sh'),
+    'utf8',
+  );
+
+  expect({ exitCode, attemptCount, waitsMs, written }).toStrictEqual({
     exitCode: 0,
-    waitsMs: expect.toIncludeSameMembers(
-      [...faultsByURL.keys()].flatMap(() => [2000, 4000, 8000, 16_000, 32_000]),
-    ),
+    attemptCount: 6,
+    waitsMs: [2000, 4000, 8000, 16_000, 32_000],
+    written: '# lint\n',
   });
+});
+
+test('it fails the step with the URL and status after six attempts that all meet HTTP 503', async () => {
+  const ctx = await setupTest();
+
+  const toolsURL = `https://raw.githubusercontent.com/acme/tools/${'c3'.repeat(20)}`;
+  let attemptCount = 0;
+  let nowMs = 0;
+  const waitsMs: number[] = [];
+
+  network.use(
+    http.get(`${toolsURL}/scripts/src/pr-checks/lint-pr-title.sh`, () => {
+      attemptCount += 1;
+
+      return HttpResponse.text('busy', { status: 503 });
+    }),
+  );
+
+  const downloading = runDownloadStep({
+    args: ['pr-title-check'],
+    env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
+    readURL,
+    wait: (delayMs) => {
+      waitsMs.push(delayMs);
+
+      nowMs += delayMs;
+
+      return Promise.resolve();
+    },
+    readNowMs: () => nowMs,
+    writeFile: nodeFileSystem.writeText,
+    writeOutput: () => {},
+    writeError: () => {},
+  });
+
+  await expect(downloading).rejects.toThrow(
+    `could not download ${toolsURL}/scripts/src/pr-checks/lint-pr-title.sh: HTTP 503`,
+  );
+
+  expect({ attemptCount, waitsMs }).toStrictEqual({
+    attemptCount: 6,
+    waitsMs: [2000, 4000, 8000, 16_000, 32_000],
+  });
+});
+
+test('it stops retrying the step 90 s after it started, when each slow answer is HTTP 503', async () => {
+  const ctx = await setupTest();
+
+  const toolsURL = `https://raw.githubusercontent.com/acme/tools/${'c3'.repeat(20)}`;
+  let attemptCount = 0;
+  let nowMs = 0;
+  const waitsMs: number[] = [];
+
+  network.use(
+    http.get(`${toolsURL}/scripts/src/pr-checks/lint-pr-title.sh`, () => {
+      attemptCount += 1;
+      nowMs += 20_000;
+
+      return HttpResponse.text('busy', { status: 503 });
+    }),
+  );
+
+  const downloading = runDownloadStep({
+    args: ['pr-title-check'],
+    env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
+    readURL,
+    wait: (delayMs) => {
+      waitsMs.push(delayMs);
+
+      nowMs += delayMs;
+
+      return Promise.resolve();
+    },
+    readNowMs: () => nowMs,
+    writeFile: nodeFileSystem.writeText,
+    writeOutput: () => {},
+    writeError: () => {},
+  });
+
+  await expect(downloading).rejects.toThrow(
+    `could not download ${toolsURL}/scripts/src/pr-checks/lint-pr-title.sh: HTTP 503`,
+  );
+
+  expect({ attemptCount, waitsMs }).toStrictEqual({
+    attemptCount: 4,
+    waitsMs: [2000, 4000, 8000],
+  });
+});
+
+// A host can set a long Retry-After, and curl then waits that long, so each step that downloads
+// with retries needs a cap of its own; the job keeps the five minutes it had before the caps.
+test('it caps every step that downloads with retries, and gives each job five minutes beyond its caps', async () => {
+  const ctx = await setupTest();
+
+  const minutesSchema = z.union([z.number(), z.string()]).optional();
+
+  const stepSchema = z.object({
+    name: z.string().optional(),
+    run: z.string().optional(),
+    'timeout-minutes': minutesSchema,
+  });
+
+  const jobSchema = z.object({
+    'timeout-minutes': minutesSchema,
+    steps: z.array(stepSchema).optional(),
+  });
+
+  const workflowSchema = z.object({ jobs: z.record(z.string(), jobSchema) });
+
+  const downloadPattern =
+    /curl .*--retry|download-step-scripts|run-pinned-tool-step|ci:install-tool|run-check-tool-setup/u;
+
+  const files = await Array.fromAsync(new Bun.Glob('*.yml').scan({ cwd: ctx.workflowsDirectory }));
+
+  const texts = await Promise.all(
+    files.map((file) => readFile(join(ctx.workflowsDirectory, file), 'utf8')),
+  );
+
+  const jobs = files.flatMap((file, index) => {
+    const workflow = workflowSchema.parse(Bun.YAML.parse(texts[index] ?? ''));
+
+    return Object.entries(workflow.jobs).map(([id, job]) => ({
+      name: `${file} ${id}`,
+      timeoutMinutes: job['timeout-minutes'],
+      downloads: (job.steps ?? []).filter((step) => downloadPattern.test(step.run ?? '')),
+    }));
+  });
+
+  const uncapped = jobs.flatMap((job) =>
+    job.downloads
+      .filter((step) => step['timeout-minutes'] === undefined)
+      .map((step) => `${job.name}: ${step.name ?? step.run}`),
+  );
+
+  const tight = jobs
+    .filter(
+      (job) =>
+        typeof job.timeoutMinutes === 'number' &&
+        job.timeoutMinutes <
+          5 + job.downloads.reduce((sum, step) => sum + Number(step['timeout-minutes'] ?? 0), 0),
+    )
+    .map((job) => job.name);
+
+  expect({ uncapped, tight }).toStrictEqual({ uncapped: [], tight: [] });
 });
 
 // The workflow files name the scripts their steps run, so a script that a step runs and a set
@@ -497,6 +664,7 @@ test.each<[StepScriptSet, string]>([
       env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
       readURL: makeStubToolsURLReader(toolsURL, root),
       wait: () => Promise.resolve(),
+      readNowMs: () => 0,
       writeFile: nodeFileSystem.writeText,
       writeOutput: () => {},
       writeError: (text) => {
@@ -528,6 +696,7 @@ test('it downloads the pick-tests script with the path matcher it imports', asyn
     env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
     readURL: makeStubToolsURLReader(toolsURL, root),
     wait: () => Promise.resolve(),
+    readNowMs: () => 0,
     writeFile: nodeFileSystem.writeText,
     writeOutput: (text) => {
       output.push(text);

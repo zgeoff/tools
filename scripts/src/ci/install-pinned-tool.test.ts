@@ -50,7 +50,7 @@ test('it installs a binary release into a runner folder on the PATH when the che
   expect(githubPath).toBe(`${join(ctx.runnerTemp, 'shfmt-bin')}\n`);
 });
 
-test('it installs a release that the host serves only after five passing faults', async () => {
+test('it installs a release that the host serves only after six passing faults', async () => {
   const ctx = await setupTest();
 
   let answeredCount = 0;
@@ -58,14 +58,14 @@ test('it installs a release that the host serves only after five passing faults'
   const server = startStubServer(() => {
     answeredCount += 1;
 
-    return answeredCount <= 5
+    return answeredCount <= 6
       ? new Response('busy', { status: 503 })
       : new Response('fake shfmt\n');
   });
 
-  // curl waits 1 s before its first retry and doubles each wait, about 31 s over five faults; a
-  // .curlrc that CURL_HOME names shortens each wait and leaves the retry count to the installer.
-  await writeFile(join(ctx.directory, '.curlrc'), 'retry-delay = 0.2\n');
+  // curl's own waits span 63 s over six faults, so a .curlrc shortens each one. curl before 8.16.0
+  // rejects a fractional delay and keeps those waits; retry-max-time fails it in about 3 s.
+  await writeFile(join(ctx.directory, '.curlrc'), 'retry-delay = 0.2\nretry-max-time = 3\n');
 
   await installPinnedTool({
     name: 'shfmt',
@@ -86,7 +86,7 @@ test('it installs a release that the host serves only after five passing faults'
 
   expect({ installed, answeredCount }).toStrictEqual({
     installed: 'fake shfmt\n',
-    answeredCount: 6,
+    answeredCount: 7,
   });
 });
 

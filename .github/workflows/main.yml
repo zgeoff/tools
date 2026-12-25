@@ -122,8 +122,10 @@ jobs:
       # The tests of the host lane run shfmt and actionlint, which the runner image lacks. The
       # script holds the pins that checks.yml installs too.
       - name: Setup shfmt
+        timeout-minutes: 2
         run: bun run --silent ci:install-tool shfmt
       - name: Setup actionlint
+        timeout-minutes: 2
         run: bun run --silent ci:install-tool actionlint
       - run: bun run test:host
 

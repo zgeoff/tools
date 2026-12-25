@@ -16,7 +16,7 @@ jobs:
   hold:
     name: Hold a hand-pushed sync
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 9
     # Turning auto-merge off needs both write permissions.
     permissions:
       contents: write
@@ -26,6 +26,7 @@ jobs:
       # does not know job.workflow_repository or job.workflow_sha, so the step
       # reads them through toJSON.
       - name: Download the step script downloader
+        timeout-minutes: 2
         env: &tools-url
           TOOLS_URL:
             https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
@@ -44,6 +45,7 @@ jobs:
           no-cache: true
 
       - name: Download the guard script
+        timeout-minutes: 2
         env: *tools-url
         run: bun "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts" repo-sync-guard
 
