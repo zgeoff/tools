@@ -27,13 +27,17 @@ config before you enable either path.
      owner's approval to merge the registration. GitHub starts
      [Sync](../../.github/workflows/sync.yml) after a tools `Main` push run finishes, even if that
      run fails. To deliver files, you need the App secrets in tools' `repo-sync` environment and a
-     [passing commit with central sync](../architecture/passing-main-runs.md#the-sync-commit).
+     [passing commit with central sync](../architecture/passing-main-runs.md#the-sync-commit). When
+     you include `workflow-audit-fix`, ask the owner to set up the receiving repo's `repo-sync`
+     environment too, as in the next bullet, because audit fix reads the App secrets there.
    - For caller-managed sync, set `central: false` and record the caller's `include` and `skip` in
      the registry only for entries in the current manifest. Get the owner's approval, then merge the
      registration before you merge the caller. Set both inputs in the
-     [caller workflow](../../sync/src/repo-sync.yml) as needed. Ask the owner to provision the
-     receiving repo's `REPO_SYNC_APP_CLIENT_ID` and `REPO_SYNC_APP_PRIVATE_KEY` secrets for write
-     access. Pin the caller to the
+     [caller workflow](../../sync/src/repo-sync.yml) as needed. Ask the owner to create an
+     environment named `repo-sync` in the receiving repo, restrict it to the branch `main`, and set
+     the `REPO_SYNC_APP_CLIENT_ID` and `REPO_SYNC_APP_PRIVATE_KEY` secrets there for write access.
+     Never set them as repository secrets, because a workflow on any branch can read those. Pin the
+     caller to the
      [latest passing tools commit](../architecture/passing-main-runs.md#the-sync-commit). Get the
      owner's approval to merge `.github/workflows/repo-sync.yml` on `main`. The caller runs for the
      first time when you merge it.
