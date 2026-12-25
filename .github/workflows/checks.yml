@@ -56,7 +56,7 @@ jobs:
       # actionlint does not know job.workflow_repository or job.workflow_sha,
       # so the step reads them through toJSON.
       - name: Download the step script downloader
-        timeout-minutes: 2
+        timeout-minutes: 3
         env: &tools-url
           TOOLS_URL:
             https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{

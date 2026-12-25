@@ -579,7 +579,8 @@ test('it stops retrying the step 90 s after it started, when each slow answer is
 
 // A host can set a long Retry-After, and curl then waits that long, so each step that downloads
 // with retries needs a cap of its own; the job keeps the five minutes it had before the caps.
-test('it caps every step that downloads with retries, and gives each job five minutes beyond its caps', async () => {
+// curl fetches its URLs one after another, each with up to 63 s of retries.
+test('it caps every step that downloads with retries above its retry windows, and gives each job five minutes beyond its caps', async () => {
   const ctx = await setupTest();
 
   const minutesSchema = z.union([z.number(), z.string()]).optional();
@@ -631,7 +632,18 @@ test('it caps every step that downloads with retries, and gives each job five mi
     )
     .map((job) => job.name);
 
-  expect({ uncapped, tight }).toStrictEqual({ uncapped: [], tight: [] });
+  const short = jobs.flatMap((job) =>
+    job.downloads
+      .filter(
+        (step) =>
+          /curl .*--retry/u.test(step.run ?? '') &&
+          Number(step['timeout-minutes'] ?? 0) * 60 <
+            63 * (step.run?.match(/ -o /gu) ?? []).length + 30,
+      )
+      .map((step) => `${job.name}: ${step.name ?? step.run}`),
+  );
+
+  expect({ uncapped, tight, short }).toStrictEqual({ uncapped: [], tight: [], short: [] });
 });
 
 // The workflow files name the scripts their steps run, so a script that a step runs and a set

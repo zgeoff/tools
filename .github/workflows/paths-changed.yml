@@ -31,7 +31,7 @@ on:
 jobs:
   changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
@@ -51,7 +51,7 @@ jobs:
       # so the step reads them through toJSON. The job sets up the Bun that
       # tools pins, because the caller's checkout comes only on a pull request.
       - name: Download the step script downloader
-        timeout-minutes: 2
+        timeout-minutes: 3
         env: &tools-url
           TOOLS_URL:
             https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
