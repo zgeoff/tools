@@ -1,6 +1,5 @@
 import { getAsyncIteratorObjectSchemasDetails } from '@orpc/contract';
-import { buildGunshiFlags } from '@zgeoff/gunshi-schema';
-import { kebabnize } from 'gunshi/utils';
+import { buildGunshiFlags, toKebabCase } from '@zgeoff/gunshi-schema';
 import type {
   CLIPlan,
   GeneratedCommand,
@@ -184,7 +183,7 @@ function pickCommandWords(
   command: readonly string[] | undefined,
 ): readonly string[] {
   if (command === undefined) {
-    return path.map((segment) => kebabnize(segment));
+    return path.map((segment) => toKebabCase(segment));
   }
 
   if (command.length === 0) {

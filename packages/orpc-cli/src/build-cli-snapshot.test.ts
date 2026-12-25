@@ -563,6 +563,19 @@ test('it lists a hidden procedure whose output is an event iterator once, as hid
 `);
 });
 
+test('it names a command, its positional and its flag with each acronym as one word', () => {
+  const input = z.object({ bookID: z.string(), memberID: z.string() });
+  const getURL = oc.input(input).output(z.string());
+
+  const snapshot = buildCLISnapshot({
+    name: 'library',
+    contract: { book: { getURL } },
+    overrides: { 'book.getURL': { positionals: ['bookID'] } },
+  });
+
+  expect(snapshot).toInclude('"usage": "library book get-url <book-id> --member-id <string>"');
+});
+
 test('it holds an extra command under the words of a hidden procedure', () => {
   const snapshot = buildCLISnapshot({
     name: 'library',

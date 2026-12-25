@@ -1,5 +1,4 @@
 import { isRecord } from '@zgeoff/std';
-import { kebabnize } from 'gunshi/utils';
 import { extraWordsArg } from '../constants.ts';
 import { collectSchemaProperties } from '../schema/collect-schema-properties.ts';
 import { pickFieldShape } from '../schema/pick-field-shape.ts';
@@ -13,6 +12,7 @@ import type {
 } from '../types.ts';
 import { buildFlagArgs } from './build-flag-args.ts';
 import { buildPositionalArg } from './build-positional-arg.ts';
+import { toKebabCase } from './to-kebab-case.ts';
 
 export function buildGunshiFlags(inputJSONSchema: unknown, options: FlagOptions = {}): GunshiFlags {
   const properties = collectSchemaProperties(inputJSONSchema);
@@ -65,7 +65,7 @@ function buildShapedField(
   const positional = options.positionals?.includes(name) ?? false;
   const override = Object.hasOwn(options.flags ?? {}, name) ? options.flags?.[name] : undefined;
   const shape = pickFieldShape(property.schema, positional);
-  const flag = kebabnize(name);
+  const flag = toKebabCase(name);
   const items = property.schema['items'];
 
   const choices =
