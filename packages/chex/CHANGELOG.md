@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.28](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.27...@zgeoff/chex@0.10.28) (2026-12-26)
+
+
+### Bug Fixes
+
+* **chex:** treat stickybeak packages as first-party ([#1040](https://github.com/zgeoff/tools/issues/1040)) ([1cabf11](https://github.com/zgeoff/tools/commit/1cabf11cfe67bab87551b02e98a948b5853d37a9))
+
 ## [0.10.27](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.26...@zgeoff/chex@0.10.27) (2026-12-25)
 
 
