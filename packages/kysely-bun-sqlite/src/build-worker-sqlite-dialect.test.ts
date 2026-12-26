@@ -25,7 +25,16 @@ function setupTest() {
   });
 
   const filename = join(directory, 'fruit.db');
-  const dialect = buildWorkerSQLiteDialect({ filename, create: true, pragmas });
+  const errors: Error[] = [];
+
+  const dialect = buildWorkerSQLiteDialect({
+    filename,
+    create: true,
+    pragmas,
+    onWorkerError: (error) => {
+      errors.push(error);
+    },
+  });
 
   const db = new Kysely<Orchard>({ dialect });
 
@@ -33,7 +42,7 @@ function setupTest() {
 
   const plant = () => sql`CREATE TABLE fruit (name TEXT UNIQUE, weight INTEGER)`.execute(db);
 
-  return { db, dialect, filename, directory, plant, stack };
+  return { db, dialect, filename, directory, plant, stack, errors };
 }
 
 test('it applies pragmas on the connection that serves queries', async () => {
@@ -104,6 +113,7 @@ test('it preserves SQLite errors and rolls back a failed transaction', async () 
   const fruit = await ctx.db.selectFrom('fruit').selectAll().execute();
 
   expect(fruit).toBeEmpty();
+  expect(ctx.errors).toBeEmpty();
 });
 
 test('it lets the event loop release a competing write lock while SQLite waits', async () => {
@@ -168,6 +178,8 @@ test('it waits for a transaction before closing the worker and its database', as
 
   await Promise.all([transaction, closing]);
 
+  expect(ctx.errors).toBeEmpty();
+
   expect({ status, files: readdirSync(ctx.directory) }).toStrictEqual({
     status: 'pending',
     files: ['fruit.db'],
@@ -223,12 +235,17 @@ test('it rejects pending and later queries after losing a worker without restart
       `
     import { Kysely, sql } from 'kysely';
     import { buildWorkerSQLiteDialect } from './index.ts';
-    const db = new Kysely({dialect:buildWorkerSQLiteDialect({filename:':memory:'})});
+    const errors = [];
+    const db = new Kysely({dialect:buildWorkerSQLiteDialect({
+      filename: ':memory:',
+      onWorkerError: error => errors.push(error),
+    })});
     process.once('worker', worker => worker.terminate());
     try {
       const first = await Promise.allSettled([sql\`SELECT 1\`.execute(db)]);
       const next = await Promise.allSettled([sql\`SELECT 2\`.execute(db)]);
-      console.log(first[0].status, next[0].status);
+      console.log(first[0].status, next[0].status, errors.length,
+        errors[0] instanceof Error && errors[0] === first[0].reason && errors[0] === next[0].reason);
     } finally {
       await db.destroy();
     }
@@ -239,6 +256,36 @@ test('it rejects pending and later queries after losing a worker without restart
 
   expect([result.exitCode, result.stdout.toString().trim()]).toStrictEqual([
     0,
-    'rejected rejected',
+    'rejected rejected 1 true',
   ]);
+});
+
+test('it reports an error followed by exit once even when the callback throws', () => {
+  const result = Bun.spawnSync(
+    [
+      process.execPath,
+      '-e',
+      `
+    import { Kysely, sql } from 'kysely';
+    import { buildWorkerSQLiteDialect } from './index.ts';
+    const errors = [];
+    const db = new Kysely({dialect:buildWorkerSQLiteDialect({
+      filename: ':memory:',
+      onWorkerError: error => {
+        errors.push(error.message);
+        throw new Error('report failed');
+      },
+    })});
+    let thread;
+    process.once('worker', worker => { thread = worker; });
+    await sql\`SELECT 1\`.execute(db);
+    thread.emit('error', new Error('worker lost'));
+    await db.destroy();
+    console.log(JSON.stringify(errors));
+  `,
+    ],
+    { cwd: import.meta.dir, timeout: 3000 },
+  );
+
+  expect([result.exitCode, result.stdout.toString().trim()]).toStrictEqual([0, '["worker lost"]']);
 });
