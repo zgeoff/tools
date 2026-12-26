@@ -13,6 +13,7 @@ import {
   parseDownloadArgs,
   readURL,
   runDownloadStep,
+  stepScriptImports,
   stepScriptSets,
 } from './download-step-scripts.ts';
 import type { StepScriptSet, URLOutcome } from './download-step-scripts.ts';
@@ -147,27 +148,28 @@ test('it refuses a step script that imports a package, which no caller installs'
   );
 });
 
-test('it reads each file at the tools URL and waits the retry delay after each passing fault', async () => {
+test('it reads each file at the tools URL and doubles the wait after each passing fault', async () => {
   const answerURL = makeAnswerQueue<URLOutcome>([
     { kind: 'failed', reason: 'HTTP 503' },
     { kind: 'failed', reason: 'HTTP 429' },
+    { kind: 'failed', reason: 'HTTP 503' },
     { kind: 'read', text: '// boil\n' },
   ]);
 
   const urls: string[] = [];
-  const waits: number[] = [];
+  const waitsMs: number[] = [];
 
   const readToolsFile = makeToolsFileReader({
     toolsURL: 'https://raw.example/acme/tools/cafe12',
-    attempts: 3,
-    retryDelayMs: 2000,
+    attempts: 4,
+    firstRetryDelayMs: 2000,
     readURL: (url) => {
       urls.push(url);
 
       return Promise.resolve(answerURL());
     },
     wait: (delayMs) => {
-      waits.push(delayMs);
+      waitsMs.push(delayMs);
 
       return Promise.resolve();
     },
@@ -175,25 +177,26 @@ test('it reads each file at the tools URL and waits the retry delay after each p
 
   const text = await readToolsFile('scripts/kettle/boil.ts');
 
-  expect(text).toBe('// boil\n');
-
-  expect(urls).toStrictEqual(
-    Array.from({ length: 3 }, () => 'https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts'),
-  );
-
-  expect(waits).toStrictEqual([2000, 2000]);
+  expect({ text, urls, waitsMs }).toStrictEqual({
+    text: '// boil\n',
+    urls: Array.from(
+      { length: 4 },
+      () => 'https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts',
+    ),
+    waitsMs: [2000, 4000, 8000],
+  });
 });
 
 test('it fails at once, with no wait, on a file the tools commit lacks', async () => {
-  const waits: number[] = [];
+  const waitsMs: number[] = [];
 
   const readToolsFile = makeToolsFileReader({
     toolsURL: 'https://raw.example/acme/tools/cafe12',
     attempts: 3,
-    retryDelayMs: 2000,
+    firstRetryDelayMs: 2000,
     readURL: () => Promise.resolve({ kind: 'refused', reason: 'HTTP 404' }),
     wait: (delayMs) => {
-      waits.push(delayMs);
+      waitsMs.push(delayMs);
 
       return Promise.resolve();
     },
@@ -203,7 +206,7 @@ test('it fails at once, with no wait, on a file the tools commit lacks', async (
     'could not download https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts: HTTP 404',
   );
 
-  expect(waits).toStrictEqual([]);
+  expect(waitsMs).toStrictEqual([]);
 });
 
 test('it fails once every attempt meets a passing fault', async () => {
@@ -212,7 +215,7 @@ test('it fails once every attempt meets a passing fault', async () => {
   const readToolsFile = makeToolsFileReader({
     toolsURL: 'https://raw.example/acme/tools/cafe12',
     attempts: 2,
-    retryDelayMs: 0,
+    firstRetryDelayMs: 0,
     readURL: (url) => {
       urls.push(url);
 
@@ -423,6 +426,146 @@ test('it downloads the set from the tools commit into the runner folder', async 
 
   expect(contents).toStrictEqual(repoContents);
   expect(output).toStrictEqual([`downloaded ${downloaded.length} files from ${toolsURL}\n`]);
+});
+
+test('it downloads a set whose host answers HTTP 503 five times before it serves the file', async () => {
+  const ctx = await setupTest();
+
+  const toolsURL = `https://raw.githubusercontent.com/acme/tools/${'c3'.repeat(20)}`;
+  let attemptCount = 0;
+  const waitsMs: number[] = [];
+
+  network.use(
+    http.get(`${toolsURL}/scripts/src/pr-checks/lint-pr-title.sh`, () => {
+      attemptCount += 1;
+
+      return attemptCount <= 5
+        ? HttpResponse.text('busy', { status: 503 })
+        : HttpResponse.text('# lint\n');
+    }),
+  );
+
+  const exitCode = await runDownloadStep({
+    args: ['pr-title-check'],
+    env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
+    readURL,
+    wait: (delayMs) => {
+      waitsMs.push(delayMs);
+
+      return Promise.resolve();
+    },
+    writeFile: nodeFileSystem.writeText,
+    writeOutput: () => {},
+    writeError: () => {},
+  });
+
+  const written = await readFile(
+    join(ctx.destination, 'tools/scripts/src/pr-checks/lint-pr-title.sh'),
+    'utf8',
+  );
+
+  expect({ exitCode, attemptCount, waitsMs, written }).toStrictEqual({
+    exitCode: 0,
+    attemptCount: 6,
+    waitsMs: [2000, 4000, 8000, 16_000, 32_000],
+    written: '# lint\n',
+  });
+});
+
+test('it fails the step with the URL and status after six attempts that all meet HTTP 503', async () => {
+  const ctx = await setupTest();
+
+  const toolsURL = `https://raw.githubusercontent.com/acme/tools/${'c3'.repeat(20)}`;
+  let attemptCount = 0;
+  const waitsMs: number[] = [];
+
+  network.use(
+    http.get(`${toolsURL}/scripts/src/pr-checks/lint-pr-title.sh`, () => {
+      attemptCount += 1;
+
+      return HttpResponse.text('busy', { status: 503 });
+    }),
+  );
+
+  const downloading = runDownloadStep({
+    args: ['pr-title-check'],
+    env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
+    readURL,
+    wait: (delayMs) => {
+      waitsMs.push(delayMs);
+
+      return Promise.resolve();
+    },
+    writeFile: nodeFileSystem.writeText,
+    writeOutput: () => {},
+    writeError: () => {},
+  });
+
+  await expect(downloading).rejects.toThrow(
+    `could not download ${toolsURL}/scripts/src/pr-checks/lint-pr-title.sh: HTTP 503`,
+  );
+
+  expect({ attemptCount, waitsMs }).toStrictEqual({
+    attemptCount: 6,
+    waitsMs: [2000, 4000, 8000, 16_000, 32_000],
+  });
+});
+
+test('it requests every file of the deepest set before any answer comes back', async () => {
+  const ctx = await setupTest();
+
+  const toolsURL = `https://raw.githubusercontent.com/acme/tools/${'d4'.repeat(20)}`;
+  const readStubURL = makeStubToolsURLReader(toolsURL, join(import.meta.dir, '../../..'));
+  let answeredCount = 0;
+  const answeredBeforeEachRequest: number[] = [];
+
+  const exitCode = await runDownloadStep({
+    args: ['repo-sync'],
+    env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
+    readURL: async (url) => {
+      answeredBeforeEachRequest.push(answeredCount);
+
+      const outcome = await readStubURL(url);
+
+      answeredCount += 1;
+
+      return outcome;
+    },
+    wait: () => Promise.resolve(),
+    writeFile: nodeFileSystem.writeText,
+    writeOutput: () => {},
+    writeError: () => {},
+  });
+
+  expect({ exitCode, answeredBeforeEachRequest }).toStrictEqual({
+    exitCode: 0,
+    answeredBeforeEachRequest: expect.toSatisfyAll((count: number) => count === 0),
+  });
+});
+
+// A list that lacks an import still downloads it, but in a later batch with a retry window of its
+// own; copy the files this test prints into the set's list.
+test('it lists in the imports of each set every file its scripts import, and nothing else', async () => {
+  const ctx = await setupTest();
+
+  const imports = await Promise.all(
+    Object.entries(stepScriptSets).map(async ([set, scripts]) => {
+      const written = await downloadStepScripts({
+        entries: scripts,
+        destination: ctx.destination,
+        readToolsFile: (path) => readFile(join(import.meta.dir, '../../..', path), 'utf8'),
+        writeFile: () => Promise.resolve(),
+      });
+
+      const scriptPaths = new Set<string>(scripts);
+
+      return [set, written.filter((path) => !scriptPaths.has(path)).toSorted()] as const;
+    }),
+  );
+
+  const importsBySet: Record<string, readonly string[]> = Object.fromEntries(imports);
+
+  expect(importsBySet).toStrictEqual(stepScriptImports);
 });
 
 // The workflow files name the scripts their steps run, so a script that a step runs and a set

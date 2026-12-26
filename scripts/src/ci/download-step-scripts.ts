@@ -63,6 +63,198 @@ export const stepScriptSets = {
 
 export type StepScriptSet = keyof typeof stepScriptSets;
 
+// Every file the scripts of each set import, down to the last level. The step downloads these
+// beside the scripts in one parallel batch, so a host fault costs one retry window and not one
+// per level of imports.
+export const stepScriptImports: Record<StepScriptSet, readonly string[]> = {
+  'bun-checks': [
+    'packages/chex/src/output/write-text-file.ts',
+    'packages/rig/src/browser/remove-path.ts',
+    'scripts/src/bun-checks/build-path-batches.ts',
+    'scripts/src/ci/install-pinned-tool.ts',
+    'scripts/src/ci/make-bun-script-runner.ts',
+    'scripts/src/ci/make-logged-command-runner.ts',
+    'scripts/src/ci/node-file-system.ts',
+    'scripts/src/ci/parse-tool-args.ts',
+    'scripts/src/ci/run-checked-command.ts',
+    'scripts/src/ci/run-command.ts',
+    'scripts/src/ci/should-install-tool.ts',
+    'scripts/src/ci/tool-pins.ts',
+  ],
+  'breaking-change': [
+    'packages/chex/src/output/write-text-file.ts',
+    'packages/rig/src/browser/remove-path.ts',
+    'scripts/src/breaking-change/format-diff-excerpt.ts',
+    'scripts/src/breaking-change/is-breaking-title.ts',
+    'scripts/src/breaking-change/is-release-tag.ts',
+    'scripts/src/breaking-change/pick-verdict.ts',
+    'scripts/src/breaking-change/read-against-commit.ts',
+    'scripts/src/ci/node-file-system.ts',
+    'scripts/src/ci/run-command.ts',
+  ],
+  checks: [
+    'packages/chex/src/output/write-step-outputs.ts',
+    'packages/chex/src/output/write-text-file.ts',
+    'packages/rig/src/browser/remove-path.ts',
+    'packages/std/src/guards/is-record.ts',
+    'scripts/src/bun-checks/build-path-batches.ts',
+    'scripts/src/checks/constants.ts',
+    'scripts/src/checks/has-only-keys.ts',
+    'scripts/src/checks/is-gitleaks-finding.ts',
+    'scripts/src/checks/is-step-outcome.ts',
+    'scripts/src/ci/install-pinned-tool.ts',
+    'scripts/src/ci/make-bun-script-runner.ts',
+    'scripts/src/ci/make-logged-command-runner.ts',
+    'scripts/src/ci/node-file-system.ts',
+    'scripts/src/ci/parse-tool-args.ts',
+    'scripts/src/ci/run-checked-command.ts',
+    'scripts/src/ci/run-command.ts',
+    'scripts/src/ci/run-pinned-tool-step.ts',
+    'scripts/src/ci/should-install-tool.ts',
+    'scripts/src/ci/tool-pins.ts',
+  ],
+  'pr-gate': [
+    'packages/chex/src/output/write-step-outputs.ts',
+    'packages/chex/src/pr-body/tick-pr-body-chex.ts',
+    'packages/std/src/guards/is-record.ts',
+    'scripts/src/checks/constants.ts',
+    'scripts/src/checks/has-only-keys.ts',
+    'scripts/src/checks/is-gitleaks-finding.ts',
+    'scripts/src/checks/is-step-outcome.ts',
+    'scripts/src/checks/parse-check-results.ts',
+    'scripts/src/ci/run-checked-command.ts',
+    'scripts/src/ci/run-command.ts',
+    'scripts/src/pr-gate/build-critical-path-minutes.ts',
+    'scripts/src/pr-gate/probe-moved-head.ts',
+    'scripts/src/pr-gate/read-results-file.ts',
+  ],
+  'paths-changed': [
+    'packages/chex/src/output/write-step-outputs.ts',
+    'packages/chex/src/output/write-text-file.ts',
+    'packages/rig/src/browser/remove-path.ts',
+    'scripts/src/ci/node-file-system.ts',
+    'scripts/src/ci/run-checked-command.ts',
+    'scripts/src/ci/run-command.ts',
+    'scripts/src/paths-changed/match-changed-files.ts',
+    'scripts/src/paths-changed/run-path-match.ts',
+  ],
+  'pick-tests': [
+    'packages/chex/src/output/write-step-outputs.ts',
+    'packages/chex/src/output/write-text-file.ts',
+    'packages/rig/src/browser/remove-path.ts',
+    'scripts/src/ci/node-file-system.ts',
+    'scripts/src/ci/run-checked-command.ts',
+    'scripts/src/ci/run-command.ts',
+    'scripts/src/paths-changed/run-path-match.ts',
+    'scripts/src/pick-tests/format-log-text.ts',
+    'scripts/src/pick-tests/is-lockfile-or-toolchain-file.ts',
+    'scripts/src/pick-tests/is-pin-only-change.ts',
+    'scripts/src/pick-tests/parse-slow-tests.ts',
+    'scripts/src/pick-tests/pick-slow-test-runs.ts',
+    'scripts/src/pick-tests/read-pick-base.ts',
+    'scripts/src/pick-tests/read-push-facts.ts',
+    'scripts/src/pick-tests/run-pick-step.ts',
+  ],
+  'repo-sync': [
+    'packages/chex/src/output/write-step-outputs.ts',
+    'packages/chex/src/output/write-text-file.ts',
+    'packages/rig/src/browser/remove-path.ts',
+    'packages/std/src/guards/is-record.ts',
+    'packages/std/src/io/write-stdout.ts',
+    'scripts/src/ci/download-step-scripts.ts',
+    'scripts/src/ci/make-logged-command-runner.ts',
+    'scripts/src/ci/node-file-system.ts',
+    'scripts/src/ci/run-checked-command.ts',
+    'scripts/src/ci/run-command.ts',
+    'scripts/src/repo-sync/build-copy-plan.ts',
+    'scripts/src/repo-sync/build-sync-row-split.ts',
+    'scripts/src/repo-sync/build-tools-pin.ts',
+    'scripts/src/repo-sync/collect-cleared-sync-alarms.ts',
+    'scripts/src/repo-sync/collect-needed-names.ts',
+    'scripts/src/repo-sync/collect-undelivered-paths.ts',
+    'scripts/src/repo-sync/collect-unread-manifest-keys.ts',
+    'scripts/src/repo-sync/is-workflow-path.ts',
+    'scripts/src/repo-sync/parse-open-issues.ts',
+    'scripts/src/repo-sync/parse-sync-entries.ts',
+    'scripts/src/repo-sync/parse-sync-pull-requests.ts',
+    'scripts/src/repo-sync/pick-sync-alarm.ts',
+    'scripts/src/repo-sync/pick-sync-commit-verdict.ts',
+    'scripts/src/repo-sync/pick-sync-entries.ts',
+    'scripts/src/repo-sync/pick-verdict-stop.ts',
+    'scripts/src/repo-sync/plan-retired-file-removal.ts',
+    'scripts/src/repo-sync/probe-stale-tools-pins.ts',
+    'scripts/src/repo-sync/read-commit-pinned-sources.ts',
+    'scripts/src/repo-sync/read-pinned-sources.ts',
+    'scripts/src/repo-sync/read-sync-commit-facts.ts',
+    'scripts/src/repo-sync/render-sync-alarm-title.ts',
+    'scripts/src/repo-sync/render-sync-commit-subject.ts',
+    'scripts/src/repo-sync/render-sync-pull-request-body.ts',
+    'scripts/src/repo-sync/render-sync-pull-request-title.ts',
+    'scripts/src/repo-sync/resolve-repo-paths.ts',
+    'scripts/src/repo-sync/select-sync-files.ts',
+    'scripts/src/repo-sync/tools-pins-entry.ts',
+    'scripts/src/repo-sync/write-copy-plan.ts',
+    'scripts/src/repo-sync/write-sync-auto-merge.ts',
+    'scripts/src/repo-sync/write-tools-pins.ts',
+  ],
+  'repo-sync-guard': [
+    'packages/std/src/guards/is-record.ts',
+    'scripts/src/ci/run-checked-command.ts',
+    'scripts/src/ci/run-command.ts',
+    'scripts/src/repo-sync/build-hand-pushed-sync-plan.ts',
+  ],
+  'audit-fix': [
+    'packages/chex/src/output/write-step-outputs.ts',
+    'packages/chex/src/output/write-text-file.ts',
+    'packages/rig/src/browser/remove-path.ts',
+    'packages/std/src/guards/is-record.ts',
+    'scripts/src/audit-fix/build-audit-fix-paths.ts',
+    'scripts/src/audit-fix/build-audit-script.ts',
+    'scripts/src/audit-fix/build-bunfig-with-excludes.ts',
+    'scripts/src/audit-fix/build-bunfig-without-expired-excludes.ts',
+    'scripts/src/audit-fix/build-date-after.ts',
+    'scripts/src/audit-fix/parse-audit-ignores.ts',
+    'scripts/src/audit-fix/parse-audit-report.ts',
+    'scripts/src/audit-fix/parse-audit-script.ts',
+    'scripts/src/audit-fix/parse-exclude-names.ts',
+    'scripts/src/audit-fix/parse-fix-plan.ts',
+    'scripts/src/audit-fix/parse-json-line.ts',
+    'scripts/src/audit-fix/plan-audit-fix-commit.ts',
+    'scripts/src/audit-fix/plan-audit-fix-pull-request.ts',
+    'scripts/src/audit-fix/plan-audit-fix-push.ts',
+    'scripts/src/audit-fix/plan-audit-ignores.ts',
+    'scripts/src/audit-fix/read-open-pull-request.ts',
+    'scripts/src/audit-fix/render-audit-fix-summary.ts',
+    'scripts/src/audit-fix/render-audit-ignores.ts',
+    'scripts/src/audit-fix/render-exclude-list.ts',
+    'scripts/src/audit-fix/run-audit-fix.ts',
+    'scripts/src/audit-fix/types.ts',
+    'scripts/src/ci/node-file-system.ts',
+    'scripts/src/ci/run-checked-command.ts',
+    'scripts/src/ci/run-command.ts',
+  ],
+  'pr-body-check': [],
+  'pr-title-check': [],
+  release: [
+    'packages/chex/src/output/write-step-outputs.ts',
+    'packages/chex/src/output/write-text-file.ts',
+    'packages/rig/src/browser/remove-path.ts',
+    'scripts/src/ci/is-text-entry.ts',
+    'scripts/src/ci/make-logged-command-runner.ts',
+    'scripts/src/ci/node-file-system.ts',
+    'scripts/src/ci/run-checked-command.ts',
+    'scripts/src/ci/run-command.ts',
+    'scripts/src/release/find-field.ts',
+    'scripts/src/release/parse-merged-release-prs.ts',
+    'scripts/src/release/parse-release-outputs.ts',
+    'scripts/src/release/parse-text-list.ts',
+    'scripts/src/release/parse-text-record.ts',
+    'scripts/src/release/pick-newest-release-pr.ts',
+    'scripts/src/release/pick-release-outputs.ts',
+    'scripts/src/release/pick-release-tag-mode.ts',
+  ],
+};
+
 export type ReadToolsFile = (path: string) => Promise<string>;
 
 // Writes the text as the file at the path, and creates its folders first.
@@ -147,7 +339,7 @@ export interface ToolsFileReaderOptions {
 
   readonly attempts: number;
 
-  readonly retryDelayMs: number;
+  readonly firstRetryDelayMs: number;
 
   readonly readURL: (url: string) => Promise<URLOutcome>;
 
@@ -171,7 +363,7 @@ export function makeToolsFileReader(options: Readonly<ToolsFileReaderOptions>): 
         throw new Error(`could not download ${url}: ${outcome.reason}`);
       }
 
-      await options.wait(options.retryDelayMs);
+      await options.wait(options.firstRetryDelayMs * 2 ** (attempt - 1));
     }
   };
 }
@@ -269,16 +461,18 @@ export async function runDownloadStep(step: Readonly<DownloadStep>): Promise<num
     return 1;
   }
 
+  // raw.githubusercontent.com has answered 503 for longer than six seconds, so a file's waits of
+  // 2, 4, 8, 16 and 32 s span about a minute.
   const readToolsFile = makeToolsFileReader({
     toolsURL,
-    attempts: 4,
-    retryDelayMs: 2000,
+    attempts: 6,
+    firstRetryDelayMs: 2000,
     readURL: step.readURL,
     wait: step.wait,
   });
 
   const written = await downloadStepScripts({
-    entries: stepScriptSets[parsed.set],
+    entries: [...stepScriptSets[parsed.set], ...stepScriptImports[parsed.set]],
     destination: join(runnerTemp, 'tools'),
     readToolsFile,
     writeFile: step.writeFile,

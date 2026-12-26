@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readRunFolderPrefix } from '@zgeoff/testing/fs';
 import { startStubServer } from '@zgeoff/testing/server';
@@ -48,6 +48,46 @@ test('it installs a binary release into a runner folder on the PATH when the che
   expect(installed).toBe('fake shfmt\n');
   expect(stats.mode & 0o777).toBe(0o755);
   expect(githubPath).toBe(`${join(ctx.runnerTemp, 'shfmt-bin')}\n`);
+});
+
+test('it installs a release that the host serves only after three passing faults', async () => {
+  const ctx = await setupTest();
+
+  let answeredCount = 0;
+
+  const server = startStubServer(() => {
+    answeredCount += 1;
+
+    return answeredCount <= 3
+      ? new Response('busy', { status: 503 })
+      : new Response('fake shfmt\n');
+  });
+
+  // curl's own waits span 7 s over three faults, so a .curlrc shortens each one. curl before 8.16.0
+  // rejects a fractional delay and keeps those waits; retry-max-time fails it in about 3 s.
+  await writeFile(join(ctx.directory, '.curlrc'), 'retry-delay = 0.2\nretry-max-time = 3\n');
+
+  await installPinnedTool({
+    name: 'shfmt',
+    pin: {
+      url: `${server.url}/shfmt`,
+      sha256: new Bun.CryptoHasher('sha256').update('fake shfmt\n').digest('hex'),
+      packaging: 'binary',
+      neededBy: 'shell check',
+    },
+    runnerTemp: ctx.runnerTemp,
+    githubPath: ctx.githubPath,
+    env: { ...process.env, CURL_HOME: ctx.directory },
+    fileSystem: nodeFileSystem,
+    runCommand,
+  });
+
+  const installed = await readFile(join(ctx.runnerTemp, 'shfmt-bin/shfmt'), 'utf8');
+
+  expect({ installed, answeredCount }).toStrictEqual({
+    installed: 'fake shfmt\n',
+    answeredCount: 4,
+  });
 });
 
 test('it installs nothing when the download fails its checksum', async () => {
