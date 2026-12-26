@@ -40,9 +40,36 @@ await db.destroy();
 sqlite.close();
 ```
 
+To run SQLite off the main thread, give the worker a filename and any pragmas to run when it opens
+the database.
+
+```ts
+import { buildWorkerSQLiteDialect } from '@zgeoff/kysely-bun-sqlite';
+import { Kysely } from 'kysely';
+
+const db = new Kysely<LibrarySchema>({
+  dialect: buildWorkerSQLiteDialect({
+    filename: 'library.db',
+    create: true,
+    pragmas: ['PRAGMA journal_mode = WAL', 'PRAGMA foreign_keys = ON'],
+  }),
+});
+
+try {
+  const titles = await db.selectFrom('books').select('title').execute();
+} finally {
+  await db.destroy();
+}
+```
+
+The worker opens one connection on the first query. Await `db.destroy()` to finish pending work,
+close the database and stop the worker. If the worker exits unexpectedly, check whether your last
+transaction committed before you open a new connection. The driver never retries a statement.
+
 ## Features
 
-- **Your handle:** the dialect never opens or closes the database, so the pragmas stay yours.
+- With `buildSQLiteDialect`, you own the handle. With `buildWorkerSQLiteDialect`, the worker owns
+  it.
 - **No silent `NULL`s:** bun:sqlite stores a `Date`, an object or `undefined` as `NULL` with no
   error. The driver throws a `TypeError` that names the type.
 - **Typed rows:** rows come back through `toRows<R>()` from `@zgeoff/std`, so the driver needs no
