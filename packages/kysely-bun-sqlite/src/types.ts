@@ -3,6 +3,7 @@ import type { SQLQueryBinding } from './is-sql-query-binding.ts';
 
 export interface WorkerSQLiteOptions {
   readonly filename: string;
+  readonly onWorkerError?: (error: Error) => unknown;
   readonly create?: boolean;
   readonly pragmas?: readonly string[];
 }

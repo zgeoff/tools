@@ -50,6 +50,7 @@ import { Kysely } from 'kysely';
 const db = new Kysely<LibrarySchema>({
   dialect: buildWorkerSQLiteDialect({
     filename: 'library.db',
+    onWorkerError: (error) => console.error('Lost SQLite worker', error),
     create: true,
     pragmas: ['PRAGMA journal_mode = WAL', 'PRAGMA foreign_keys = ON'],
   }),
@@ -63,8 +64,12 @@ try {
 ```
 
 The worker opens one connection on the first query. Await `db.destroy()` to finish pending work,
-close the database and stop the worker. If the worker exits unexpectedly, check whether your last
-transaction committed before you open a new connection. The driver never retries a statement.
+close the database and stop the worker.
+
+If you lose the worker or its connection, the driver calls `onWorkerError` once. The driver skips
+the callback when a SQL statement fails or you shut down normally. If the worker exits unexpectedly,
+check whether your last transaction committed before you open a new connection. The driver never
+retries a statement.
 
 ## Features
 

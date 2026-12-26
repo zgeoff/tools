@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { isRecord, toRows } from '@zgeoff/std';
+import { ignoreRejection, isRecord, toRows } from '@zgeoff/std';
 import type { CompiledQuery, Driver, QueryResult } from 'kysely';
 import { buildSingleConnectionDriver } from './build-single-connection-driver.ts';
 import workerPath from './run-sqlite-worker.js' with { type: 'file' };
@@ -30,36 +30,49 @@ export function buildWorkerSQLiteDriver(options: WorkerSQLiteOptions): Driver {
 }
 
 function startWorker(options: WorkerSQLiteOptions) {
-  const worker = new Worker(resolve(import.meta.dir, workerPath), { workerData: options });
+  const { onWorkerError, ...workerData } = options;
+
+  const worker = new Worker(resolve(import.meta.dir, workerPath), { workerData });
 
   const exited = Promise.withResolvers<void>();
   const pending: { request: PromiseWithResolvers<QueryResult<unknown>>; error: Error }[] = [];
   let failure: Error | undefined;
+  let closing = false;
 
   // A lost reply may be a committed transaction. Never replay it on another connection.
   const fail = (error: Error) => {
-    failure ??= error;
+    if (failure !== undefined) {
+      return;
+    }
+
+    failure = error;
 
     for (const entry of pending.splice(0)) {
       entry.request.reject(failure);
+    }
+
+    if (onWorkerError !== undefined) {
+      ignoreRejection(reportWorkerError(onWorkerError, error), 'the reporter logs its own failure');
     }
   };
 
   const stop = (cause: unknown) => {
     const error = cause instanceof Error ? cause : new Error('SQLite worker communication failed');
 
-    fail(error);
-
     worker.unref();
+
+    fail(error);
   };
 
   worker.on('error', stop);
   worker.on('messageerror', stop);
 
   worker.on('exit', (code: unknown) => {
-    fail(new Error(`SQLite worker exited with code ${String(code)}`));
-
     exited.resolve();
+
+    if (!closing || code !== 0) {
+      fail(new Error(`SQLite worker exited with code ${String(code)}`));
+    }
   });
 
   // The worker runs one statement at a time and replies in the order it receives them.
@@ -110,12 +123,22 @@ function startWorker(options: WorkerSQLiteOptions) {
         return;
       }
 
+      closing = true;
+
       worker.ref();
       worker.postMessage(null, []);
 
       await exited.promise;
     },
   };
+}
+
+async function reportWorkerError(report: (error: Error) => unknown, failure: Error): Promise<void> {
+  try {
+    await report(failure);
+  } catch (error) {
+    console.error('SQLite onWorkerError failed', error);
+  }
 }
 
 function isWorkerReply(value: unknown): value is WorkerReply {
