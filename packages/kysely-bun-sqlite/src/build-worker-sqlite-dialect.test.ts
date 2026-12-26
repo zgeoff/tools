@@ -204,7 +204,7 @@ test('it lets a script exit after the worker replies to its last query', () => {
       `
     import { Kysely, sql } from 'kysely';
     import { buildWorkerSQLiteDialect } from './index.ts';
-    const db = new Kysely({ dialect: buildWorkerSQLiteDialect({filename: ':memory:'}) });
+    const db = new Kysely({ dialect: buildWorkerSQLiteDialect({filename: ':memory:', create: undefined, pragmas: undefined}) });
     const result = await sql\`SELECT 42 AS answer\`.execute(db);
     console.log(result.rows[0].answer);
   `,

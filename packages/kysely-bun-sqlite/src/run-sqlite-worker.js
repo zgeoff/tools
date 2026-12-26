@@ -20,8 +20,8 @@ if (
   throw new TypeError('Expected a SQLite filename');
 }
 const filename = input.filename;
-const create = 'create' in input ? input.create : false;
-const pragmas = 'pragmas' in input ? input.pragmas : [];
+const create = 'create' in input ? (input.create ?? false) : false;
+const pragmas = 'pragmas' in input ? (input.pragmas ?? []) : [];
 if (
   typeof create !== 'boolean' ||
   !Array.isArray(pragmas) ||
@@ -89,7 +89,17 @@ function runStatement(statement) {
     if (!(error instanceof Error)) {
       throw error;
     }
-    reply({ error: { ...error, name: error.name, message: error.message } });
+    reply({
+      error: {
+        name: error.name,
+        message: error.message,
+        ...('code' in error && typeof error.code === 'string' ? { code: error.code } : {}),
+        ...('errno' in error && typeof error.errno === 'number' ? { errno: error.errno } : {}),
+        ...('byteOffset' in error && typeof error.byteOffset === 'number'
+          ? { byteOffset: error.byteOffset }
+          : {}),
+      },
+    });
   }
 }
 
