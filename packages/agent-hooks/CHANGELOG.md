@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.37](https://github.com/zgeoff/tools/compare/@zgeoff/agent-hooks@0.3.36...@zgeoff/agent-hooks@0.3.37) (2026-12-26)
+
+
+### Bug Fixes
+
+* **agent-hooks:** enforce user skills in codex cloud ([#1048](https://github.com/zgeoff/tools/issues/1048)) ([c2dfd08](https://github.com/zgeoff/tools/commit/c2dfd08cfa80bc1f2762718e2b0ff22ab55313e3))
+
 ## [0.3.36](https://github.com/zgeoff/tools/compare/@zgeoff/agent-hooks@0.3.35...@zgeoff/agent-hooks@0.3.36) (2026-12-25)
 
 
