@@ -13,3 +13,7 @@ export interface RepoContext {
 }
 
 export type AgentHookHandler = (payload: unknown, context: RepoContext) => Promise<HookResult>;
+
+export interface SkillGateContext extends RepoContext {
+  readonly codexHome?: string;
+}

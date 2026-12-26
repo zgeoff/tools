@@ -9,6 +9,7 @@ import type { HookInput } from './types.ts';
 export interface CommandReadsProject {
   readonly skillReadDirs: readonly string[];
   readonly homeDir: string | null;
+  readonly codexHome?: string;
   readonly rulesText: string;
 }
 
@@ -22,9 +23,12 @@ export async function recordCommandReads(
   const parsedRules = parseSkillGateRules(project.rulesText);
   const references = parsedRules.ok ? parsedRules.tools.flatMap((gate) => gate.references) : [];
 
-  const readFiles = collectCommandReads(command, input.cwd, project.homeDir).filter(
-    (file) => statSync(file, { throwIfNoEntry: false })?.isFile() === true,
-  );
+  const readFiles = collectCommandReads(
+    command,
+    input.cwd,
+    project.homeDir,
+    project.codexHome,
+  ).filter((file) => statSync(file, { throwIfNoEntry: false })?.isFile() === true);
 
   const reads = classifyCommandReads(readFiles, project.skillReadDirs, references);
 

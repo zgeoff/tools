@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { chmod, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { updateEnv } from '@zgeoff/testing';
@@ -3122,3 +3122,63 @@ test('it counts a skill the prompt names while a folder sits at the rules path',
   expect(prompt).toStrictEqual({ kind: 'allow' });
   expect(result).toStrictEqual({ kind: 'allow' });
 });
+
+test('it warns and skips a missing skill when CODEX_HOME is empty', async () => {
+  const base = await setupTest();
+  const ctx = await base.prepareCodexProject();
+
+  await rename(join(ctx.project, '.agents/skills'), join(ctx.project, 'skills'));
+
+  const result = await ctx.runHook(ctx.patch('*** Add File: src/a.test.ts', '+test'), {
+    CODEX_HOME: '',
+  });
+
+  const warning =
+    'skill-gate: the rule "**/*.test.ts" in .claude/skill-gate.json names the skill "testing", but no skills folder that this session loads from holds testing/SKILL.md. Fix the rule or add the skill; until then the gate skips that skill.';
+
+  expect(result).toStrictEqual({
+    kind: 'allow',
+    output: {
+      systemMessage: warning,
+      hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: warning },
+    },
+  });
+});
+
+test('it denies a patch when only CODEX_HOME holds the required skill', async () => {
+  const base = await setupTest();
+  const ctx = await base.prepareCodexProject();
+
+  const home = join(ctx.directory, 'cloud');
+
+  await mkdir(home);
+  await rename(join(ctx.project, '.agents/skills'), join(home, 'skills'));
+
+  const result = await ctx.runHook(ctx.patch('*** Add File: src/a.test.ts', '+test'), {
+    CODEX_HOME: home,
+  });
+
+  expect(result).toStrictEqual(ctx.patchDenial('src/a.test.ts'));
+});
+
+test.each(['absolute', '$CODEX_HOME', `\${CODEX_HOME}`])(
+  'it allows a patch after a Codex skill read via %s',
+  async (prefix) => {
+    const base = await setupTest();
+    const ctx = await base.prepareCodexProject();
+
+    const home = join(ctx.directory, 'cloud');
+
+    await mkdir(home);
+    await rename(join(ctx.project, '.agents/skills'), join(home, 'skills'));
+
+    const root = prefix === 'absolute' ? home : prefix;
+    const env = { CODEX_HOME: home };
+
+    await ctx.runHook(ctx.bash('PostToolUse', `cat "${root}/skills/testing/SKILL.md"`), env);
+
+    const result = await ctx.runHook(ctx.patch('*** Add File: src/a.test.ts', '+test'), env);
+
+    expect(result).toStrictEqual({ kind: 'allow' });
+  },
+);

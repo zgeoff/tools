@@ -93,6 +93,7 @@ export interface ShellWord {
   // True for a word that starts with an unquoted `~/` and is otherwise literal, so the shell
   // replaces only that `~` with the home folder.
   readonly homeRelative?: true;
+  readonly codexSkill?: { readonly path: string; readonly quotedHome: boolean };
 }
 
 export interface ShellRedirect {

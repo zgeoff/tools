@@ -206,6 +206,22 @@ function parseShellWord(
 
   const tilde = text.charAt(start) === '~';
 
+  if (!literal) {
+    const raw = text.slice(start, index);
+    const prefix = /^"?\$(?:CODEX_HOME|\{CODEX_HOME\})(?="|\/)/u.exec(raw);
+    const suffix = raw.slice(prefix?.[0].length).replaceAll('"', '');
+
+    if (
+      prefix !== null &&
+      /^\/skills(?:\/[\w. -]+)+$/u.test(suffix) &&
+      !suffix.split('/').includes('..')
+    ) {
+      const codexSkill = { path: suffix.slice(1), quotedHome: raw.startsWith('"') };
+
+      return { word: { text: value, literal: false, codexSkill }, end: index };
+    }
+  }
+
   // The shell expands `~` only when an unquoted `/` follows it, so `~"/a"` stays as written.
   if (tilde && literal && text.charAt(start + 1) === '/') {
     return { word: { text: value, literal: false, homeRelative: true }, end: index };

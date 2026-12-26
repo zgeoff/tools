@@ -1,7 +1,8 @@
+import { isAbsolute } from 'node:path';
 import { isRecord } from '@zgeoff/std';
 import type { Harness } from './harness.ts';
 import { readProjectDir } from './read-project-dir.ts';
-import type { RepoContext } from './types.ts';
+import type { SkillGateContext } from './types.ts';
 
 export interface ReadRepoContextOptions {
   readonly harness: Harness;
@@ -10,10 +11,17 @@ export interface ReadRepoContextOptions {
 }
 
 // The project is the one in CLAUDE_PROJECT_DIR, or else the git top level of the payload's cwd.
-export async function readRepoContext(options: ReadRepoContextOptions): Promise<RepoContext> {
+export async function readRepoContext(options: ReadRepoContextOptions): Promise<SkillGateContext> {
   const projectDir = await readProjectDir(resolvePayloadCwd(options.payload), options.env);
 
-  return { harness: options.harness, projectDir, homeDir: options.env['HOME'] ?? null };
+  const home = options.env['HOME'];
+  const codexHome = options.env['CODEX_HOME'];
+  const homeDir = home === undefined || home === '' ? null : home;
+  const context = { harness: options.harness, projectDir, homeDir };
+
+  return options.harness === 'codex' && codexHome !== undefined && isAbsolute(codexHome)
+    ? { ...context, codexHome }
+    : context;
 }
 
 function resolvePayloadCwd(payload: unknown): string {
