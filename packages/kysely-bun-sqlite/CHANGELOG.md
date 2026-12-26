@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.9](https://github.com/zgeoff/tools/compare/@zgeoff/kysely-bun-sqlite@0.5.8...@zgeoff/kysely-bun-sqlite@0.5.9) (2026-12-26)
+
+
+### Features
+
+* **kysely-bun-sqlite:** report worker loss once ([#1046](https://github.com/zgeoff/tools/issues/1046)) ([6cc09f1](https://github.com/zgeoff/tools/commit/6cc09f1171526e85c162e6ad418f6f88e89230b4))
+
 ## [0.5.8](https://github.com/zgeoff/tools/compare/@zgeoff/kysely-bun-sqlite@0.5.7...@zgeoff/kysely-bun-sqlite@0.5.8) (2026-12-26)
 
 
