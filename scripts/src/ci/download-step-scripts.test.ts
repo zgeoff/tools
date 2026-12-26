@@ -176,13 +176,14 @@ test('it reads each file at the tools URL and doubles the wait after each passin
 
   const text = await readToolsFile('scripts/kettle/boil.ts');
 
-  expect(text).toBe('// boil\n');
-
-  expect(urls).toStrictEqual(
-    Array.from({ length: 4 }, () => 'https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts'),
-  );
-
-  expect(waits).toStrictEqual([2000, 4000, 8000]);
+  expect({ text, urls, waits }).toStrictEqual({
+    text: '// boil\n',
+    urls: Array.from(
+      { length: 4 },
+      () => 'https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts',
+    ),
+    waits: [2000, 4000, 8000],
+  });
 });
 
 test('it fails at once, with no wait, on a file the tools commit lacks', async () => {
