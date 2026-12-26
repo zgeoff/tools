@@ -79,7 +79,9 @@ jobs:
   prepare:
     name: Read the manifest
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # 5 minutes, plus 3 for the retries of the tools downloads: curl's 63 s and
+    # the step-script downloader's 90 s window.
+    timeout-minutes: 8
     permissions:
       contents: read
     outputs:
@@ -256,7 +258,9 @@ jobs:
   alarm:
     name: Raise a red sync pull request
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # 5 minutes, plus 3 for the retries of the tools downloads: curl's 63 s and
+    # the step-script downloader's 90 s window.
+    timeout-minutes: 8
     # The job reads the open issues and then opens or closes some, so two runs
     # at once could both open one. A waiting run that a newer one replaces loses
     # nothing, since each run checks the same pull request.

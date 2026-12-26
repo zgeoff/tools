@@ -16,7 +16,9 @@ jobs:
   hold:
     name: Hold a hand-pushed sync
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # 5 minutes, plus 3 for the retries of the tools downloads: curl's 63 s and
+    # the step-script downloader's 90 s window.
+    timeout-minutes: 8
     # Turning auto-merge off needs both write permissions.
     permissions:
       contents: write
