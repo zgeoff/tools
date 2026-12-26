@@ -4,8 +4,11 @@ import { join } from 'node:path';
 import { readRunFolderPrefix, writeTreeFiles } from '@zgeoff/testing/fs';
 import { makeAnswerQueue } from '@zgeoff/testing/mocks';
 import { HttpResponse, http } from 'msw';
+import { makeOutageURLReader } from '../test-utils/make-outage-url-reader.ts';
 import { makeStubToolsURLReader } from '../test-utils/make-stub-tools-url-reader.ts';
 import { network } from '../test-utils/mocks/network.ts';
+import { readCurlRetryPolicy } from '../test-utils/read-curl-retry-policy.ts';
+import { readWorkflowSteps } from '../test-utils/read-workflow-steps.ts';
 import {
   downloadStepScripts,
   isToolsURL,
@@ -147,10 +150,11 @@ test('it refuses a step script that imports a package, which no caller installs'
   );
 });
 
-test('it reads each file at the tools URL and waits the retry delay after each passing fault', async () => {
+test('it reads each file at the tools URL and doubles the wait after each passing fault', async () => {
   const answerURL = makeAnswerQueue<URLOutcome>([
     { kind: 'failed', reason: 'HTTP 503' },
     { kind: 'failed', reason: 'HTTP 429' },
+    { kind: 'failed', reason: 'HTTP 503' },
     { kind: 'read', text: '// boil\n' },
   ]);
 
@@ -159,8 +163,8 @@ test('it reads each file at the tools URL and waits the retry delay after each p
 
   const readToolsFile = makeToolsFileReader({
     toolsURL: 'https://raw.example/acme/tools/cafe12',
-    attempts: 3,
-    retryDelayMs: 2000,
+    attempts: 4,
+    firstRetryDelayMs: 2000,
     readURL: (url) => {
       urls.push(url);
 
@@ -175,13 +179,14 @@ test('it reads each file at the tools URL and waits the retry delay after each p
 
   const text = await readToolsFile('scripts/kettle/boil.ts');
 
-  expect(text).toBe('// boil\n');
-
-  expect(urls).toStrictEqual(
-    Array.from({ length: 3 }, () => 'https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts'),
-  );
-
-  expect(waits).toStrictEqual([2000, 2000]);
+  expect({ text, urls, waits }).toStrictEqual({
+    text: '// boil\n',
+    urls: Array.from(
+      { length: 4 },
+      () => 'https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts',
+    ),
+    waits: [2000, 4000, 8000],
+  });
 });
 
 test('it fails at once, with no wait, on a file the tools commit lacks', async () => {
@@ -190,7 +195,7 @@ test('it fails at once, with no wait, on a file the tools commit lacks', async (
   const readToolsFile = makeToolsFileReader({
     toolsURL: 'https://raw.example/acme/tools/cafe12',
     attempts: 3,
-    retryDelayMs: 2000,
+    firstRetryDelayMs: 2000,
     readURL: () => Promise.resolve({ kind: 'refused', reason: 'HTTP 404' }),
     wait: (delayMs) => {
       waits.push(delayMs);
@@ -212,7 +217,7 @@ test('it fails once every attempt meets a passing fault', async () => {
   const readToolsFile = makeToolsFileReader({
     toolsURL: 'https://raw.example/acme/tools/cafe12',
     attempts: 2,
-    retryDelayMs: 0,
+    firstRetryDelayMs: 0,
     readURL: (url) => {
       urls.push(url);
 
@@ -223,7 +228,10 @@ test('it fails once every attempt meets a passing fault', async () => {
 
   await expect(readToolsFile('scripts/kettle/boil.ts')).rejects.toThrow('HTTP 502');
 
-  expect(urls).toHaveLength(2);
+  expect(urls).toStrictEqual([
+    'https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts',
+    'https://raw.example/acme/tools/cafe12/scripts/kettle/boil.ts',
+  ]);
 });
 
 test.each([
@@ -423,6 +431,128 @@ test('it downloads the set from the tools commit into the runner folder', async 
 
   expect(contents).toStrictEqual(repoContents);
   expect(output).toStrictEqual([`downloaded ${downloaded.length} files from ${toolsURL}\n`]);
+});
+
+// raw.githubusercontent.com answered 503 for about 26 s in the main run that this test came from.
+test('it downloads the whole set on the last attempt, after a passing fault of 63 seconds', async () => {
+  const ctx = await setupTest();
+
+  const toolsURL = `https://raw.githubusercontent.com/acme/tools/${'a1'.repeat(20)}`;
+  const root = join(import.meta.dir, '../../..');
+  const outage = makeOutageURLReader(63_000, makeStubToolsURLReader(toolsURL, root));
+  const waits: number[] = [];
+  const output: string[] = [];
+  const errors: string[] = [];
+
+  const exitCode = await runDownloadStep({
+    args: ['pick-tests'],
+    env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
+    readURL: outage.readURL,
+    wait: (delayMs) => {
+      waits.push(delayMs);
+
+      return outage.wait(delayMs);
+    },
+    writeFile: nodeFileSystem.writeText,
+    writeOutput: (text) => {
+      output.push(text);
+    },
+    writeError: (text) => {
+      errors.push(text);
+    },
+  });
+
+  const downloaded = await Array.fromAsync(
+    new Bun.Glob('**/*').scan({ cwd: join(ctx.destination, 'tools') }),
+  );
+
+  expect({ exitCode, waits, downloaded: downloaded.toSorted(), output, errors }).toStrictEqual({
+    exitCode: 0,
+    waits: [1000, 2000, 4000, 8000, 16_000, 32_000],
+    downloaded: [
+      'packages/chex/src/output/write-step-outputs.ts',
+      'packages/chex/src/output/write-text-file.ts',
+      'packages/rig/src/browser/remove-path.ts',
+      'scripts/src/ci/node-file-system.ts',
+      'scripts/src/ci/run-checked-command.ts',
+      'scripts/src/ci/run-command.ts',
+      'scripts/src/paths-changed/run-path-match.ts',
+      'scripts/src/pick-tests/format-log-text.ts',
+      'scripts/src/pick-tests/is-lockfile-or-toolchain-file.ts',
+      'scripts/src/pick-tests/is-pin-only-change.ts',
+      'scripts/src/pick-tests/parse-slow-tests.ts',
+      'scripts/src/pick-tests/pick-slow-test-runs.ts',
+      'scripts/src/pick-tests/pick-slow-tests.ts',
+      'scripts/src/pick-tests/read-pick-base.ts',
+      'scripts/src/pick-tests/read-push-facts.ts',
+      'scripts/src/pick-tests/run-pick-step.ts',
+    ],
+    output: [`downloaded 16 files from ${toolsURL}\n`],
+    errors: [],
+  });
+});
+
+// curl exits with the last transfer's status, so without --fail-early a missing .bun-version
+// passes the step. The jobs are listed, not read from the workflows, so a job that loses its
+// bootstrap step and every trace of the download still fails here.
+test('it gives each job that downloads from the tools commit one curl step, with --fail-early and --retry 6', async () => {
+  const workflowsDirectory = join(import.meta.dir, '../../../.github/workflows');
+
+  const workflows = await Array.fromAsync(new Bun.Glob('*.yml').scan({ cwd: workflowsDirectory }));
+
+  const steps = await Promise.all(
+    workflows.map(async (workflow) => {
+      const text = await readFile(join(workflowsDirectory, workflow), 'utf8');
+
+      return readWorkflowSteps(text).map((step) => ({ key: `${workflow} ${step.job}`, step }));
+    }),
+  );
+
+  const downloadingJobs = [
+    'audit-fix.yml audit-fix',
+    'breaking-change.yml breaking-change',
+    'bun-checks.yml checks',
+    'bun-checks.yml static',
+    'bun-checks.yml test',
+    'bun-checks.yml test-lane',
+    'checks.yml checks',
+    'npm-publish.yml publish',
+    'paths-changed.yml changes',
+    'pick-tests.yml pick',
+    'pr-body-check.yml pr-body',
+    'pr-body-check.yml tick-chex',
+    'pr-gate.yml checks',
+    'pr-title-check.yml pr-title',
+    'release-assets.yml attach',
+    'release-please.yml release',
+    'repo-sync-guard.yml hold',
+    'repo-sync.yml alarm',
+    'repo-sync.yml prepare',
+    'repo-sync.yml sync',
+  ];
+
+  const jobsReadingTheTools = steps
+    .flat()
+    .filter(
+      (keyed) =>
+        keyed.step.envNames.includes('TOOLS_URL') ||
+        (keyed.step.run ?? '').includes('$RUNNER_TEMP/tools/'),
+    )
+    .map((keyed) => keyed.key);
+
+  const policies = Object.fromEntries(
+    [...new Set([...downloadingJobs, ...jobsReadingTheTools])].map((job) => [
+      job,
+      steps
+        .flat()
+        .filter((keyed) => keyed.key === job && (keyed.step.run ?? '').startsWith('curl '))
+        .map((keyed) => readCurlRetryPolicy(keyed.step.run ?? '')),
+    ]),
+  );
+
+  expect(policies).toStrictEqual(
+    Object.fromEntries(downloadingJobs.map((job) => [job, ['--fail-early, --retry 6']])),
+  );
 });
 
 // The workflow files name the scripts their steps run, so a script that a step runs and a set
