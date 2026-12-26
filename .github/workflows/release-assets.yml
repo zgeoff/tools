@@ -74,7 +74,7 @@ jobs:
             https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
             fromJSON(toJSON(job)).workflow_sha }}
         run:
-          curl -fsSL --retry 3 --retry-all-errors --create-dirs -o
+          curl -fsSL --retry 6 --retry-all-errors --create-dirs -o
           "$RUNNER_TEMP/tools/attach-release-assets.sh"
           "$TOOLS_URL/scripts/src/release/attach-release-assets.sh"
       - name: Attach each file the release lacks
