@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.8](https://github.com/zgeoff/tools/compare/@zgeoff/kysely-bun-sqlite@0.5.7...@zgeoff/kysely-bun-sqlite@0.5.8) (2026-12-26)
+
+
+### Features
+
+* **kysely-bun-sqlite:** add a worker-backed dialect ([#1043](https://github.com/zgeoff/tools/issues/1043)) ([8f4aa51](https://github.com/zgeoff/tools/commit/8f4aa519e13a9d902698783117078871628e2835))
+
 ## [0.5.7](https://github.com/zgeoff/tools/compare/@zgeoff/kysely-bun-sqlite@0.5.6...@zgeoff/kysely-bun-sqlite@0.5.7) (2026-12-23)
 
 
