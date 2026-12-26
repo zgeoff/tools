@@ -6,4 +6,5 @@ export const firstPartyScopes = [
   '@atcx/',
   '@pepys/',
   '@boxxy/',
+  '@stickybeak/',
 ] as const;

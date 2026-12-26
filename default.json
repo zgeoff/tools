@@ -96,14 +96,15 @@
       "enabled": false
     },
     {
-      "description": "First-party packages (zgeoff, impz, heynixie, atcx, pepys and boxxy) bump at any level as soon as they publish, in one PR, and merge on green CI. They pin each other's exact versions, so two PRs cut from the same main can each add the same bun.lock key on different lines. Git joins them without a conflict, and bun install then fails on main with 'Duplicate package path'. A bump that fails CI holds the rest of the group. bun install still needs the package in the repo's minimumReleaseAgeExcludes. A limit of 0 lets the branch open while the repo's other update branches fill the concurrent limit.",
+      "description": "First-party packages (zgeoff, impz, heynixie, atcx, pepys, boxxy and stickybeak) bump at any level as soon as they publish, in one PR, and merge on green CI. They pin each other's exact versions, so two PRs cut from the same main can each add the same bun.lock key on different lines. Git joins them without a conflict, and bun install then fails on main with 'Duplicate package path'. A bump that fails CI holds the rest of the group. bun install still needs the package in the repo's minimumReleaseAgeExcludes. A limit of 0 lets the branch open while the repo's other update branches fill the concurrent limit.",
       "matchPackageNames": [
         "@zgeoff/**",
         "@impz/**",
         "@heynixie/**",
         "@atcx/**",
         "@pepys/**",
-        "@boxxy/**"
+        "@boxxy/**",
+        "@stickybeak/**"
       ],
       "minimumReleaseAge": null,
       "prConcurrentLimit": 0,

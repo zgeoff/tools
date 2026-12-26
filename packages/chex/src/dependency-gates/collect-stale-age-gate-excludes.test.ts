@@ -75,10 +75,10 @@ test('it never reports a heynixie exclude with no removal comment', () => {
   expect(collectStaleAgeGateExcludes(bunfig, '2026-03-01')).toStrictEqual([]);
 });
 
-test('it never reports an atcx, pepys or boxxy exclude with no removal comment', () => {
+test('it never reports an atcx, pepys, boxxy or stickybeak exclude with no removal comment', () => {
   const bunfig = [
     '[install]',
-    'minimumReleaseAgeExcludes = ["@atcx/contract", "@pepys/kit", "@boxxy/model"]',
+    'minimumReleaseAgeExcludes = ["@atcx/contract", "@pepys/kit", "@boxxy/model", "@stickybeak/cli"]',
   ].join('\n');
 
   expect(collectStaleAgeGateExcludes(bunfig, '2026-03-01')).toStrictEqual([]);
