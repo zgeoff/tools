@@ -8,6 +8,7 @@ export function collectCommandReads(
   command: string,
   cwd: string,
   homeDir: string | null,
+  codexHome?: string,
 ): readonly string[] {
   const commands = parseShellCommands(command, { withGuards: true }) ?? [];
   const reads: string[] = [];
@@ -23,7 +24,9 @@ export function collectCommandReads(
       const directory = current;
 
       reads.push(
-        ...collectReaderPaths(entry, homeDir).map((word) => path.resolve(directory, word)),
+        ...collectReaderPaths(entry, homeDir, codexHome).map((word) =>
+          path.resolve(directory, word),
+        ),
       );
     }
 
@@ -58,7 +61,11 @@ function isSureToSucceed(words: readonly ShellWord[]): boolean {
 
 const READERS = new Set(['cat', 'head', 'tail', 'sed', 'nl', 'less', 'bat']);
 
-function collectReaderPaths(command: ShellCommand, homeDir: string | null): readonly string[] {
+function collectReaderPaths(
+  command: ShellCommand,
+  homeDir: string | null,
+  codexHome?: string,
+): readonly string[] {
   const firstWord = command.words.findIndex((word) => !ASSIGNMENT.test(word.text));
   const words = firstWord === -1 ? [] : command.words.slice(firstWord);
   const [program, ...args] = words;
@@ -82,17 +89,33 @@ function collectReaderPaths(command: ShellCommand, homeDir: string | null): read
     return [];
   }
 
+  const collectCodexPaths = (arg: ShellWord) => {
+    if (arg.codexSkill === undefined || codexHome === undefined) {
+      return [];
+    }
+
+    if (!arg.codexSkill.quotedHome && /[ \t\n*?[]/u.test(codexHome)) {
+      return [];
+    }
+
+    return [path.join(codexHome, arg.codexSkill.path)];
+  };
+
   const operands = args.flatMap((arg) => {
     if (arg.homeRelative === true) {
       return homeDir === null ? [] : [path.join(homeDir, arg.text.slice(2))];
     }
 
-    return arg.literal && arg.text !== '' && !arg.text.startsWith('-') ? [arg.text] : [];
+    return arg.literal && arg.text !== '' && !arg.text.startsWith('-')
+      ? [arg.text]
+      : collectCodexPaths(arg);
   });
 
   const redirected = command.redirects
-    .filter((redirect) => redirect.operator === '<' && redirect.target.literal)
-    .map((redirect) => redirect.target.text);
+    .filter((redirect) => redirect.operator === '<')
+    .flatMap((redirect) =>
+      redirect.target.literal ? [redirect.target.text] : collectCodexPaths(redirect.target),
+    );
 
   return [...operands, ...redirected];
 }

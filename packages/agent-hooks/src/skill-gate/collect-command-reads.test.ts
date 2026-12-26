@@ -93,3 +93,47 @@ test('it resolves a quoted ~/ against the working folder, as the shell does', ()
     collectCommandReads("cat '~/.agents/skills/fern/SKILL.md'", '/repo', '/home/kit'),
   ).toStrictEqual(['/repo/~/.agents/skills/fern/SKILL.md']);
 });
+
+test.each([
+  'cat "$CODEX_HOME/skills/testing/SKILL.md"',
+  `head \${CODEX_HOME}/skills/testing/SKILL.md`,
+  `cat < "\${CODEX_HOME}"/skills/testing/SKILL.md`,
+  'cat $CODEX_HOME/skills/testing/SKILL.md',
+  'cat $CODEX_HOME"/skills/testing/SKILL.md"',
+])('it resolves a Codex skill read in %s', (command) => {
+  expect(collectCommandReads(command, '/repo', null, '/cloud')).toStrictEqual([
+    '/cloud/skills/testing/SKILL.md',
+  ]);
+});
+
+test.each([
+  'cat "$CODEX_HOME_OTHER/skills/testing/SKILL.md"',
+  'cat "$CODEX_HOME/skills/$name/SKILL.md"',
+  'cat "$CODEX_HOME/skills/../skills/testing/SKILL.md"',
+  'false && cat "$CODEX_HOME/skills/testing/SKILL.md"',
+])('it ignores an uncertain Codex read in %s', (command) => {
+  expect(collectCommandReads(command, '/repo', null, '/cloud')).toStrictEqual([]);
+});
+
+test('it ignores an unquoted Codex home that splits into words', () => {
+  expect(
+    collectCommandReads('cat $CODEX_HOME/skills/testing/SKILL.md', '/repo', null, '/cloud home'),
+  ).toStrictEqual([]);
+});
+
+test('it keeps a nonbreaking space in an unquoted Codex home', () => {
+  expect(
+    collectCommandReads(
+      'cat $CODEX_HOME/skills/testing/SKILL.md',
+      '/repo',
+      null,
+      '/cloud\u00A0home',
+    ),
+  ).toStrictEqual(['/cloud\u00A0home/skills/testing/SKILL.md']);
+});
+
+test('it keeps spaces in a quoted Codex path', () => {
+  expect(
+    collectCommandReads('cat "$CODEX_HOME/skills/my skill/SKILL.md"', '/repo', null, '/cloud home'),
+  ).toStrictEqual(['/cloud home/skills/my skill/SKILL.md']);
+});

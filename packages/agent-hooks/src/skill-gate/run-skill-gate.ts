@@ -4,7 +4,7 @@ import path from 'node:path';
 import { GitError, simpleGit } from 'simple-git';
 import type { SimpleGit } from 'simple-git';
 import { match } from 'ts-pattern';
-import type { HookResult, RepoContext } from '../types.ts';
+import type { HookResult, SkillGateContext } from '../types.ts';
 import { bashSnapshotSchema } from './bash-snapshot-schema.ts';
 import { buildBashChangeOutput } from './build-bash-change-output.ts';
 import { buildBashCheckFailureOutput } from './build-bash-check-failure-output.ts';
@@ -67,8 +67,8 @@ const RULES_FILE_SYSTEM: RulesFileSystem = {
   readText: (filePath) => readFile(filePath, 'utf8'),
 };
 
-export async function runSkillGate(payload: unknown, context: RepoContext): Promise<HookResult> {
-  const parsedInput = parseHookInput(context.harness, payload);
+export async function runSkillGate(payload: unknown, ctx: SkillGateContext): Promise<HookResult> {
+  const parsedInput = parseHookInput(ctx.harness, payload);
 
   if (parsedInput === null) {
     return ALLOW;
@@ -78,8 +78,8 @@ export async function runSkillGate(payload: unknown, context: RepoContext): Prom
   // beside the hook. simple-git refuses an env it is handed that holds GIT_EDITOR, so set it here.
   process.env['GIT_OPTIONAL_LOCKS'] = '0';
 
-  const projectDir = context.projectDir;
-  const skillsDirs = buildSkillsDirs(projectDir, context.homeDir, context.harness);
+  const projectDir = ctx.projectDir;
+  const skillsDirs = buildSkillsDirs(projectDir, ctx.homeDir, ctx.harness, ctx.codexHome);
   const skillReadDirs = buildSkillReadDirs(projectDir, skillsDirs);
 
   const rulesState = await readRulesState(RULES_FILE_SYSTEM, path.join(projectDir, RULES_PATH));
@@ -100,10 +100,9 @@ export async function runSkillGate(payload: unknown, context: RepoContext): Prom
     )
     .with({ kind: 'readable' }, (state) =>
       checkRules(parsedInput, {
-        projectDir,
+        ...ctx,
         skillsDirs,
         skillReadDirs,
-        homeDir: context.homeDir,
         rulesText: state.text,
       }),
     )
@@ -197,11 +196,9 @@ async function probeTrackedRulesFile(git: SimpleGit): Promise<boolean> {
   }
 }
 
-interface RulesProject {
-  readonly projectDir: string;
+interface RulesProject extends SkillGateContext {
   readonly skillsDirs: readonly string[];
   readonly skillReadDirs: readonly string[];
-  readonly homeDir: string | null;
   readonly rulesText: string;
 }
 

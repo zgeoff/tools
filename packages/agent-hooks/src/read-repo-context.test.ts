@@ -66,3 +66,20 @@ test('it takes the payload cwd when it sits outside a git repo and CLAUDE_PROJEC
 
   expect(result.projectDir).toBe(ctx.directory);
 });
+
+test.each([
+  ['codex', ''],
+  ['codex', 'relative'],
+  ['claude-code', '/cloud'],
+] as const)(
+  'it skips user folders for %s with empty HOME and CODEX_HOME "%s"',
+  async (harness, home) => {
+    const result = await readRepoContext({
+      harness,
+      payload: null,
+      env: { CLAUDE_PROJECT_DIR: '/repo', HOME: '', CODEX_HOME: home },
+    });
+
+    expect(result).toStrictEqual({ harness, projectDir: '/repo', homeDir: null });
+  },
+);
