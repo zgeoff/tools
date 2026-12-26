@@ -174,7 +174,9 @@ jobs:
       ${{ !((github.event.repository && github.event.repository.private) ||
       (!github.event.repository && inputs.private)) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # 5 minutes, plus 3 for the retries of the tools downloads: curl's 63 s and
+    # the step-script downloader's 90 s window.
+    timeout-minutes: 8
     permissions:
       contents: read
     env:
@@ -211,8 +213,7 @@ jobs:
             https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
             fromJSON(toJSON(job)).workflow_sha }}
         run:
-          &download-downloader-body curl -fsSL --retry 3 --retry-all-errors --create-dirs -o
-          "$RUNNER_TEMP/tools/.bun-version" "$TOOLS_URL/.bun-version" -o
+          curl -fsSL --retry 6 --retry-all-errors --create-dirs -o
           "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
           "$TOOLS_URL/scripts/src/ci/download-step-scripts.ts"
 
@@ -410,10 +411,11 @@ jobs:
       ${{ !cancelled() || !((github.event.repository && github.event.repository.private) ||
       (!github.event.repository && inputs.private)) }}
     runs-on: ubuntu-latest
-    # The private profile's job runs the tests; the public profile's runs none.
+    # The private profile's job runs the tests; the public profile's runs none,
+    # and gets 5 minutes plus 3 for the retries of the tools downloads.
     timeout-minutes:
       ${{ ((github.event.repository && github.event.repository.private) || (!github.event.repository
-      && inputs.private)) && inputs.timeout-minutes || 5 }}
+      && inputs.private)) && inputs.timeout-minutes || 8 }}
     # No permissions block, as in the gitleaks job: in a private repo this job
     # runs the scan.
     env:
@@ -457,7 +459,11 @@ jobs:
       - name: Download the step script downloader
         if: ${{ always() }}
         env: *tools-url
-        run: *download-downloader-body
+        run:
+          curl -fsSL --fail-early --retry 6 --retry-all-errors --create-dirs -o
+          "$RUNNER_TEMP/tools/.bun-version" "$TOOLS_URL/.bun-version" -o
+          "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
+          "$TOOLS_URL/scripts/src/ci/download-step-scripts.ts"
 
       - name: Setup tools' Bun
         if: ${{ always() && env.PROFILE == 'public' }}

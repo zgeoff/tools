@@ -36,7 +36,9 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # 5 minutes, plus 3 for the retries of the tools downloads: curl's 63 s and
+    # the step-script downloader's 90 s window.
+    timeout-minutes: 8
     permissions:
       contents: read
       pull-requests: write
@@ -50,8 +52,9 @@ jobs:
             https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
             fromJSON(toJSON(job)).workflow_sha }}
         run:
-          curl -fsSL --retry 3 --retry-all-errors --create-dirs -o "$RUNNER_TEMP/tools/.bun-version"
-          "$TOOLS_URL/.bun-version" -o "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
+          curl -fsSL --fail-early --retry 6 --retry-all-errors --create-dirs -o
+          "$RUNNER_TEMP/tools/.bun-version" "$TOOLS_URL/.bun-version" -o
+          "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
           "$TOOLS_URL/scripts/src/ci/download-step-scripts.ts"
 
       - name: Setup Bun
