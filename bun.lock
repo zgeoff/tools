@@ -183,7 +183,7 @@
     },
     "packages/kysely-bun-sqlite": {
       "name": "@zgeoff/kysely-bun-sqlite",
-      "version": "0.5.8",
+      "version": "0.5.9",
       "dependencies": {
         "@zgeoff/std": "workspace:*",
       },
@@ -199,7 +199,7 @@
     },
     "packages/mcp-auth": {
       "name": "@zgeoff/mcp-auth",
-      "version": "0.5.11",
+      "version": "0.5.12",
       "dependencies": {
         "@better-auth/mcp": "catalog:",
         "@better-auth/oauth-provider": "catalog:",
