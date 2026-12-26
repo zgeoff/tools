@@ -145,30 +145,34 @@ export type URLOutcome =
 export interface ToolsFileReaderOptions {
   readonly toolsURL: string;
 
-  readonly attempts: number;
+  readonly retryWindowMs: number;
 
   readonly firstRetryDelayMs: number;
 
   readonly readURL: (url: string) => Promise<URLOutcome>;
 
   readonly wait: (delayMs: number) => Promise<void>;
+
+  readonly nowMs: () => number;
 }
 
 // raw.githubusercontent.com answers a missing file with 404 and a passing fault with a 5xx or 429,
-// so only those, and a failed connection, try again. A fault can last tens of seconds, so the
-// waits double to outlast it.
+// so only those, and a failed connection, try again. The files share one retry window, because the
+// download reads them in batches one after another, and a window per file adds up batch by batch.
 export function makeToolsFileReader(options: Readonly<ToolsFileReaderOptions>): ReadToolsFile {
+  const retryDeadlineMs = options.nowMs() + options.retryWindowMs;
+
   return async (path) => {
     const url = `${options.toolsURL}/${path}`;
 
-    for (let attempt = 1, delayMs = options.firstRetryDelayMs; ; attempt += 1, delayMs *= 2) {
+    for (let delayMs = options.firstRetryDelayMs; ; delayMs *= 2) {
       const outcome = await options.readURL(url);
 
       if (outcome.kind === 'read') {
         return outcome.text;
       }
 
-      if (outcome.kind === 'refused' || attempt >= options.attempts) {
+      if (outcome.kind === 'refused' || options.nowMs() + delayMs > retryDeadlineMs) {
         throw new Error(`could not download ${url}: ${outcome.reason}`);
       }
 
@@ -243,6 +247,8 @@ export interface DownloadStep {
 
   readonly wait: (delayMs: number) => Promise<void>;
 
+  readonly nowMs: () => number;
+
   readonly writeFile: WriteFile;
 
   readonly writeOutput: (text: string) => void;
@@ -273,11 +279,13 @@ export async function runDownloadStep(step: Readonly<DownloadStep>): Promise<num
   const readToolsFile = makeToolsFileReader({
     toolsURL,
 
-    // Four attempts 2 s apart lost to a 503 that lasted over 6 s; six attempts wait 62 s in all.
-    attempts: 6,
+    // Four attempts 2 s apart lost to a 503 that lasted over 6 s. The window keeps the download
+    // well inside the 5-minute timeout of the shortest job that runs it.
+    retryWindowMs: 90_000,
     firstRetryDelayMs: 2000,
     readURL: step.readURL,
     wait: step.wait,
+    nowMs: step.nowMs,
   });
 
   const written = await downloadStepScripts({
@@ -298,6 +306,7 @@ if (import.meta.main) {
     env: process.env,
     readURL,
     wait: (delayMs) => Bun.sleep(delayMs),
+    nowMs: () => Date.now(),
     writeFile: async (path, text) => {
       await mkdir(dirname(path), { recursive: true });
       await writeFile(path, text);

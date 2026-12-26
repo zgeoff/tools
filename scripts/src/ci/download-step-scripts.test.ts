@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { readRunFolderPrefix, writeTreeFiles } from '@zgeoff/testing/fs';
 import { makeAnswerQueue } from '@zgeoff/testing/mocks';
 import { HttpResponse, http } from 'msw';
@@ -155,12 +156,13 @@ test('it reads each file at the tools URL and doubles the wait after each passin
     { kind: 'read', text: '// boil\n' },
   ]);
 
+  const clock = createFakeClock();
   const urls: string[] = [];
   const waits: number[] = [];
 
   const readToolsFile = makeToolsFileReader({
     toolsURL: 'https://raw.example/acme/tools/cafe12',
-    attempts: 4,
+    retryWindowMs: 14_000,
     firstRetryDelayMs: 2000,
     readURL: (url) => {
       urls.push(url);
@@ -169,9 +171,11 @@ test('it reads each file at the tools URL and doubles the wait after each passin
     },
     wait: (delayMs) => {
       waits.push(delayMs);
+      clock.advance(delayMs);
 
       return Promise.resolve();
     },
+    nowMs: clock.now,
   });
 
   const text = await readToolsFile('scripts/kettle/boil.ts');
@@ -191,7 +195,7 @@ test('it fails at once, with no wait, on a file the tools commit lacks', async (
 
   const readToolsFile = makeToolsFileReader({
     toolsURL: 'https://raw.example/acme/tools/cafe12',
-    attempts: 3,
+    retryWindowMs: 90_000,
     firstRetryDelayMs: 2000,
     readURL: () => Promise.resolve({ kind: 'refused', reason: 'HTTP 404' }),
     wait: (delayMs) => {
@@ -199,6 +203,7 @@ test('it fails at once, with no wait, on a file the tools commit lacks', async (
 
       return Promise.resolve();
     },
+    nowMs: () => 0,
   });
 
   await expect(readToolsFile('scripts/kettle/boil.ts')).rejects.toThrow(
@@ -208,24 +213,62 @@ test('it fails at once, with no wait, on a file the tools commit lacks', async (
   expect(waits).toStrictEqual([]);
 });
 
-test('it fails once every attempt meets a passing fault', async () => {
-  const urls: string[] = [];
+test('it fails once the next wait would end past the retry window', async () => {
+  const clock = createFakeClock();
+  const waits: number[] = [];
+  let requests = 0;
 
   const readToolsFile = makeToolsFileReader({
     toolsURL: 'https://raw.example/acme/tools/cafe12',
-    attempts: 2,
-    firstRetryDelayMs: 0,
-    readURL: (url) => {
-      urls.push(url);
+    retryWindowMs: 6000,
+    firstRetryDelayMs: 2000,
+    readURL: () => {
+      requests += 1;
 
       return Promise.resolve({ kind: 'failed', reason: 'HTTP 502' });
     },
-    wait: () => Promise.resolve(),
+    wait: (delayMs) => {
+      waits.push(delayMs);
+      clock.advance(delayMs);
+
+      return Promise.resolve();
+    },
+    nowMs: clock.now,
   });
 
   await expect(readToolsFile('scripts/kettle/boil.ts')).rejects.toThrow('HTTP 502');
 
-  expect(urls).toHaveLength(2);
+  expect({ requests, waits }).toStrictEqual({ requests: 3, waits: [2000, 4000] });
+});
+
+test('it gives a later file only what is left of the retry window', async () => {
+  const clock = createFakeClock();
+
+  const answerURL = makeAnswerQueue<URLOutcome>([
+    { kind: 'failed', reason: 'HTTP 503' },
+    { kind: 'failed', reason: 'HTTP 503' },
+    { kind: 'read', text: '// boil\n' },
+    { kind: 'failed', reason: 'HTTP 503' },
+  ]);
+
+  const readToolsFile = makeToolsFileReader({
+    toolsURL: 'https://raw.example/acme/tools/cafe12',
+    retryWindowMs: 6000,
+    firstRetryDelayMs: 2000,
+    readURL: () => Promise.resolve(answerURL()),
+    wait: (delayMs) => {
+      clock.advance(delayMs);
+
+      return Promise.resolve();
+    },
+    nowMs: clock.now,
+  });
+
+  await readToolsFile('scripts/kettle/boil.ts');
+
+  await expect(readToolsFile('scripts/kettle/pour.ts')).rejects.toThrow(
+    'could not download https://raw.example/acme/tools/cafe12/scripts/kettle/pour.ts: HTTP 503',
+  );
 });
 
 test.each([
@@ -308,6 +351,7 @@ test('it fails the step and downloads nothing when TOOLS_URL names no commit', a
       return Promise.resolve({ kind: 'read', text: '' });
     },
     wait: () => Promise.resolve(),
+    nowMs: () => 0,
     writeFile: (path) => {
       written.push(path);
 
@@ -342,6 +386,7 @@ test('it fails the step and downloads nothing when the runner gives no RUNNER_TE
       return Promise.resolve({ kind: 'read', text: '' });
     },
     wait: () => Promise.resolve(),
+    nowMs: () => 0,
     writeFile: () => Promise.resolve(),
     writeOutput: () => {},
     writeError: () => {},
@@ -367,6 +412,7 @@ test('it refuses an unknown set with the usage and downloads nothing', async () 
       return Promise.resolve({ kind: 'read', text: '' });
     },
     wait: () => Promise.resolve(),
+    nowMs: () => 0,
     writeFile: () => Promise.resolve(),
     writeOutput: () => {},
     writeError: (text) => {
@@ -394,6 +440,7 @@ test('it downloads the set from the tools commit into the runner folder', async 
     env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
     readURL: makeStubToolsURLReader(toolsURL, root),
     wait: () => Promise.resolve(),
+    nowMs: () => 0,
     writeFile: nodeFileSystem.writeText,
     writeOutput: (text) => {
       output.push(text);
@@ -430,30 +477,39 @@ test('it downloads the set from the tools commit into the runner folder', async 
 test('it rides out five 503s on one file, with waits that double from 2 s', async () => {
   const ctx = await setupTest();
 
+  const clock = createFakeClock();
   const toolsURL = `https://raw.githubusercontent.com/acme/tools/${'a1'.repeat(20)}`;
-  const flakyURL = `${toolsURL}/scripts/src/paths-changed/run-changed-files-step.ts`;
-  const readStubURL = makeStubToolsURLReader(toolsURL, join(import.meta.dir, '../../..'));
-
-  const answerFlakyURL = makeAnswerQueue<URLOutcome | 'serve'>([
-    ...Array.from({ length: 5 }, () => ({ kind: 'failed', reason: 'HTTP 503' }) as const),
-    'serve',
-  ]);
-
+  const root = join(import.meta.dir, '../../..');
   const waits: number[] = [];
+
+  network.use(
+    ...Array.from({ length: 5 }, () =>
+      http.get(
+        `${toolsURL}/scripts/src/paths-changed/run-changed-files-step.ts`,
+        () => new HttpResponse(null, { status: 503 }),
+        { once: true },
+      ),
+    ),
+    http.get(`${toolsURL}/*`, async (info) => {
+      const path = join(root, info.request.url.slice(toolsURL.length + 1));
+
+      const text = await readFile(path, 'utf8');
+
+      return HttpResponse.text(text);
+    }),
+  );
 
   const exitCode = await runDownloadStep({
     args: ['paths-changed'],
     env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
-    readURL: (url) => {
-      const answer = url === flakyURL ? answerFlakyURL() : 'serve';
-
-      return answer === 'serve' ? readStubURL(url) : Promise.resolve(answer);
-    },
+    readURL,
     wait: (delayMs) => {
       waits.push(delayMs);
+      clock.advance(delayMs);
 
       return Promise.resolve();
     },
+    nowMs: clock.now,
     writeFile: nodeFileSystem.writeText,
     writeOutput: () => {},
     writeError: () => {},
@@ -461,6 +517,47 @@ test('it rides out five 503s on one file, with waits that double from 2 s', asyn
 
   expect({ exitCode, waits }).toStrictEqual({
     exitCode: 0,
+    waits: [2000, 4000, 8000, 16_000, 32_000],
+  });
+});
+
+test('it fails the download after six 503s on one file, with no seventh attempt', async () => {
+  const ctx = await setupTest();
+
+  const clock = createFakeClock();
+  const toolsURL = `https://raw.githubusercontent.com/acme/tools/${'a1'.repeat(20)}`;
+  const flakyURL = `${toolsURL}/scripts/src/paths-changed/run-changed-files-step.ts`;
+  const waits: number[] = [];
+  let requests = 0;
+
+  network.use(
+    http.get(flakyURL, () => {
+      requests += 1;
+
+      return new HttpResponse(null, { status: 503 });
+    }),
+  );
+
+  const downloading = runDownloadStep({
+    args: ['paths-changed'],
+    env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
+    readURL,
+    wait: (delayMs) => {
+      waits.push(delayMs);
+      clock.advance(delayMs);
+
+      return Promise.resolve();
+    },
+    nowMs: clock.now,
+    writeFile: nodeFileSystem.writeText,
+    writeOutput: () => {},
+    writeError: () => {},
+  });
+
+  await expect(downloading).rejects.toThrow(`could not download ${flakyURL}: HTTP 503`);
+
+  expect({ requests, waits }).toStrictEqual({
+    requests: 6,
     waits: [2000, 4000, 8000, 16_000, 32_000],
   });
 });
@@ -495,6 +592,7 @@ test.each<[StepScriptSet, string]>([
       env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
       readURL: makeStubToolsURLReader(toolsURL, root),
       wait: () => Promise.resolve(),
+      nowMs: () => 0,
       writeFile: nodeFileSystem.writeText,
       writeOutput: () => {},
       writeError: (text) => {
@@ -526,6 +624,7 @@ test('it downloads the pick-tests script with the path matcher it imports', asyn
     env: { TOOLS_URL: toolsURL, RUNNER_TEMP: ctx.destination },
     readURL: makeStubToolsURLReader(toolsURL, root),
     wait: () => Promise.resolve(),
+    nowMs: () => 0,
     writeFile: nodeFileSystem.writeText,
     writeOutput: (text) => {
       output.push(text);
