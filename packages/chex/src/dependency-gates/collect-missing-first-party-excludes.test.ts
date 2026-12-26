@@ -29,16 +29,17 @@ test('it reports each first-party package with no exclude', () => {
   ]);
 });
 
-test('it reports an atcx, pepys or boxxy package with no exclude', () => {
+test('it reports an atcx, pepys, boxxy or stickybeak package with no exclude', () => {
   const findings = collectMissingFirstPartyExcludes(
     { isOn: true, seconds: 604_800, excludes: [] },
-    ['@atcx/contract', '@boxxy/model', '@pepys/kit'],
+    ['@atcx/contract', '@boxxy/model', '@pepys/kit', '@stickybeak/cli'],
   );
 
   expect(findings.map((finding) => finding.entry)).toStrictEqual([
     '@atcx/contract',
     '@boxxy/model',
     '@pepys/kit',
+    '@stickybeak/cli',
   ]);
 });
 
