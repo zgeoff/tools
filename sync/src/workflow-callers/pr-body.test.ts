@@ -170,15 +170,3 @@ test('it checks out the full history in both jobs, so the docs check finds a mer
     { 'fetch-depth': 0, filter: 'blob:none' },
   ]);
 });
-
-test('it downloads the step scripts that its steps run', async () => {
-  const ctx = setupTest();
-
-  const reusable = await ctx.readText(ctx.reusablePath);
-  const downloader = await ctx.readText('../../../scripts/src/ci/download-step-scripts.ts');
-
-  expect(reusable).toContain('download-step-scripts.ts" pr-body-check');
-  expect(downloader).toContain('scripts/src/pr-checks/check-pr-body.sh');
-  expect(downloader).toContain('scripts/src/pr-checks/write-pr-gate-call.ts');
-  expect(downloader).toContain('scripts/src/pr-checks/tick-chex-box.sh');
-});

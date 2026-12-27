@@ -4,6 +4,7 @@ import { readPinnedSources } from './read-pinned-sources.ts';
 test('it reads each reusable workflow, the downloaded files and every step script with the files it imports', async () => {
   const files: Record<string, string> = {
     '.github/workflows/bake.yml': 'on:\n  workflow_call:\njobs: {}\n',
+    'scripts/src/ci/download-step-scripts.ts': 'export {};',
     '.github/workflows/nightly.yml': 'on:\n  schedule: []\njobs: {}\n',
     'scripts/src/repo-sync/sync-entries.ts':
       "import { loaves } from './count-loaves.ts';\n\nloaves();\n",
@@ -18,6 +19,8 @@ test('it reads each reusable workflow, the downloaded files and every step scrip
   expect(sources).toIncludeAllMembers([
     '.github/workflows/bake.yml',
     '.bun-version',
+    'scripts/src/release/publish-npm-tarballs.sh',
+    'scripts/src/release/attach-release-assets.sh',
     'scripts/src/ci/download-step-scripts.ts',
     'scripts/src/repo-sync/sync-entries.ts',
     'scripts/src/repo-sync/count-loaves.ts',

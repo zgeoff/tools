@@ -33,30 +33,28 @@ a comment where YAML permits it. The Renovate preset disables updates to `zgeoff
 GitHub Actions manager, which would otherwise use the comment to track `main`.
 
 When repo-sync has no other file changes to deliver, it compares the existing pinned commits with
-the delivery commit. The comparison covers reusable workflows, the downloader, the tools Bun
-version, and the step scripts registered by the sync code and their relative imports. The slow-test
-picker runs commands from the pinned root `package.json`, which the comparison omits. Repo-sync
-looks for reusable workflows in both commits, so a workflow that loses its `workflow_call` trigger
-still counts as a change.
+the delivery commit. The comparison covers reusable workflows, the tools Bun version, and the step
+scripts registered by the sync code and their relative imports. For older pins it also covers the
+downloader. The slow-test picker runs commands from the pinned root `package.json`, which the
+comparison omits. Repo-sync looks for reusable workflows in both commits, so a workflow that loses
+its `workflow_call` trigger still counts as a change.
 
 The dispatch planner compares the same sources. A script change can trigger a dispatch and a pull
 request that updates only pins. The comparison covers every reusable workflow, so a script change
-can move pins even in repos that call a different workflow. If you add a download outside the
-registered script sets, include the download in the comparison so changes to the script can move
-downstream pins.
+can move pins even in repos that call a different workflow. Register each new step script in
+`stepScriptSets` so changes to it can move downstream pins.
 
 ## Reusable workflow scripts
 
-Build `TOOLS_URL` from `job.workflow_repository` and `job.workflow_sha` so the workflow, its
-downloader, and its scripts come from the same commit. Use the caller's checkout for the code under
-test. Jobs that need the tools Bun version get it from the same URL. Jobs that check the caller's
-Bun project can use the caller's version. The sync workflow that runs in a downstream repo can load
-its scripts at its own pin and deliver a different commit selected for that run.
+Each job that runs tools scripts makes one shallow fetch from `job.workflow_repository` at
+`job.workflow_sha`. It verifies the commit and extracts `scripts/src`, each package's `src`,
+`.bun-version` and `package.json` under `$RUNNER_TEMP/tools`. The clone uses no caller checkout, Git
+configuration or token.
 
-The downloader keeps the scripts and their relative imports at the same paths under
-`$RUNNER_TEMP/tools` that they have in tools. Keep the downloader free of local imports because the
-workflow fetches it first. Use built-in modules or relative imports in downloaded scripts so they
-run without installed packages.
+Keep runtime imports relative within those source trees or use built-in modules. The job installs no
+dependencies for the scripts. Use the caller's checkout for the code under test. Jobs that check the
+caller's Bun project can use the caller's version. The sync workflow that runs in a downstream repo
+can load its scripts at its own pin and deliver a different commit selected for that run.
 
 ## npm package versions
 

@@ -1,4 +1,4 @@
-import { downloadStepScripts, stepScriptSets } from '../ci/download-step-scripts.ts';
+import { readStepScriptPaths, stepScriptSets } from '../ci/read-step-script-paths.ts';
 
 export interface PinnedSourcesReading {
   readonly workflowPaths: readonly string[];
@@ -19,25 +19,19 @@ export async function readPinnedSources(
     }
   }
 
-  const stepScripts = await downloadStepScripts({
-    entries: Object.values(stepScriptSets).flat(),
-    destination: '',
-    readToolsFile: async (path) => {
-      const text = await reading.readFile(path);
+  const stepScripts = await readStepScriptPaths(
+    Object.values(stepScriptSets).flat(),
+    reading.readFile,
+  );
 
-      return text ?? '';
-    },
-    writeFile: () => Promise.resolve(),
-  });
+  // Older workflows also run the bootstrap script at their pin.
+  const bootstrap = 'scripts/src/ci/download-step-scripts.ts';
 
-  return [
-    ...new Set([
-      ...reusable,
-      '.bun-version',
-      'scripts/src/ci/download-step-scripts.ts',
-      ...stepScripts,
-    ]),
-  ];
+  if ((await reading.readFile(bootstrap)) !== null) {
+    stepScripts.push(bootstrap);
+  }
+
+  return [...new Set([...reusable, '.bun-version', ...stepScripts])];
 }
 
 function isWorkflowFile(path: string): boolean {

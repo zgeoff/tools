@@ -100,7 +100,6 @@
     "check:renovate-config": "bun scripts/src/renovate/run-renovate-config-check.ts",
     "check:test-layout": "chex test-layout",
     "check:tracked-links": "bun scripts/src/tracked-links/run-tracked-links-check.ts",
-    "ci:download-step-scripts": "bun scripts/src/ci/download-step-scripts.ts",
     "ci:install-tool": "bun scripts/src/ci/run-pinned-tool-step.ts",
     "ci:pick-central-sync-commit": "bun scripts/src/repo-sync/pick-central-sync-commit.ts",
     "ci:pick-release-tag-mode": "bun scripts/src/release/run-pick-release-tag-mode.ts",

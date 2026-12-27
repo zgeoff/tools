@@ -126,17 +126,26 @@ jobs:
       # job.workflow_repository or job.workflow_sha, so each step reads them
       # through toJSON. The job sets up tools' Bun, because the caller's
       # checkout, and its .bun-version, comes only with a release PR.
-      - name: Download the step script downloader
-        env: &tools-url
-          TOOLS_URL:
-            https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
-            fromJSON(toJSON(job)).workflow_sha }}
+      - name: Fetch the workflow commit
+        working-directory: ${{ runner.temp }}
+        env: &tools-source
+          TOOLS_REPOSITORY: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          TOOLS_SHA: ${{ fromJSON(toJSON(job)).workflow_sha }}
         run:
-          curl -fsSL --fail-early --retry 6 --retry-all-errors --create-dirs -o
-          "$RUNNER_TEMP/tools/.bun-version" "$TOOLS_URL/.bun-version" -o
-          "$RUNNER_TEMP/tools/package.json" "$TOOLS_URL/package.json" -o
-          "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
-          "$TOOLS_URL/scripts/src/ci/download-step-scripts.ts"
+          env -i GIT_CONFIG_NOSYSTEM=1 git clone --depth=1 --no-checkout --revision="${TOOLS_SHA:?}"
+          "https://github.com/${TOOLS_REPOSITORY:?}.git" tools
+      - name: Verify the workflow commit
+        working-directory: ${{ runner.temp }}
+        env: *tools-source
+        run:
+          test "${TOOLS_SHA:?}" = "$(env -i GIT_CONFIG_NOSYSTEM=1 git -C tools rev-parse --verify
+          HEAD)"
+      - name: Check out the workflow scripts
+        working-directory: ${{ runner.temp }}
+        env: *tools-source
+        run:
+          env -i GIT_CONFIG_NOSYSTEM=1 git -C tools checkout "${TOOLS_SHA:?}" -- scripts/src
+          ':(glob)packages/*/src/**' .bun-version package.json
 
       # No cache: a job that holds the App token must not run a Bun binary
       # that another run's cache entry could have replaced.
@@ -145,11 +154,6 @@ jobs:
         with:
           bun-version-file: ${{ runner.temp }}/tools/.bun-version
           no-cache: true
-
-      - name: Download the release scripts
-        working-directory: ${{ runner.temp }}/tools
-        env: *tools-url
-        run: bun run --silent ci:download-step-scripts release
 
       # github.sha, with its whole history, since the tag decision asks
       # whether a merge commit is an ancestor of it.

@@ -36,8 +36,6 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    # 5 minutes, plus 3 for the retries of the tools downloads: curl's 63 s and
-    # the step-script downloader's 90 s window.
     timeout-minutes: 8
     permissions:
       contents: read
@@ -46,25 +44,32 @@ jobs:
     steps:
       # actionlint does not know job.workflow_repository or job.workflow_sha,
       # so the step reads them through toJSON.
-      - name: Download the step script downloader
-        env: &tools-url
-          TOOLS_URL:
-            https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
-            fromJSON(toJSON(job)).workflow_sha }}
+      - name: Fetch the workflow commit
+        working-directory: ${{ runner.temp }}
+        env: &tools-source
+          TOOLS_REPOSITORY: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          TOOLS_SHA: ${{ fromJSON(toJSON(job)).workflow_sha }}
         run:
-          curl -fsSL --fail-early --retry 6 --retry-all-errors --create-dirs -o
-          "$RUNNER_TEMP/tools/.bun-version" "$TOOLS_URL/.bun-version" -o
-          "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
-          "$TOOLS_URL/scripts/src/ci/download-step-scripts.ts"
+          env -i GIT_CONFIG_NOSYSTEM=1 git clone --depth=1 --no-checkout --revision="${TOOLS_SHA:?}"
+          "https://github.com/${TOOLS_REPOSITORY:?}.git" tools
+      - name: Verify the workflow commit
+        working-directory: ${{ runner.temp }}
+        env: *tools-source
+        run:
+          test "${TOOLS_SHA:?}" = "$(env -i GIT_CONFIG_NOSYSTEM=1 git -C tools rev-parse --verify
+          HEAD)"
+      - name: Check out the workflow scripts
+        id: tools-checkout
+        working-directory: ${{ runner.temp }}
+        env: *tools-source
+        run:
+          env -i GIT_CONFIG_NOSYSTEM=1 git -C tools checkout "${TOOLS_SHA:?}" -- scripts/src
+          ':(glob)packages/*/src/**' .bun-version package.json
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: ${{ runner.temp }}/tools/.bun-version
-
-      - name: Download the gate scripts
-        env: *tools-url
-        run: bun "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts" pr-gate
 
       # The step takes only each job's result and the checks job's results
       # output, never the whole of needs: a sibling job's outputs come from the
@@ -104,7 +109,7 @@ jobs:
         run: bun "$RUNNER_TEMP/tools/scripts/src/pr-gate/tick-docs-box.ts"
 
       - name: Warn on a slow run
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tools-checkout.outcome == 'success' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -115,7 +120,7 @@ jobs:
         run: bun "$RUNNER_TEMP/tools/scripts/src/pr-gate/warn-slow-run.ts"
 
       - name: Decide
-        if: ${{ always() }}
+        if: ${{ always() && steps.tools-checkout.outcome == 'success' }}
         env:
           VERDICT: ${{ steps.read.outputs.verdict }}
         run: bun "$RUNNER_TEMP/tools/scripts/src/pr-gate/decide.ts"
