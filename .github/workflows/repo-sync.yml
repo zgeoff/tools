@@ -79,8 +79,6 @@ jobs:
   prepare:
     name: Read the manifest
     runs-on: ubuntu-latest
-    # 5 minutes, plus 3 for the retries of the tools downloads: curl's 63 s and
-    # the step-script downloader's 90 s window.
     timeout-minutes: 8
     permissions:
       contents: read
@@ -93,16 +91,29 @@ jobs:
       # ref names, so the run syncs through the scripts of the caller's pin.
       # actionlint does not know job.workflow_repository or job.workflow_sha,
       # so the step reads them through toJSON.
-      - name: Download the step script downloader
-        env: &tools-url
-          TOOLS_URL:
-            https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
-            fromJSON(toJSON(job)).workflow_sha }}
+      - &tools-fetch
+        name: Fetch the workflow commit
+        working-directory: ${{ runner.temp }}
+        env: &tools-source
+          TOOLS_REPOSITORY: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          TOOLS_SHA: ${{ fromJSON(toJSON(job)).workflow_sha }}
         run:
-          curl -fsSL --fail-early --retry 6 --retry-all-errors --create-dirs -o
-          "$RUNNER_TEMP/tools/.bun-version" "$TOOLS_URL/.bun-version" -o
-          "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
-          "$TOOLS_URL/scripts/src/ci/download-step-scripts.ts"
+          env -i GIT_CONFIG_NOSYSTEM=1 git clone --depth=1 --no-checkout --revision="${TOOLS_SHA:?}"
+          "https://github.com/${TOOLS_REPOSITORY:?}.git" tools
+      - &tools-verify
+        name: Verify the workflow commit
+        working-directory: ${{ runner.temp }}
+        env: *tools-source
+        run:
+          test "${TOOLS_SHA:?}" = "$(env -i GIT_CONFIG_NOSYSTEM=1 git -C tools rev-parse --verify
+          HEAD)"
+      - &tools-checkout
+        name: Check out the workflow scripts
+        working-directory: ${{ runner.temp }}
+        env: *tools-source
+        run:
+          env -i GIT_CONFIG_NOSYSTEM=1 git -C tools checkout "${TOOLS_SHA:?}" -- scripts/src
+          ':(glob)packages/*/src/**' .bun-version package.json
 
       # No cache: a job that holds an App token must not run a Bun binary
       # that another run's cache entry could have replaced.
@@ -111,10 +122,6 @@ jobs:
         with:
           bun-version-file: ${{ runner.temp }}/tools/.bun-version
           no-cache: true
-
-      - name: Download the sync scripts
-        env: *tools-url
-        run: bun "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts" repo-sync
 
       - name: Pick the commit to sync
         id: ref
@@ -198,16 +205,9 @@ jobs:
       # ref names, so the run syncs through the scripts of the caller's pin.
       # actionlint does not know job.workflow_repository or job.workflow_sha,
       # so the step reads them through toJSON.
-      - name: Download the step script downloader
-        env: &sync-tools-url
-          TOOLS_URL:
-            https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
-            fromJSON(toJSON(job)).workflow_sha }}
-        run:
-          curl -fsSL --fail-early --retry 6 --retry-all-errors --create-dirs -o
-          "$RUNNER_TEMP/tools/.bun-version" "$TOOLS_URL/.bun-version" -o
-          "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
-          "$TOOLS_URL/scripts/src/ci/download-step-scripts.ts"
+      - *tools-fetch
+      - *tools-verify
+      - *tools-checkout
 
       # No cache: a job that holds an App token must not run a Bun binary
       # that another run's cache entry could have replaced.
@@ -216,10 +216,6 @@ jobs:
         with:
           bun-version-file: ${{ runner.temp }}/tools/.bun-version
           no-cache: true
-
-      - name: Download the sync scripts
-        env: *sync-tools-url
-        run: bun "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts" repo-sync
 
       # Each entry becomes one commit on the sync branch. An entry that fails,
       # through a conflict or its build, is reset away and left out, the other
@@ -258,8 +254,6 @@ jobs:
   alarm:
     name: Raise a red sync pull request
     runs-on: ubuntu-latest
-    # 5 minutes, plus 3 for the retries of the tools downloads: curl's 63 s and
-    # the step-script downloader's 90 s window.
     timeout-minutes: 8
     # The job reads the open issues and then opens or closes some, so two runs
     # at once could both open one. A waiting run that a newer one replaces loses
@@ -276,23 +270,15 @@ jobs:
       # gh reads each check's workflow run, which a private repo hides without it.
       actions: read
     steps:
-      - name: Download the step script downloader
-        env: *tools-url
-        run:
-          curl -fsSL --fail-early --retry 6 --retry-all-errors --create-dirs -o
-          "$RUNNER_TEMP/tools/.bun-version" "$TOOLS_URL/.bun-version" -o
-          "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
-          "$TOOLS_URL/scripts/src/ci/download-step-scripts.ts"
+      - *tools-fetch
+      - *tools-verify
+      - *tools-checkout
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: ${{ runner.temp }}/tools/.bun-version
           no-cache: true
-
-      - name: Download the sync scripts
-        env: *tools-url
-        run: bun "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts" repo-sync
 
       - name: Open or close the issue for a sync pull request red for more than a day
         env:

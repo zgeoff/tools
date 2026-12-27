@@ -30,8 +30,6 @@ on:
 jobs:
   breaking-change:
     runs-on: ubuntu-latest
-    # 5 minutes, plus 3 for the retries of the tools downloads: curl's 63 s and
-    # the step-script downloader's 90 s window.
     timeout-minutes: 8
     permissions:
       contents: read
@@ -46,16 +44,26 @@ jobs:
 
       # actionlint does not know job.workflow_repository or job.workflow_sha,
       # so the step reads them through toJSON.
-      - name: Download the step script downloader
-        env: &tools-url
-          TOOLS_URL:
-            https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
-            fromJSON(toJSON(job)).workflow_sha }}
+      - name: Fetch the workflow commit
+        working-directory: ${{ runner.temp }}
+        env: &tools-source
+          TOOLS_REPOSITORY: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          TOOLS_SHA: ${{ fromJSON(toJSON(job)).workflow_sha }}
         run:
-          curl -fsSL --fail-early --retry 6 --retry-all-errors --create-dirs -o
-          "$RUNNER_TEMP/tools/.bun-version" "$TOOLS_URL/.bun-version" -o
-          "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
-          "$TOOLS_URL/scripts/src/ci/download-step-scripts.ts"
+          env -i GIT_CONFIG_NOSYSTEM=1 git clone --depth=1 --no-checkout --revision="${TOOLS_SHA:?}"
+          "https://github.com/${TOOLS_REPOSITORY:?}.git" tools
+      - name: Verify the workflow commit
+        working-directory: ${{ runner.temp }}
+        env: *tools-source
+        run:
+          test "${TOOLS_SHA:?}" = "$(env -i GIT_CONFIG_NOSYSTEM=1 git -C tools rev-parse --verify
+          HEAD)"
+      - name: Check out the workflow scripts
+        working-directory: ${{ runner.temp }}
+        env: *tools-source
+        run:
+          env -i GIT_CONFIG_NOSYSTEM=1 git -C tools checkout "${TOOLS_SHA:?}" -- scripts/src
+          ':(glob)packages/*/src/**' .bun-version package.json
 
       # The repo's Bun when it pins one, and tools' Bun otherwise.
       - name: Setup Bun
@@ -64,10 +72,6 @@ jobs:
           bun-version-file:
             ${{ hashFiles('.bun-version') != '' && '.bun-version' ||
             format('{0}/tools/.bun-version', runner.temp) }}
-
-      - name: Download the compare script
-        env: *tools-url
-        run: bun "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts" breaking-change
 
       # The title and the command reach the script as environment variables,
       # never through the run line.

@@ -11,7 +11,7 @@ name: release assets
 # later push's run tagged that release; the next release fixes it. It uploads
 # each file the release lacks, then SHA256SUMS last, and replaces none, so a rerun finishes what an
 # earlier attempt left and never changes a file someone may have pinned. Its one script comes from
-# the commit that defines this workflow, as a single file: a caller at a pinned ref runs that ref's
+# the commit that defines this workflow. A caller at a pinned ref runs that ref's
 # script.
 #
 # The caller grants contents: write, id-token: write and attestations: write. The job installs
@@ -68,15 +68,27 @@ jobs:
           path: ${{ runner.temp }}/release-assets
       # actionlint does not know job.workflow_repository or job.workflow_sha, so the step reads
       # them through toJSON.
-      - name: Download the attach script
-        env:
-          TOOLS_URL:
-            https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
-            fromJSON(toJSON(job)).workflow_sha }}
+      - name: Fetch the workflow commit
+        working-directory: ${{ runner.temp }}
+        env: &tools-source
+          TOOLS_REPOSITORY: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          TOOLS_SHA: ${{ fromJSON(toJSON(job)).workflow_sha }}
         run:
-          curl -fsSL --fail-early --retry 6 --retry-all-errors --create-dirs -o
-          "$RUNNER_TEMP/tools/attach-release-assets.sh"
-          "$TOOLS_URL/scripts/src/release/attach-release-assets.sh"
+          env -i GIT_CONFIG_NOSYSTEM=1 git clone --depth=1 --no-checkout --revision="${TOOLS_SHA:?}"
+          "https://github.com/${TOOLS_REPOSITORY:?}.git" tools
+      - name: Verify the workflow commit
+        working-directory: ${{ runner.temp }}
+        env: *tools-source
+        run:
+          test "${TOOLS_SHA:?}" = "$(env -i GIT_CONFIG_NOSYSTEM=1 git -C tools rev-parse --verify
+          HEAD)"
+      - name: Check out the workflow scripts
+        working-directory: ${{ runner.temp }}
+        env: *tools-source
+        run:
+          env -i GIT_CONFIG_NOSYSTEM=1 git -C tools checkout "${TOOLS_SHA:?}" -- scripts/src
+          ':(glob)packages/*/src/**' .bun-version package.json
+
       - name: Attach each file the release lacks
         id: attach
         env:
@@ -86,7 +98,7 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           SHA: ${{ github.sha }}
           GH_TOKEN: ${{ github.token }}
-        run: bash "$RUNNER_TEMP/tools/attach-release-assets.sh"
+        run: bash "$RUNNER_TEMP/tools/scripts/src/release/attach-release-assets.sh"
       # an installer can check each file's provenance against the release's SHA256SUMS
       - name: Attest the release assets
         if: steps.attach.outputs.tag != ''

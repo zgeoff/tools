@@ -174,8 +174,6 @@ jobs:
       ${{ !((github.event.repository && github.event.repository.private) ||
       (!github.event.repository && inputs.private)) }}
     runs-on: ubuntu-latest
-    # 5 minutes, plus 3 for the retries of the tools downloads: curl's 63 s and
-    # the step-script downloader's 90 s window.
     timeout-minutes: 8
     permissions:
       contents: read
@@ -204,25 +202,30 @@ jobs:
         run: &install-body bun install --frozen-lockfile
 
       # actionlint does not know job.workflow_repository or job.workflow_sha,
-      # so the step reads them through toJSON. The first download is the one
-      # script that downloads the others.
-      - &download-downloader
-        name: Download the step script downloader
-        env: &tools-url
-          TOOLS_URL:
-            https://raw.githubusercontent.com/${{ fromJSON(toJSON(job)).workflow_repository }}/${{
-            fromJSON(toJSON(job)).workflow_sha }}
+      # so the step reads them through toJSON.
+      - &tools-fetch
+        name: Fetch the workflow commit
+        working-directory: ${{ runner.temp }}
+        env: &tools-source
+          TOOLS_REPOSITORY: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          TOOLS_SHA: ${{ fromJSON(toJSON(job)).workflow_sha }}
         run:
-          curl -fsSL --retry 6 --retry-all-errors --create-dirs -o
-          "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
-          "$TOOLS_URL/scripts/src/ci/download-step-scripts.ts"
-
-      - &download-scripts
-        name: Download the check scripts
-        env: *tools-url
+          env -i GIT_CONFIG_NOSYSTEM=1 git clone --depth=1 --no-checkout --revision="${TOOLS_SHA:?}"
+          "https://github.com/${TOOLS_REPOSITORY:?}.git" tools
+      - &tools-verify
+        name: Verify the workflow commit
+        working-directory: ${{ runner.temp }}
+        env: *tools-source
         run:
-          &download-scripts-body bun "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
-          bun-checks
+          test "${TOOLS_SHA:?}" = "$(env -i GIT_CONFIG_NOSYSTEM=1 git -C tools rev-parse --verify
+          HEAD)"
+      - &tools-checkout
+        name: Check out the workflow scripts
+        working-directory: ${{ runner.temp }}
+        env: *tools-source
+        run:
+          env -i GIT_CONFIG_NOSYSTEM=1 git -C tools checkout "${TOOLS_SHA:?}" -- scripts/src
+          ':(glob)packages/*/src/**' .bun-version package.json
 
       - *plan
 
@@ -355,8 +358,10 @@ jobs:
       - *setup-node
       - *setup-bun
       - *install
-      - *download-downloader
-      - *download-scripts
+      - *tools-fetch
+      - *tools-verify
+      - *tools-checkout
+
       - *plan
       - *setup-shfmt
       - *setup-actionlint
@@ -390,8 +395,10 @@ jobs:
       - *setup-node
       - *setup-bun
       - *install
-      - *download-downloader
-      - *download-scripts
+      - *tools-fetch
+      - *tools-verify
+      - *tools-checkout
+
       - *plan
       - *setup-shfmt
       - *setup-actionlint
@@ -411,8 +418,7 @@ jobs:
       ${{ !cancelled() || !((github.event.repository && github.event.repository.private) ||
       (!github.event.repository && inputs.private)) }}
     runs-on: ubuntu-latest
-    # The private profile's job runs the tests; the public profile's runs none,
-    # and gets 5 minutes plus 3 for the retries of the tools downloads.
+    # The private profile's job runs the tests; the public profile's runs none.
     timeout-minutes:
       ${{ ((github.event.repository && github.event.repository.private) || (!github.event.repository
       && inputs.private)) && inputs.timeout-minutes || 8 }}
@@ -456,25 +462,36 @@ jobs:
 
       # The public profile's last step needs the downloads too, so they run in
       # either profile, and after a cancel.
-      - name: Download the step script downloader
+      - name: Fetch the workflow commit
+        id: tools-fetch
         if: ${{ always() }}
-        env: *tools-url
+        working-directory: ${{ runner.temp }}
+        env: *tools-source
         run:
-          curl -fsSL --fail-early --retry 6 --retry-all-errors --create-dirs -o
-          "$RUNNER_TEMP/tools/.bun-version" "$TOOLS_URL/.bun-version" -o
-          "$RUNNER_TEMP/tools/scripts/src/ci/download-step-scripts.ts"
-          "$TOOLS_URL/scripts/src/ci/download-step-scripts.ts"
+          env -i GIT_CONFIG_NOSYSTEM=1 git clone --depth=1 --no-checkout --revision="${TOOLS_SHA:?}"
+          "https://github.com/${TOOLS_REPOSITORY:?}.git" tools
+      - name: Verify the workflow commit
+        id: tools-verify
+        if: ${{ always() && steps.tools-fetch.outcome == 'success' }}
+        working-directory: ${{ runner.temp }}
+        env: *tools-source
+        run:
+          test "${TOOLS_SHA:?}" = "$(env -i GIT_CONFIG_NOSYSTEM=1 git -C tools rev-parse --verify
+          HEAD)"
+      - name: Check out the workflow scripts
+        id: tools-checkout
+        if: ${{ always() && steps.tools-verify.outcome == 'success' }}
+        working-directory: ${{ runner.temp }}
+        env: *tools-source
+        run:
+          env -i GIT_CONFIG_NOSYSTEM=1 git -C tools checkout "${TOOLS_SHA:?}" -- scripts/src
+          ':(glob)packages/*/src/**' .bun-version package.json
 
       - name: Setup tools' Bun
-        if: ${{ always() && env.PROFILE == 'public' }}
+        if: ${{ always() && steps.tools-checkout.outcome == 'success' && env.PROFILE == 'public' }}
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: ${{ runner.temp }}/tools/.bun-version
-
-      - name: Download the check scripts
-        if: ${{ always() }}
-        env: *tools-url
-        run: *download-scripts-body
 
       - name: Plan the check scripts
         id: plan
@@ -569,7 +586,7 @@ jobs:
       # Every check step skips in a public repo, and this one runs even after a
       # cancel, so the check fails rather than ending cancelled or skipped.
       - name: Require every job
-        if: ${{ always() && env.PROFILE == 'public' }}
+        if: ${{ always() && steps.tools-checkout.outcome == 'success' && env.PROFILE == 'public' }}
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: bun "$RUNNER_TEMP/tools/scripts/src/ci/collect-failed-jobs.ts"

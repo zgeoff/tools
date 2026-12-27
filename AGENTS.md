@@ -59,8 +59,8 @@ sync/               a private workspace; its src/ holds the sources that repo-sy
                     a shared gate
 scripts/            a private workspace; its src/ holds the step scripts that this repo's workflows
                     run, one folder per area, and the shell scripts that repo-sync and the release
-                    job run; tests sit beside them; a reusable workflow downloads each step script
-                    as it is, so a step script imports no package, and a step that needs one runs a
+                    job run; tests sit beside them; a reusable workflow fetches its scripts
+                    without installing dependencies, so a step that needs a package runs a
                     chex subcommand from npm
 .github/workflows/  this repo's CI, release and sync dispatch, and the reusable workflows that other repos call:
                     bun-checks, checks, pr-gate and pick-tests, repo-sync and its guard,
