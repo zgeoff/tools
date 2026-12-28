@@ -259,6 +259,18 @@ test.each([
     {},
     'image-pins entry "stack.yaml" is not valid',
   ],
+  [
+    'an image pin pattern that ends in a backslash',
+    "image-pins:\n  stack.yaml: ['()|\\']\n",
+    {},
+    'image-pins entry "stack.yaml" is not valid',
+  ],
+  [
+    'an image pin with no path',
+    'image-pins:\n  "": [app@(sha256)]\n',
+    {},
+    'image-pins entry "" is not valid',
+  ],
   ['invalid YAML', 'scripts: [lint\n', {}, 'is not valid YAML'],
 ])('it reports %s', (_, settingsText, packageScripts, expected) => {
   const outcome = parseCIPlan({ settingsText, packageScripts });

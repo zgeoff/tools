@@ -333,6 +333,7 @@ function parseImagePins(value: unknown): Read<ImagePins> {
 
   for (const [path, patterns] of Object.entries(value)) {
     if (
+      path !== '' &&
       Array.isArray(patterns) &&
       patterns.length > 0 &&
       patterns.every((pattern) => isPinPattern(pattern))
@@ -340,7 +341,7 @@ function parseImagePins(value: unknown): Read<ImagePins> {
       pins.push([path, patterns]);
     } else {
       errors.push(
-        `${settingsFile} image-pins entry "${path}" is not valid; list at least one regular expression, each with a capture group around the text that a new pin changes.`,
+        `${settingsFile} image-pins entry "${path}" is not valid; write the path of a file, and list at least one regular expression, each with a capture group around the text that a new pin changes.`,
       );
     }
   }
@@ -355,8 +356,11 @@ function isPinPattern(value: unknown): value is string {
   }
 
   try {
+    // Compiled alone first, because the added alternative can complete a broken pattern.
+    const pattern = new RegExp(value, 'dgmu');
+
     // The empty alternative always matches, so the match lists every group of the pattern.
-    const match = new RegExp(`${value}|`, 'dgmu').exec('');
+    const match = new RegExp(`${pattern.source}|`, pattern.flags).exec('');
 
     return match !== null && match.length > 1;
   } catch {

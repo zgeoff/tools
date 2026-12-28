@@ -139,7 +139,8 @@ async function readFileVersions(
     : undefined;
 }
 
-// True when a file changed and each changed file differs in nothing but its listed image pins.
+// True when a file changed and each changed file differs in nothing but its listed image pins, its
+// mode included.
 async function probeImagePinsOnly(
   request: Readonly<PushFactsRequest>,
   baseSha: string,
@@ -147,16 +148,27 @@ async function probeImagePinsOnly(
 ): Promise<boolean> {
   const pins = new Map(Object.entries(request.imagePins));
 
-  for (const file of changedFiles) {
-    const patterns = pins.get(file);
+  if (!changedFiles.every((file) => pins.has(file))) {
+    return false;
+  }
 
-    const versions =
-      patterns === undefined ? undefined : await readFileVersions(request, baseSha, file);
+  // The summary lists each file that was added, removed or given another mode.
+  const summary = await runCheckedCommand(
+    request.runCommand,
+    ['git', 'diff', '--summary', '--no-renames', baseSha, request.sha],
+    { cwd: request.checkout, env: request.env },
+  );
+
+  if (summary.stdout !== '') {
+    return false;
+  }
+
+  for (const file of changedFiles) {
+    const versions = await readFileVersions(request, baseSha, file);
 
     if (
-      patterns === undefined ||
       versions === undefined ||
-      !isImagePinChange(versions.before, versions.after, patterns)
+      !isImagePinChange(versions.before, versions.after, pins.get(file) ?? [])
     ) {
       return false;
     }

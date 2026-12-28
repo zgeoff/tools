@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readRunFolderPrefix, writeTreeFiles } from '@zgeoff/testing/fs';
 import { readGitEnv, runGit } from '@zgeoff/testing/git';
@@ -156,6 +156,7 @@ async function setupTest() {
     commit,
     commitPush,
     commitOnSideBranch,
+    makeExecutable: (path: string) => chmod(join(repo, path), 0o755),
     answerPinPlan,
     slowTests,
     sha1,
@@ -671,6 +672,27 @@ test('it treats a stack file that is new since the base as more than an image pi
 
   const head = await ctx.commit({
     'stack.yaml': 'app: example.com/app:one\nstore: example.com/store:one\n',
+  });
+
+  ctx.answerPinPlan();
+  ctx.answerBase(base);
+
+  const result = await ctx.runStep({ EVENT: 'push', SHA: head });
+
+  expect(result.runs).toStrictEqual({ deploy: true, build: true, stack: true, app: false });
+});
+
+test('it treats a stack file whose mode changed beside its pin as more than an image pin', async () => {
+  const ctx = await setupTest();
+
+  const base = await ctx.commit({
+    'stack.yaml': 'app: example.com/app:one\nstore: example.com/store:one\n',
+  });
+
+  await ctx.makeExecutable('stack.yaml');
+
+  const head = await ctx.commit({
+    'stack.yaml': 'app: example.com/app:two\nstore: example.com/store:one\n',
   });
 
   ctx.answerPinPlan();

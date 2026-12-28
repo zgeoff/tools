@@ -5,7 +5,9 @@ export function isImagePinChange(
   after: string,
   patterns: readonly string[],
 ): boolean {
-  if (before === after) {
+  // Bytes that are not UTF-8 all decode to one replacement character, so a change among them would
+  // not show.
+  if (before === after || before.includes('\u{FFFD}')) {
     return false;
   }
 
@@ -30,12 +32,12 @@ function collectFixedText(text: string, patterns: readonly string[]): string[] {
   let end = 0;
 
   for (const [from, to] of spans) {
-    // A group inside an earlier group adds no text of its own.
+    // Groups that overlap hold one span between them.
     if (from >= end) {
       parts.push(text.slice(end, from));
-
-      end = to;
     }
+
+    end = Math.max(end, to);
   }
 
   return [...parts, text.slice(end)];

@@ -20,6 +20,7 @@ test.each([
     '{\n  "app": {\n    "digest": "sha256:bbbb"\n',
     true,
   ],
+  ['true for text that two groups overlap on', 'overlap: abcdef\n', 'overlap: axyzuv\n', true],
   [
     'false for the same text under another key',
     '{\n  "other": {\n    "digest": "sha256:aaaa"\n',
@@ -63,6 +64,12 @@ test.each([
     false,
   ],
   [
+    'false for a moved pin beside text that did not decode',
+    '# \u{FFFD}\n  image: example.com/app:11111111@sha256:aaaa\n',
+    '# \u{FFFD}\n  image: example.com/app:22222222@sha256:bbbb\n',
+    false,
+  ],
+  [
     'false for unchanged text',
     '  image: example.com/app:11111111@sha256:aaaa\n',
     '  image: example.com/app:11111111@sha256:aaaa\n',
@@ -73,7 +80,9 @@ test.each([
     isImagePinChange(before, after, [
       String.raw`^ +image: example\.com/app:([0-9a-f]{8})@(sha256:[0-9a-f]{4})$`,
       String.raw`^ +image: example\.com/site:([0-9a-f]{8})@(sha256:[0-9a-f]{4})$`,
+      '^overlap: (a...)',
+      '^overlap: ..(....)$',
       String.raw`^  "app": \{\n    "digest": "(sha256:[0-9a-f]{4})"$`,
     ]),
-  ).toBe(expected);
+  ).toStrictEqual(expected);
 });
