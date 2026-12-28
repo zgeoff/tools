@@ -44,16 +44,16 @@ export async function readPushFacts(request: Readonly<PushFactsRequest>): Promis
 
   const changedFiles = diff.stdout.split('\0').filter((file) => file !== '');
 
-  const runAllReason = await readRunAllReason(request, base.sha, changedFiles);
-
-  if (runAllReason !== null) {
-    return { kind: 'run-all', reason: runAllReason };
-  }
-
   const onlyImagePins = await probeImagePinsOnly(request, base.sha, changedFiles);
 
   if (onlyImagePins) {
     return { kind: 'image-pins', files: changedFiles };
+  }
+
+  const runAllReason = await readRunAllReason(request, base.sha, changedFiles);
+
+  if (runAllReason !== null) {
+    return { kind: 'run-all', reason: runAllReason };
   }
 
   const entries: [string, string[]][] = [];
@@ -75,6 +75,62 @@ export async function readPushFacts(request: Readonly<PushFactsRequest>): Promis
 
   // fromEntries defines each name as an own property, which a name such as __proto__ needs.
   return { kind: 'diff', matches: Object.fromEntries(entries) };
+}
+
+// True when a file changed and each changed file differs in nothing but its listed image pins, its
+// mode included.
+async function probeImagePinsOnly(
+  request: Readonly<PushFactsRequest>,
+  baseSha: string,
+  changedFiles: readonly string[],
+): Promise<boolean> {
+  const pins = new Map(Object.entries(request.imagePins));
+
+  if (!changedFiles.every((file) => pins.has(file))) {
+    return false;
+  }
+
+  // The summary lists each file that was added, removed or given another mode.
+  const summary = await runCheckedCommand(
+    request.runCommand,
+    ['git', 'diff', '--summary', '--no-renames', baseSha, request.sha],
+    { cwd: request.checkout, env: request.env },
+  );
+
+  if (summary.stdout !== '') {
+    return false;
+  }
+
+  for (const file of changedFiles) {
+    const versions = await readFileVersions(request, baseSha, file);
+
+    if (
+      versions === undefined ||
+      !isImagePinChange(versions.before, versions.after, pins.get(file) ?? [])
+    ) {
+      return false;
+    }
+  }
+
+  return changedFiles.length > 0;
+}
+
+async function readFileVersions(
+  request: Readonly<PushFactsRequest>,
+  baseSha: string,
+  file: string,
+): Promise<{ readonly before: string; readonly after: string } | undefined> {
+  const options = { cwd: request.checkout, env: request.env };
+
+  const [before, after] = await Promise.all([
+    request.runCommand(['git', 'show', `${baseSha}:${file}`], options),
+    request.runCommand(['git', 'show', `${request.sha}:${file}`], options),
+  ]);
+
+  // A file added or removed has no other version to compare.
+  return before.exitCode === 0 && after.exitCode === 0
+    ? { before: before.stdout, after: after.stdout }
+    : undefined;
 }
 
 const workflowFolder = '.github/workflows/';
@@ -119,60 +175,4 @@ async function probePinOnlyWorkflow(
   const versions = await readFileVersions(request, baseSha, file);
 
   return versions !== undefined && isPinOnlyChange(versions.before, versions.after);
-}
-
-async function readFileVersions(
-  request: Readonly<PushFactsRequest>,
-  baseSha: string,
-  file: string,
-): Promise<{ readonly before: string; readonly after: string } | undefined> {
-  const options = { cwd: request.checkout, env: request.env };
-
-  const [before, after] = await Promise.all([
-    request.runCommand(['git', 'show', `${baseSha}:${file}`], options),
-    request.runCommand(['git', 'show', `${request.sha}:${file}`], options),
-  ]);
-
-  // A file added or removed has no other version to compare.
-  return before.exitCode === 0 && after.exitCode === 0
-    ? { before: before.stdout, after: after.stdout }
-    : undefined;
-}
-
-// True when a file changed and each changed file differs in nothing but its listed image pins, its
-// mode included.
-async function probeImagePinsOnly(
-  request: Readonly<PushFactsRequest>,
-  baseSha: string,
-  changedFiles: readonly string[],
-): Promise<boolean> {
-  const pins = new Map(Object.entries(request.imagePins));
-
-  if (!changedFiles.every((file) => pins.has(file))) {
-    return false;
-  }
-
-  // The summary lists each file that was added, removed or given another mode.
-  const summary = await runCheckedCommand(
-    request.runCommand,
-    ['git', 'diff', '--summary', '--no-renames', baseSha, request.sha],
-    { cwd: request.checkout, env: request.env },
-  );
-
-  if (summary.stdout !== '') {
-    return false;
-  }
-
-  for (const file of changedFiles) {
-    const versions = await readFileVersions(request, baseSha, file);
-
-    if (
-      versions === undefined ||
-      !isImagePinChange(versions.before, versions.after, pins.get(file) ?? [])
-    ) {
-      return false;
-    }
-  }
-
-  return changedFiles.length > 0;
 }

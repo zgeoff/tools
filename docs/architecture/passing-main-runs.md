@@ -37,14 +37,15 @@ slow tests except `daily`.
 
 When path selection applies, the picker uses the diff for tests marked `run-when-changed` and
 selects tests marked `always` regardless of paths. Under `image-pins` in `.github/ci.yml`, a repo
-can list the pins of images that its own `Main` run built and tested. When the diff holds nothing
-but new values of those pins, the picker selects only the `always` tests. With any other change in
-the diff, such as an earlier commit that no run passed on, the picker uses path selection and also
-selects the tests marked `always-except-image-pins`. On a push, the picker selects all slow tests
-except `daily` for changes that match its lockfile, toolchain or workflow rules. Workflow edits that
-change only recognized, unquoted `zgeoff/tools` commit pins leave path selection in place unless
-another rule selects all tests. In tools, changes under `scripts/` or `sync/` select every non-daily
-slow test. Scheduled runs include daily tests. The owner can also name them in a manual run.
+can list the pins of images and packages that a `Main` run already tested, in any file, a lockfile
+included. When the diff holds nothing but new values of those pins, the picker selects only the
+`always` tests. With any other change in the diff, such as an earlier commit that no run passed on,
+the picker uses path selection and also selects the tests marked `always-except-image-pins`. On a
+push, the picker selects all slow tests except `daily` for changes that match its lockfile,
+toolchain or workflow rules. Workflow edits that change only recognized, unquoted `zgeoff/tools`
+commit pins leave path selection in place unless another rule selects all tests. In tools, changes
+under `scripts/` or `sync/` select every non-daily slow test. Scheduled runs include daily tests.
+The owner can also name them in a manual run.
 
 ## The sync commit
 
