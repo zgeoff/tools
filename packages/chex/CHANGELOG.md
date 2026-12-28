@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.29](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.28...@zgeoff/chex@0.10.29) (2026-12-28)
+
+
+### Features
+
+* **chex:** skip slow tests on a push that only moves image pins ([#1056](https://github.com/zgeoff/tools/issues/1056)) ([b76e380](https://github.com/zgeoff/tools/commit/b76e3808f1d25425b9f39473be424d48d7cd17f2))
+
 ## [0.10.28](https://github.com/zgeoff/tools/compare/@zgeoff/chex@0.10.27...@zgeoff/chex@0.10.28) (2026-12-26)
 
 
