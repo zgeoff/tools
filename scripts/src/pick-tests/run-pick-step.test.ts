@@ -649,6 +649,26 @@ test('it runs the tests of a stack file whose unlisted image moved beside an ima
   expect(result.runs).toStrictEqual({ deploy: true, build: true, stack: true, app: false });
 });
 
+test.each([
+  ['skips the other tests when only the listed pin of a lockfile moved', 'kit@2\nzod@1\n', false],
+  ['runs every test when another line of the lockfile moved too', 'kit@2\nzod@2\n', true],
+])('it %s', async (_label, lock, isRunAll) => {
+  const ctx = await setupTest();
+  const base = await ctx.commit({ 'bun.lock': 'kit@1\nzod@1\n' });
+  const head = await ctx.commit({ 'bun.lock': lock });
+
+  ctx.answerPlan(
+    { deploy: 'always', build: 'always-except-image-pins', app: { runWhenChanged: ['src/**'] } },
+    { 'bun.lock': [String.raw`^kit@(\d+)$`] },
+  );
+
+  ctx.answerBase(base);
+
+  const result = await ctx.runStep({ EVENT: 'push', SHA: head });
+
+  expect(result.runs).toStrictEqual({ deploy: true, build: isRunAll, app: isRunAll });
+});
+
 test('it runs every test for an image pin when no push run has passed', async () => {
   const ctx = await setupTest();
 
