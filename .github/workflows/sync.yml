@@ -38,7 +38,7 @@ permissions:
 jobs:
   sync:
     # The run holds the sync App's key, so a run that Main's workflow_run starts must come from a
-    # push to main of this repository, never from a fork's run or a republish. The schedule and a
+    # push to main of this repository, never from a fork's run or a dispatch. The schedule and a
     # manual dispatch need no such test.
     if: >-
       github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' &&

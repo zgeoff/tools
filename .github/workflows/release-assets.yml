@@ -1,14 +1,10 @@
 name: release assets
 
 # Attaches the files that a test-stage job of the caller's main run built, with their SHA256SUMS, to
-# the GitHub release whose tag points at the caller's commit, and attests them. The building job
+# the newest GitHub release that the caller's commit holds, unless an earlier run finished it, and
+# attests them. The building job
 # holds no credential: it stores the files and SHA256SUMS as one artifact, and outputs the SHA-256
-# of SHA256SUMS, which this job checks before it trusts the list.
-#
-# It attaches only to a release whose tag points at the caller's commit, the rule npm-publish.yml
-# keeps, so a release never holds files built from commits its tag lacks. On a run with no release
-# at its commit, it fails when the newest matching release has no SHA256SUMS, which happens when a
-# later push's run tagged that release; the next release fixes it. It uploads
+# of SHA256SUMS, which this job checks before it trusts the list. It uploads
 # each file the release lacks, then SHA256SUMS last, and replaces none, so a rerun finishes what an
 # earlier attempt left and never changes a file someone may have pinned. Its one script comes from
 # the commit that defines this workflow. A caller at a pinned ref runs that ref's
@@ -29,17 +25,17 @@ on:
         required: true
       tag-match:
         description:
-          'A shell glob that a release tag matches, such as "v*" or "@scope/cli@*"; a tag at the
-          commit that does not match is left alone'
+          'A shell glob that a release tag matches, such as "v*" or "@scope/cli@*"; a release whose
+          tag does not match is left alone'
         type: string
         required: false
         default: 'v*'
     outputs:
       tag:
-        description: The tag of the release the job attached to; empty when no release matched
+        description: The tag of the release the job attached to; empty when it attached nothing
         value: ${{ jobs.attach.outputs.tag }}
       version:
-        description: The version that tag names, such as 1.4.0; empty when no release matched
+        description: The version that tag names, such as 1.4.0; empty when it attached nothing
         value: ${{ jobs.attach.outputs.version }}
 
 jobs:

@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
-# Attaches the files that a test-stage job built, with their SHA256SUMS, to the GitHub release whose
-# tag points at the run's commit. It installs nothing and runs no code from the files: it checks the
-# list against the SHA-256 that the building job output, checks every file against the list, uploads
-# each file the release lacks and then SHA256SUMS, and replaces none. A rerun finishes what an
-# earlier attempt left. An asset the release holds with other content fails the script, and
-# SHA256SUMS is then never uploaded, so the release never lists files it does not hold.
+# Attaches the files that a test-stage job built, with their SHA256SUMS, to the newest GitHub
+# release that the run's commit holds, unless an earlier run finished it. It installs nothing
+# and runs no code from the files: it checks the list against the SHA-256 that the building
+# job output, checks every file against the list, uploads each file the release lacks and then
+# SHA256SUMS, and replaces none. A rerun finishes what an earlier attempt left. An asset the release
+# holds with other content fails the script, and SHA256SUMS is then never uploaded, so the release
+# never lists files it does not hold.
 # Usage: attach-release-assets.sh
 # Env: ASSETS, the folder that holds the files and their SHA256SUMS;
 #      SUMS_SHA256, the SHA-256 that the building job computed for SHA256SUMS;
 #      TAG_MATCH, a shell glob that a release tag must match (default v*);
 #      REPOSITORY, the owner/name of the repository that holds the release;
 #      SHA, the commit this run built;
-#      GH_TOKEN, a token that reads the repository's tags and writes its releases;
-#      GITHUB_OUTPUT, where the tag and version go (optional): both empty when no release matched.
+#      GH_TOKEN, a token that writes the repository's releases;
+#      GITHUB_OUTPUT, where the tag and version go (optional): both empty when nothing is attached.
 set -euo pipefail
 
 missing=()
@@ -108,69 +109,37 @@ done
 
 shopt -u dotglob nullglob
 
-# An attached file must come from a commit that its release holds, and a later run's files hold
-# later commits, so a run attaches only to a release whose tag points at the run's commit.
-# shellcheck disable=SC2016 # the $owner, $name and $endCursor are GraphQL variables, not shell
-query='query($owner:String!,$name:String!,$endCursor:String){repository(owner:$owner,name:$name){refs(refPrefix:"refs/tags/",first:100,after:$endCursor){nodes{name target{oid ... on Tag{target{oid ... on Tag{target{oid ... on Tag{target{oid}}}}}}}} pageInfo{hasNextPage endCursor}}}}'
+pattern=${TAG_MATCH:-v*}
 
-tags=$(gh api graphql --paginate -f owner="${REPOSITORY%%/*}" -f name="${REPOSITORY#*/}" -f query="$query" 2> /dev/null |
-  jq -r -s --arg sha "$SHA" \
-    '[.[].data.repository.refs.nodes | if type == "array" then .[] else error("nodes") end
-      | select(any([.target | recurse(.target?; . != null) | .oid][]; . == $sha)) | .name
-      | if type == "string" then . else error("name") end] | .[]' 2> /dev/null) || {
-  echo "::error::reading the tags of $REPOSITORY failed"
+releases=$(gh release list --repo "$REPOSITORY" --limit 1000 --exclude-drafts --json tagName --jq '.[].tagName' 2> /dev/null) || {
+  echo "::error::listing the releases of $REPOSITORY failed"
   exit 1
 }
 
-pattern=${TAG_MATCH:-v*}
-matching=()
+tag=""
 
+# The newest release that the commit holds: a rerun of an older commit, or a release branch, must
+# not put its files on a release made elsewhere.
 while IFS= read -r candidate; do
   # shellcheck disable=SC2053 # the unquoted pattern is the glob on purpose
-  if [ -n "$candidate" ] && [[ $candidate == $pattern ]]; then
-    matching+=("$candidate")
+  if [ -z "$candidate" ] || ! [[ $candidate == $pattern ]]; then
+    continue
   fi
-done <<< "$tags"
 
-if [ "${#matching[@]}" -eq 0 ]; then
-  # No release is at this commit, which is the common case. The newest release must still hold
-  # its files: when a later run made its tag, no run ever attaches them, and that release fails
-  # every run until the next release ships. Pushes queue whole main runs, so the run that made the
-  # newest release has finished its upload before this run starts.
-  newest=$(gh release list --repo "$REPOSITORY" --limit 1000 --exclude-drafts --json tagName --jq '.[].tagName' 2> /dev/null) || {
-    echo "::error::listing the releases of $REPOSITORY failed"
+  position=$(gh api "repos/$REPOSITORY/compare/$(jq -rn --arg tag "$candidate" '$tag | @uri')...$SHA" --jq .status 2> /dev/null) || {
+    echo "::error::comparing $candidate with ${SHA:0:7} failed"
     exit 1
   }
 
-  newest_tag=""
-
-  while IFS= read -r candidate; do
-    # shellcheck disable=SC2053 # the unquoted pattern is the glob on purpose
-    if [ -n "$candidate" ] && [[ $candidate == $pattern ]]; then
-      newest_tag=$candidate
-      break
-    fi
-  done <<< "$newest"
-
-  if [[ $newest_tag == -* ]]; then
-    echo "::error::the tag $newest_tag starts with \"-\", which gh reads as a flag"
-    exit 1
+  if [ "$position" = ahead ] || [ "$position" = identical ]; then
+    tag=$candidate
+    break
   fi
+done <<< "$releases"
 
-  if [ -n "$newest_tag" ]; then
-    # An upload that GitHub cut off leaves an asset in the "starter" state, which holds no file.
-    held=$(gh release view "$newest_tag" --repo "$REPOSITORY" --json assets --jq 'any(.assets[]; .name == "SHA256SUMS" and .state == "uploaded")' 2> /dev/null) || {
-      echo "::error::reading the release $newest_tag of $REPOSITORY failed"
-      exit 1
-    }
-
-    if [ "$held" != true ]; then
-      echo "::error::the newest release, $newest_tag, has no SHA256SUMS, so no run finished attaching its files. Ship the next release to fix it."
-      exit 1
-    fi
-  fi
-
-  echo "no release tag matching $pattern points at ${SHA:0:7}; nothing to attach"
+# Ends the script when there is nothing for this run to attach.
+finish_without_release() {
+  echo "$1; nothing to attach"
 
   if [ -n "${GITHUB_OUTPUT:-}" ]; then
     {
@@ -180,14 +149,11 @@ if [ "${#matching[@]}" -eq 0 ]; then
   fi
 
   exit 0
-fi
+}
 
-if [ "${#matching[@]}" -gt 1 ]; then
-  echo "::error::more than one release tag matching $pattern points at ${SHA:0:7}: ${matching[*]}"
-  exit 1
+if [ -z "$tag" ]; then
+  finish_without_release "${SHA:0:7} holds no release that matches $pattern"
 fi
-
-tag=${matching[0]}
 
 # A tag that starts with "-" would read as a flag of gh.
 if [[ $tag == -* ]]; then
@@ -208,6 +174,17 @@ release=$(gh release view "$tag" --repo "$REPOSITORY" --json assets 2> /dev/null
   echo "::error::reading the release $tag of $REPOSITORY failed"
   exit 1
 }
+
+# This run's own SHA256SUMS goes through the loop below, so a rerun still outputs the tag that the
+# later jobs need.
+shipped=$(jq -r '[.assets[] | select(.name == "SHA256SUMS" and .state == "uploaded") | .digest][0] // ""' <<< "$release") || {
+  echo "::error::the release $tag lists its assets in no form this script reads"
+  exit 1
+}
+
+if [ -n "$shipped" ] && [ "$shipped" != "sha256:$SUMS_SHA256" ]; then
+  finish_without_release "an earlier run shipped $tag"
+fi
 
 failed=0
 

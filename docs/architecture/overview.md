@@ -14,7 +14,6 @@ flowchart TD
     Main -->|Packed tarballs| Publish[npm publish]
     Release -->|Release pull request merges| Main
     Release -->|Successful release job| Publish
-    Recovery[Recovery dispatch on main] -->|Packed tarballs, tag check skipped| Publish
     Sync -->|May open or update| SyncPR[Sync pull request]
     Publish -->|May prompt| UpdatePR[Dependency pull request]
     SyncPR --> Receiving[Configured receiving repo checks]
@@ -59,14 +58,17 @@ change before it lands. You can update a receiving repo's
 independently.
 
 Before allowing tags, the release job checks that the newest pending release pull request merged at
-the tested commit or an ancestor. A later run can tag an ancestor. In a normal run, the publish job
-checks that npm lacks the version and that the release tag points to the packed commit. It checks
-each tarball's digest before publishing. The calling workflow uses npm trusted publishing, so it
-needs no npm token. Keep package builds and install scripts out of the publish job.
+the tested commit or an ancestor. A later run can tag an ancestor. The publish job publishes each
+version that npm lacks, so when a release's own run fails or is replaced, the next run that passes
+publishes the version. A package published that way can hold commits merged after its tag. The
+publish job checks each tarball's digest before publishing. The calling workflow uses npm trusted
+publishing, so it needs no npm token. Keep package builds and install scripts out of the publish
+job.
 
 The [release asset workflow](../../.github/workflows/release-assets.yml) verifies the checksum list
-against the build output and checks each file against the list. It uploads and attests files only
-for the release tagged at the build commit, so the files match the release source.
+against the build output and checks each file against the list. It uploads and attests files for the
+newest release tagged at the build commit or an ancestor of it, unless an earlier run finished that
+release.
 
 The [audit repair workflow](../../.github/workflows/audit-fix.yml) opens a pull request for
 dependency fixes. When it adds or renews an ignore, it turns off auto-merge so you can review the

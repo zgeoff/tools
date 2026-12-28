@@ -20,7 +20,7 @@ jobs:
   dispatch:
     name: Dispatch the sync
     # The run holds an App token, so it starts only from a green push to main
-    # of this repository, never from a fork's run or a republish.
+    # of this repository, never from a fork's run or a dispatch.
     if: >-
       github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
