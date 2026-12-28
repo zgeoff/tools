@@ -1,11 +1,11 @@
-import type { SlowTest, SlowTests } from './types.ts';
+import type { ImagePins, SlowTest, SlowTests } from './types.ts';
 
 export type SlowTestsParse =
-  | { readonly kind: 'parsed'; readonly slowTests: SlowTests }
+  | { readonly kind: 'parsed'; readonly slowTests: SlowTests; readonly imagePins: ImagePins }
   | { readonly kind: 'refused'; readonly reason: string };
 
-// Reads the slowTests field of the JSON that `chex ci-plan --json` prints. A plan without the field
-// has no slow tests.
+// Reads the slowTests and imagePins fields of the JSON that `chex ci-plan --json` prints. A plan
+// without a field has no slow tests, or no image pins.
 export function parseSlowTests(planText: string): SlowTestsParse {
   let plan: unknown;
 
@@ -19,10 +19,16 @@ export function parseSlowTests(planText: string): SlowTestsParse {
     return { kind: 'refused', reason: 'the plan from chex ci-plan is not an object' };
   }
 
+  const imagePins = parseImagePins(plan['imagePins']);
+
+  if (imagePins === null) {
+    return { kind: 'refused', reason: 'imagePins in the plan is not understood' };
+  }
+
   const field = plan['slowTests'];
 
   if (field === undefined) {
-    return { kind: 'parsed', slowTests: {} };
+    return { kind: 'parsed', slowTests: {}, imagePins };
   }
 
   if (!isRecord(field)) {
@@ -45,15 +51,41 @@ export function parseSlowTests(planText: string): SlowTestsParse {
   }
 
   // fromEntries defines each name as an own property, which a name such as __proto__ needs.
-  return { kind: 'parsed', slowTests: Object.fromEntries(entries) };
+  return { kind: 'parsed', slowTests: Object.fromEntries(entries), imagePins };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function parseImagePins(field: unknown): ImagePins | null {
+  if (field === undefined) {
+    return {};
+  }
+
+  if (!isRecord(field)) {
+    return null;
+  }
+
+  const entries: [string, readonly string[]][] = [];
+
+  for (const [path, patterns] of Object.entries(field)) {
+    if (!isStringList(patterns)) {
+      return null;
+    }
+
+    entries.push([path, patterns]);
+  }
+
+  return Object.fromEntries(entries);
+}
+
+function isStringList(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
 function parseSlowTest(value: unknown): SlowTest | null {
-  if (value === 'always' || value === 'daily') {
+  if (value === 'always' || value === 'always-except-image-pins' || value === 'daily') {
     return value;
   }
 
@@ -63,9 +95,5 @@ function parseSlowTest(value: unknown): SlowTest | null {
 
   const paths = value['runWhenChanged'];
 
-  if (!Array.isArray(paths) || !paths.every((path): path is string => typeof path === 'string')) {
-    return null;
-  }
-
-  return { runWhenChanged: paths };
+  return isStringList(paths) ? { runWhenChanged: paths } : null;
 }

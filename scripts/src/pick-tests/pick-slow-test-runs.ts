@@ -92,6 +92,16 @@ function pickPushRow(choice: Readonly<SlowTestChoice>, name: string): SlowTestRo
     return { name, run: true, why: 'it always runs' };
   }
 
+  if (choice.push.kind === 'image-pins') {
+    const files = choice.push.files.join(', ');
+
+    return { name, run: false, why: `only image pins changed, in ${files}` };
+  }
+
+  if (test === 'always-except-image-pins') {
+    return { name, run: true, why: 'more than image pins changed' };
+  }
+
   const matches = choice.push.matches[name] ?? [];
 
   return matches.length > 0

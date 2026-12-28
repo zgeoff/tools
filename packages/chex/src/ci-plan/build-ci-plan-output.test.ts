@@ -10,7 +10,7 @@ test('it prints the plan as one line of JSON and exits 0', () => {
   expect(output).toStrictEqual({
     exitCode: 0,
     lines: [
-      '{"scripts":["lint","boundaries"],"nodeVersion":"24","timeoutMinutes":20,"slowTests":{"images":"always"}}',
+      '{"scripts":["lint","boundaries"],"nodeVersion":"24","timeoutMinutes":20,"slowTests":{"images":"always"},"imagePins":{}}',
     ],
   });
 });
@@ -20,7 +20,7 @@ test('it prints an empty plan for a repo with no file and no package.json', () =
 
   expect(output).toStrictEqual({
     exitCode: 0,
-    lines: ['{"scripts":[],"nodeVersion":null,"timeoutMinutes":20,"slowTests":{}}'],
+    lines: ['{"scripts":[],"nodeVersion":null,"timeoutMinutes":20,"slowTests":{},"imagePins":{}}'],
   });
 });
 
@@ -29,7 +29,7 @@ test('it prints an empty plan for listed scripts when there is no package.json',
 
   expect(output).toStrictEqual({
     exitCode: 0,
-    lines: ['{"scripts":[],"nodeVersion":null,"timeoutMinutes":20,"slowTests":{}}'],
+    lines: ['{"scripts":[],"nodeVersion":null,"timeoutMinutes":20,"slowTests":{},"imagePins":{}}'],
   });
 });
 
@@ -39,7 +39,7 @@ test('it prints a slow test named __proto__', () => {
   expect(output).toStrictEqual({
     exitCode: 0,
     lines: [
-      '{"scripts":[],"nodeVersion":null,"timeoutMinutes":20,"slowTests":{"__proto__":"always"}}',
+      '{"scripts":[],"nodeVersion":null,"timeoutMinutes":20,"slowTests":{"__proto__":"always"},"imagePins":{}}',
     ],
   });
 });
@@ -53,7 +53,7 @@ test('it prints each error as an error annotation and exits 1', () => {
   expect(output).toStrictEqual({
     exitCode: 1,
     lines: [
-      '::error::.github/ci.yml has the unknown key "retries"; remove it, or use one of scripts, node-version, timeout-minutes, slow-tests.',
+      '::error::.github/ci.yml has the unknown key "retries"; remove it, or use one of scripts, node-version, timeout-minutes, slow-tests, image-pins.',
       '::error::.github/ci.yml lists "build", but package.json defines no script of that name; add the script or remove it from scripts.',
     ],
   });
@@ -65,7 +65,7 @@ test('it escapes a newline in an error so it stays on one line', () => {
   expect(output).toStrictEqual({
     exitCode: 1,
     lines: [
-      '::error::.github/ci.yml has the unknown key "a%0A::error::forged"; remove it, or use one of scripts, node-version, timeout-minutes, slow-tests.',
+      '::error::.github/ci.yml has the unknown key "a%0A::error::forged"; remove it, or use one of scripts, node-version, timeout-minutes, slow-tests, image-pins.',
     ],
   });
 });
@@ -84,6 +84,6 @@ test('it plans the standard list from a package.json with no scripts key', () =>
 
   expect(output).toStrictEqual({
     exitCode: 0,
-    lines: ['{"scripts":[],"nodeVersion":null,"timeoutMinutes":20,"slowTests":{}}'],
+    lines: ['{"scripts":[],"nodeVersion":null,"timeoutMinutes":20,"slowTests":{},"imagePins":{}}'],
   });
 });

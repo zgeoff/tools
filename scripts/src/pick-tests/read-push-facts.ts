@@ -1,10 +1,11 @@
 import { runCheckedCommand } from '../ci/run-checked-command.ts';
 import type { RunCommand } from '../ci/run-command.ts';
 import { runPathMatch } from '../paths-changed/run-path-match.ts';
+import { isImagePinChange } from './is-image-pin-change.ts';
 import { isLockfileOrToolchainFile } from './is-lockfile-or-toolchain-file.ts';
 import { isPinOnlyChange } from './is-pin-only-change.ts';
 import { readPickBase } from './read-pick-base.ts';
-import type { PushFacts, SlowTests } from './types.ts';
+import type { ImagePins, PushFacts, SlowTests } from './types.ts';
 
 export interface PushFactsRequest {
   readonly repo: string;
@@ -18,6 +19,8 @@ export interface PushFactsRequest {
   readonly runCommand: RunCommand;
 
   readonly slowTests: SlowTests;
+
+  readonly imagePins: ImagePins;
 
   // Globs, besides the lockfiles, toolchain files and workflows, whose change runs every test.
   readonly extraRunAll: readonly string[];
@@ -45,6 +48,12 @@ export async function readPushFacts(request: Readonly<PushFactsRequest>): Promis
 
   if (runAllReason !== null) {
     return { kind: 'run-all', reason: runAllReason };
+  }
+
+  const onlyImagePins = await probeImagePinsOnly(request, base.sha, changedFiles);
+
+  if (onlyImagePins) {
+    return { kind: 'image-pins', files: changedFiles };
   }
 
   const entries: [string, string[]][] = [];
@@ -107,6 +116,16 @@ async function probePinOnlyWorkflow(
   baseSha: string,
   file: string,
 ): Promise<boolean> {
+  const versions = await readFileVersions(request, baseSha, file);
+
+  return versions !== undefined && isPinOnlyChange(versions.before, versions.after);
+}
+
+async function readFileVersions(
+  request: Readonly<PushFactsRequest>,
+  baseSha: string,
+  file: string,
+): Promise<{ readonly before: string; readonly after: string } | undefined> {
   const options = { cwd: request.checkout, env: request.env };
 
   const [before, after] = await Promise.all([
@@ -114,10 +133,34 @@ async function probePinOnlyWorkflow(
     request.runCommand(['git', 'show', `${request.sha}:${file}`], options),
   ]);
 
-  // A workflow added or removed has no other version to compare.
-  if (before.exitCode !== 0 || after.exitCode !== 0) {
-    return false;
+  // A file added or removed has no other version to compare.
+  return before.exitCode === 0 && after.exitCode === 0
+    ? { before: before.stdout, after: after.stdout }
+    : undefined;
+}
+
+// True when a file changed and each changed file differs in nothing but its listed image pins.
+async function probeImagePinsOnly(
+  request: Readonly<PushFactsRequest>,
+  baseSha: string,
+  changedFiles: readonly string[],
+): Promise<boolean> {
+  const pins = new Map(Object.entries(request.imagePins));
+
+  for (const file of changedFiles) {
+    const patterns = pins.get(file);
+
+    const versions =
+      patterns === undefined ? undefined : await readFileVersions(request, baseSha, file);
+
+    if (
+      patterns === undefined ||
+      versions === undefined ||
+      !isImagePinChange(versions.before, versions.after, patterns)
+    ) {
+      return false;
+    }
   }
 
-  return isPinOnlyChange(before.stdout, after.stdout);
+  return changedFiles.length > 0;
 }

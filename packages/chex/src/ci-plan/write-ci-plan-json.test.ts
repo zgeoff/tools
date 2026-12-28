@@ -42,7 +42,7 @@ test('it prints the plan as one line of JSON and exits 0', async () => {
   expect({ exitCode, output: ctx.output }).toStrictEqual({
     exitCode: 0,
     output: [
-      '{"scripts":["lint","boundaries"],"nodeVersion":"24","timeoutMinutes":20,"slowTests":{"images":"always"}}\n',
+      '{"scripts":["lint","boundaries"],"nodeVersion":"24","timeoutMinutes":20,"slowTests":{"images":"always"},"imagePins":{}}\n',
     ],
   });
 });
@@ -53,7 +53,9 @@ test('it prints an empty plan for a repo with no file and no package.json', asyn
 
   expect({ exitCode, output: ctx.output }).toStrictEqual({
     exitCode: 0,
-    output: ['{"scripts":[],"nodeVersion":null,"timeoutMinutes":20,"slowTests":{}}\n'],
+    output: [
+      '{"scripts":[],"nodeVersion":null,"timeoutMinutes":20,"slowTests":{},"imagePins":{}}\n',
+    ],
   });
 });
 
@@ -68,7 +70,7 @@ test('it prints each error as an error annotation line and exits 1', async () =>
   expect({ exitCode, output: ctx.output }).toStrictEqual({
     exitCode: 1,
     output: [
-      '::error::.github/ci.yml has the unknown key "retries"; remove it, or use one of scripts, node-version, timeout-minutes, slow-tests.\n',
+      '::error::.github/ci.yml has the unknown key "retries"; remove it, or use one of scripts, node-version, timeout-minutes, slow-tests, image-pins.\n',
       '::error::.github/ci.yml lists "build", but package.json defines no script of that name; add the script or remove it from scripts.\n',
     ],
   });
@@ -103,6 +105,7 @@ test('it prints the plan on stdout of the chex command and exits 0', async () =>
 
   expect({ exitCode, stdout }).toStrictEqual({
     exitCode: 0,
-    stdout: '{"scripts":["lint"],"nodeVersion":null,"timeoutMinutes":9,"slowTests":{}}\n',
+    stdout:
+      '{"scripts":["lint"],"nodeVersion":null,"timeoutMinutes":9,"slowTests":{},"imagePins":{}}\n',
   });
 });
