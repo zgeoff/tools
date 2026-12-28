@@ -287,8 +287,13 @@ test('#openMCPAuth with the app Kysely keeps a refresh made during an app transa
   const again = await server.refresh(server.grant.refreshToken);
 
   expect(outcome).toBe('rolled back');
+
+  const answeredBody = await readJSONRecord(answered);
+  const againBody = await readJSONRecord(again);
+
+  // a saved refresh repeats its answer
   expect(answered.status).toBe(200);
-  expect(again.status).toBe(400);
+  expect(againBody['refresh_token']).toBe(answeredBody['refresh_token']);
 });
 
 test('#openMCPAuth with a Database that another Kysely shares loses a revoke to that Kysely rollback', async () => {
@@ -313,9 +318,12 @@ test('#openMCPAuth with a Database that another Kysely shares loses a refresh to
   await transaction.rollBack();
 
   const again = await server.refresh(server.grant.refreshToken);
+  const answeredBody = await readJSONRecord(answered);
+  const againBody = await readJSONRecord(again);
 
   expect(answered.status).toBe(200);
   expect(again.status).toBe(200);
+  expect(againBody['refresh_token']).not.toBe(answeredBody['refresh_token']);
 });
 
 test('#close leaves the app Kysely running', async () => {

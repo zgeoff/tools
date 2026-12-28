@@ -59,6 +59,7 @@ export async function openMCPAuth<Scope extends string, Limits = null>(
     services: services.state,
     signIns,
     enrollments: createEnrollmentState(options.clock.now),
+    refreshes: new Map(),
     consentFields: options.grantLimits ?? null,
   } satisfies RouteContext);
 

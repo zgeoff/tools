@@ -20,6 +20,9 @@ export interface RouteContext {
   readonly services: ServiceState<string>;
   readonly signIns: SignInState;
   readonly enrollments: EnrollmentState;
+
+  // the last refresh of each refresh token still in progress, by the token's hash
+  readonly refreshes: Map<string, Promise<Response>>;
   readonly consentFields: Pick<
     GrantLimits<unknown>,
     'renderConsentFields' | 'parseConsentFields'

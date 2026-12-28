@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, onTestFinished, setSystemTime, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -183,11 +183,17 @@ test('#answerTokenRequest leaves no token after a revoke that follows a refresh'
   expect(ctx.countRows(tokens.grantID).refreshTokens).toBe(0);
 });
 
-test('#answerTokenRequest ends the grant of a client that presents a refresh token it was already replaced', async () => {
+test('#answerTokenRequest ends the grant of a client that presents a refresh token replaced over a minute ago', async () => {
   const ctx = await setupTest();
   const tokens = await authorizeTestClient(ctx.auth, { scopes: ['read'] });
 
   await ctx.refresh(tokens.clientID, tokens.refreshToken);
+
+  setSystemTime(new Date(Date.now() + 62_000));
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
 
   const replay = await ctx.refresh(tokens.clientID, tokens.refreshToken);
   const grants = await ctx.auth.grants.list();
@@ -195,34 +201,73 @@ test('#answerTokenRequest ends the grant of a client that presents a refresh tok
   expect(replay.status).toBe(400);
   expect(grants).toStrictEqual([]);
   expect(ctx.revoked).toStrictEqual([tokens.grantID]);
+
+  expect(ctx.events.at(-1)).toMatchObject({
+    kind: 'token_exchange',
+    outcome: 'rejected',
+    reason: 'invalid_grant',
+  });
 });
 
-test('#answerTokenRequest ends the grant when two refreshes of one token run together', async () => {
+test('#answerTokenRequest repeats its answer to a refresh token replaced less than a minute ago', async () => {
+  const ctx = await setupTest();
+  const tokens = await authorizeTestClient(ctx.auth, { scopes: ['read'] });
+
+  const TokensSchema = z.object({ access_token: z.string(), refresh_token: z.string() });
+
+  const first = await ctx.refresh(tokens.clientID, tokens.refreshToken);
+
+  setSystemTime(new Date(Date.now() + 50_000));
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
+
+  const second = await ctx.refresh(tokens.clientID, tokens.refreshToken);
+  const firstBody: unknown = await first.json();
+  const secondBody: unknown = await second.json();
+
+  const firstTokens = TokensSchema.parse(firstBody);
+  const secondTokens = TokensSchema.parse(secondBody);
+
+  const next = await ctx.refresh(tokens.clientID, secondTokens.refresh_token);
+
+  expect(secondTokens).toStrictEqual(firstTokens);
+  expect(next.status).toBe(200);
+  expect(ctx.revoked).toStrictEqual([]);
+});
+
+test('#answerTokenRequest gives refreshes of one token that run together the same tokens', async () => {
   const ctx = await setupTest();
   const tokens = await authorizeTestClient(ctx.auth, { scopes: ['read'] });
 
   const answers = await Promise.all([
     ctx.refresh(tokens.clientID, tokens.refreshToken),
     ctx.refresh(tokens.clientID, tokens.refreshToken),
+    ctx.refresh(tokens.clientID, tokens.refreshToken),
   ]);
 
   const bodies: unknown[] = await Promise.all(answers.map((answer) => answer.json()));
 
-  const issued = bodies.flatMap(
-    (body) => z.object({ access_token: z.string() }).safeParse(body).data?.access_token ?? [],
-  );
+  const issued = bodies.map((body) => z.object({ access_token: z.string() }).parse(body));
 
-  const verified = await Promise.all(issued.map((token) => ctx.auth.verify(token)));
+  const access = await ctx.auth.verify(issued[0]?.access_token ?? '');
 
-  expect(ctx.countRows(tokens.grantID)).toStrictEqual({
-    grants: 0,
-    accessTokens: 0,
-    refreshTokens: 0,
-    sessions: 0,
-  });
+  expect(new Set(issued.map((body) => body.access_token)).size).toBe(1);
+  expect(access).toMatchObject({ kind: 'oauth', grantID: tokens.grantID });
+  expect(ctx.revoked).toStrictEqual([]);
+});
 
-  expect(verified.every((access) => access === null)).toBeTrue();
-  expect(ctx.revoked).toStrictEqual([tokens.grantID]);
+test('#answerTokenRequest repeats no answer once the grant is revoked', async () => {
+  const ctx = await setupTest();
+  const tokens = await authorizeTestClient(ctx.auth, { scopes: ['read'] });
+
+  await ctx.refresh(tokens.clientID, tokens.refreshToken);
+  await ctx.other.grants.revoke(tokens.grantID);
+
+  const replay = await ctx.refresh(tokens.clientID, tokens.refreshToken);
+
+  expect(replay.status).toBe(400);
 });
 
 test('#answerTokenRequest revokes nothing when another client presents a replaced refresh token', async () => {
