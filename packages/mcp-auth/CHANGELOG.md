@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.13](https://github.com/zgeoff/tools/compare/@zgeoff/mcp-auth@0.5.12...@zgeoff/mcp-auth@0.5.13) (2026-12-28)
+
+
+### Bug Fixes
+
+* **mcp-auth:** keep a sign-in that several sessions share ([#1054](https://github.com/zgeoff/tools/issues/1054)) ([199e44c](https://github.com/zgeoff/tools/commit/199e44c6f83c005a8493045950e3d966874887ae))
+
 ## [0.5.12](https://github.com/zgeoff/tools/compare/@zgeoff/mcp-auth@0.5.11...@zgeoff/mcp-auth@0.5.12) (2026-12-26)
 
 
