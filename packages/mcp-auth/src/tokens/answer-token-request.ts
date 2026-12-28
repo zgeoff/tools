@@ -1,3 +1,4 @@
+import { toSettledResult } from '@zgeoff/std';
 import type { RouteContext } from '../sign-in/route-context.ts';
 import { removeGrantRows } from '../store/remove-grant-rows.ts';
 import type { GrantID, Requester } from '../types.ts';
@@ -41,25 +42,7 @@ export async function answerTokenRequest(
     return answerClientCredentialsRequest(ctx, request, form, requester);
   }
 
-  const refreshing = await readRefreshToken(ctx, form);
-
-  // A refresh token that its own client presents after the core replaced it
-  // means the client lost track of its tokens, or someone copied them.
-  if (refreshing?.isSpent === true && refreshing.clientID === form.get('client_id')) {
-    await removeGrantRows(ctx.store, [refreshing.grantID]);
-
-    return buildOAuthError(400, 'invalid_grant', 'the refresh token was already used');
-  }
-
-  const response = await ctx.store.auth.handler(
-    buildBetterAuthRequest(ctx.origin, request, { path: '/oauth2/token', body }),
-  );
-
-  if (response.ok) {
-    await removeTokenSessions(ctx.store);
-  }
-
-  const answer = response.ok ? response : await readRefusal(ctx, { response, form, refreshing });
+  const answer = await answerExchange(ctx, request, { form, body });
 
   await recordTokenExchange(ctx, {
     form,
@@ -71,9 +54,49 @@ export async function answerTokenRequest(
   return answer;
 }
 
+interface TokenForm {
+  readonly form: Readonly<URLSearchParams>;
+  readonly body: string;
+}
+
+// Only a refresh of a token the core holds takes a turn, so a caller without one
+// can fill no queue.
+async function answerExchange(
+  ctx: RouteContext,
+  request: Request,
+  exchange: TokenForm,
+): Promise<Response> {
+  if (hasUnclearField(exchange.form)) {
+    return buildOAuthError(400, 'invalid_request', 'a parameter is repeated or malformed');
+  }
+
+  const refreshToken = exchange.form.get('refresh_token');
+
+  const refreshing = await readRefreshToken(ctx, exchange.form);
+
+  return refreshing === null || refreshToken === null
+    ? runExchange(ctx, request, exchange)
+    : runInTurn(ctx.refreshes, deriveTokenHash(refreshToken), () =>
+        runExchange(ctx, request, exchange),
+      );
+}
+
+// better-auth keeps the last of a repeated field and trims the grant type, so
+// it could serve another refresh than the one checked here.
+function hasUnclearField(form: Readonly<URLSearchParams>): boolean {
+  const grantType = form.get('grant_type');
+
+  return (
+    ['grant_type', 'refresh_token', 'client_id'].some((name) => form.getAll(name).length > 1) ||
+    grantType !== (grantType?.trim() ?? null)
+  );
+}
+
 interface RefreshToken {
   readonly grantID: GrantID;
   readonly clientID: string;
+
+  // replaced or revoked, and past the time in which better-auth repeats its answer
   readonly isSpent: boolean;
 }
 
@@ -90,7 +113,7 @@ async function readRefreshToken(
 
   const row = await ctx.store.db
     .selectFrom('oauthRefreshToken')
-    .select(['userId', 'clientId', 'revoked', 'rotatedAt'])
+    .select(['userId', 'clientId', 'revoked', 'rotatedAt', 'rotationReplayExpiresAt'])
     .where('token', '=', deriveTokenHash(refreshToken))
     .executeTakeFirst();
 
@@ -101,8 +124,44 @@ async function readRefreshToken(
   return {
     grantID: row.userId,
     clientID: row.clientId,
-    isSpent: row.revoked !== null || row.rotatedAt !== null,
+    isSpent:
+      (row.revoked !== null || row.rotatedAt !== null) &&
+      !isRepeatable(row.rotationReplayExpiresAt),
   };
+}
+
+// better-auth compares the same column with the system clock.
+function isRepeatable(expiresAt: string | null): boolean {
+  return expiresAt !== null && Date.parse(expiresAt) >= Date.now();
+}
+
+async function runExchange(
+  ctx: RouteContext,
+  request: Request,
+  exchange: TokenForm,
+): Promise<Response> {
+  const form = exchange.form;
+
+  const refreshing = await readRefreshToken(ctx, form);
+
+  // A refresh token that its own client presents this long after the core
+  // replaced it means the client lost track of its tokens, or someone copied
+  // them.
+  if (refreshing?.isSpent === true && refreshing.clientID === form.get('client_id')) {
+    await removeGrantRows(ctx.store, [refreshing.grantID]);
+
+    return buildOAuthError(400, 'invalid_grant', 'the refresh token was already used');
+  }
+
+  const response = await ctx.store.auth.handler(
+    buildBetterAuthRequest(ctx.origin, request, { path: '/oauth2/token', body: exchange.body }),
+  );
+
+  if (response.ok) {
+    await removeTokenSessions(ctx.store);
+  }
+
+  return response.ok ? response : readRefusal(ctx, { response, form, refreshing });
 }
 
 interface Refusal {
@@ -140,7 +199,8 @@ async function readRefusal(ctx: RouteContext, refusal: Refusal): Promise<Respons
   ) {
     const now = await readRefreshToken(ctx, refusal.form);
 
-    if (now?.isSpent === true) {
+    // better-auth removes the row of a token replayed too late
+    if (now === null || now.isSpent) {
       await removeGrantRows(ctx.store, [refreshing.grantID]);
 
       return buildOAuthError(400, 'invalid_grant', 'the refresh token was already used');
@@ -148,4 +208,33 @@ async function readRefusal(ctx: RouteContext, refusal: Refusal): Promise<Respons
   }
 
   return refusal.response;
+}
+
+// Runs the refreshes of one token one after another. better-auth stores the
+// answer it repeats only once the first refresh is done, so a refresh beside it
+// would be refused.
+async function runInTurn(
+  refreshes: Map<string, Promise<Response>>,
+  tokenHash: string,
+  refresh: () => Promise<Response>,
+): Promise<Response> {
+  const before = refreshes.get(tokenHash);
+
+  const turn = (async () => {
+    if (before !== undefined) {
+      await toSettledResult(before);
+    }
+
+    return refresh();
+  })();
+
+  refreshes.set(tokenHash, turn);
+
+  try {
+    return await turn;
+  } finally {
+    if (refreshes.get(tokenHash) === turn) {
+      refreshes.delete(tokenHash);
+    }
+  }
 }
