@@ -2,13 +2,21 @@ import { LineCounter, parseDocument } from 'yaml';
 import { collectSharedChecks } from './collect-shared-checks.ts';
 import { laneNames } from './plan-check-scripts.ts';
 
-export type SlowTestRule = { readonly runWhenChanged: readonly string[] } | 'always' | 'daily';
+export type SlowTestRule =
+  | { readonly runWhenChanged: readonly string[] }
+  | 'always'
+  | 'always-except-image-pins'
+  | 'daily';
+
+// The patterns of the image pins in each file, by the file's path.
+export type ImagePins = Readonly<Record<string, readonly string[]>>;
 
 export interface CIPlan {
   readonly scripts: readonly string[];
   readonly nodeVersion: string | null;
   readonly timeoutMinutes: number;
   readonly slowTests: Readonly<Record<string, SlowTestRule>>;
+  readonly imagePins: ImagePins;
 }
 
 export type CIPlanOutcome =
@@ -24,8 +32,7 @@ export interface CIPlanSource {
 }
 
 export const standardScripts = ['format:check', 'lint', 'typecheck', 'deadcode', 'test'] as const;
-const defaultTimeoutMinutes = 20;
-const knownKeys = ['scripts', 'node-version', 'timeout-minutes', 'slow-tests'];
+const knownKeys = ['scripts', 'node-version', 'timeout-minutes', 'slow-tests', 'image-pins'];
 const settingsFile = '.github/ci.yml';
 
 export function parseCIPlan(source: CIPlanSource): CIPlanOutcome {
@@ -33,7 +40,7 @@ export function parseCIPlan(source: CIPlanSource): CIPlanOutcome {
   const standard = standardScripts.filter((name) => definedScripts.includes(name));
 
   if (source.settingsText === undefined || source.settingsText.trim() === '') {
-    return { kind: 'planned', plan: buildPlan(standard, null, defaultTimeoutMinutes, {}) };
+    return { kind: 'planned', plan: buildDefaultPlan(standard) };
   }
 
   const parsed = parseYAMLText(source.settingsText);
@@ -45,7 +52,7 @@ export function parseCIPlan(source: CIPlanSource): CIPlanOutcome {
   const document = parsed.value;
 
   if (document === null) {
-    return { kind: 'planned', plan: buildPlan(standard, null, defaultTimeoutMinutes, {}) };
+    return { kind: 'planned', plan: buildDefaultPlan(standard) };
   }
 
   if (!isRecord(document)) {
@@ -63,6 +70,7 @@ export function parseCIPlan(source: CIPlanSource): CIPlanOutcome {
   const nodeVersion = parseNodeVersion(document['node-version']);
   const timeoutMinutes = parseTimeoutMinutes(document['timeout-minutes']);
   const slowTests = parseSlowTests(document['slow-tests']);
+  const imagePins = parseImagePins(document['image-pins']);
 
   const errors = [
     ...unknownKeys,
@@ -70,6 +78,7 @@ export function parseCIPlan(source: CIPlanSource): CIPlanOutcome {
     ...nodeVersion.errors,
     ...timeoutMinutes.errors,
     ...slowTests.errors,
+    ...imagePins.errors,
   ];
 
   if (errors.length > 0) {
@@ -78,17 +87,26 @@ export function parseCIPlan(source: CIPlanSource): CIPlanOutcome {
 
   return {
     kind: 'planned',
-    plan: buildPlan(scripts.value, nodeVersion.value, timeoutMinutes.value, slowTests.value),
+    plan: {
+      scripts: scripts.value,
+      nodeVersion: nodeVersion.value,
+      timeoutMinutes: timeoutMinutes.value,
+      slowTests: slowTests.value,
+      imagePins: imagePins.value,
+    },
   };
 }
 
-function buildPlan(
-  scripts: readonly string[],
-  nodeVersion: string | null,
-  timeoutMinutes: number,
-  slowTests: Readonly<Record<string, SlowTestRule>>,
-): CIPlan {
-  return { scripts, nodeVersion, timeoutMinutes, slowTests };
+const defaultTimeoutMinutes = 20;
+
+function buildDefaultPlan(scripts: readonly string[]): CIPlan {
+  return {
+    scripts,
+    nodeVersion: null,
+    timeoutMinutes: defaultTimeoutMinutes,
+    slowTests: {},
+    imagePins: {},
+  };
 }
 
 function parseYAMLText(
@@ -258,10 +276,10 @@ type SlowTestParse =
   | { readonly kind: 'invalid'; readonly message: string };
 
 const slowTestForms =
-  'write it as always, daily, or { run-when-changed: [globs] } with at least one glob';
+  'write it as always, always-except-image-pins, daily, or { run-when-changed: [globs] } with at least one glob';
 
 function parseSlowTestRule(name: string, entry: unknown): SlowTestParse {
-  if (entry === 'always' || entry === 'daily') {
+  if (entry === 'always' || entry === 'always-except-image-pins' || entry === 'daily') {
     return { kind: 'rule', rule: entry };
   }
 
@@ -296,4 +314,56 @@ function parseSlowTestRule(name: string, entry: unknown): SlowTestParse {
   const runWhenChanged = globs.filter((glob): glob is string => typeof glob === 'string');
 
   return { kind: 'rule', rule: { runWhenChanged } };
+}
+
+function parseImagePins(value: unknown): Read<ImagePins> {
+  if (value === undefined || value === null) {
+    return { value: {}, errors: [] };
+  }
+
+  if (!isRecord(value)) {
+    return {
+      value: {},
+      errors: [`${settingsFile} image-pins must be a map from a file's path to its patterns.`],
+    };
+  }
+
+  const pins: [string, readonly string[]][] = [];
+  const errors: string[] = [];
+
+  for (const [path, patterns] of Object.entries(value)) {
+    if (
+      path !== '' &&
+      Array.isArray(patterns) &&
+      patterns.length > 0 &&
+      patterns.every((pattern) => isPinPattern(pattern))
+    ) {
+      pins.push([path, patterns]);
+    } else {
+      errors.push(
+        `${settingsFile} image-pins entry "${path}" is not valid; write the path of a file, and list at least one regular expression, each with a capture group around the text that a new pin changes.`,
+      );
+    }
+  }
+
+  return { value: Object.fromEntries(pins), errors };
+}
+
+// A pattern with no capture group marks no text that may change, so it is a mistake.
+function isPinPattern(value: unknown): value is string {
+  if (typeof value !== 'string') {
+    return false;
+  }
+
+  try {
+    // Compiled alone first, because the added alternative can complete a broken pattern.
+    const pattern = new RegExp(value, 'dgmu');
+
+    // The empty alternative always matches, so the match lists every group of the pattern.
+    const match = new RegExp(`${pattern.source}|`, pattern.flags).exec('');
+
+    return match !== null && match.length > 1;
+  } catch {
+    return false;
+  }
 }

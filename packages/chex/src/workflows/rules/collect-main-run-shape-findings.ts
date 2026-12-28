@@ -138,11 +138,11 @@ function collectSlowJobFindings(
       buildRuleFinding(
         'main-run-shape',
         job.line,
-        `slow test ${job.id} has no entry in slow-tests of ${settingsFile}; add one, as always, daily or run-when-changed`,
+        `slow test ${job.id} has no entry in slow-tests of ${settingsFile}; add one, as always, always-except-image-pins, daily or run-when-changed`,
         [job.line],
       ),
     );
-  } else if (entry !== 'always') {
+  } else if (entry !== 'always' && entry !== 'always-except-image-pins') {
     const build = findShippedBuild(job);
 
     if (build !== undefined) {
@@ -150,7 +150,7 @@ function collectSlowJobFindings(
         buildRuleFinding(
           'main-run-shape',
           job.line,
-          `job ${job.id} builds what ships, with ${build}, so its slow-tests entry must be always; change it, so every passed run has its artefact`,
+          `job ${job.id} builds what ships, with ${build}, so its slow-tests entry must be always, or always-except-image-pins when each push that skips it only pins images an earlier run built; change it, so what ships was built and tested`,
           [job.line],
         ),
       );

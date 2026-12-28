@@ -352,6 +352,23 @@ test.each([
   );
 });
 
+test('it passes a slow test that builds an image and runs always-except-image-pins', async () => {
+  const ctx = await setupTest();
+
+  const files = buildMovedRepoFiles();
+
+  await ctx.commit({
+    ...files,
+    '.github/ci.yml': 'slow-tests:\n  e2e: always-except-image-pins\n',
+    '.github/workflows/main.yml': files['.github/workflows/main.yml'].replace(
+      '      - run: bun run test:e2e',
+      '      - run: docker build -t app .',
+    ),
+  });
+
+  expect(ctx.runCheck(undefined)).toStrictEqual([]);
+});
+
 test('it fails main-run-shape for a main run with no pick-tests call and no slow tests', async () => {
   const ctx = await setupTest();
 

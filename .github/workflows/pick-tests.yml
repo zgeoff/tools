@@ -4,7 +4,10 @@
 # On a push it diffs github.sha against the newest commit whose push run of
 # Main on main passed. A `run-when-changed` test runs when a changed file
 # matches one of its paths; an `always` test runs on every run; a `daily` test
-# runs on the schedule, or when a dispatch names it. Every test but the daily
+# runs on the schedule, or when a dispatch names it. When the diff changes
+# nothing but the text that the `image-pins` patterns of ci.yml capture, only
+# the `always` tests run; an `always-except-image-pins` test runs on every
+# other push. Every test but the daily
 # ones runs when a lockfile, a toolchain file or a workflow changed (other
 # than a change that only moves zgeoff/tools pins), when no push run has
 # passed, or when the base is not an ancestor of github.sha. The schedule runs

@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readRunFolderPrefix, writeTreeFiles } from '@zgeoff/testing/fs';
 import { readGitEnv, runGit } from '@zgeoff/testing/git';
@@ -8,7 +8,7 @@ import { nodeFileSystem } from '../ci/node-file-system.ts';
 import { runCommand } from '../ci/run-command.ts';
 import { buildCommandStub } from '../test-utils/build-command-stub.ts';
 import { runPickStep } from './run-pick-step.ts';
-import type { SlowTests } from './types.ts';
+import type { ImagePins, SlowTests } from './types.ts';
 
 async function setupTest() {
   const directory = await mkdtemp(join(import.meta.dir, readRunFolderPrefix('.test-pick-step-')));
@@ -49,8 +49,8 @@ async function setupTest() {
     return revision.trim();
   };
 
-  const answerPlan = (tests: SlowTests | undefined) => {
-    const plan = tests === undefined ? { scripts: [] } : { slowTests: tests };
+  const answerPlan = (tests: SlowTests | undefined, imagePins?: ImagePins) => {
+    const plan = tests === undefined ? { scripts: [] } : { slowTests: tests, imagePins };
 
     stub.answer(['bun', 'x', '@acme/chex@1.0.0', 'ci-plan', '--json'], {
       exitCode: 0,
@@ -128,6 +128,19 @@ async function setupTest() {
     return { base, head };
   };
 
+  // A plan that lists the app image of stack.yaml as an image pin, and not the store image.
+  const answerPinPlan = () => {
+    answerPlan(
+      {
+        deploy: 'always',
+        build: 'always-except-image-pins',
+        stack: { runWhenChanged: ['stack.yaml'] },
+        app: { runWhenChanged: ['src/**'] },
+      },
+      { 'stack.yaml': [String.raw`^app: example\.com/app:(\w+)$`] },
+    );
+  };
+
   // A commit on a branch that main never merges, so it is no ancestor of main's head.
   const commitOnSideBranch = async (files: Readonly<Record<string, string>>) => {
     await runGit(repo, env, ['checkout', '-q', '-b', 'side']);
@@ -143,6 +156,8 @@ async function setupTest() {
     commit,
     commitPush,
     commitOnSideBranch,
+    makeExecutable: (path: string) => chmod(join(repo, path), 0o755),
+    answerPinPlan,
     slowTests,
     sha1,
     sha2,
@@ -567,4 +582,155 @@ test('it keeps a file name with a line break on one log line', async () => {
   await ctx.runStep({ EVENT: 'push', SHA: head });
 
   expect(ctx.output).toContain('docs: true (docs/first\\x0asecond.md matches docs/**)\n');
+});
+
+test('it runs only the always tests when nothing but a listed image pin changed', async () => {
+  const ctx = await setupTest();
+
+  const base = await ctx.commit({
+    'stack.yaml': 'app: example.com/app:one\nstore: example.com/store:one\n',
+  });
+
+  const head = await ctx.commit({
+    'stack.yaml': 'app: example.com/app:two\nstore: example.com/store:one\n',
+  });
+
+  ctx.answerPinPlan();
+  ctx.answerBase(base);
+
+  await ctx.runStep({ EVENT: 'push', SHA: head });
+
+  expect(ctx.output).toStrictEqual([
+    'deploy: true (it always runs)\n',
+    'build: false (only image pins changed, in stack.yaml)\n',
+    'stack: false (only image pins changed, in stack.yaml)\n',
+    'app: false (only image pins changed, in stack.yaml)\n',
+  ]);
+});
+
+test('it runs the tests of an earlier commit that no run passed on beside an image pin', async () => {
+  const ctx = await setupTest();
+
+  const base = await ctx.commit({
+    'stack.yaml': 'app: example.com/app:one\nstore: example.com/store:one\n',
+    'src/a.ts': '1\n',
+  });
+
+  await ctx.commit({ 'src/a.ts': '2\n' });
+
+  const head = await ctx.commit({
+    'stack.yaml': 'app: example.com/app:two\nstore: example.com/store:one\n',
+  });
+
+  ctx.answerPinPlan();
+  ctx.answerBase(base);
+
+  const result = await ctx.runStep({ EVENT: 'push', SHA: head });
+
+  expect(result.runs).toStrictEqual({ deploy: true, build: true, stack: true, app: true });
+});
+
+test('it runs the tests of a stack file whose unlisted image moved beside an image pin', async () => {
+  const ctx = await setupTest();
+
+  const base = await ctx.commit({
+    'stack.yaml': 'app: example.com/app:one\nstore: example.com/store:one\n',
+  });
+
+  const head = await ctx.commit({
+    'stack.yaml': 'app: example.com/app:two\nstore: example.com/store:two\n',
+  });
+
+  ctx.answerPinPlan();
+  ctx.answerBase(base);
+
+  const result = await ctx.runStep({ EVENT: 'push', SHA: head });
+
+  expect(result.runs).toStrictEqual({ deploy: true, build: true, stack: true, app: false });
+});
+
+test('it runs every test for an image pin when no push run has passed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.commit({ 'stack.yaml': 'app: example.com/app:one\nstore: example.com/store:one\n' });
+
+  const head = await ctx.commit({
+    'stack.yaml': 'app: example.com/app:two\nstore: example.com/store:one\n',
+  });
+
+  ctx.answerPinPlan();
+  ctx.answerRuns('{"workflow_runs":[]}');
+
+  const result = await ctx.runStep({ EVENT: 'push', SHA: head });
+
+  expect(result.runs).toStrictEqual({ deploy: true, build: true, stack: true, app: true });
+});
+
+test('it treats a stack file that is new since the base as more than an image pin', async () => {
+  const ctx = await setupTest();
+  const base = await ctx.commit({ 'docs/a.md': 'a\n' });
+
+  const head = await ctx.commit({
+    'stack.yaml': 'app: example.com/app:one\nstore: example.com/store:one\n',
+  });
+
+  ctx.answerPinPlan();
+  ctx.answerBase(base);
+
+  const result = await ctx.runStep({ EVENT: 'push', SHA: head });
+
+  expect(result.runs).toStrictEqual({ deploy: true, build: true, stack: true, app: false });
+});
+
+test('it treats a stack file whose mode changed beside its pin as more than an image pin', async () => {
+  const ctx = await setupTest();
+
+  const base = await ctx.commit({
+    'stack.yaml': 'app: example.com/app:one\nstore: example.com/store:one\n',
+  });
+
+  await ctx.makeExecutable('stack.yaml');
+
+  const head = await ctx.commit({
+    'stack.yaml': 'app: example.com/app:two\nstore: example.com/store:one\n',
+  });
+
+  ctx.answerPinPlan();
+  ctx.answerBase(base);
+
+  const result = await ctx.runStep({ EVENT: 'push', SHA: head });
+
+  expect(result.runs).toStrictEqual({ deploy: true, build: true, stack: true, app: false });
+});
+
+test('it runs an always-except-image-pins test when nothing changed since the base', async () => {
+  const ctx = await setupTest();
+
+  const head = await ctx.commit({
+    'stack.yaml': 'app: example.com/app:one\nstore: example.com/store:one\n',
+  });
+
+  ctx.answerPinPlan();
+  ctx.answerBase(head);
+
+  const result = await ctx.runStep({ EVENT: 'push', SHA: head });
+
+  expect(result.runs).toStrictEqual({ deploy: true, build: true, stack: false, app: false });
+});
+
+test('it fails when the plan holds image pins it cannot read', async () => {
+  const ctx = await setupTest();
+
+  ctx.stub.answer(['bun', 'x', '@acme/chex@1.0.0', 'ci-plan', '--json'], {
+    exitCode: 0,
+    stdout: '{"slowTests":{},"imagePins":{"stack.yaml":"image"}}',
+    stderr: '',
+  });
+
+  const result = await ctx.runStep({ EVENT: 'push', SHA: ctx.sha1 });
+
+  expect({ exitCode: result.exitCode, output: ctx.output }).toStrictEqual({
+    exitCode: 1,
+    output: ['::error::imagePins in the plan is not understood\n'],
+  });
 });

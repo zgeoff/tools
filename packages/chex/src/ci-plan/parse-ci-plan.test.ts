@@ -14,6 +14,7 @@ test('it plans the standard list filtered to package.json when there is no file'
       nodeVersion: null,
       timeoutMinutes: 20,
       slowTests: {},
+      imagePins: {},
     },
   });
 });
@@ -34,6 +35,7 @@ test.each([
       nodeVersion: null,
       timeoutMinutes,
       slowTests: {},
+      imagePins: {},
     },
   });
 });
@@ -46,7 +48,7 @@ test('it plans no scripts for an empty scripts list', () => {
 
   expect(outcome).toStrictEqual({
     kind: 'planned',
-    plan: { scripts: [], nodeVersion: null, timeoutMinutes: 20, slowTests: {} },
+    plan: { scripts: [], nodeVersion: null, timeoutMinutes: 20, slowTests: {}, imagePins: {} },
   });
 });
 
@@ -55,7 +57,7 @@ test('it plans an empty list without error when there is no package.json', () =>
 
   expect(outcome).toStrictEqual({
     kind: 'planned',
-    plan: { scripts: [], nodeVersion: null, timeoutMinutes: 20, slowTests: {} },
+    plan: { scripts: [], nodeVersion: null, timeoutMinutes: 20, slowTests: {}, imagePins: {} },
   });
 });
 
@@ -64,7 +66,7 @@ test('it plans an empty list for listed scripts when there is no package.json', 
 
   expect(outcome).toStrictEqual({
     kind: 'planned',
-    plan: { scripts: [], nodeVersion: null, timeoutMinutes: 20, slowTests: {} },
+    plan: { scripts: [], nodeVersion: null, timeoutMinutes: 20, slowTests: {}, imagePins: {} },
   });
 });
 
@@ -78,6 +80,10 @@ slow-tests:
     run-when-changed: [src/**, e2e/**]
   images: always
   live-api: daily
+  bundle: always-except-image-pins
+image-pins:
+  deploy/stack.yaml:
+    - '^image: example\\.com/app@(sha256:\\w+)$'
 `;
 
   const outcome = parseCIPlan({
@@ -102,7 +108,9 @@ slow-tests:
         e2e: { runWhenChanged: ['src/**', 'e2e/**'] },
         images: 'always',
         'live-api': 'daily',
+        bundle: 'always-except-image-pins',
       },
+      imagePins: { 'deploy/stack.yaml': [String.raw`^image: example\.com/app@(sha256:\w+)$`] },
     },
   });
 });
@@ -120,6 +128,7 @@ test('it keeps a slow test named __proto__', () => {
       nodeVersion: null,
       timeoutMinutes: 20,
       slowTests: { ['__proto__']: 'always' },
+      imagePins: {},
     },
   });
 });
@@ -132,7 +141,13 @@ test('it keeps a script named like a shared check when its command is not one', 
 
   expect(outcome).toStrictEqual({
     kind: 'planned',
-    plan: { scripts: ['uncommitted'], nodeVersion: null, timeoutMinutes: 20, slowTests: {} },
+    plan: {
+      scripts: ['uncommitted'],
+      nodeVersion: null,
+      timeoutMinutes: 20,
+      slowTests: {},
+      imagePins: {},
+    },
   });
 });
 
@@ -224,6 +239,37 @@ test.each([
     'slow-tests:\n  e2e:\n    run-if: [src/**]\n',
     {},
     'unknown key "run-if"',
+  ],
+  ['an image-pins list', 'image-pins: [stack.yaml]\n', {}, 'image-pins must be a map'],
+  [
+    'a file with no image pin patterns',
+    'image-pins:\n  stack.yaml: []\n',
+    {},
+    'image-pins entry "stack.yaml" is not valid',
+  ],
+  [
+    'an image pin pattern with no capture group',
+    'image-pins:\n  stack.yaml: [app@sha256]\n',
+    {},
+    'image-pins entry "stack.yaml" is not valid',
+  ],
+  [
+    'an image pin pattern that is no regular expression',
+    'image-pins:\n  stack.yaml: ["app@(sha256"]\n',
+    {},
+    'image-pins entry "stack.yaml" is not valid',
+  ],
+  [
+    'an image pin pattern that ends in a backslash',
+    "image-pins:\n  stack.yaml: ['()|\\']\n",
+    {},
+    'image-pins entry "stack.yaml" is not valid',
+  ],
+  [
+    'an image pin with no path',
+    'image-pins:\n  "": [app@(sha256)]\n',
+    {},
+    'image-pins entry "" is not valid',
   ],
   ['invalid YAML', 'scripts: [lint\n', {}, 'is not valid YAML'],
 ])('it reports %s', (_, settingsText, packageScripts, expected) => {

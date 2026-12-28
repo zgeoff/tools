@@ -67,6 +67,7 @@ export async function runPickStep(step: Readonly<PickStep>): Promise<number> {
           env: step.env,
           runCommand: step.runCommand,
           slowTests: parsed.slowTests,
+          imagePins: parsed.imagePins,
           extraRunAll: splitWords(step.env['EXTRA_RUN_ALL']),
         })
       : { kind: 'run-all', reason: 'not a push' };
