@@ -69,17 +69,6 @@ async function setupTest() {
     // Another connection's work runs at that exact point only when it is
     // synchronous, so this deletes the grant row with the core's own statement
     // and skips the admin handle's async layers.
-    runBefore: (pattern: RegExp, act: () => void) => {
-      let hasRun = false;
-
-      hookSQLiteStatements(serverDatabase, (statement) => {
-        if (!hasRun && pattern.test(statement)) {
-          hasRun = true;
-
-          act();
-        }
-      });
-    },
     revokeBefore: (pattern: RegExp, grantID: GrantID) => {
       let hasRun = false;
 
@@ -92,6 +81,17 @@ async function setupTest() {
       });
 
       return { hasRun: () => hasRun };
+    },
+    runBefore: (pattern: RegExp, act: () => void) => {
+      let hasRun = false;
+
+      hookSQLiteStatements(serverDatabase, (statement) => {
+        if (!hasRun && pattern.test(statement)) {
+          hasRun = true;
+
+          act();
+        }
+      });
     },
     countRows: (grantID: GrantID) => {
       const count = (table: string, column: string) =>
@@ -241,11 +241,25 @@ test('#answerTokenRequest repeats its answer to a refresh token replaced less th
   const firstTokens = TokensSchema.parse(firstBody);
   const secondTokens = TokensSchema.parse(secondBody);
 
-  const next = await ctx.refresh(tokens.clientID, secondTokens.refresh_token);
-
   expect(secondTokens).toStrictEqual(firstTokens);
-  expect(next.status).toBe(200);
   expect(ctx.revoked).toStrictEqual([]);
+});
+
+test('#answerTokenRequest refreshes with the token it repeated', async () => {
+  const ctx = await setupTest();
+  const tokens = await authorizeTestClient(ctx.auth, { scopes: ['read'] });
+
+  await ctx.refresh(tokens.clientID, tokens.refreshToken);
+
+  const repeated = await ctx.refresh(tokens.clientID, tokens.refreshToken);
+  const body: unknown = await repeated.json();
+
+  const next = await ctx.refresh(
+    tokens.clientID,
+    z.object({ refresh_token: z.string() }).parse(body).refresh_token,
+  );
+
+  expect(next.status).toBe(200);
 });
 
 test('#answerTokenRequest gives refreshes of one token that run together the same tokens', async () => {
@@ -260,11 +274,14 @@ test('#answerTokenRequest gives refreshes of one token that run together the sam
 
   const bodies: unknown[] = await Promise.all(answers.map((answer) => answer.json()));
 
-  const issued = bodies.map((body) => z.object({ access_token: z.string() }).parse(body));
+  const issued = bodies.map((body) =>
+    z.object({ access_token: z.string(), refresh_token: z.string() }).parse(body),
+  );
 
   const access = await ctx.auth.verify(issued[0]?.access_token ?? '');
 
   expect(new Set(issued.map((body) => body.access_token)).size).toBe(1);
+  expect(new Set(issued.map((body) => body.refresh_token)).size).toBe(1);
   expect(access).toMatchObject({ kind: 'oauth', grantID: tokens.grantID });
   expect(ctx.revoked).toStrictEqual([]);
 });
