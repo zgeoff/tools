@@ -67,8 +67,8 @@ async function setupTest() {
       .parse(Bun.YAML.parse(ciText)),
     manifest: z.object({ scripts: z.record(z.string(), z.string()) }).parse(manifestJSON),
 
-    // The jobs that follow the release: publish needs it, and republish runs a recovery dispatch.
-    followers: ['publish', 'republish'],
+    // The jobs that follow the release.
+    followers: ['publish'],
   };
 }
 
@@ -128,15 +128,15 @@ test('it runs the release job in the release environment', async () => {
   expect(ctx.main['release']?.environment).toBe('release');
 });
 
-test('it makes each publish job of the main run wait for the tarballs, and the recovery run on main only', async () => {
+test('it publishes on a push only, after the release and the pack job succeeded', async () => {
   const ctx = await setupTest();
 
   const condition = String(ctx.main['publish']?.if);
 
   expect(ctx.main['publish']?.needs).toIncludeAllMembers(['release', 'pack']);
+  expect(condition).toInclude("github.event_name == 'push'");
   expect(condition).toInclude("needs.release.result == 'success'");
-  expect(condition).toInclude("github.ref == 'refs/heads/main'");
-  expect(condition).toInclude("github.event_name == 'workflow_dispatch'");
+  expect(condition).toInclude("needs.pack.result == 'success'");
 });
 
 test('it installs nothing and runs no package code in the job that publishes', async () => {
