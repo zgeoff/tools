@@ -69,6 +69,17 @@ async function setupTest() {
     // Another connection's work runs at that exact point only when it is
     // synchronous, so this deletes the grant row with the core's own statement
     // and skips the admin handle's async layers.
+    runBefore: (pattern: RegExp, act: () => void) => {
+      let hasRun = false;
+
+      hookSQLiteStatements(serverDatabase, (statement) => {
+        if (!hasRun && pattern.test(statement)) {
+          hasRun = true;
+
+          act();
+        }
+      });
+    },
     revokeBefore: (pattern: RegExp, grantID: GrantID) => {
       let hasRun = false;
 
@@ -379,4 +390,45 @@ test('#answerTokenRequest ends the sessions of a grant once its tokens exist', a
   const tokens = await authorizeTestClient(ctx.auth, { scopes: ['read'] });
 
   expect(ctx.countRows(tokens.grantID).sessions).toBe(0);
+});
+
+test.each([
+  ['a repeated refresh token', 'grant_type=refresh_token&refresh_token=one&refresh_token=two'],
+  ['a repeated client', 'grant_type=refresh_token&refresh_token=one&client_id=a&client_id=b'],
+  ['a grant type with a space', 'grant_type=refresh_token%20&refresh_token=one'],
+])('#answerTokenRequest refuses %s', async (_name, form) => {
+  const ctx = await setupTest();
+
+  const answer = await ctx.auth.routes.token(
+    buildFormRequest('https://app.example/oauth2/token', new URLSearchParams(form)),
+    buildTestRequester(),
+  );
+
+  const body: unknown = await answer.json();
+
+  expect(answer.status).toBe(400);
+  expect(body).toMatchObject({ error: 'invalid_request' });
+});
+
+test('#answerTokenRequest ends the grant when the minute runs out during a repeated refresh', async () => {
+  const ctx = await setupTest();
+  const tokens = await authorizeTestClient(ctx.auth, { scopes: ['read'] });
+
+  await ctx.refresh(tokens.clientID, tokens.refreshToken);
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
+
+  // the first statement better-auth runs for the replay reads the client
+  ctx.runBefore(/from "oauthClient"/u, () => {
+    setSystemTime(new Date(Date.now() + 62_000));
+  });
+
+  const replay = await ctx.refresh(tokens.clientID, tokens.refreshToken);
+  const grants = await ctx.auth.grants.list();
+
+  expect(replay.status).toBe(400);
+  expect(grants).toStrictEqual([]);
+  expect(ctx.revoked).toStrictEqual([tokens.grantID]);
 });
