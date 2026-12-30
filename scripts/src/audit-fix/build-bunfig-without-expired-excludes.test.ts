@@ -17,10 +17,10 @@ test('it drops an audit-fix exclude whose release has aged past the gate', () =>
 });
 
 test('it drops the exclude of a dependency of a fix once it ages past the gate', () => {
-  const bunfig = `minimumReleaseAge = 604800\n# @isaacs/nonrecursive-glob-match 1.2.0 (published 2026-12-28, matches ^1.1.13, which an audit fix needs) ages past the gate ~2027-01-04 — remove then (audit-fix)\nminimumReleaseAgeExcludes = ["qs", "@isaacs/nonrecursive-glob-match"]\n`;
+  const bunfig = `[install]\n  minimumReleaseAge = 604800\n  # @isaacs/nonrecursive-glob-match 1.2.0 (published 2026-12-28, matches ^1.1.13, which an audit fix needs) ages past the gate ~2027-01-04 — remove then (audit-fix)\n  minimumReleaseAgeExcludes = ["qs", "@isaacs/nonrecursive-glob-match"]\n`;
 
   expect(buildBunfigWithoutExpiredExcludes(bunfig, '2027-01-04')).toStrictEqual({
-    bunfig: 'minimumReleaseAge = 604800\nminimumReleaseAgeExcludes = ["qs"]\n',
+    bunfig: '[install]\n  minimumReleaseAge = 604800\nminimumReleaseAgeExcludes = ["qs"]\n',
     removed: ['@isaacs/nonrecursive-glob-match'],
   });
 });

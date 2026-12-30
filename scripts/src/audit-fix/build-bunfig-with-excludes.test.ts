@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildBunfigWithExcludes } from './build-bunfig-with-excludes.ts';
+import { buildBunfigWithoutExpiredExcludes } from './build-bunfig-without-expired-excludes.ts';
 
 test('it adds the list under the gate when bunfig.toml has none', () => {
   const bunfig = '[install]\nminimumReleaseAge = 604800\n\n[test]\npreload = []\n';
@@ -36,6 +37,54 @@ test('it adds the name to an indented list under an indented gate', () => {
 
   expect(Bun.TOML.parse(result)).toStrictEqual({
     install: { minimumReleaseAge: 604_800, minimumReleaseAgeExcludes: ['qs', 'left-pad'] },
+  });
+});
+
+test('it writes a new list under an indented gate', () => {
+  const bunfig = '[install]\n  minimumReleaseAge = 604800\n\n[test]\npreload = []\n';
+  const result = buildBunfigWithExcludes(bunfig, [{ kind: 'first-party', name: '@zgeoff/std' }]);
+
+  expect(Bun.TOML.parse(result)).toStrictEqual({
+    install: { minimumReleaseAge: 604_800, minimumReleaseAgeExcludes: ['@zgeoff/std'] },
+    test: { preload: [] },
+  });
+});
+
+test('it moves the expiry of an exclude already in the list to the later release that needs it', () => {
+  const bunfig =
+    '[install]\nminimumReleaseAge = 604800\n# foo 1.2.0 (published 2026-12-28, matches ^1.0.0, which an audit fix needs) ages past the gate ~2027-01-04 — remove then (audit-fix)\nminimumReleaseAgeExcludes = ["foo"]\n';
+
+  const result = buildBunfigWithExcludes(bunfig, [
+    {
+      kind: 'fix',
+      name: 'foo',
+      version: '2.0.0',
+      publishedOn: '2026-12-30',
+      agesPastGateOn: '2027-01-06',
+      advisories: ['GHSA-8j4g-w8fx-2239'],
+    },
+  ]);
+
+  expect(result).toBe(
+    '[install]\nminimumReleaseAge = 604800\n# foo 2.0.0 (published 2026-12-30, patches GHSA-8j4g-w8fx-2239) ages past the gate ~2027-01-06 — remove then (audit-fix)\nminimumReleaseAgeExcludes = ["foo"]\n',
+  );
+});
+
+test('it keeps an exclude comment the expiry prune reads when a dist-tag holds a parenthesis', () => {
+  const result = buildBunfigWithExcludes('[install]\nminimumReleaseAge = 604800\n', [
+    {
+      kind: 'dependency',
+      name: 'left-pad',
+      version: '2.0.0',
+      range: 'next)',
+      publishedOn: '2026-12-28',
+      agesPastGateOn: '2027-01-04',
+    },
+  ]);
+
+  expect(buildBunfigWithoutExpiredExcludes(result, '2027-01-04')).toStrictEqual({
+    bunfig: '[install]\nminimumReleaseAge = 604800\n\nminimumReleaseAgeExcludes = []\n',
+    removed: ['left-pad'],
   });
 });
 

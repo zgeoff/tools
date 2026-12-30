@@ -1,29 +1,41 @@
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
+import { parseAgeGate } from '../../../packages/chex/src/dependency-gates/parse-age-gate.ts';
 import { isRecord } from '../../../packages/std/src/guards/is-record.ts';
 import { readOptionalText } from '../../../packages/std/src/io/read-optional-text.ts';
 import { nodeFileSystem } from '../ci/node-file-system.ts';
 import { runCommand } from '../ci/run-command.ts';
 import type { CommandResult } from '../ci/run-command.ts';
 import { buildAuditScript } from './build-audit-script.ts';
-import { buildBunfigWithExcludes } from './build-bunfig-with-excludes.ts';
-import { buildBunfigWithoutExpiredExcludes } from './build-bunfig-without-expired-excludes.ts';
 import { buildDateAfter } from './build-date-after.ts';
 import { buildGateDate } from './build-gate-date.ts';
+import { makePackageReleasesReader } from './make-package-releases-reader.ts';
 import { parseAuditIgnores } from './parse-audit-ignores.ts';
 import { parseAuditReport } from './parse-audit-report.ts';
 import { parseAuditScript } from './parse-audit-script.ts';
-import { parseGateSeconds } from './parse-gate-seconds.ts';
 import { parseJSONLine } from './parse-json-line.ts';
 import { planAuditIgnores } from './plan-audit-ignores.ts';
-import { readPackageReleases } from './read-package-releases.ts';
 import { renderAuditFixSummary } from './render-audit-fix-summary.ts';
 import { renderAuditIgnores } from './render-audit-ignores.ts';
 import { resolveFixPlan } from './resolve-fix-plan.ts';
-import type { AuditIgnores, AuditReport, FixPlan, ReleaseAgeExclude } from './types.ts';
+import type {
+  AuditIgnores,
+  AuditReport,
+  FixPlan,
+  PackageReleasesRead,
+  ReleaseAgeExclude,
+} from './types.ts';
+import { writeReleaseAgeExcludes } from './write-release-age-excludes.ts';
 
 const ignoresPath = 'audit-ignores.json';
+const bunfigTarget = { fileSystem: nodeFileSystem, bunfigPath: 'bunfig.toml' };
+
+// Bun reads the same variable, so audit-fix reads publish times from the registry bun resolves.
+const readPackageReleases = makePackageReleasesReader(
+  fetch,
+  (process.env['NPM_CONFIG_REGISTRY'] ?? 'https://registry.npmjs.org').replace(/\/$/u, ''),
+);
 
 export async function runAuditFix(argv: readonly string[]): Promise<void> {
   const args = parseArgs({
@@ -79,27 +91,35 @@ export async function runAuditFix(argv: readonly string[]): Promise<void> {
 
   const beforeRun = await runBun(['audit', '--json']);
 
-  const before = parseAuditReport(parseJSONLine(beforeRun, 'bun audit --json'));
+  const before = parseJSONLine(beforeRun, 'bun audit --json', parseAuditReport);
 
   const resolved = await resolveFixPlan({
+    ...bunfigTarget,
     flags,
     runBun,
     readPackageReleases,
-    bunfigPath: 'bunfig.toml',
-    fileSystem: nodeFileSystem,
+    lockfilePath: 'bun.lock',
+    today,
+    nowMs: Date.now(),
   });
 
   const plan = resolved.plan;
 
   const bunfig = await readOptionalText('bunfig.toml');
-  const fixExcludes = await readReleaseAgeExcludes(plan, before, today, parseGateSeconds(bunfig));
+
+  const gateSeconds = bunfig === undefined ? 0 : parseAgeGate(bunfig).seconds;
+
+  const fixExcludes = await readReleaseAgeExcludes(plan, before, today, gateSeconds);
 
   const excludes = [...fixExcludes, ...resolved.excludes];
 
-  const expiredExcludes = await updateReleaseAgeExcludes(excludes, today);
+  const pruned = await writeReleaseAgeExcludes(bunfigTarget, excludes, today);
+
+  const expiredExcludes = [...resolved.expiredExcludes, ...pruned];
+
   const reportRun = await runBun(['audit', '--json']);
 
-  const report = parseAuditReport(parseJSONLine(reportRun, 'bun audit --json'));
+  const report = parseJSONLine(reportRun, 'bun audit --json', parseAuditReport);
 
   const ignorePlan = planAuditIgnores({
     report,
@@ -218,31 +238,9 @@ function readReleaseAgeExcludes(
 }
 
 async function readPublishTime(name: string, version: string, today: string): Promise<string> {
-  const releases = await readPackageReleases(name);
+  const read: PackageReleasesRead = await readPackageReleases(name);
 
-  return releases?.publishedAt[version] ?? today;
-}
-
-async function updateReleaseAgeExcludes(
-  excludes: readonly ReleaseAgeExclude[],
-  today: string,
-): Promise<readonly string[]> {
-  if (!existsSync('bunfig.toml')) {
-    return [];
-  }
-
-  const bunfig = await readFile('bunfig.toml', 'utf8');
-
-  const pruned = buildBunfigWithoutExpiredExcludes(bunfig, today);
-
-  const next =
-    excludes.length > 0 ? buildBunfigWithExcludes(pruned.bunfig, excludes) : pruned.bunfig;
-
-  if (next !== bunfig) {
-    await writeFile('bunfig.toml', next);
-  }
-
-  return pruned.removed.filter((name) => !excludes.some((exclude) => exclude.name === name));
+  return read.status === 'found' ? (read.releases.publishedAt[version] ?? today) : today;
 }
 
 function hasSameIDs(left: readonly string[], right: readonly string[]): boolean {

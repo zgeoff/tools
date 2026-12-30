@@ -1,61 +1,138 @@
+import { firstPartyScopes } from '../../../packages/chex/src/dependency-gates/first-party-scopes.ts';
+import { parseLockfileRegistryPackages } from '../../../packages/chex/src/dependency-gates/parse-lockfile-registry-names.ts';
 import { toSettledResult } from '../../../packages/std/src/promises/to-settled-result.ts';
-import type { FileSystem } from '../ci/file-system.ts';
 import type { CommandResult } from '../ci/run-command.ts';
-import { buildBunfigWithExcludes } from './build-bunfig-with-excludes.ts';
+import { collectUnlistedYoungReleases } from './collect-unlisted-young-releases.ts';
 import { findDependencyExclude } from './find-dependency-exclude.ts';
 import { parseFixPlan } from './parse-fix-plan.ts';
 import { parseJSONLine } from './parse-json-line.ts';
-import { parseReleaseAgeBlocks } from './parse-release-age-blocks.ts';
-import type { FixPlan, PackageReleases, ReleaseAgeBlock, ReleaseAgeExclude } from './types.ts';
+import { pickRetryStep } from './pick-retry-step.ts';
+import type {
+  FixPlan,
+  PackageReleases,
+  PackageReleasesRead,
+  ReleaseAgeBlock,
+  ReleaseAgeExclude,
+} from './types.ts';
+import { writeReleaseAgeExcludes } from './write-release-age-excludes.ts';
+import type { BunfigTarget } from './write-release-age-excludes.ts';
 
-interface FixPlanOptions {
+interface FixPlanOptions extends BunfigTarget {
   readonly flags: readonly string[];
   readonly runBun: (args: readonly string[]) => Promise<CommandResult>;
-  readonly readPackageReleases: (name: string) => Promise<PackageReleases | undefined>;
-  readonly bunfigPath: string;
-  readonly fileSystem: Pick<FileSystem, 'readText' | 'writeText' | 'probePath'>;
+  readonly readPackageReleases: (name: string) => Promise<PackageReleasesRead>;
+  readonly lockfilePath: string;
+  readonly today: string;
+  readonly nowMs: number;
 }
 
 interface ResolvedFixPlan {
   readonly plan: FixPlan;
   readonly excludes: readonly ReleaseAgeExclude[];
+
+  // The audit-fix excludes the retry rounds dropped because each aged past the gate.
+  readonly expiredExcludes: readonly string[];
 }
 
 // bun excludes no young dependency of a fix from the gate by itself, so a blocked one gets an
-// exclude in bunfig.toml and the fix runs again.
+// exclude in bunfig.toml and the fix runs again. A failed run puts bunfig.toml back as it was.
 export async function resolveFixPlan(options: FixPlanOptions): Promise<ResolvedFixPlan> {
+  const hasBunfig = await options.fileSystem.probePath(options.bunfigPath);
+
+  const original = hasBunfig ? await options.fileSystem.readText(options.bunfigPath) : undefined;
+
+  const resolved = await toSettledResult(runFixRounds(options));
+
+  if (resolved.status === 'fulfilled') {
+    return resolved.value;
+  }
+
+  if (original !== undefined) {
+    await options.fileSystem.writeText(options.bunfigPath, original);
+  }
+
+  throw resolved.reason;
+}
+
+async function runFixRounds(options: FixPlanOptions): Promise<ResolvedFixPlan> {
   const args = ['audit', 'fix', '--json', '--ignore-scripts', ...options.flags];
   const command = `bun ${args.join(' ')}`;
   const excludes: ReleaseAgeExclude[] = [];
+  const expiredExcludes: string[] = [];
+
+  const releases = new Map<string, PackageReleases>();
+
+  let gateSeconds = 0;
 
   for (;;) {
     const run = await options.runBun(args);
 
-    const blocks = run.exitCode === 0 ? [] : parseReleaseAgeBlocks(run.stderr);
-
-    if (blocks.length === 0) {
-      return { plan: parseFixPlan(parseJSONLine(run, command)), excludes };
-    }
-
-    // An exclude an earlier round wrote did not lift the gate, so another run would fail the same
-    // way.
-    const repeated = blocks.find((block) =>
-      excludes.some((exclude) => exclude.name === block.name),
+    const step = pickRetryStep(
+      run,
+      excludes.map((exclude) => exclude.name),
     );
 
-    if (repeated !== undefined) {
-      throw buildBlockError(repeated, 'bunfig.toml already excludes it from the gate', run.stderr);
+    if (step.kind === 'done') {
+      const plan = parseJSONLine(run, command, parseFixPlan);
+
+      await requireListedYoungReleases(options, excludes, releases, gateSeconds);
+
+      return { plan, excludes, expiredExcludes };
     }
 
+    if (step.kind === 'repeated') {
+      throw buildBlockError(
+        step.block,
+        'bunfig.toml already excludes it from the gate',
+        run.stderr,
+      );
+    }
+
+    const [first] = step.blocks;
+
+    if (first !== undefined && !(await options.fileSystem.probePath(options.bunfigPath))) {
+      throw buildBlockError(first, 'this repo has no bunfig.toml to exclude it in', run.stderr);
+    }
+
+    gateSeconds = Math.max(gateSeconds, ...step.blocks.map((block) => block.gateSeconds));
+
     const found = await Promise.all(
-      blocks.map((block) => readDependencyExclude(block, options, run.stderr)),
+      step.blocks.map((block) => readDependencyExclude(block, options, releases, run.stderr)),
     );
 
     const added = collectLatestExcludes(found);
 
-    await writeDependencyExcludes(added, blocks, options, run.stderr);
-
+    expiredExcludes.push(...(await writeReleaseAgeExcludes(options, added, options.today)));
     excludes.push(...added);
+  }
+}
+
+async function requireListedYoungReleases(
+  options: FixPlanOptions,
+  excludes: readonly ReleaseAgeExclude[],
+  releases: ReadonlyMap<string, PackageReleases>,
+  gateSeconds: number,
+): Promise<void> {
+  if (excludes.length === 0 || !(await options.fileSystem.probePath(options.lockfilePath))) {
+    return;
+  }
+
+  const lockfile = await options.fileSystem.readText(options.lockfilePath);
+
+  const unlisted = collectUnlistedYoungReleases({
+    locked: parseLockfileRegistryPackages(lockfile),
+    excludes,
+    releases,
+    gateSeconds,
+    nowMs: options.nowMs,
+  });
+
+  if (unlisted.length > 0) {
+    const names = unlisted.map((entry) => `${entry.name}@${entry.version}`).join(', ');
+
+    throw new Error(
+      `The audit fix locked ${names}, younger than the release-age gate (minimumReleaseAge, ${gateSeconds} seconds), which only the exclude for another release of the same package let in. audit-fix opens no pull request that takes a young release it doesn't list.`,
+    );
   }
 }
 
@@ -68,19 +145,30 @@ function buildBlockError(block: ReleaseAgeBlock, reason: string, stderr: string)
 async function readDependencyExclude(
   block: ReleaseAgeBlock,
   options: FixPlanOptions,
+  releases: Map<string, PackageReleases>,
   stderr: string,
 ): Promise<ReleaseAgeExclude> {
+  if (firstPartyScopes.some((scope) => block.name.startsWith(scope))) {
+    return { kind: 'first-party', name: block.name };
+  }
+
   const read = await toSettledResult(options.readPackageReleases(block.name));
 
   if (read.status === 'rejected') {
     throw buildBlockError(block, `the npm registry request failed: ${String(read.reason)}`, stderr);
   }
 
-  if (read.value === undefined) {
-    throw buildBlockError(block, 'the npm registry answered with an error status for it', stderr);
+  if (read.value.status === 'failed') {
+    throw buildBlockError(
+      block,
+      `the npm registry answered its lookup with HTTP ${read.value.httpStatus}`,
+      stderr,
+    );
   }
 
-  const exclude = findDependencyExclude(block, read.value);
+  releases.set(block.name, read.value.releases);
+
+  const exclude = findDependencyExclude(block, read.value.releases);
 
   if (exclude === undefined) {
     throw buildBlockError(
@@ -101,27 +189,15 @@ function collectLatestExcludes(excludes: readonly ReleaseAgeExclude[]): ReleaseA
   for (const exclude of excludes) {
     const kept = latest.get(exclude.name);
 
-    if (kept === undefined || exclude.agesPastGateOn > kept.agesPastGateOn) {
+    if (
+      kept === undefined ||
+      (kept.kind !== 'first-party' &&
+        exclude.kind !== 'first-party' &&
+        exclude.agesPastGateOn > kept.agesPastGateOn)
+    ) {
       latest.set(exclude.name, exclude);
     }
   }
 
   return [...latest.values()];
-}
-
-async function writeDependencyExcludes(
-  excludes: readonly ReleaseAgeExclude[],
-  blocks: readonly ReleaseAgeBlock[],
-  options: FixPlanOptions,
-  stderr: string,
-): Promise<void> {
-  const [first] = blocks;
-
-  if (first !== undefined && !(await options.fileSystem.probePath(options.bunfigPath))) {
-    throw buildBlockError(first, 'this repo has no bunfig.toml to exclude it in', stderr);
-  }
-
-  const bunfig = await options.fileSystem.readText(options.bunfigPath);
-
-  await options.fileSystem.writeText(options.bunfigPath, buildBunfigWithExcludes(bunfig, excludes));
 }

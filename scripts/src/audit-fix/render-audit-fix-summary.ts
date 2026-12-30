@@ -76,6 +76,10 @@ function renderExcludes(excludes: readonly ReleaseAgeExclude[]): string {
   }
 
   const rows = excludes.map((exclude) => {
+    if (exclude.kind === 'first-party') {
+      return `- \`${exclude.name}\`, a first-party dependency of a fix; the exclude stays, as the dependency-gates check requires`;
+    }
+
     const role =
       exclude.kind === 'fix' ? '' : `, a dependency of a fix that needs ${exclude.range}`;
 

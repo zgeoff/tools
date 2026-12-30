@@ -63,10 +63,17 @@ interface ReleaseAgeExcludeBase {
 }
 
 // A fix is a release that patches advisories; a dependency is a release that a fix needs, which
-// the gate blocked while bun resolved the fix.
+// the gate blocked while bun resolved the fix; a first-party package stays excluded for good, as
+// the dependency-gates check requires.
 export type ReleaseAgeExclude =
   | (ReleaseAgeExcludeBase & { readonly kind: 'fix'; readonly advisories: readonly string[] })
-  | (ReleaseAgeExcludeBase & { readonly kind: 'dependency'; readonly range: string });
+  | (ReleaseAgeExcludeBase & { readonly kind: 'dependency'; readonly range: string })
+  | { readonly kind: 'first-party'; readonly name: string };
+
+// A blocked package's release lookup: its releases, or the registry's HTTP status when it had none.
+export type PackageReleasesRead =
+  | { readonly status: 'found'; readonly releases: PackageReleases }
+  | { readonly status: 'failed'; readonly httpStatus: number };
 
 export interface AuditIgnore {
   readonly package: string;
