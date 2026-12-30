@@ -39,6 +39,19 @@ export interface FixPlan {
   readonly unfixable: readonly UnfixablePackage[];
 }
 
+// A range that bun could not resolve because minimumReleaseAge blocked every matching version.
+export interface ReleaseAgeBlock {
+  readonly name: string;
+  readonly range: string;
+  readonly gateSeconds: number;
+}
+
+// The versions of a package on the registry, and when each was published.
+export interface PackageReleases {
+  readonly versions: readonly string[];
+  readonly publishedAt: Readonly<Record<string, string>>;
+}
+
 export interface AuditIgnore {
   readonly package: string;
   readonly reason: string;

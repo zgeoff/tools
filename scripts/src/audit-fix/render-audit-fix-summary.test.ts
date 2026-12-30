@@ -13,6 +13,7 @@ test('it titles a change that updates a package as a fix', () => {
         version: '5.0.12',
         publishedOn: '2026-10-15',
         agesPastGateOn: '2026-10-22',
+        kind: 'fix',
         advisories: ['GHSA-q2hr-2g5m-vwhr'],
       },
     ],
@@ -37,7 +38,7 @@ test('it titles a change that updates a package as a fix', () => {
 - \`brace-expansion\` 5.0.6 → 5.0.12
 
 ## Release-age excludes
-These fixes are younger than \`minimumReleaseAge\`, so \`bunfig.toml\` excludes them from the gate until they age past it.
+These fixes, and the dependencies they need, are younger than \`minimumReleaseAge\`, so \`bunfig.toml\` excludes them from the gate until they age past it.
 - \`brace-expansion\` 5.0.12, published 2026-10-15; remove the exclude on or after 2026-10-22
 
 ## Ignored until a fix can land
@@ -45,6 +46,37 @@ These fixes are younger than \`minimumReleaseAge\`, so \`bunfig.toml\` excludes 
 `,
     needsReview: true,
   });
+});
+
+test('it lists the exclude of a young dependency of a fix with the range the fix needs', () => {
+  const summary = renderAuditFixSummary({
+    fixes: [{ name: 'minimatch', from: '10.0.1', to: '10.2.4', newerThanMinimumReleaseAge: false }],
+    expiredExcludes: [],
+    excludes: [
+      {
+        kind: 'dependency',
+        name: '@isaacs/nonrecursive-glob-match',
+        version: '1.2.0',
+        range: '^1.1.13',
+        publishedOn: '2026-12-28',
+        agesPastGateOn: '2027-01-04',
+      },
+    ],
+    added: [],
+    renewed: [],
+    removed: [],
+  });
+
+  expect(summary.body)
+    .toBe(`The audit-fix workflow opened this pull request after it ran \`bun audit\` on the base branch.
+
+## Updated to a fixed release
+- \`minimatch\` 10.0.1 → 10.2.4
+
+## Release-age excludes
+These fixes, and the dependencies they need, are younger than \`minimumReleaseAge\`, so \`bunfig.toml\` excludes them from the gate until they age past it.
+- \`@isaacs/nonrecursive-glob-match\` 1.2.0, a dependency of a fix that needs ^1.1.13, published 2026-12-28; remove the exclude on or after 2027-01-04
+`);
 });
 
 test('it titles a change that only records ignores as a chore', () => {

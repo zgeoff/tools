@@ -1,15 +1,20 @@
 import { parseExcludeNames } from './parse-exclude-names.ts';
 import { hasListComment, renderExcludeList } from './render-exclude-list.ts';
 
-export interface ReleaseAgeExclude {
+interface ReleaseAgeExcludeBase {
   readonly name: string;
   readonly version: string;
 
   readonly publishedOn: string;
 
   readonly agesPastGateOn: string;
-  readonly advisories: readonly string[];
 }
+
+// A fix is a release that patches advisories; a dependency is a release that a fix needs, which
+// the gate blocked while bun resolved the fix.
+export type ReleaseAgeExclude =
+  | (ReleaseAgeExcludeBase & { readonly kind: 'fix'; readonly advisories: readonly string[] })
+  | (ReleaseAgeExcludeBase & { readonly kind: 'dependency'; readonly range: string });
 
 const excludesLine = /^minimumReleaseAgeExcludes\s*=\s*\[/mu;
 const gateLine = /^minimumReleaseAge\s*=.*$/mu;
@@ -65,8 +70,14 @@ function collectExcludeNames(bunfig: string, start: number): string[] {
   return parseExcludeNames(body);
 }
 
+// buildBunfigWithoutExpiredExcludes reads this comment back, so both kinds keep its shape.
 function renderExcludeComment(exclude: ReleaseAgeExclude): string {
-  return `# ${exclude.name} ${exclude.version} (published ${exclude.publishedOn}, patches ${exclude.advisories.join(' + ')}) ages past the gate ~${exclude.agesPastGateOn} — remove then (audit-fix)`;
+  const role =
+    exclude.kind === 'fix'
+      ? `patches ${exclude.advisories.join(' + ')}`
+      : `matches ${exclude.range}, which an audit fix needs`;
+
+  return `# ${exclude.name} ${exclude.version} (published ${exclude.publishedOn}, ${role}) ages past the gate ~${exclude.agesPastGateOn} — remove then (audit-fix)`;
 }
 
 function buildListWithNames(listUpToBracket: string, names: readonly string[]): string {

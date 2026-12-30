@@ -76,14 +76,16 @@ function renderExcludes(excludes: readonly ReleaseAgeExclude[]): string {
     return '';
   }
 
-  const rows = excludes.map(
-    (exclude) =>
-      `- \`${exclude.name}\` ${exclude.version}, published ${exclude.publishedOn}; remove the exclude on or after ${exclude.agesPastGateOn}`,
-  );
+  const rows = excludes.map((exclude) => {
+    const role =
+      exclude.kind === 'fix' ? '' : `, a dependency of a fix that needs ${exclude.range}`;
+
+    return `- \`${exclude.name}\` ${exclude.version}${role}, published ${exclude.publishedOn}; remove the exclude on or after ${exclude.agesPastGateOn}`;
+  });
 
   return [
     '## Release-age excludes',
-    'These fixes are younger than `minimumReleaseAge`, so `bunfig.toml` excludes them from the gate until they age past it.',
+    'These fixes, and the dependencies they need, are younger than `minimumReleaseAge`, so `bunfig.toml` excludes them from the gate until they age past it.',
     ...rows,
   ].join('\n');
 }
