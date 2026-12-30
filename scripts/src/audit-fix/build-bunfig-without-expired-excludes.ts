@@ -42,7 +42,7 @@ function isGroups(value: unknown): value is Record<string, string | undefined> {
 }
 
 function buildBunfigWithoutNames(bunfig: string, names: readonly string[]): string {
-  const start = /^minimumReleaseAgeExcludes\s*=\s*\[/mu.exec(bunfig);
+  const start = /^[ \t]*minimumReleaseAgeExcludes\s*=\s*\[/mu.exec(bunfig);
 
   if (start === null) {
     return bunfig;

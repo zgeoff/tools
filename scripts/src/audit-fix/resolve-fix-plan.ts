@@ -1,15 +1,14 @@
+import { toSettledResult } from '../../../packages/std/src/promises/to-settled-result.ts';
 import type { FileSystem } from '../ci/file-system.ts';
 import type { CommandResult } from '../ci/run-command.ts';
 import { buildBunfigWithExcludes } from './build-bunfig-with-excludes.ts';
-import type { ReleaseAgeExclude } from './build-bunfig-with-excludes.ts';
 import { findDependencyExclude } from './find-dependency-exclude.ts';
 import { parseFixPlan } from './parse-fix-plan.ts';
 import { parseJSONLine } from './parse-json-line.ts';
 import { parseReleaseAgeBlocks } from './parse-release-age-blocks.ts';
-import type { FixPlan, PackageReleases, ReleaseAgeBlock } from './types.ts';
+import type { FixPlan, PackageReleases, ReleaseAgeBlock, ReleaseAgeExclude } from './types.ts';
 
-export interface FixPlanOptions {
-  // The --ignore flags of the advisories the fix leaves alone.
+interface FixPlanOptions {
   readonly flags: readonly string[];
   readonly runBun: (args: readonly string[]) => Promise<CommandResult>;
   readonly readPackageReleases: (name: string) => Promise<PackageReleases | undefined>;
@@ -17,10 +16,8 @@ export interface FixPlanOptions {
   readonly fileSystem: Pick<FileSystem, 'readText' | 'writeText' | 'probePath'>;
 }
 
-export interface ResolvedFixPlan {
+interface ResolvedFixPlan {
   readonly plan: FixPlan;
-
-  // The excludes written to bunfig.toml for the young dependencies that the fixes need.
   readonly excludes: readonly ReleaseAgeExclude[];
 }
 
@@ -40,7 +37,8 @@ export async function resolveFixPlan(options: FixPlanOptions): Promise<ResolvedF
       return { plan: parseFixPlan(parseJSONLine(run, command)), excludes };
     }
 
-    // An exclude this run wrote did not lift the gate, so another run would fail the same way.
+    // An exclude an earlier round wrote did not lift the gate, so another run would fail the same
+    // way.
     const repeated = blocks.find((block) =>
       excludes.some((exclude) => exclude.name === block.name),
     );
@@ -49,9 +47,11 @@ export async function resolveFixPlan(options: FixPlanOptions): Promise<ResolvedF
       throw buildBlockError(repeated, 'bunfig.toml already excludes it from the gate', run.stderr);
     }
 
-    const added = await Promise.all(
+    const found = await Promise.all(
       blocks.map((block) => readDependencyExclude(block, options, run.stderr)),
     );
+
+    const added = collectLatestExcludes(found);
 
     await writeDependencyExcludes(added, blocks, options, run.stderr);
 
@@ -70,13 +70,17 @@ async function readDependencyExclude(
   options: FixPlanOptions,
   stderr: string,
 ): Promise<ReleaseAgeExclude> {
-  const releases = await options.readPackageReleases(block.name);
+  const read = await toSettledResult(options.readPackageReleases(block.name));
 
-  if (releases === undefined) {
-    throw buildBlockError(block, 'the npm registry has no manifest for it', stderr);
+  if (read.status === 'rejected') {
+    throw buildBlockError(block, `the npm registry request failed: ${String(read.reason)}`, stderr);
   }
 
-  const exclude = findDependencyExclude(block, releases);
+  if (read.value === undefined) {
+    throw buildBlockError(block, 'the npm registry answered with an error status for it', stderr);
+  }
+
+  const exclude = findDependencyExclude(block, read.value);
 
   if (exclude === undefined) {
     throw buildBlockError(
@@ -87,6 +91,22 @@ async function readDependencyExclude(
   }
 
   return exclude;
+}
+
+// bunfig.toml excludes a package by name, so of two blocked ranges of one package the exclude
+// keeps the date of the release that ages past the gate last.
+function collectLatestExcludes(excludes: readonly ReleaseAgeExclude[]): ReleaseAgeExclude[] {
+  const latest = new Map<string, ReleaseAgeExclude>();
+
+  for (const exclude of excludes) {
+    const kept = latest.get(exclude.name);
+
+    if (kept === undefined || exclude.agesPastGateOn > kept.agesPastGateOn) {
+      latest.set(exclude.name, exclude);
+    }
+  }
+
+  return [...latest.values()];
 }
 
 async function writeDependencyExcludes(

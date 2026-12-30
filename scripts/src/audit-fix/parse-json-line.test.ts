@@ -10,6 +10,14 @@ test('it parses the last JSON line after a banner', () => {
   ).toStrictEqual({ fixed: 1 });
 });
 
+test("it rejects a line that only starts like JSON, with bun's stderr in the error", () => {
+  const run = { exitCode: 1, stdout: '{prelude}\n', stderr: 'error: left-pad failed\n' };
+
+  expect(() => parseJSONLine(run, 'bun audit fix --json')).toThrow(
+    "bun audit fix --json exited 1 and printed a line that is not JSON.\nbun's stderr:\nerror: left-pad failed\n",
+  );
+});
+
 test("it rejects output with no JSON line, with bun's stderr in the error", () => {
   const run = {
     exitCode: 1,

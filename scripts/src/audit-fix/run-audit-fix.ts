@@ -2,27 +2,28 @@ import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { isRecord } from '../../../packages/std/src/guards/is-record.ts';
+import { readOptionalText } from '../../../packages/std/src/io/read-optional-text.ts';
 import { nodeFileSystem } from '../ci/node-file-system.ts';
 import { runCommand } from '../ci/run-command.ts';
 import type { CommandResult } from '../ci/run-command.ts';
 import { buildAuditScript } from './build-audit-script.ts';
 import { buildBunfigWithExcludes } from './build-bunfig-with-excludes.ts';
-import type { ReleaseAgeExclude } from './build-bunfig-with-excludes.ts';
 import { buildBunfigWithoutExpiredExcludes } from './build-bunfig-without-expired-excludes.ts';
 import { buildDateAfter } from './build-date-after.ts';
+import { buildGateDate } from './build-gate-date.ts';
 import { parseAuditIgnores } from './parse-audit-ignores.ts';
 import { parseAuditReport } from './parse-audit-report.ts';
 import { parseAuditScript } from './parse-audit-script.ts';
+import { parseGateSeconds } from './parse-gate-seconds.ts';
 import { parseJSONLine } from './parse-json-line.ts';
 import { planAuditIgnores } from './plan-audit-ignores.ts';
 import { readPackageReleases } from './read-package-releases.ts';
 import { renderAuditFixSummary } from './render-audit-fix-summary.ts';
 import { renderAuditIgnores } from './render-audit-ignores.ts';
 import { resolveFixPlan } from './resolve-fix-plan.ts';
-import type { AuditIgnores, AuditReport, FixPlan } from './types.ts';
+import type { AuditIgnores, AuditReport, FixPlan, ReleaseAgeExclude } from './types.ts';
 
 const ignoresPath = 'audit-ignores.json';
-const gateDays = 7;
 
 export async function runAuditFix(argv: readonly string[]): Promise<void> {
   const args = parseArgs({
@@ -90,7 +91,8 @@ export async function runAuditFix(argv: readonly string[]): Promise<void> {
 
   const plan = resolved.plan;
 
-  const fixExcludes = await readReleaseAgeExcludes(plan, before, today);
+  const bunfig = await readOptionalText('bunfig.toml');
+  const fixExcludes = await readReleaseAgeExcludes(plan, before, today, parseGateSeconds(bunfig));
 
   const excludes = [...fixExcludes, ...resolved.excludes];
 
@@ -193,19 +195,20 @@ function readReleaseAgeExcludes(
   plan: FixPlan,
   before: AuditReport,
   today: string,
+  gateSeconds: number,
 ): Promise<ReleaseAgeExclude[]> {
   const young = plan.fixes.filter((fix) => fix.newerThanMinimumReleaseAge);
 
   return Promise.all(
     young.map(async (fix) => {
-      const publishedOn = await readPublishDate(fix.name, fix.to, today);
+      const publishedAt = await readPublishTime(fix.name, fix.to, today);
 
       return {
         kind: 'fix' as const,
         name: fix.name,
         version: fix.to,
-        publishedOn,
-        agesPastGateOn: buildDateAfter(publishedOn, gateDays),
+        publishedOn: publishedAt.slice(0, 10),
+        agesPastGateOn: buildGateDate(publishedAt, gateSeconds),
         advisories: (before[fix.name] ?? []).map(
           (advisory) => advisory.url.split('/').at(-1) ?? '',
         ),
@@ -214,10 +217,10 @@ function readReleaseAgeExcludes(
   );
 }
 
-async function readPublishDate(name: string, version: string, today: string): Promise<string> {
+async function readPublishTime(name: string, version: string, today: string): Promise<string> {
   const releases = await readPackageReleases(name);
 
-  return releases?.publishedAt[version]?.slice(0, 10) ?? today;
+  return releases?.publishedAt[version] ?? today;
 }
 
 async function updateReleaseAgeExcludes(

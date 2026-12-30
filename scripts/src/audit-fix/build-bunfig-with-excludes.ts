@@ -1,23 +1,10 @@
 import { parseExcludeNames } from './parse-exclude-names.ts';
 import { hasListComment, renderExcludeList } from './render-exclude-list.ts';
+import type { ReleaseAgeExclude } from './types.ts';
 
-interface ReleaseAgeExcludeBase {
-  readonly name: string;
-  readonly version: string;
-
-  readonly publishedOn: string;
-
-  readonly agesPastGateOn: string;
-}
-
-// A fix is a release that patches advisories; a dependency is a release that a fix needs, which
-// the gate blocked while bun resolved the fix.
-export type ReleaseAgeExclude =
-  | (ReleaseAgeExcludeBase & { readonly kind: 'fix'; readonly advisories: readonly string[] })
-  | (ReleaseAgeExcludeBase & { readonly kind: 'dependency'; readonly range: string });
-
-const excludesLine = /^minimumReleaseAgeExcludes\s*=\s*\[/mu;
-const gateLine = /^minimumReleaseAge\s*=.*$/mu;
+// TOML allows indented keys, as under an [install] table.
+const excludesLine = /^[ \t]*minimumReleaseAgeExcludes\s*=\s*\[/mu;
+const gateLine = /^[ \t]*minimumReleaseAge\s*=.*$/mu;
 
 export function buildBunfigWithExcludes(
   bunfig: string,

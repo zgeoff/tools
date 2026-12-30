@@ -7,11 +7,18 @@ export function parseJSONLine(run: CommandResult, command: string): unknown {
     .toReversed()
     .find((candidate) => candidate.startsWith('{'));
 
-  if (line === undefined) {
-    throw new Error(
-      `${command} exited ${run.exitCode} and printed no JSON.\nbun's stderr:\n${run.stderr}\nbun's stdout:\n${run.stdout}`,
+  const fail = (problem: string) =>
+    new Error(
+      `${command} exited ${run.exitCode} and ${problem}.\nbun's stderr:\n${run.stderr}\nbun's stdout:\n${run.stdout}`,
     );
+
+  if (line === undefined) {
+    throw fail('printed no JSON');
   }
 
-  return JSON.parse(line);
+  try {
+    return JSON.parse(line);
+  } catch {
+    throw fail('printed a line that is not JSON');
+  }
 }

@@ -88,7 +88,7 @@ test('it excludes a young dependency that the gate blocked and runs the fix agai
           version: '1.2.0',
           range: '^1.1.13',
           publishedOn: '2026-12-28',
-          agesPastGateOn: '2027-01-04',
+          agesPastGateOn: '2027-01-05',
         },
       ],
     },
@@ -100,7 +100,7 @@ test('it excludes a young dependency that the gate blocked and runs the fix agai
       {
         args: ['audit', 'fix', '--json', '--ignore-scripts', '--ignore=GHSA-aaaa-bbbb-cccc'],
         bunfig:
-          '[install]\nminimumReleaseAge = 604800\n\n# @isaacs/nonrecursive-glob-match 1.2.0 (published 2026-12-28, matches ^1.1.13, which an audit fix needs) ages past the gate ~2027-01-04 — remove then (audit-fix)\nminimumReleaseAgeExcludes = ["@isaacs/nonrecursive-glob-match"]\n',
+          '[install]\nminimumReleaseAge = 604800\n\n# @isaacs/nonrecursive-glob-match 1.2.0 (published 2026-12-28, matches ^1.1.13, which an audit fix needs) ages past the gate ~2027-01-05 — remove then (audit-fix)\nminimumReleaseAgeExcludes = ["@isaacs/nonrecursive-glob-match"]\n',
       },
     ],
   });
@@ -196,6 +196,96 @@ test('it fails when the gate blocks a dependency and the repo has no bunfig.toml
   await expect(ctx.resolve()).rejects.toThrowWithMessage(
     Error,
     /@isaacs\/nonrecursive-glob-match@\^1\.1\.13.*this repo has no bunfig\.toml to exclude it in/u,
+  );
+});
+
+test('it writes one exclude for two blocked ranges of a package, dated by the release that ages past the gate last', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(ctx.bunfigPath, '[install]\nminimumReleaseAge = 604800\n');
+
+  network.use(
+    http.get('https://registry.npmjs.org/left-pad', () => {
+      const time = { '1.0.0': '2026-12-29T10:00:00.000Z', '2.0.0': '2026-12-27T10:00:00.000Z' };
+
+      return HttpResponse.json({
+        versions: Object.fromEntries(Object.keys(time).map((version) => [version, {}])),
+        time,
+      });
+    }),
+  );
+
+  ctx.results.push(
+    {
+      exitCode: 1,
+      stdout: '',
+      stderr:
+        'error: No version matching "^1.0.0" found for specifier "left-pad" (blocked by minimum-release-age: 604800 seconds)\nerror: No version matching "^2.0.0" found for specifier "left-pad" (blocked by minimum-release-age: 604800 seconds)\n',
+    },
+    { exitCode: 0, stdout: '{"fixes":[],"blocked":[],"unfixable":[]}\n', stderr: '' },
+  );
+
+  const resolved = await ctx.resolve();
+  const bunfig = await readFile(ctx.bunfigPath, 'utf8');
+
+  expect({ resolved, bunfig }).toStrictEqual({
+    resolved: {
+      plan: { fixes: [], blocked: [], unfixable: [] },
+      excludes: [
+        {
+          kind: 'dependency',
+          name: 'left-pad',
+          version: '1.0.0',
+          range: '^1.0.0',
+          publishedOn: '2026-12-29',
+          agesPastGateOn: '2027-01-06',
+        },
+      ],
+    },
+    bunfig:
+      '[install]\nminimumReleaseAge = 604800\n\n# left-pad 1.0.0 (published 2026-12-29, matches ^1.0.0, which an audit fix needs) ages past the gate ~2027-01-06 — remove then (audit-fix)\nminimumReleaseAgeExcludes = ["left-pad"]\n',
+  });
+});
+
+test('it fails with the blocked package when the npm registry answers with an error status', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(ctx.bunfigPath, '[install]\nminimumReleaseAge = 604800\n');
+
+  network.use(
+    http.get('https://registry.npmjs.org/left-pad', () => new HttpResponse(null, { status: 404 })),
+  );
+
+  ctx.results.push({
+    exitCode: 1,
+    stdout: '',
+    stderr:
+      'error: No version matching "^1.0.0" found for specifier "left-pad" (blocked by minimum-release-age: 604800 seconds)\n',
+  });
+
+  await expect(ctx.resolve()).rejects.toThrowWithMessage(
+    Error,
+    /left-pad@\^1\.0\.0.*the npm registry answered with an error status for it/u,
+  );
+});
+
+test('it fails with the blocked package when the npm registry request fails', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(ctx.bunfigPath, '[install]\nminimumReleaseAge = 604800\n');
+
+  network.use(http.get('https://registry.npmjs.org/left-pad', () => HttpResponse.error()));
+
+  ctx.results.push({
+    exitCode: 1,
+    stdout: '',
+    stderr:
+      'error: No version matching "^1.0.0" found for specifier "left-pad" (blocked by minimum-release-age: 604800 seconds)\n',
+  });
+
+  await expect(ctx.resolve()).rejects.toThrowWithMessage(
+    Error,
+    /left-pad@\^1\.0\.0.*the npm registry request failed/u,
   );
 });
 

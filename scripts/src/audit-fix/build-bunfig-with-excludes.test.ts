@@ -20,6 +20,25 @@ test('it adds the list under the gate when bunfig.toml has none', () => {
   );
 });
 
+test('it adds the name to an indented list under an indented gate', () => {
+  const bunfig = '[install]\n  minimumReleaseAge = 604800\n  minimumReleaseAgeExcludes = ["qs"]\n';
+
+  const result = buildBunfigWithExcludes(bunfig, [
+    {
+      kind: 'dependency',
+      name: 'left-pad',
+      version: '1.0.0',
+      range: '^1.0.0',
+      publishedOn: '2026-12-28',
+      agesPastGateOn: '2027-01-04',
+    },
+  ]);
+
+  expect(Bun.TOML.parse(result)).toStrictEqual({
+    install: { minimumReleaseAge: 604_800, minimumReleaseAgeExcludes: ['qs', 'left-pad'] },
+  });
+});
+
 test('it notes the range a fix needs in the comment of a dependency exclude', () => {
   const bunfig = '[install]\nminimumReleaseAge = 604800\n';
 

@@ -67,8 +67,9 @@ test('it lists the exclude of a young dependency of a fix with the range the fix
     removed: [],
   });
 
-  expect(summary.body)
-    .toBe(`The audit-fix workflow opened this pull request after it ran \`bun audit\` on the base branch.
+  expect(summary).toStrictEqual({
+    title: 'fix(deps): update minimatch to fix advisories',
+    body: `The audit-fix workflow opened this pull request after it ran \`bun audit\` on the base branch.
 
 ## Updated to a fixed release
 - \`minimatch\` 10.0.1 → 10.2.4
@@ -76,7 +77,9 @@ test('it lists the exclude of a young dependency of a fix with the range the fix
 ## Release-age excludes
 These fixes, and the dependencies they need, are younger than \`minimumReleaseAge\`, so \`bunfig.toml\` excludes them from the gate until they age past it.
 - \`@isaacs/nonrecursive-glob-match\` 1.2.0, a dependency of a fix that needs ^1.1.13, published 2026-12-28; remove the exclude on or after 2027-01-04
-`);
+`,
+    needsReview: false,
+  });
 });
 
 test('it titles a change that only records ignores as a chore', () => {

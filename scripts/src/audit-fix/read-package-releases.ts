@@ -3,7 +3,6 @@ import type { PackageReleases } from './types.ts';
 
 const registryURL = 'https://registry.npmjs.org';
 
-// Returns undefined when the registry has no manifest for the package.
 export async function readPackageReleases(name: string): Promise<PackageReleases | undefined> {
   const response = await fetch(`${registryURL}/${name.replace('/', '%2f')}`);
 
@@ -13,17 +12,28 @@ export async function readPackageReleases(name: string): Promise<PackageReleases
 
   const manifest: unknown = await response.json();
 
-  const versions = isRecord(manifest) ? manifest['versions'] : undefined;
-  const time = isRecord(manifest) ? manifest['time'] : undefined;
+  const fields = isRecord(manifest) ? manifest : {};
+  const versions = fields['versions'];
+  const entries = isRecord(versions) ? Object.entries(versions) : [];
 
   return {
-    versions: isRecord(versions) ? Object.keys(versions) : [],
-    publishedAt: isRecord(time)
-      ? Object.fromEntries(
-          Object.entries(time).filter(
-            (entry): entry is [string, string] => typeof entry[1] === 'string',
-          ),
-        )
-      : {},
+    versions: entries.map(([version]) => version),
+    deprecated: entries
+      .filter(([, release]) => isRecord(release) && typeof release['deprecated'] === 'string')
+      .map(([version]) => version),
+    distTags: toStringRecord(fields['dist-tags']),
+    publishedAt: toStringRecord(fields['time']),
   };
+}
+
+function toStringRecord(value: unknown): Record<string, string> {
+  if (!isRecord(value)) {
+    return {};
+  }
+
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
+  );
 }

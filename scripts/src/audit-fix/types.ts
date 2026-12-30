@@ -46,11 +46,27 @@ export interface ReleaseAgeBlock {
   readonly gateSeconds: number;
 }
 
-// The versions of a package on the registry, and when each was published.
 export interface PackageReleases {
   readonly versions: readonly string[];
+  readonly deprecated: readonly string[];
+  readonly distTags: Readonly<Record<string, string>>;
   readonly publishedAt: Readonly<Record<string, string>>;
 }
+
+interface ReleaseAgeExcludeBase {
+  readonly name: string;
+  readonly version: string;
+
+  readonly publishedOn: string;
+
+  readonly agesPastGateOn: string;
+}
+
+// A fix is a release that patches advisories; a dependency is a release that a fix needs, which
+// the gate blocked while bun resolved the fix.
+export type ReleaseAgeExclude =
+  | (ReleaseAgeExcludeBase & { readonly kind: 'fix'; readonly advisories: readonly string[] })
+  | (ReleaseAgeExcludeBase & { readonly kind: 'dependency'; readonly range: string });
 
 export interface AuditIgnore {
   readonly package: string;

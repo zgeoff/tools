@@ -1,6 +1,5 @@
-import type { ReleaseAgeExclude } from './build-bunfig-with-excludes.ts';
 import type { IgnoreChange } from './plan-audit-ignores.ts';
-import type { FixedPackage } from './types.ts';
+import type { FixedPackage, ReleaseAgeExclude } from './types.ts';
 
 interface AuditFixSummaryInput {
   readonly fixes: readonly FixedPackage[];
