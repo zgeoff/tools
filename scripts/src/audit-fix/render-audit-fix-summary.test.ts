@@ -82,6 +82,50 @@ These fixes, and the dependencies they need, are younger than \`minimumReleaseAg
   });
 });
 
+test('it gives the releases of one package one removal date, of the release that ages past the gate last', () => {
+  const summary = renderAuditFixSummary({
+    fixes: [{ name: 'foo', from: '1.0.0', to: '2.0.0', newerThanMinimumReleaseAge: true }],
+    expiredExcludes: [],
+    excludes: [
+      {
+        kind: 'dependency',
+        name: 'foo',
+        version: '1.1.0',
+        range: '^1.1.0',
+        publishedOn: '2026-12-26',
+        agesPastGateOn: '2027-01-04',
+      },
+      {
+        kind: 'fix',
+        name: 'foo',
+        version: '2.0.0',
+        advisories: ['GHSA-aaaa-bbbb-cccc'],
+        publishedOn: '2026-12-29',
+        agesPastGateOn: '2027-01-06',
+      },
+    ],
+    added: [],
+    renewed: [],
+    removed: [],
+  });
+
+  expect(summary).toStrictEqual({
+    title: 'fix(deps): update foo to fix advisories',
+    body: `The audit-fix workflow opened this pull request after it ran \`bun audit\` on the base branch.
+
+## Updated to a fixed release
+- \`foo\` 1.0.0 → 2.0.0
+
+## Release-age excludes
+These fixes, and the dependencies they need, are younger than \`minimumReleaseAge\`, so \`bunfig.toml\` excludes them from the gate until they age past it.
+- \`foo\`: one exclude covers these releases; remove it on or after 2027-01-06
+  - 1.1.0, a dependency of a fix that needs ^1.1.0, published 2026-12-26
+  - 2.0.0, published 2026-12-29
+`,
+    needsReview: false,
+  });
+});
+
 test('it lists a first-party exclude apart from the ones that expire, and says it stays', () => {
   const summary = renderAuditFixSummary({
     fixes: [{ name: 'minimatch', from: '10.0.1', to: '10.2.4', newerThanMinimumReleaseAge: false }],
