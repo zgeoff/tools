@@ -49,11 +49,6 @@
     "include": ["hook-start", "workflow-bun-pr", "workflow-audit-fix", "knip-runner"],
     "skip": []
   },
-  "zgeoff/nixie-definitions": {
-    "central": false,
-    "include": ["hook-start"],
-    "skip": ["editorconfig", "socket"]
-  },
   "zgeoff/noslop": {
     "central": false,
     "include": ["hook-start", "workflow-bun-pr", "workflow-audit-fix", "knip-runner"],

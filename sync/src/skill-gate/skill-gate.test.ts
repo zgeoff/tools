@@ -194,7 +194,7 @@ test.each([
   expect(copies.map((copy) => copy.target)).not.toContain('.claude/skill-gate.json');
 });
 
-test.each(['zgeoff/llm', 'zgeoff/dotfiles', 'zgeoff/nixie-definitions'])(
+test.each(['zgeoff/llm', 'zgeoff/dotfiles'])(
   'it syncs the shared .claude/skill-gate.json into %s, which keeps no rules of its own',
   async (repo) => {
     const ctx = await setupTest();
