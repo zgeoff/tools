@@ -295,7 +295,9 @@ test.each([
   ],
   [
     'the registry answers with an error status',
-    () => null,
+    (ctx: Awaited<ReturnType<typeof setupTest>>) => {
+      ctx.registry.seed('right-pad', { time: { '1.0.0': '2026-01-01T10:00:00.000Z' } });
+    },
     1,
     'the npm registry answered its lookup with HTTP 404',
   ],
