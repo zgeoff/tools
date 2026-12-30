@@ -1,6 +1,6 @@
-import type { ReleaseAgeExclude } from './build-bunfig-with-excludes.ts';
+import { collectLatestExcludes } from './collect-latest-excludes.ts';
 import type { IgnoreChange } from './plan-audit-ignores.ts';
-import type { FixedPackage } from './types.ts';
+import type { FixedPackage, ReleaseAgeExclude } from './types.ts';
 
 interface AuditFixSummaryInput {
   readonly fixes: readonly FixedPackage[];
@@ -76,16 +76,64 @@ function renderExcludes(excludes: readonly ReleaseAgeExclude[]): string {
     return '';
   }
 
-  const rows = excludes.map(
-    (exclude) =>
-      `- \`${exclude.name}\` ${exclude.version}, published ${exclude.publishedOn}; remove the exclude on or after ${exclude.agesPastGateOn}`,
+  // bunfig.toml holds one exclude per package, so its removal date is the latest of its releases.
+  const kept = collectLatestExcludes(excludes);
+
+  const dated = kept.flatMap((latest) => {
+    if (latest.kind === 'first-party') {
+      return [];
+    }
+
+    const releases = excludes.filter(
+      (exclude) => exclude.kind !== 'first-party' && exclude.name === latest.name,
+    );
+
+    const [only] = releases;
+
+    if (releases.length === 1 && only !== undefined) {
+      return [
+        `- ${renderRelease(only, true)}; remove the exclude on or after ${latest.agesPastGateOn}`,
+      ];
+    }
+
+    return [
+      `- \`${latest.name}\`: one exclude covers these releases; remove it on or after ${latest.agesPastGateOn}`,
+      ...releases.map((exclude) => `  - ${renderRelease(exclude, false)}`),
+    ];
+  });
+
+  const firstParty = kept.flatMap((exclude) =>
+    exclude.kind === 'first-party' ? [`- \`${exclude.name}\``] : [],
   );
 
-  return [
-    '## Release-age excludes',
-    'These fixes are younger than `minimumReleaseAge`, so `bunfig.toml` excludes them from the gate until they age past it.',
-    ...rows,
-  ].join('\n');
+  const datedSection =
+    dated.length === 0
+      ? []
+      : [
+          'These fixes, and the dependencies they need, are younger than `minimumReleaseAge`, so `bunfig.toml` excludes them from the gate until they age past it.',
+          ...dated,
+        ];
+
+  const firstPartySection =
+    firstParty.length === 0
+      ? []
+      : [
+          'These first-party dependencies of a fix keep their exclude for good, as the dependency-gates check requires; never remove it.',
+          ...firstParty,
+        ];
+
+  return ['## Release-age excludes', ...datedSection, ...firstPartySection].join('\n');
+}
+
+function renderRelease(exclude: ReleaseAgeExclude, withName: boolean): string {
+  if (exclude.kind === 'first-party') {
+    return `\`${exclude.name}\``;
+  }
+
+  const name = withName ? `\`${exclude.name}\` ` : '';
+  const role = exclude.kind === 'fix' ? '' : `, a dependency of a fix that needs ${exclude.range}`;
+
+  return `${name}${exclude.version}${role}, published ${exclude.publishedOn}`;
 }
 
 function renderIgnores(heading: string, changes: readonly IgnoreChange[]): string {

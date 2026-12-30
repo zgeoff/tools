@@ -39,6 +39,42 @@ export interface FixPlan {
   readonly unfixable: readonly UnfixablePackage[];
 }
 
+// A range that bun could not resolve because minimumReleaseAge blocked every matching version.
+export interface ReleaseAgeBlock {
+  readonly name: string;
+  readonly range: string;
+  readonly gateSeconds: number;
+}
+
+export interface PackageReleases {
+  readonly versions: readonly string[];
+  readonly deprecated: readonly string[];
+  readonly distTags: Readonly<Record<string, string>>;
+  readonly publishedAt: Readonly<Record<string, string>>;
+}
+
+interface ReleaseAgeExcludeBase {
+  readonly name: string;
+  readonly version: string;
+
+  readonly publishedOn: string;
+
+  readonly agesPastGateOn: string;
+}
+
+// A fix is a release that patches advisories; a dependency is a release that a fix needs, which
+// the gate blocked while bun resolved the fix; a first-party package stays excluded for good, as
+// the dependency-gates check requires.
+export type ReleaseAgeExclude =
+  | (ReleaseAgeExcludeBase & { readonly kind: 'fix'; readonly advisories: readonly string[] })
+  | (ReleaseAgeExcludeBase & { readonly kind: 'dependency'; readonly range: string })
+  | { readonly kind: 'first-party'; readonly name: string };
+
+// A blocked package's release lookup: its releases, or the registry's HTTP status when it had none.
+export type PackageReleasesRead =
+  | { readonly status: 'found'; readonly releases: PackageReleases }
+  | { readonly status: 'failed'; readonly httpStatus: number };
+
 export interface AuditIgnore {
   readonly package: string;
   readonly reason: string;

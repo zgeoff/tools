@@ -1,23 +1,18 @@
+import { collectLatestExcludes } from './collect-latest-excludes.ts';
 import { parseExcludeNames } from './parse-exclude-names.ts';
 import { hasListComment, renderExcludeList } from './render-exclude-list.ts';
+import type { ReleaseAgeExclude } from './types.ts';
 
-export interface ReleaseAgeExclude {
-  readonly name: string;
-  readonly version: string;
-
-  readonly publishedOn: string;
-
-  readonly agesPastGateOn: string;
-  readonly advisories: readonly string[];
-}
-
-const excludesLine = /^minimumReleaseAgeExcludes\s*=\s*\[/mu;
-const gateLine = /^minimumReleaseAge\s*=.*$/mu;
+// TOML allows indented keys, as under an [install] table.
+const excludesLine = /^[ \t]*minimumReleaseAgeExcludes\s*=\s*\[/mu;
+const gateLine = /^[ \t]*minimumReleaseAge\s*=.*$/mu;
 
 export function buildBunfigWithExcludes(
-  bunfig: string,
-  excludes: readonly ReleaseAgeExclude[],
+  source: string,
+  releases: readonly ReleaseAgeExclude[],
 ): string {
+  const excludes = collectLatestExcludes(releases);
+  const bunfig = buildBunfigWithLaterExpiries(source, excludes);
   const existing = excludesLine.exec(bunfig);
   const current = existing === null ? [] : collectExcludeNames(bunfig, existing.index);
   const added = excludes.filter((exclude) => !current.includes(exclude.name));
@@ -53,6 +48,48 @@ export function buildBunfigWithExcludes(
   return `${bunfig.slice(0, end)}\n\n${comments}${list}${bunfig.slice(end)}`;
 }
 
+// An exclude already in the list keeps the latest expiry of every release that needs it, so the
+// expiry prune can't drop it while a later release still needs it.
+function buildBunfigWithLaterExpiries(
+  bunfig: string,
+  excludes: readonly ReleaseAgeExclude[],
+): string {
+  let result = bunfig;
+
+  for (const exclude of excludes) {
+    if (exclude.kind === 'first-party') {
+      continue;
+    }
+
+    const line = new RegExp(
+      `^[ \\t]*# ${RegExp.escape(exclude.name)} \\S+ \\(published .*\\) ages past the gate ~(?<date>\\d{4}-\\d{2}-\\d{2}) — remove then \\(audit-fix\\)$`,
+      'mu',
+    ).exec(result);
+
+    const date = line?.groups?.['date'];
+
+    if (line !== null && date !== undefined && date < exclude.agesPastGateOn) {
+      result = `${result.slice(0, line.index)}${renderExcludeComment(exclude)}${result.slice(line.index + line[0].length)}`;
+    }
+  }
+
+  return result;
+}
+
+// The expiry prune parses this comment, so every kind that expires keeps its shape.
+function renderExcludeComment(exclude: ReleaseAgeExclude): string {
+  if (exclude.kind === 'first-party') {
+    return `# ${exclude.name} is first-party, so the release-age gate never applies to it (audit-fix)`;
+  }
+
+  const role =
+    exclude.kind === 'fix'
+      ? `patches ${exclude.advisories.join(' + ')}`
+      : `matches ${exclude.range}, which an audit fix needs`;
+
+  return `# ${exclude.name} ${exclude.version} (published ${exclude.publishedOn}, ${role}) ages past the gate ~${exclude.agesPastGateOn} — remove then (audit-fix)`;
+}
+
 function collectExcludeNames(bunfig: string, start: number): string[] {
   const end = bunfig.indexOf(']', start);
 
@@ -63,10 +100,6 @@ function collectExcludeNames(bunfig: string, start: number): string[] {
   const body = bunfig.slice(bunfig.indexOf('[', start) + 1, end);
 
   return parseExcludeNames(body);
-}
-
-function renderExcludeComment(exclude: ReleaseAgeExclude): string {
-  return `# ${exclude.name} ${exclude.version} (published ${exclude.publishedOn}, patches ${exclude.advisories.join(' + ')}) ages past the gate ~${exclude.agesPastGateOn} — remove then (audit-fix)`;
 }
 
 function buildListWithNames(listUpToBracket: string, names: readonly string[]): string {
