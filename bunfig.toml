@@ -7,7 +7,9 @@ exact = true
 
 # supply-chain guard: only install versions published >= 7 days ago
 minimumReleaseAge = 604800
-minimumReleaseAgeExcludes = []
+# minimatch 11.0.25 (published 2026-12-25, patches GHSA-p9q2-3w37-w9wr) ages past the gate ~2027-01-02 — remove then (audit-fix)
+# @isaacs/nonrecursive-glob-match 1.1.14 (published 2026-12-28, needed by minimatch 11.0.25) ages past the gate ~2027-01-05 — remove then (audit-fix)
+minimumReleaseAgeExcludes = ["minimatch", "@isaacs/nonrecursive-glob-match"]
 
 [test]
 # register jest-extended matchers, and start the one msw network, in every test file
