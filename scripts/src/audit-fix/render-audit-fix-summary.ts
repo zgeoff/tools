@@ -75,22 +75,40 @@ function renderExcludes(excludes: readonly ReleaseAgeExclude[]): string {
     return '';
   }
 
-  const rows = excludes.map((exclude) => {
+  const dated = excludes.flatMap((exclude) => {
     if (exclude.kind === 'first-party') {
-      return `- \`${exclude.name}\`, a first-party dependency of a fix; the exclude stays, as the dependency-gates check requires`;
+      return [];
     }
 
     const role =
       exclude.kind === 'fix' ? '' : `, a dependency of a fix that needs ${exclude.range}`;
 
-    return `- \`${exclude.name}\` ${exclude.version}${role}, published ${exclude.publishedOn}; remove the exclude on or after ${exclude.agesPastGateOn}`;
+    return [
+      `- \`${exclude.name}\` ${exclude.version}${role}, published ${exclude.publishedOn}; remove the exclude on or after ${exclude.agesPastGateOn}`,
+    ];
   });
 
-  return [
-    '## Release-age excludes',
-    'These fixes, and the dependencies they need, are younger than `minimumReleaseAge`, so `bunfig.toml` excludes them from the gate until they age past it.',
-    ...rows,
-  ].join('\n');
+  const firstParty = excludes.flatMap((exclude) =>
+    exclude.kind === 'first-party' ? [`- \`${exclude.name}\``] : [],
+  );
+
+  const datedSection =
+    dated.length === 0
+      ? []
+      : [
+          'These fixes, and the dependencies they need, are younger than `minimumReleaseAge`, so `bunfig.toml` excludes them from the gate until they age past it.',
+          ...dated,
+        ];
+
+  const firstPartySection =
+    firstParty.length === 0
+      ? []
+      : [
+          'These first-party dependencies of a fix keep their exclude for good, as the dependency-gates check requires; never remove it.',
+          ...firstParty,
+        ];
+
+  return ['## Release-age excludes', ...datedSection, ...firstPartySection].join('\n');
 }
 
 function renderIgnores(heading: string, changes: readonly IgnoreChange[]): string {

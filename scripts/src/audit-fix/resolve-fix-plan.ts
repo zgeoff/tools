@@ -75,7 +75,7 @@ async function runFixRounds(options: FixPlanOptions): Promise<ResolvedFixPlan> {
     if (step.kind === 'done') {
       const plan = parseJSONLine(run, command, parseFixPlan);
 
-      await requireListedYoungReleases(options, excludes, releases, gateSeconds);
+      await requireListedYoungReleases(options, { plan, excludes, releases, gateSeconds });
 
       return { plan, excludes, expiredExcludes };
     }
@@ -100,20 +100,25 @@ async function runFixRounds(options: FixPlanOptions): Promise<ResolvedFixPlan> {
       step.blocks.map((block) => readDependencyExclude(block, options, releases, run.stderr)),
     );
 
-    const added = collectLatestExcludes(found);
+    const added = collectDistinctExcludes(found);
 
     expiredExcludes.push(...(await writeReleaseAgeExcludes(options, added, options.today)));
     excludes.push(...added);
   }
 }
 
+interface ListedReleases {
+  readonly plan: FixPlan;
+  readonly excludes: readonly ReleaseAgeExclude[];
+  readonly releases: ReadonlyMap<string, PackageReleases>;
+  readonly gateSeconds: number;
+}
+
 async function requireListedYoungReleases(
   options: FixPlanOptions,
-  excludes: readonly ReleaseAgeExclude[],
-  releases: ReadonlyMap<string, PackageReleases>,
-  gateSeconds: number,
+  listed: ListedReleases,
 ): Promise<void> {
-  if (excludes.length === 0 || !(await options.fileSystem.probePath(options.lockfilePath))) {
+  if (listed.excludes.length === 0 || !(await options.fileSystem.probePath(options.lockfilePath))) {
     return;
   }
 
@@ -121,9 +126,10 @@ async function requireListedYoungReleases(
 
   const unlisted = collectUnlistedYoungReleases({
     locked: parseLockfileRegistryPackages(lockfile),
-    excludes,
-    releases,
-    gateSeconds,
+    excludes: listed.excludes,
+    fixes: listed.plan.fixes,
+    releases: listed.releases,
+    gateSeconds: listed.gateSeconds,
     nowMs: options.nowMs,
   });
 
@@ -131,7 +137,7 @@ async function requireListedYoungReleases(
     const names = unlisted.map((entry) => `${entry.name}@${entry.version}`).join(', ');
 
     throw new Error(
-      `The audit fix locked ${names}, younger than the release-age gate (minimumReleaseAge, ${gateSeconds} seconds), which only the exclude for another release of the same package let in. audit-fix opens no pull request that takes a young release it doesn't list.`,
+      `The audit fix locked ${names}, younger than the release-age gate (minimumReleaseAge, ${listed.gateSeconds} seconds), which only the exclude for another release of the same package let in. audit-fix opens no pull request that takes a young release it doesn't list.`,
     );
   }
 }
@@ -181,23 +187,15 @@ async function readDependencyExclude(
   return exclude;
 }
 
-// bunfig.toml excludes a package by name, so of two blocked ranges of one package the exclude
-// keeps the date of the release that ages past the gate last.
-function collectLatestExcludes(excludes: readonly ReleaseAgeExclude[]): ReleaseAgeExclude[] {
-  const latest = new Map<string, ReleaseAgeExclude>();
-
-  for (const exclude of excludes) {
-    const kept = latest.get(exclude.name);
-
-    if (
-      kept === undefined ||
-      (kept.kind !== 'first-party' &&
-        exclude.kind !== 'first-party' &&
-        exclude.agesPastGateOn > kept.agesPastGateOn)
-    ) {
-      latest.set(exclude.name, exclude);
-    }
-  }
-
-  return [...latest.values()];
+// Two blocked ranges can need one release; the plan lists that release once.
+function collectDistinctExcludes(excludes: readonly ReleaseAgeExclude[]): ReleaseAgeExclude[] {
+  return excludes.filter(
+    (exclude, index) =>
+      excludes.findIndex(
+        (other) =>
+          other.name === exclude.name &&
+          (other.kind === 'first-party' ||
+            (exclude.kind !== 'first-party' && other.version === exclude.version)),
+      ) === index,
+  );
 }

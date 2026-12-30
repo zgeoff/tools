@@ -1,3 +1,4 @@
+import { collectLatestExcludes } from './collect-latest-excludes.ts';
 import { parseExcludeNames } from './parse-exclude-names.ts';
 import { hasListComment, renderExcludeList } from './render-exclude-list.ts';
 import type { ReleaseAgeExclude } from './types.ts';
@@ -8,8 +9,9 @@ const gateLine = /^[ \t]*minimumReleaseAge\s*=.*$/mu;
 
 export function buildBunfigWithExcludes(
   source: string,
-  excludes: readonly ReleaseAgeExclude[],
+  releases: readonly ReleaseAgeExclude[],
 ): string {
+  const excludes = collectLatestExcludes(releases);
   const bunfig = buildBunfigWithLaterExpiries(source, excludes);
   const existing = excludesLine.exec(bunfig);
   const current = existing === null ? [] : collectExcludeNames(bunfig, existing.index);

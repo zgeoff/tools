@@ -82,6 +82,31 @@ These fixes, and the dependencies they need, are younger than \`minimumReleaseAg
   });
 });
 
+test('it lists a first-party exclude apart from the ones that expire, and says it stays', () => {
+  const summary = renderAuditFixSummary({
+    fixes: [{ name: 'minimatch', from: '10.0.1', to: '10.2.4', newerThanMinimumReleaseAge: false }],
+    expiredExcludes: [],
+    excludes: [{ kind: 'first-party', name: '@zgeoff/std' }],
+    added: [],
+    renewed: [],
+    removed: [],
+  });
+
+  expect(summary).toStrictEqual({
+    title: 'fix(deps): update minimatch to fix advisories',
+    body: `The audit-fix workflow opened this pull request after it ran \`bun audit\` on the base branch.
+
+## Updated to a fixed release
+- \`minimatch\` 10.0.1 → 10.2.4
+
+## Release-age excludes
+These first-party dependencies of a fix keep their exclude for good, as the dependency-gates check requires; never remove it.
+- \`@zgeoff/std\`
+`,
+    needsReview: false,
+  });
+});
+
 test('it titles a change that only records ignores as a chore', () => {
   const summary = renderAuditFixSummary({
     fixes: [],

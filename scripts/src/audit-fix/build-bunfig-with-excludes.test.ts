@@ -21,6 +21,33 @@ test('it adds the list under the gate when bunfig.toml has none', () => {
   );
 });
 
+test('it writes one exclude for a fix and a dependency release of one package, dated by the later one', () => {
+  const bunfig = '[install]\nminimumReleaseAge = 604800\n';
+
+  expect(
+    buildBunfigWithExcludes(bunfig, [
+      {
+        kind: 'dependency',
+        name: 'foo',
+        version: '1.1.0',
+        range: '^1.1.0',
+        publishedOn: '2026-12-28',
+        agesPastGateOn: '2027-01-05',
+      },
+      {
+        kind: 'fix',
+        name: 'foo',
+        version: '2.0.0',
+        advisories: ['GHSA-aaaa-bbbb-cccc'],
+        publishedOn: '2026-12-29',
+        agesPastGateOn: '2027-01-06',
+      },
+    ]),
+  ).toBe(
+    '[install]\nminimumReleaseAge = 604800\n\n# foo 2.0.0 (published 2026-12-29, patches GHSA-aaaa-bbbb-cccc) ages past the gate ~2027-01-06 — remove then (audit-fix)\nminimumReleaseAgeExcludes = ["foo"]\n',
+  );
+});
+
 test('it adds the name to an indented list under an indented gate', () => {
   const bunfig = '[install]\n  minimumReleaseAge = 604800\n  minimumReleaseAgeExcludes = ["qs"]\n';
 

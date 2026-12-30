@@ -148,10 +148,16 @@ test('it excludes a second dependency that blocks the retry, and the third run s
   });
 });
 
-test('it writes one exclude for two blocked ranges of a package, dated by the release that ages past the gate last', async () => {
+test('it lists both young releases of two blocked ranges of a package, and writes one exclude dated by the release that ages past the gate last', async () => {
   const ctx = await setupTest();
 
   await writeFile(ctx.bunfigPath, '[install]\nminimumReleaseAge = 604800\n');
+
+  // The retry locks both young releases, as bun does when two dependents need different majors.
+  await writeFile(
+    ctx.lockfilePath,
+    '{\n  "lockfileVersion": 1,\n  "packages": {\n    "left-pad": ["left-pad@1.0.0", "", {}, "sha512-a"],\n    "other/left-pad": ["left-pad@2.0.0", "", {}, "sha512-b"],\n  },\n}\n',
+  );
 
   ctx.registry.seed('left-pad', {
     time: { '1.0.0': '2026-12-29T10:00:00.000Z', '2.0.0': '2026-12-27T10:00:00.000Z' },
@@ -177,6 +183,14 @@ test('it writes one exclude for two blocked ranges of a package, dated by the re
         {
           kind: 'dependency',
           name: 'left-pad',
+          version: '2.0.0',
+          range: '^2.0.0',
+          publishedOn: '2026-12-27',
+          agesPastGateOn: '2027-01-04',
+        },
+        {
+          kind: 'dependency',
+          name: 'left-pad',
           version: '1.0.0',
           range: '^1.0.0',
           publishedOn: '2026-12-29',
@@ -187,6 +201,54 @@ test('it writes one exclude for two blocked ranges of a package, dated by the re
     },
     bunfig:
       '[install]\nminimumReleaseAge = 604800\n\n# left-pad 1.0.0 (published 2026-12-29, matches ^1.0.0, which an audit fix needs) ages past the gate ~2027-01-06 — remove then (audit-fix)\nminimumReleaseAgeExcludes = ["left-pad"]\n',
+  });
+});
+
+test('it accepts a young release that the fix plan updates to, beside the exclude for a blocked range of the same package', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(ctx.bunfigPath, '[install]\nminimumReleaseAge = 604800\n');
+
+  await writeFile(
+    ctx.lockfilePath,
+    '{\n  "lockfileVersion": 1,\n  "packages": {\n    "foo": ["foo@2.0.0", "", {}, "sha512-a"],\n    "other/foo": ["foo@1.1.0", "", {}, "sha512-b"],\n  },\n}\n',
+  );
+
+  ctx.registry.seed('foo', {
+    time: { '1.1.0': '2026-12-28T10:00:00.000Z', '2.0.0': '2026-12-29T10:00:00.000Z' },
+  });
+
+  const plan = {
+    fixes: [{ name: 'foo', from: '1.0.0', to: '2.0.0', newerThanMinimumReleaseAge: true }],
+    blocked: [],
+    unfixable: [],
+  };
+
+  ctx.results.push(
+    {
+      exitCode: 1,
+      stdout: '',
+      stderr:
+        'error: No version matching "^1.1.0" found for specifier "foo" (blocked by minimum-release-age: 604800 seconds)\n',
+    },
+    { exitCode: 0, stdout: `${JSON.stringify(plan)}\n`, stderr: '' },
+  );
+
+  const resolved = await ctx.resolve();
+
+  expect(resolved).toStrictEqual({
+    plan,
+    excludes: [
+      {
+        kind: 'dependency',
+        name: 'foo',
+        version: '1.1.0',
+        range: '^1.1.0',
+        publishedOn: '2026-12-28',
+        agesPastGateOn: '2027-01-05',
+      },
+    ],
+    expiredExcludes: [],
   });
 });
 
