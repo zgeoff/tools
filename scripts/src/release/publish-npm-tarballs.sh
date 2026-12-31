@@ -39,12 +39,13 @@ publish_tarball() {
     tee "$publish_log"
 }
 
-# Succeeds when the last publish failed on sigstore's 409, which npm reports as
-# TLOG_CREATE_ENTRY_ERROR with the status in brackets on an error line; the same code covers other
-# statuses, and a notice line can list a file whose name holds (409).
+# Succeeds when the last publish failed on sigstore's 409. @sigstore/sign throws the code
+# TLOG_CREATE_ENTRY_ERROR with the message "error creating tlog entry - (<status>) <message>", and
+# npm prints each on its own error line. The same code covers other statuses, so the status must sit
+# right after the message's dash.
 hit_tlog_conflict() {
-  grep -q TLOG_CREATE_ENTRY_ERROR "$publish_log" &&
-    grep -qE '^npm (error|ERR!) .*\(409\)' "$publish_log"
+  grep -qxE 'npm (error|ERR!) code TLOG_CREATE_ENTRY_ERROR' "$publish_log" &&
+    grep -qE '^npm (error|ERR!) error creating tlog entry - \(409\)' "$publish_log"
 }
 
 number='(0|[1-9][0-9]*)'
