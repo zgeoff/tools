@@ -23,8 +23,12 @@ interface MockTarball {
   // A name whose npm publish fails.
   readonly failsToPublish?: boolean;
 
-  // How many of its npm publish runs fail with sigstore's 409, TLOG_CREATE_ENTRY_ERROR.
+  // How many of its npm publish runs fail with TLOG_CREATE_ENTRY_ERROR, sigstore's 409 or the
+  // status in tlogStatus.
   readonly tlogConflicts?: number;
+
+  // The HTTP status of its TLOG_CREATE_ENTRY_ERROR; unset: 409.
+  readonly tlogStatus?: number;
 
   // Its version lands on npm even though its publish fails with the 409.
   readonly landsDespiteConflict?: boolean;
@@ -43,8 +47,8 @@ interface PackedTarball {
 
 async function setupTest(tarballs: readonly MockTarball[]) {
   // The stand-in npm answers `view` from the published list and fails `publish` for a failing file.
-  // A file listed in tlog fails that many publish runs with the sigstore 409; one listed in lands
-  // joins the published list when it does.
+  // A file listed in tlog fails that many publish runs with TLOG_CREATE_ENTRY_ERROR and its status;
+  // one listed in lands joins the published list when it does.
   const npmStub = `#!/usr/bin/env bash
 dir=$(dirname "$0")
 echo "npm $*" >> "$dir/calls.log"
@@ -54,13 +58,15 @@ case "$1" in
     grep -F "$2=" "$dir/published" | cut -d= -f2 ;;
   publish)
     file=$(basename "$2")
-    left=$(grep -F "$file=" "$dir/tlog" | cut -d= -f2)
+    entry=$(grep -F "$file=" "$dir/tlog" | cut -d= -f2)
+    left=\${entry% *}
     if [ -n "$left" ] && [ "$left" -gt 0 ]; then
       grep -vF "$file=" "$dir/tlog" > "$dir/tlog.next"
-      echo "$file=$((left - 1))" >> "$dir/tlog.next"
+      echo "$file=$((left - 1)) \${entry#* }" >> "$dir/tlog.next"
       cat "$dir/tlog.next" > "$dir/tlog"
       grep -F "$file " "$dir/lands" | cut -d' ' -f2 >> "$dir/published"
       echo "npm error code TLOG_CREATE_ENTRY_ERROR" >&2
+      echo "npm error error creating tlog entry - (\${entry#* }) sigstore said no" >&2
       exit 1
     fi
     ! grep -qxF "$file" "$dir/failing" ;;
@@ -109,7 +115,10 @@ esac
     join(stubs, 'tlog'),
     tarballs
       .filter((tarball) => tarball.tlogConflicts !== undefined)
-      .map((tarball) => `${tarball.folder}.tgz=${String(tarball.tlogConflicts)}\n`)
+      .map(
+        (tarball) =>
+          `${tarball.folder}.tgz=${String(tarball.tlogConflicts)} ${String(tarball.tlogStatus ?? 409)}\n`,
+      )
       .join(''),
   );
 
@@ -172,8 +181,11 @@ esac
         'grep',
         'gzip',
         'jq',
+        'mktemp',
+        'rm',
         'sha256sum',
         'tar',
+        'tee',
       ],
       env: {
         PACKED: packedList,
@@ -344,7 +356,7 @@ test('it publishes once more after a sigstore 409 when the version did not land'
   expect({ ...result, npmCalls }).toStrictEqual({
     exitCode: 0,
     stdout:
-      'npm error code TLOG_CREATE_ENTRY_ERROR\n::warning::@heynixie/pulumi-k8s@0.215.0 hit a sigstore 409 (TLOG_CREATE_ENTRY_ERROR); publishing it once more\n',
+      'npm error code TLOG_CREATE_ENTRY_ERROR\nnpm error error creating tlog entry - (409) sigstore said no\n::warning::@heynixie/pulumi-k8s@0.215.0 hit a sigstore 409 (TLOG_CREATE_ENTRY_ERROR); publishing it once more\n',
     stderr: '',
     npmCalls: [
       'npm view @heynixie/pulumi-k8s@0.215.0 version',
@@ -373,7 +385,7 @@ test('it publishes nothing more after a sigstore 409 when the version landed', a
   expect({ ...result, npmCalls }).toStrictEqual({
     exitCode: 0,
     stdout:
-      'npm error code TLOG_CREATE_ENTRY_ERROR\n@heynixie/pulumi-k8s@0.215.0 landed on npm despite a sigstore 409 (TLOG_CREATE_ENTRY_ERROR)\n',
+      'npm error code TLOG_CREATE_ENTRY_ERROR\nnpm error error creating tlog entry - (409) sigstore said no\n@heynixie/pulumi-k8s@0.215.0 landed on npm despite a sigstore 409 (TLOG_CREATE_ENTRY_ERROR)\n',
     stderr: '',
     npmCalls: [
       'npm view @heynixie/pulumi-k8s@0.215.0 version',
@@ -396,7 +408,7 @@ test('it publishes the rest after a second sigstore 409, then fails', async () =
   expect({ ...result, npmCalls }).toStrictEqual({
     exitCode: 1,
     stdout:
-      'npm error code TLOG_CREATE_ENTRY_ERROR\n::warning::@heynixie/pulumi-k8s@0.215.0 hit a sigstore 409 (TLOG_CREATE_ENTRY_ERROR); publishing it once more\nnpm error code TLOG_CREATE_ENTRY_ERROR\n::error::@heynixie/pulumi-k8s@0.215.0 failed to publish\n',
+      'npm error code TLOG_CREATE_ENTRY_ERROR\nnpm error error creating tlog entry - (409) sigstore said no\n::warning::@heynixie/pulumi-k8s@0.215.0 hit a sigstore 409 (TLOG_CREATE_ENTRY_ERROR); publishing it once more\nnpm error code TLOG_CREATE_ENTRY_ERROR\nnpm error error creating tlog entry - (409) sigstore said no\n::error::@heynixie/pulumi-k8s@0.215.0 failed to publish\n',
     stderr: '',
     npmCalls: [
       'npm view @heynixie/pulumi-k8s@0.215.0 version',
@@ -407,6 +419,33 @@ test('it publishes the rest after a second sigstore 409, then fails', async () =
       'npm view @zgeoff/good@2.0.0 version',
       'npm view @zgeoff/good version',
       'npm publish <tarballs>/good/good.tgz --ignore-scripts --provenance --access public',
+    ],
+  });
+});
+
+test('it fails without a retry when the transparency log refuses with a status other than 409', async () => {
+  const ctx = await setupTest([
+    {
+      folder: 'k8s',
+      name: '@heynixie/pulumi-k8s',
+      version: '0.215.0',
+      tlogConflicts: 1,
+      tlogStatus: 503,
+    },
+  ]);
+
+  const result = await ctx.run();
+  const npmCalls = await ctx.readCalls();
+
+  expect({ ...result, npmCalls }).toStrictEqual({
+    exitCode: 1,
+    stdout:
+      'npm error code TLOG_CREATE_ENTRY_ERROR\nnpm error error creating tlog entry - (503) sigstore said no\n::error::@heynixie/pulumi-k8s@0.215.0 failed to publish\n',
+    stderr: '',
+    npmCalls: [
+      'npm view @heynixie/pulumi-k8s@0.215.0 version',
+      'npm view @heynixie/pulumi-k8s version',
+      'npm publish <tarballs>/k8s/k8s.tgz --ignore-scripts --provenance --access public',
     ],
   });
 });

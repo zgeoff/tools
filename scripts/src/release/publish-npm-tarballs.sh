@@ -31,13 +31,18 @@ sets_dist_tag() {
     jq '.tag != null or .publishConfig.tag? != null' 2> /dev/null || echo unreadable
 }
 
-# Runs npm publish for the current tarball, prints its output and keeps it in publish_output.
+# Runs npm publish for the current tarball, streaming its output and keeping a copy in publish_log.
+publish_log=$(mktemp)
+trap 'rm -f "$publish_log"' EXIT
 publish_tarball() {
-  local status=0
-  publish_output=$(npm publish "$file" --ignore-scripts --provenance --access public "${tag_args[@]}" 2>&1) ||
-    status=$?
-  [ -z "$publish_output" ] || printf '%s\n' "$publish_output"
-  return "$status"
+  npm publish "$file" --ignore-scripts --provenance --access public "${tag_args[@]}" 2>&1 |
+    tee "$publish_log"
+}
+
+# Succeeds when the last publish failed on sigstore's 409, which npm reports as
+# TLOG_CREATE_ENTRY_ERROR with the status in brackets; the same code covers other statuses.
+hit_tlog_conflict() {
+  grep -q TLOG_CREATE_ENTRY_ERROR "$publish_log" && grep -qF '(409)' "$publish_log"
 }
 
 number='(0|[1-9][0-9]*)'
@@ -71,7 +76,7 @@ while IFS= read -r entry; do
   else
     if publish_tarball; then
       :
-    elif [[ $publish_output != *TLOG_CREATE_ENTRY_ERROR* ]]; then
+    elif ! hit_tlog_conflict; then
       echo "::error::$name@$version failed to publish"
       failed=1
     elif [ "$(npm view "$name@$version" version 2> /dev/null)" = "$version" ]; then
