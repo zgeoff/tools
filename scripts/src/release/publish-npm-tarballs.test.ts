@@ -23,6 +23,12 @@ interface MockTarball {
   // A name whose npm publish fails.
   readonly failsToPublish?: boolean;
 
+  // How many of its npm publish runs fail with sigstore's 409, TLOG_CREATE_ENTRY_ERROR.
+  readonly tlogConflicts?: number;
+
+  // Its version lands on npm even though its publish fails with the 409.
+  readonly landsDespiteConflict?: boolean;
+
   // Fields the tarball's package.json holds beside its name and version.
   readonly manifestFields?: Readonly<Record<string, unknown>>;
 }
@@ -37,6 +43,8 @@ interface PackedTarball {
 
 async function setupTest(tarballs: readonly MockTarball[]) {
   // The stand-in npm answers `view` from the published list and fails `publish` for a failing file.
+  // A file listed in tlog fails that many publish runs with the sigstore 409; one listed in lands
+  // joins the published list when it does.
   const npmStub = `#!/usr/bin/env bash
 dir=$(dirname "$0")
 echo "npm $*" >> "$dir/calls.log"
@@ -44,7 +52,18 @@ case "$1" in
   view)
     if grep -qxF "$2" "$dir/unknown"; then echo "npm error code E404" >&2; exit 1; fi
     grep -F "$2=" "$dir/published" | cut -d= -f2 ;;
-  publish) ! grep -qxF "$(basename "$2")" "$dir/failing" ;;
+  publish)
+    file=$(basename "$2")
+    left=$(grep -F "$file=" "$dir/tlog" | cut -d= -f2)
+    if [ -n "$left" ] && [ "$left" -gt 0 ]; then
+      grep -vF "$file=" "$dir/tlog" > "$dir/tlog.next"
+      echo "$file=$((left - 1))" >> "$dir/tlog.next"
+      cat "$dir/tlog.next" > "$dir/tlog"
+      grep -F "$file " "$dir/lands" | cut -d' ' -f2 >> "$dir/published"
+      echo "npm error code TLOG_CREATE_ENTRY_ERROR" >&2
+      exit 1
+    fi
+    ! grep -qxF "$file" "$dir/failing" ;;
 esac
 `;
 
@@ -83,6 +102,25 @@ esac
     tarballs
       .filter((tarball) => tarball.failsToPublish === true)
       .map((tarball) => `${tarball.folder}.tgz\n`)
+      .join(''),
+  );
+
+  await writeFile(
+    join(stubs, 'tlog'),
+    tarballs
+      .filter((tarball) => tarball.tlogConflicts !== undefined)
+      .map((tarball) => `${tarball.folder}.tgz=${String(tarball.tlogConflicts)}\n`)
+      .join(''),
+  );
+
+  await writeFile(
+    join(stubs, 'lands'),
+    tarballs
+      .filter((tarball) => tarball.landsDespiteConflict === true)
+      .map(
+        (tarball) =>
+          `${tarball.folder}.tgz ${tarball.name}@${tarball.version}=${tarball.version}\n`,
+      )
       .join(''),
   );
 
@@ -271,23 +309,106 @@ test('it never publishes a tarball whose SHA-256 differs from the list', async (
   ]);
 });
 
-test('it publishes the rest after one package fails, then fails', async () => {
+test('it publishes the rest after one package fails with another error, without a retry, then fails', async () => {
   const ctx = await setupTest([
     { folder: 'bad', name: '@zgeoff/bad', version: '1.0.0', failsToPublish: true },
     { folder: 'good', name: '@zgeoff/good', version: '2.0.0' },
   ]);
 
   const result = await ctx.run();
+  const npmCalls = await ctx.readCalls();
 
-  expect(result).toStrictEqual({
+  expect({ ...result, npmCalls }).toStrictEqual({
     exitCode: 1,
     stdout: '::error::@zgeoff/bad@1.0.0 failed to publish\n',
     stderr: '',
+    npmCalls: [
+      'npm view @zgeoff/bad@1.0.0 version',
+      'npm view @zgeoff/bad version',
+      'npm publish <tarballs>/bad/bad.tgz --ignore-scripts --provenance --access public',
+      'npm view @zgeoff/good@2.0.0 version',
+      'npm view @zgeoff/good version',
+      'npm publish <tarballs>/good/good.tgz --ignore-scripts --provenance --access public',
+    ],
   });
+});
 
-  const calls = await ctx.readCalls();
+test('it publishes once more after a sigstore 409 when the version did not land', async () => {
+  const ctx = await setupTest([
+    { folder: 'k8s', name: '@heynixie/pulumi-k8s', version: '0.215.0', tlogConflicts: 1 },
+  ]);
 
-  expect(calls.filter((call) => call.startsWith('npm publish'))).toHaveLength(2);
+  const result = await ctx.run();
+  const npmCalls = await ctx.readCalls();
+
+  expect({ ...result, npmCalls }).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      'npm error code TLOG_CREATE_ENTRY_ERROR\n::warning::@heynixie/pulumi-k8s@0.215.0 hit a sigstore 409 (TLOG_CREATE_ENTRY_ERROR); publishing it once more\n',
+    stderr: '',
+    npmCalls: [
+      'npm view @heynixie/pulumi-k8s@0.215.0 version',
+      'npm view @heynixie/pulumi-k8s version',
+      'npm publish <tarballs>/k8s/k8s.tgz --ignore-scripts --provenance --access public',
+      'npm view @heynixie/pulumi-k8s@0.215.0 version',
+      'npm publish <tarballs>/k8s/k8s.tgz --ignore-scripts --provenance --access public',
+    ],
+  });
+});
+
+test('it publishes nothing more after a sigstore 409 when the version landed', async () => {
+  const ctx = await setupTest([
+    {
+      folder: 'k8s',
+      name: '@heynixie/pulumi-k8s',
+      version: '0.215.0',
+      tlogConflicts: 1,
+      landsDespiteConflict: true,
+    },
+  ]);
+
+  const result = await ctx.run();
+  const npmCalls = await ctx.readCalls();
+
+  expect({ ...result, npmCalls }).toStrictEqual({
+    exitCode: 0,
+    stdout:
+      'npm error code TLOG_CREATE_ENTRY_ERROR\n@heynixie/pulumi-k8s@0.215.0 landed on npm despite a sigstore 409 (TLOG_CREATE_ENTRY_ERROR)\n',
+    stderr: '',
+    npmCalls: [
+      'npm view @heynixie/pulumi-k8s@0.215.0 version',
+      'npm view @heynixie/pulumi-k8s version',
+      'npm publish <tarballs>/k8s/k8s.tgz --ignore-scripts --provenance --access public',
+      'npm view @heynixie/pulumi-k8s@0.215.0 version',
+    ],
+  });
+});
+
+test('it publishes the rest after a second sigstore 409, then fails', async () => {
+  const ctx = await setupTest([
+    { folder: 'k8s', name: '@heynixie/pulumi-k8s', version: '0.215.0', tlogConflicts: 2 },
+    { folder: 'good', name: '@zgeoff/good', version: '2.0.0' },
+  ]);
+
+  const result = await ctx.run();
+  const npmCalls = await ctx.readCalls();
+
+  expect({ ...result, npmCalls }).toStrictEqual({
+    exitCode: 1,
+    stdout:
+      'npm error code TLOG_CREATE_ENTRY_ERROR\n::warning::@heynixie/pulumi-k8s@0.215.0 hit a sigstore 409 (TLOG_CREATE_ENTRY_ERROR); publishing it once more\nnpm error code TLOG_CREATE_ENTRY_ERROR\n::error::@heynixie/pulumi-k8s@0.215.0 failed to publish\n',
+    stderr: '',
+    npmCalls: [
+      'npm view @heynixie/pulumi-k8s@0.215.0 version',
+      'npm view @heynixie/pulumi-k8s version',
+      'npm publish <tarballs>/k8s/k8s.tgz --ignore-scripts --provenance --access public',
+      'npm view @heynixie/pulumi-k8s@0.215.0 version',
+      'npm publish <tarballs>/k8s/k8s.tgz --ignore-scripts --provenance --access public',
+      'npm view @zgeoff/good@2.0.0 version',
+      'npm view @zgeoff/good version',
+      'npm publish <tarballs>/good/good.tgz --ignore-scripts --provenance --access public',
+    ],
+  });
 });
 
 test('it fails and publishes nothing when the list is not JSON', async () => {

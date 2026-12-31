@@ -9,6 +9,10 @@
 # plain x.y.z version gets npm's own default, latest, with no --tag, so npm still refuses to move
 # latest back to a version below the one it holds. Any other version, or a tarball whose
 # package.json sets its own dist-tag, is refused.
+# When sigstore's transparency log answers npm's provenance upload with a 409
+# (TLOG_CREATE_ENTRY_ERROR), npm's own retry of a timed-out upload found the entry its first try
+# wrote, and the version did not land. A new npm publish signs with a new key and so writes a new
+# entry, so the script checks npm and, when the version is still missing, publishes once more.
 # One failed package must not keep the rest from npm, so the loop keeps going and the script fails
 # at the end. A tarball whose digest differs is never published.
 # Usage: publish-npm-tarballs.sh
@@ -25,6 +29,15 @@ failed=0
 sets_dist_tag() {
   tar -xzOf "$1" package/package.json 2> /dev/null |
     jq '.tag != null or .publishConfig.tag? != null' 2> /dev/null || echo unreadable
+}
+
+# Runs npm publish for the current tarball, prints its output and keeps it in publish_output.
+publish_tarball() {
+  local status=0
+  publish_output=$(npm publish "$file" --ignore-scripts --provenance --access public "${tag_args[@]}" 2>&1) ||
+    status=$?
+  [ -z "$publish_output" ] || printf '%s\n' "$publish_output"
+  return "$status"
 }
 
 number='(0|[1-9][0-9]*)'
@@ -56,10 +69,20 @@ while IFS= read -r entry; do
   elif [[ $(npm view "$name" version 2>&1) == *E404* ]]; then
     echo "::warning::$name is not on npm yet, and trusted publishing cannot create a package; publish its first version by hand"
   else
-    npm publish "$file" --ignore-scripts --provenance --access public "${tag_args[@]}" || {
+    if publish_tarball; then
+      :
+    elif [[ $publish_output != *TLOG_CREATE_ENTRY_ERROR* ]]; then
       echo "::error::$name@$version failed to publish"
       failed=1
-    }
+    elif [ "$(npm view "$name@$version" version 2> /dev/null)" = "$version" ]; then
+      echo "$name@$version landed on npm despite a sigstore 409 (TLOG_CREATE_ENTRY_ERROR)"
+    else
+      echo "::warning::$name@$version hit a sigstore 409 (TLOG_CREATE_ENTRY_ERROR); publishing it once more"
+      publish_tarball || {
+        echo "::error::$name@$version failed to publish"
+        failed=1
+      }
+    fi
   fi
 done <<< "$entries"
 
