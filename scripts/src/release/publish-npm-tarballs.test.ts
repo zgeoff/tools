@@ -401,6 +401,10 @@ test.each([
     'a 409 in a notice',
     'npm notice 1B report(409).txt\nnpm error code TLOG_CREATE_ENTRY_ERROR\nnpm error error creating tlog entry - (503) upstream request failed\n',
   ],
+  [
+    'a 409 under an error code other than TLOG_CREATE_ENTRY_ERROR',
+    'npm error code E409\nnpm error error creating tlog entry - (409) an equivalent entry already exists\n',
+  ],
 ])(
   'it fails without a retry when the transparency log refuses with %s',
   async (_case, publishOutput) => {
