@@ -390,7 +390,7 @@
       },
       "peerDependencies": {
         "@mswjs/interceptors": ">=0.45.11 <0.46",
-        "@octokit/openapi-types": ">=28.0.0 <30",
+        "@octokit/openapi-types": ">=28.0.0 <31",
         "graphql": ">=17.0.0 <18",
         "msw": ">=3.0.4 <4",
         "zod": ">=4.0.0 <5",
@@ -454,7 +454,7 @@
     "@commitlint/load": "21.3.0",
     "@happy-dom/global-registrator": "21.0.4",
     "@mswjs/interceptors": "0.45.15",
-    "@octokit/openapi-types": "28.0.0",
+    "@octokit/openapi-types": "30.0.0",
     "@orpc/client": "2.0.0-beta.55",
     "@orpc/contract": "2.0.0-beta.55",
     "@orpc/mcp": "2.0.0-beta.55",
@@ -659,7 +659,7 @@
 
     "@noble/hashes": ["@noble/hashes@2.5.1", "", {}, "sha512-mhnBGOEFngMqupzVZ3fN0kiDrb5SMM9mXnG3FE4FlUSR+wRlaUr1P5GGvTc7aaiZfW5ZtDwPMILuy7IyNpIE4g=="],
 
-    "@octokit/openapi-types": ["@octokit/openapi-types@28.0.0", "", {}, "sha512-0rFyLuyHvIj6uuZWuDslxkowFYdPXoNIkeAv4b27dzm2Tf4vGWXnPsMcxs7d65kLdMERgP3wc1AEPlqMz8e1cQ=="],
+    "@octokit/openapi-types": ["@octokit/openapi-types@30.0.0", "", {}, "sha512-VZOY0h/vR5bE5HBQbZihSshZBYDIaVKhnUqd+4mBpi/1QM/lMdpKf/NU2uX8PnHdRWtUW6LEzOXGJQw37J4KuA=="],
 
     "@open-draft/until": ["@open-draft/until@3.0.1", "", {}, "sha512-s7/9ELP4aP9YZtW7RJaa0Xf3RISaRH9+EFN18FtykJYRHGNrl8f9ymvoNXzjhrjmftFvkQudtuDU9RYhk0xs3A=="],
 
