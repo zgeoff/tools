@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.3](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.4.2...@zgeoff/rig@0.4.3) (2027-01-01)
+
+
+### Bug Fixes
+
+* **rig:** play no sound from browser tests ([#1065](https://github.com/zgeoff/tools/issues/1065)) ([4627dcd](https://github.com/zgeoff/tools/commit/4627dcddd6c0f43c3994189f9da6cbe420fc23e3))
+
 ## [0.4.2](https://github.com/zgeoff/tools/compare/@zgeoff/rig@0.4.1...@zgeoff/rig@0.4.2) (2026-12-25)
 
 
