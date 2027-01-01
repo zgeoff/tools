@@ -38,7 +38,11 @@ await startBrowser({
 // container lacks. A killed Chrome leaves its shared memory files, which go to the lane's TMPDIR.
 async function openChromeView(profileDir: string): Promise<void> {
   const view = new Bun.WebView({
-    backend: { type: 'chrome', url: false, argv: ['--no-sandbox', '--disable-dev-shm-usage'] },
+    backend: {
+      type: 'chrome',
+      url: false,
+      argv: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio'],
+    },
     dataStore: { directory: profileDir },
   });
 
