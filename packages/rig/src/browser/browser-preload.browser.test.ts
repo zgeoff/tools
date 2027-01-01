@@ -7,8 +7,10 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { stopProcessGroups } from '../test-utils/stop-process-groups.ts';
 import { testProcesses } from '../test-utils/test-processes.ts';
+import { collectDescendantPIDs } from './collect-descendant-pids.ts';
 import { findBrowserRun } from './find-browser-run.ts';
 import { isZombieState } from './is-zombie-state.ts';
+import { readProcessTable } from './read-process-table.ts';
 
 async function setupTest() {
   const stack = new AsyncDisposableStack();
@@ -42,6 +44,23 @@ test("it starts Chrome on a profile folder inside the run's folder", async () =>
   );
 
   expect(profileEntries).toSatisfyAny((entries: readonly string[]) => entries.length > 0);
+});
+
+test('it starts Chrome muted, so a page under test plays no sound on the host', async () => {
+  const view = new Bun.WebView({ backend: 'chrome' });
+
+  onTestFinished(() => {
+    view.close();
+  });
+
+  await view.navigate('about:blank');
+
+  const chromePIDs = collectDescendantPIDs(readProcessTable() ?? [], process.pid);
+  const listing = Bun.spawnSync(['ps', '-ww', '-o', 'args=', '-p', chromePIDs.join(',')]);
+
+  expect(listing.stdout.toString().split('\n')).toSatisfyAny((command: string) =>
+    command.split(' ').includes('--mute-audio'),
+  );
 });
 
 test('it runs the file under the TMPDIR the lane picks for Chrome', () => {
