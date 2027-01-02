@@ -330,7 +330,7 @@ test('it refuses an edit with the install message when the install fails', async
   expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toStrictEqual({
     status: 2,
     stdout: '',
-    stderr: `stub install started\nThe agent hook's bun install failed: bun install exited with status 1\nThe agent hook could not load @zgeoff/agent-hooks: Error: Cannot find package '@zgeoff/agent-hooks' in ${join(ctx.project, 'node_modules')}\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge or a rebase is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
+    stderr: `stub install started\nThe agent hook's bun install failed: bun install exited with status 1\nThe agent hook could not load @zgeoff/agent-hooks: Error: Cannot find package '@zgeoff/agent-hooks' in ${join(ctx.project, 'node_modules')}\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge, rebase, cherry-pick or revert is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
   });
 });
 
@@ -344,7 +344,7 @@ test('it prints why bun install could not start, then refuses an edit', async ()
   expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toStrictEqual({
     status: 2,
     stdout: '',
-    stderr: `The agent hook's bun install failed: Error: Executable not found in $PATH: "bun"\nThe agent hook could not load @zgeoff/agent-hooks: Error: Cannot find package '@zgeoff/agent-hooks' in ${join(ctx.project, 'node_modules')}\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge or a rebase is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
+    stderr: `The agent hook's bun install failed: Error: Executable not found in $PATH: "bun"\nThe agent hook could not load @zgeoff/agent-hooks: Error: Cannot find package '@zgeoff/agent-hooks' in ${join(ctx.project, 'node_modules')}\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge, rebase, cherry-pick or revert is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
   });
 });
 
@@ -361,7 +361,7 @@ test('it prints the signal that stopped bun install, then refuses an edit', asyn
   expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toStrictEqual({
     status: 2,
     stdout: '',
-    stderr: `stub install started\nThe agent hook's bun install failed: bun install stopped on SIGKILL\nThe agent hook could not load @zgeoff/agent-hooks: Error: Cannot find package '@zgeoff/agent-hooks' in ${join(ctx.project, 'node_modules')}\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge or a rebase is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
+    stderr: `stub install started\nThe agent hook's bun install failed: bun install stopped on SIGKILL\nThe agent hook could not load @zgeoff/agent-hooks: Error: Cannot find package '@zgeoff/agent-hooks' in ${join(ctx.project, 'node_modules')}\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge, rebase, cherry-pick or revert is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
   });
 });
 
@@ -395,7 +395,7 @@ test('it refuses a gated edit with the import error and the install message when
     status: 2,
     stdout: '',
     stderr:
-      'stub install started\nThe agent hook could not load @zgeoff/agent-hooks: Error: the gate table has no rows\nTo work here, run exactly `bun install` or `bun install --frozen-lockfile` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge or a rebase is unfinished, an edit and a plain `git` command such as `git add` or `git rebase --continue` also run, so resolve the conflict first.\n',
+      'stub install started\nThe agent hook could not load @zgeoff/agent-hooks: Error: the gate table has no rows\nTo work here, run exactly `bun install` or `bun install --frozen-lockfile` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge, rebase, cherry-pick or revert is unfinished, an edit and a plain `git` command such as `git add` or `git rebase --continue` also run, so resolve the conflict first.\n',
   });
 });
 
@@ -429,7 +429,7 @@ test('it refuses a gated edit when the installed package has no hook to run', as
     status: 2,
     stdout: '',
     stderr:
-      "stub install started\nThe agent hook failed: TypeError: step.agentHooks.runAgentHook is not a function. (In 'step.agentHooks.runAgentHook({ harness: args.harness })', 'step.agentHooks.runAgentHook' is undefined)\nTo work here, run exactly `bun install` or `bun install --frozen-lockfile` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge or a rebase is unfinished, an edit and a plain `git` command such as `git add` or `git rebase --continue` also run, so resolve the conflict first.\n",
+      "stub install started\nThe agent hook failed: TypeError: step.agentHooks.runAgentHook is not a function. (In 'step.agentHooks.runAgentHook({ harness: args.harness })', 'step.agentHooks.runAgentHook' is undefined)\nTo work here, run exactly `bun install` or `bun install --frozen-lockfile` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge, rebase, cherry-pick or revert is unfinished, an edit and a plain `git` command such as `git add` or `git rebase --continue` also run, so resolve the conflict first.\n",
   });
 });
 
@@ -570,7 +570,7 @@ test.each([
   expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toStrictEqual({
     status: 2,
     stdout: '',
-    stderr: `stub install started\nThe agent hook's bun install failed: bun install exited with status 1\nThe agent hook could not load @zgeoff/agent-hooks: Error: Cannot find package '@zgeoff/agent-hooks' in ${join(ctx.project, 'node_modules')}\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge or a rebase is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
+    stderr: `stub install started\nThe agent hook's bun install failed: bun install exited with status 1\nThe agent hook could not load @zgeoff/agent-hooks: Error: Cannot find package '@zgeoff/agent-hooks' in ${join(ctx.project, 'node_modules')}\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge, rebase, cherry-pick or revert is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
   });
 });
 
@@ -601,7 +601,7 @@ test.each([
   expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toStrictEqual({
     status: 2,
     stdout: '',
-    stderr: `stub install started\nThe agent hook's bun install failed: bun install exited with status 1\nThe agent hook could not load @zgeoff/agent-hooks: Error: Cannot find package '@zgeoff/agent-hooks' in ${join(ctx.project, 'node_modules')}\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge or a rebase is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
+    stderr: `stub install started\nThe agent hook's bun install failed: bun install exited with status 1\nThe agent hook could not load @zgeoff/agent-hooks: Error: Cannot find package '@zgeoff/agent-hooks' in ${join(ctx.project, 'node_modules')}\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge, rebase, cherry-pick or revert is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
   });
 });
 
@@ -638,7 +638,7 @@ test('it refuses a gated tool call when the install fails', async () => {
   expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toStrictEqual({
     status: 2,
     stdout: '',
-    stderr: `stub install started\nThe agent hook's bun install failed: bun install exited with status 1\nThe agent hook could not load @zgeoff/agent-hooks: Error: Cannot find package '@zgeoff/agent-hooks' in ${join(ctx.project, 'node_modules')}\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge or a rebase is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
+    stderr: `stub install started\nThe agent hook's bun install failed: bun install exited with status 1\nThe agent hook could not load @zgeoff/agent-hooks: Error: Cannot find package '@zgeoff/agent-hooks' in ${join(ctx.project, 'node_modules')}\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge, rebase, cherry-pick or revert is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
   });
 });
 
@@ -920,7 +920,7 @@ test('it skips the install and refuses when a stopped hook left the guard behind
   expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toStrictEqual({
     status: 2,
     stdout: '',
-    stderr: `A stopped agent hook left ${join(ctx.project, 'node_modules/.agent-hooks-install.lock.guard')} behind, so this one skips the install. Remove that file.\nThe agent hook could not load @zgeoff/agent-hooks: Error: Cannot find package '@zgeoff/agent-hooks' in ${join(ctx.project, 'node_modules')}\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge or a rebase is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
+    stderr: `A stopped agent hook left ${join(ctx.project, 'node_modules/.agent-hooks-install.lock.guard')} behind, so this one skips the install. Remove that file.\nThe agent hook could not load @zgeoff/agent-hooks: Error: Cannot find package '@zgeoff/agent-hooks' in ${join(ctx.project, 'node_modules')}\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge, rebase, cherry-pick or revert is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
   });
 
   const installLog = await ctx.readInstallLog();
@@ -1048,7 +1048,7 @@ test.skipIf(process.getuid?.() === 0)(
     expect({ status, stderr }).toStrictEqual({
       status: 2,
       stderr: expect.stringMatching(
-        /^The agent hook's bun install failed: Error: EACCES: permission denied, open '.+\/node_modules\/\.agent-hooks-install\.lock\.guard\.\d+'\nThe agent hook could not load @zgeoff\/agent-hooks: Error: Cannot find package '@zgeoff\/agent-hooks' in .+\/node_modules\nTo work here, run exactly `bun install` or `bun install --frozen-lockfile` as its own Bash command, with no cd, pipe, redirect or other flag\. While a merge or a rebase is unfinished, an edit and a plain `git` command such as `git add` or `git rebase --continue` also run, so resolve the conflict first\.\n$/u,
+        /^The agent hook's bun install failed: Error: EACCES: permission denied, open '.+\/node_modules\/\.agent-hooks-install\.lock\.guard\.\d+'\nThe agent hook could not load @zgeoff\/agent-hooks: Error: Cannot find package '@zgeoff\/agent-hooks' in .+\/node_modules\nTo work here, run exactly `bun install` or `bun install --frozen-lockfile` as its own Bash command, with no cd, pipe, redirect or other flag\. While a merge, rebase, cherry-pick or revert is unfinished, an edit and a plain `git` command such as `git add` or `git rebase --continue` also run, so resolve the conflict first\.\n$/u,
       ),
     });
 
@@ -1091,7 +1091,7 @@ test.skipIf(process.getuid?.() === 0)(
 
     expect({ status, stderr }).toStrictEqual({
       status: 2,
-      stderr: `The agent hook's bun install failed: Error: EACCES: permission denied, open '${join(ctx.project, 'node_modules/.agent-hooks-install.lock')}'\nThe agent hook could not load @zgeoff/agent-hooks: Error: Cannot find package '@zgeoff/agent-hooks' in ${join(ctx.project, 'node_modules')}\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge or a rebase is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
+      stderr: `The agent hook's bun install failed: Error: EACCES: permission denied, open '${join(ctx.project, 'node_modules/.agent-hooks-install.lock')}'\nThe agent hook could not load @zgeoff/agent-hooks: Error: Cannot find package '@zgeoff/agent-hooks' in ${join(ctx.project, 'node_modules')}\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge, rebase, cherry-pick or revert is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
     });
 
     const installLog = await ctx.readInstallLog();
@@ -1122,7 +1122,7 @@ test('it skips the install and refuses when the install lock is a folder', async
   expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toStrictEqual({
     status: 2,
     stdout: '',
-    stderr: `The agent hook's bun install failed: Error: EISDIR: illegal operation on a directory, read\nThe agent hook could not load @zgeoff/agent-hooks: Error: Cannot find package '@zgeoff/agent-hooks' in ${join(ctx.project, 'node_modules')}\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge or a rebase is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
+    stderr: `The agent hook's bun install failed: Error: EISDIR: illegal operation on a directory, read\nThe agent hook could not load @zgeoff/agent-hooks: Error: Cannot find package '@zgeoff/agent-hooks' in ${join(ctx.project, 'node_modules')}\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge, rebase, cherry-pick or revert is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
   });
 
   const installLog = await ctx.readInstallLog();
@@ -1170,7 +1170,7 @@ test('it prints the spawn error and refuses when its retry cannot start', async 
   expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toStrictEqual({
     status: 2,
     stdout: '',
-    stderr: `stub install started\nThe agent hook's bun install failed: bun install exited with status 1\nThe agent hook could not start its retry: Error: ENOENT: no such file or directory, posix_spawn '${runtimePath}'\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge or a rebase is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
+    stderr: `stub install started\nThe agent hook's bun install failed: bun install exited with status 1\nThe agent hook could not start its retry: Error: ENOENT: no such file or directory, posix_spawn '${runtimePath}'\nTo work here, run exactly \`bun install\` or \`bun install --frozen-lockfile\` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge, rebase, cherry-pick or revert is unfinished, an edit and a plain \`git\` command such as \`git add\` or \`git rebase --continue\` also run, so resolve the conflict first.\n`,
   });
 });
 
@@ -1926,6 +1926,12 @@ test.each([
     expected: 'refuse',
   },
   {
+    label: 'refuses a merge with a strategy program',
+    toolName: 'Bash',
+    command: 'git merge --strategy=probe feature',
+    expected: 'refuse',
+  },
+  {
     label: 'refuses a git command that runs another',
     toolName: 'Bash',
     command: 'git bisect run ./probe.sh',
@@ -1988,6 +1994,37 @@ test('it lets git and edits through while a merge has left conflict markers in b
 
 test('#probeUnfinishedMerge finds none outside a git repo', async () => {
   const ctx = await setupTest();
+
+  expect(probeUnfinishedMerge(ctx.project)).toBe(false);
+});
+
+test.each([
+  { label: 'finds a stopped merge', marker: '.git/MERGE_HEAD', expected: true },
+  { label: 'finds a stopped rebase', marker: '.git/rebase-apply/rebasing', expected: true },
+  { label: 'skips a stopped git am', marker: '.git/rebase-apply/applying', expected: false },
+])('#probeUnfinishedMerge $label', async (row) => {
+  const ctx = await setupTest();
+
+  await writeTreeFiles(ctx.project, { [row.marker]: '' });
+
+  expect(probeUnfinishedMerge(ctx.project)).toBe(row.expected);
+});
+
+test('#probeUnfinishedMerge finds a merge in a worktree, whose .git is a file', async () => {
+  const ctx = await setupTest();
+
+  await writeTreeFiles(ctx.directory, {
+    'project/.git': `gitdir: ${join(ctx.directory, 'orchard')}\n`,
+    'orchard/MERGE_HEAD': '',
+  });
+
+  expect(probeUnfinishedMerge(ctx.project)).toBe(true);
+});
+
+test('#probeUnfinishedMerge skips a merge in a parent folder', async () => {
+  const ctx = await setupTest();
+
+  await writeTreeFiles(ctx.directory, { '.git/MERGE_HEAD': '' });
 
   expect(probeUnfinishedMerge(ctx.project)).toBe(false);
 });

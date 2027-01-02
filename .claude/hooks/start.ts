@@ -477,7 +477,7 @@ export function pickRetryOutcome(retry: SpawnResult): RetryOutcome {
 }
 
 const REFUSAL =
-  'To work here, run exactly `bun install` or `bun install --frozen-lockfile` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge or a rebase is unfinished, an edit and a plain `git` command such as `git add` or `git rebase --continue` also run, so resolve the conflict first.';
+  'To work here, run exactly `bun install` or `bun install --frozen-lockfile` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge, rebase, cherry-pick or revert is unfinished, an edit and a plain `git` command such as `git add` or `git rebase --continue` also run, so resolve the conflict first.';
 
 // The package reads stdin before it can throw, so a failure after that read finds no payload here
 // and refuses.
@@ -533,10 +533,10 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-const READ_ONLY_PROGRAMS = new Set(['cat', 'ls', 'pwd']);
+const PLAIN_COMMAND = /^(?:(?:cat|ls|pwd)(?: |$)|bun install(?: --frozen-lockfile)*$)/u;
 
 const MERGE_COMMAND =
-  /^git (?:-c core\.editor=true )?(?:add|checkout|cherry-pick|commit|diff|log|merge|reset|restore|revert|rev-parse|rm|show|status)(?: |$)|^git (?:-c core\.editor=true )?rebase --(?:abort|continue|skip)$/u;
+  /^git (?:-c core\.editor=true )?(?:(?:add|checkout|commit|diff|log|reset|restore|rev-parse|rm|show|status)(?: |$)|(?:cherry-pick|merge|rebase|revert) --(?:abort|continue|skip)$)/u;
 
 const PLAIN_WORDS = /^[\w./@:=+,-]+(?: [\w./@:=+,-]+)*$/u;
 
@@ -544,28 +544,26 @@ const PLAIN_WORDS = /^[\w./@:=+,-]+(?: [\w./@:=+,-]+)*$/u;
 // after a line break, so a command passes only as plain words between single spaces. Options such as
 // git's -c and rebase's --exec run another program, so only git commands that resolve a merge pass.
 function isAllowedCommand(command: string, midMerge: boolean): boolean {
-  if (!PLAIN_WORDS.test(command)) {
-    return false;
-  }
+  const resolvesMerge = midMerge && MERGE_COMMAND.test(command);
 
-  const [program = ''] = command.split(' ');
-
-  if (READ_ONLY_PROGRAMS.has(program) || (midMerge && MERGE_COMMAND.test(command))) {
-    return true;
-  }
-
-  return /^bun install(?: --frozen-lockfile)*$/u.test(command);
+  return PLAIN_WORDS.test(command) && (resolvesMerge || PLAIN_COMMAND.test(command));
 }
 
-const MERGE_PATHS = 'MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply'.split(' ');
+// A stopped git am also leaves a rebase-apply folder, but only a rebase puts `rebasing` in it.
+const MERGE_PATHS =
+  'MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply/rebasing'.split(' ');
 
 export function probeUnfinishedMerge(root: string): boolean {
-  const git = spawnSync('git', ['-C', root, 'rev-parse', '--absolute-git-dir']);
+  return MERGE_PATHS.some((name) => existsSync(path.resolve(root, readGitFolder(root), name)));
+}
 
-  return (
-    git.status === 0 &&
-    MERGE_PATHS.some((name) => existsSync(path.join(String(git.stdout).trim(), name)))
-  );
+// A worktree's .git is a file. Git itself could answer for the repo in GIT_DIR or a parent folder.
+function readGitFolder(root: string): string {
+  try {
+    return readFileSync(path.join(root, '.git'), 'utf8').replace('gitdir:', '').trim();
+  } catch {
+    return '.git';
+  }
 }
 
 // Bun also resolves a bare name through each parent folder's node_modules, so a clone nested in
@@ -623,6 +621,6 @@ if (import.meta.main) {
   await start(process.argv.slice(2), NODE_INSTALL_DEPENDENCIES).catch((error: unknown) => {
     NODE_INSTALL_DEPENDENCIES.writeError(`The agent hook failed: ${String(error)}`);
 
-    return exitWithFallbackVerdict(NODE_INSTALL_DEPENDENCIES);
+    return exitWithFallbackVerdict({ ...NODE_INSTALL_DEPENDENCIES, probeMerge: () => false });
   });
 }
