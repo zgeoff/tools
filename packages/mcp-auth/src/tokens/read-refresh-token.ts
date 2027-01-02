@@ -2,6 +2,7 @@ import { sql } from 'kysely';
 import type { Store } from '../store/open-store.ts';
 import type { GrantID, OAuthClientID } from '../types.ts';
 import { deriveTokenHash } from '../utils/derive-token-hash.ts';
+import { parseJSONStrings } from '../utils/parse-json-strings.ts';
 
 // A replaced token was used, and no token issued after it was. A stale token has a later one that
 // was used. The core revoked a token unused, when an older token was used again.
@@ -11,6 +12,8 @@ export interface RefreshToken {
   readonly tokenHash: string;
   readonly grantID: GrantID;
   readonly clientID: OAuthClientID;
+  readonly scopes: readonly string[];
+  readonly resources: readonly string[];
 
   // used at least once, whatever its state
   readonly isReplaced: boolean;
@@ -27,6 +30,8 @@ export async function readRefreshToken(store: Store, token: string): Promise<Ref
     .select((eb) => [
       'held.userId',
       'held.clientId',
+      'held.scopes',
+      'held.resources',
       'held.expiresAt',
       'held.revoked',
       'held.rotatedAt',
@@ -54,6 +59,8 @@ export async function readRefreshToken(store: Store, token: string): Promise<Ref
     tokenHash,
     grantID: row.userId,
     clientID: row.clientId,
+    scopes: parseJSONStrings(row.scopes) ?? [],
+    resources: row.resources === null ? [] : (parseJSONStrings(row.resources) ?? []),
     isReplaced,
     state: pickState({
       isExpired: Date.parse(row.expiresAt) <= store.options.clock.now(),

@@ -498,7 +498,23 @@ test('#answerTokenRequest repeats its answer to a refresh token replaced less th
   expect(ctx.revoked).toStrictEqual([]);
 });
 
-test('#answerTokenRequest repeats no answer to a request that differs from the first', async () => {
+test.each([
+  ['names the resource', { resource: 'https://app.example/mcp' }],
+  ['names every scope, in another order', { scope: 'offline_access write read' }],
+])('#answerTokenRequest repeats its answer to a second refresh that %s', async (_name, fields) => {
+  const ctx = await setupTest();
+  const tokens = await authorizeTestClient(ctx.auth, { scopes: ['read', 'write'] });
+  const first = await ctx.refresh(tokens.clientID, tokens.refreshToken);
+  const second = await ctx.refresh(tokens.clientID, tokens.refreshToken, fields);
+  const firstTokens = await ctx.readTokens(first);
+  const secondTokens = await ctx.readTokens(second);
+  const next = await ctx.refresh(tokens.clientID, firstTokens.refresh_token);
+
+  expect(secondTokens).toStrictEqual(firstTokens);
+  expect(next.status).toBe(200);
+});
+
+test('#answerTokenRequest repeats no answer to a request that asks for fewer scopes', async () => {
   const ctx = await setupTest();
   const tokens = await authorizeTestClient(ctx.auth, { scopes: ['read', 'write'] });
   const first = await ctx.refresh(tokens.clientID, tokens.refreshToken);

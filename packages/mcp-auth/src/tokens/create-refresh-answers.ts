@@ -5,7 +5,7 @@ import type { Clock } from '../types.ts';
 const REFRESH_REUSE_SECONDS = 60;
 
 interface RefreshAnswer {
-  readonly requestBody: string;
+  readonly requestKey: string;
   readonly status: number;
   readonly headers: [string, string][];
   readonly body: string;
@@ -16,12 +16,12 @@ export interface RefreshAnswers {
   // Takes the place of an earlier answer to the same token.
   readonly writeAnswer: (
     tokenHash: string,
-    requestBody: string,
+    requestKey: string,
     response: Response,
   ) => Promise<void>;
 
-  // Null when the answer is past its time, or when the request body differs.
-  readonly findAnswer: (tokenHash: string, requestBody: string) => Response | null;
+  // Null when the answer is past its time, or when the request asks for something else.
+  readonly findAnswer: (tokenHash: string, requestKey: string) => Response | null;
 }
 
 // An answer holds live tokens, so it stays in memory, and a restart forgets it.
@@ -39,20 +39,20 @@ export function createRefreshAnswers(clock: Clock): RefreshAnswers {
   };
 
   return {
-    writeAnswer: async (tokenHash, requestBody, response) => {
+    writeAnswer: async (tokenHash, requestKey, response) => {
       const body = await response.clone().text();
 
       removeExpired();
 
       answers.set(tokenHash, {
-        requestBody,
+        requestKey,
         status: response.status,
         headers: [...response.headers.entries()],
         body,
         expiresAtMs: clock.now() + REFRESH_REUSE_SECONDS * 1000,
       });
     },
-    findAnswer: (tokenHash, requestBody) => {
+    findAnswer: (tokenHash, requestKey) => {
       const answer = answers.get(tokenHash);
 
       if (answer === undefined) {
@@ -65,7 +65,7 @@ export function createRefreshAnswers(clock: Clock): RefreshAnswers {
         return null;
       }
 
-      return answer.requestBody === requestBody
+      return answer.requestKey === requestKey
         ? new Response(answer.body, { status: answer.status, headers: answer.headers })
         : null;
     },

@@ -2,6 +2,7 @@ import { match } from 'ts-pattern';
 import type { RouteContext } from '../sign-in/route-context.ts';
 import { buildBetterAuthRequest } from './build-better-auth-request.ts';
 import { buildOAuthError } from './build-oauth-error.ts';
+import { buildRefreshRequestKey } from './build-refresh-request-key.ts';
 import { readRefreshToken } from './read-refresh-token.ts';
 import type { RefreshToken, RefreshTokenState } from './read-refresh-token.ts';
 import { removeTokenSessions } from './remove-token-sessions.ts';
@@ -44,12 +45,13 @@ async function runRefresh(
   }
 
   const isOwnClient = refreshing.clientID === exchange.form.get('client_id');
+  const requestKey = buildRefreshRequestKey(exchange.form, refreshing);
 
   // A rollback by another user of the connection can undo a refresh. The token
   // is then unused again, and the saved answer holds tokens that do not exist.
   const repeated =
     isOwnClient && refreshing.isReplaced
-      ? ctx.refreshAnswers.findAnswer(refreshing.tokenHash, exchange.body)
+      ? ctx.refreshAnswers.findAnswer(refreshing.tokenHash, requestKey)
       : null;
 
   if (repeated !== null) {
@@ -81,7 +83,7 @@ async function runRefresh(
   await revokeOlderRefreshTokens(ctx.store, refreshing.grantID);
   await removeTokenSessions(ctx.store);
 
-  await ctx.refreshAnswers.writeAnswer(refreshing.tokenHash, exchange.body, response);
+  await ctx.refreshAnswers.writeAnswer(refreshing.tokenHash, requestKey, response);
 
   return { response, isReopened };
 }
