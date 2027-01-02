@@ -531,6 +531,47 @@ test('#answerTokenRequest repeats no answer to a request that asks for fewer sco
   expect(access).toMatchObject({ scopes: ['read'] });
 });
 
+test('#answerTokenRequest repeats no full answer when the last of two scopes is narrower', async () => {
+  const ctx = await setupTest();
+  const tokens = await authorizeTestClient(ctx.auth, { scopes: ['read', 'write'] });
+
+  await ctx.refresh(tokens.clientID, tokens.refreshToken);
+
+  const form = new URLSearchParams([
+    ['grant_type', 'refresh_token'],
+    ['client_id', tokens.clientID],
+    ['refresh_token', tokens.refreshToken],
+    ['scope', 'read write offline_access'],
+    ['scope', 'read offline_access'],
+  ]);
+
+  const narrowed = await ctx.auth.routes.token(
+    buildFormRequest('https://app.example/oauth2/token', form),
+    buildTestRequester(),
+  );
+
+  const narrowedTokens = await ctx.readTokens(narrowed);
+  const access = await ctx.auth.verify(narrowedTokens.access_token);
+
+  expect(access).toMatchObject({ scopes: ['read'] });
+});
+
+test('#answerTokenRequest repeats no answer to a request for another resource', async () => {
+  const ctx = await setupTest();
+  const tokens = await authorizeTestClient(ctx.auth, { scopes: ['read'] });
+
+  await ctx.refresh(tokens.clientID, tokens.refreshToken);
+
+  const answer = await ctx.refresh(tokens.clientID, tokens.refreshToken, {
+    resource: 'https://other.example/mcp',
+  });
+
+  const body: unknown = await answer.json();
+
+  expect(answer.status).toBe(400);
+  expect(body).toMatchObject({ error: 'invalid_target' });
+});
+
 test('#answerTokenRequest refreshes with the token it repeated', async () => {
   const ctx = await setupTest();
   const tokens = await authorizeTestClient(ctx.auth, { scopes: ['read'] });
