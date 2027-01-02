@@ -2,7 +2,7 @@ import type { Clock } from '../types.ts';
 
 // Sessions that share one sign-in each refresh the token they hold, moments apart. For this long, a
 // second refresh with a replaced token gets the first one's answer.
-export const REFRESH_REUSE_SECONDS = 60;
+const REFRESH_REUSE_SECONDS = 60;
 
 interface RefreshAnswer {
   readonly requestBody: string;
@@ -21,7 +21,7 @@ export interface RefreshAnswers {
   ) => Promise<void>;
 
   // Null when the answer is past its time, or when the request body differs.
-  readonly readAnswer: (tokenHash: string, requestBody: string) => Response | null;
+  readonly findAnswer: (tokenHash: string, requestBody: string) => Response | null;
 }
 
 // An answer holds live tokens, so it stays in memory, and a restart forgets it.
@@ -52,14 +52,22 @@ export function createRefreshAnswers(clock: Clock): RefreshAnswers {
         expiresAtMs: clock.now() + REFRESH_REUSE_SECONDS * 1000,
       });
     },
-    readAnswer: (tokenHash, requestBody) => {
-      removeExpired();
-
+    findAnswer: (tokenHash, requestBody) => {
       const answer = answers.get(tokenHash);
 
-      return answer === undefined || answer.requestBody !== requestBody
-        ? null
-        : new Response(answer.body, { status: answer.status, headers: answer.headers });
+      if (answer === undefined) {
+        return null;
+      }
+
+      if (answer.expiresAtMs <= clock.now()) {
+        answers.delete(tokenHash);
+
+        return null;
+      }
+
+      return answer.requestBody === requestBody
+        ? new Response(answer.body, { status: answer.status, headers: answer.headers })
+        : null;
     },
   };
 }

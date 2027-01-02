@@ -49,7 +49,7 @@ async function runRefresh(
   // is then unused again, and the saved answer holds tokens that do not exist.
   const repeated =
     isOwnClient && refreshing.isReplaced
-      ? ctx.refreshAnswers.readAnswer(refreshing.tokenHash, exchange.body)
+      ? ctx.refreshAnswers.findAnswer(refreshing.tokenHash, exchange.body)
       : null;
 
   if (repeated !== null) {

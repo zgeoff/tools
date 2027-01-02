@@ -9,7 +9,8 @@ import { deriveTokenHash } from '../utils/derive-token-hash.ts';
 import { createGrantPlugin } from './create-grant-plugin.ts';
 import type { StoreSchema } from './store-schema.ts';
 
-export const ACCESS_TOKEN_SECONDS = 24 * 60 * 60;
+const ACCESS_TOKEN_SECONDS = 24 * 60 * 60;
+
 export const REFRESH_TOKEN_SECONDS = 30 * 24 * 60 * 60;
 export const CODE_SECONDS = 10 * 60;
 export const SESSION_SECONDS = 30 * 60;
