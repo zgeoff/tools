@@ -135,6 +135,10 @@ async function setupTest() {
 
       return TokensSchema.parse(body);
     },
+    readRefreshTokenRows: () =>
+      otherDatabase
+        .query('select token, revoked, rotatedAt from "oauthRefreshToken" order by rowid')
+        .all(),
     countRows: (grantID: GrantID) => {
       const count = (table: string, column: string) =>
         CountSchema.parse(
@@ -375,10 +379,16 @@ test('#answerTokenRequest refuses an expired replaced token, and its replacement
 
   ctx.passTime(11 * 24 * 60 * 60_000);
 
+  const before = ctx.readRefreshTokenRows();
+
   const expired = await ctx.refresh(tokens.clientID, tokens.refreshToken);
+
+  const after = ctx.readRefreshTokenRows();
+
   const next = await ctx.refresh(tokens.clientID, saved.refresh_token);
 
   expect(expired.status).toBe(400);
+  expect(after).toStrictEqual(before);
   expect(next.status).toBe(200);
   expect(ctx.revoked).toStrictEqual([]);
 });
@@ -564,11 +574,20 @@ test('#answerTokenRequest changes nothing when another client presents a replace
   const stranger = await ctx.auth.clients.add('stranger', ['https://stranger.example/callback']);
   const first = await ctx.refresh(tokens.clientID, tokens.refreshToken);
   const saved = await ctx.readTokens(first);
+
+  ctx.passTime(62_000);
+
+  const before = ctx.readRefreshTokenRows();
+
   const refused = await ctx.refresh(stranger.clientID, tokens.refreshToken);
+
+  const after = ctx.readRefreshTokenRows();
+
   const grants = await ctx.auth.grants.list();
   const next = await ctx.refresh(tokens.clientID, saved.refresh_token);
 
   expect(refused.status).toBe(400);
+  expect(after).toStrictEqual(before);
   expect(grants.map((grant) => grant.grantID)).toStrictEqual([tokens.grantID]);
   expect(next.status).toBe(200);
   expect(ctx.revoked).toStrictEqual([]);
