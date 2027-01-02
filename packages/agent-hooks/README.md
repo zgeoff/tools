@@ -66,7 +66,9 @@ next gated action.
 - **A stub that installs itself:** a fresh worktree needs no `bun install` first, and parallel hook
   calls share one install.
 - **Fails closed:** when the package can't load, the stub allows only plain `cat`, `ls`, `pwd` and
-  manual install commands on calls it checks.
+  manual install commands on calls it checks. While a merge, rebase, cherry-pick or revert is
+  unfinished, it also allows an edit and the plain `git` commands that resolve a conflict, such as
+  `git add`.
 - **Codex hooks:** Codex runs the same stub with `--harness codex`.
 - **Forgiving rules:** a rules file that doesn't parse warns and denies nothing. A repo with no file
   has no gate.
