@@ -5,6 +5,7 @@ import { buildFormRequest } from '../test-utils/build-form-request.ts';
 import { buildTestRequester } from '../test-utils/build-test-requester.ts';
 import { openTestAuth } from '../test-utils/open-test-auth.ts';
 import { runSignInToConsent } from '../test-utils/run-sign-in-to-consent.ts';
+import { seedInterruptedRefresh } from '../test-utils/seed-interrupted-refresh.ts';
 
 async function setupTest() {
   const server = await openTestAuth();
@@ -21,12 +22,12 @@ async function setupTest() {
   };
 }
 
-test('#removeExpired removes an access token after fifteen minutes and keeps the refresh token', async () => {
+test('#removeExpired removes an access token after a day and keeps the refresh token', async () => {
   const ctx = await setupTest();
 
   await authorizeTestClient(ctx.auth, { scopes: ['read'] });
 
-  ctx.clock.advance(16 * 60_000);
+  ctx.clock.advance(24 * 60 * 60_000 + 60_000);
 
   await ctx.auth.removeExpired();
 
@@ -53,6 +54,20 @@ test('#removeExpired keeps a grant whose refresh token is live', async () => {
   await authorizeTestClient(ctx.auth, { scopes: ['read'] });
 
   ctx.clock.advance(24 * 60 * 60_000);
+
+  await ctx.auth.removeExpired();
+
+  expect(ctx.countRows('user')).toBe(1);
+  expect(ctx.revoked).toStrictEqual([]);
+});
+
+test('#removeExpired keeps a grant over an hour old whose only refresh token is replaced and unexpired', async () => {
+  const ctx = await setupTest();
+  const tokens = await authorizeTestClient(ctx.auth, { scopes: ['read'] });
+
+  await seedInterruptedRefresh(ctx, tokens);
+
+  ctx.clock.advance(61 * 60_000);
 
   await ctx.auth.removeExpired();
 

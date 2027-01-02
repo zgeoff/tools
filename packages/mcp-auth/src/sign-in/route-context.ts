@@ -1,7 +1,8 @@
 import type { EnrollmentState } from '../passkeys/create-enrollment-state.ts';
 import type { ServiceState } from '../service-tokens/create-service-state.ts';
 import type { Store } from '../store/open-store.ts';
-import type { Clock, GrantLimits, MCPAuthPaths, SecuritySink } from '../types.ts';
+import type { RefreshAnswers } from '../tokens/create-refresh-answers.ts';
+import type { Clock, GrantID, GrantLimits, MCPAuthPaths, SecuritySink } from '../types.ts';
 import type { SignInState } from './create-sign-in-state.ts';
 
 // What every route reads: the server's identity, the sign-ins waiting for the
@@ -21,8 +22,9 @@ export interface RouteContext {
   readonly signIns: SignInState;
   readonly enrollments: EnrollmentState;
 
-  // by the hash of the refresh token
-  readonly refreshes: Map<string, Promise<Response>>;
+  // the last refresh to take a turn on each grant
+  readonly refreshes: Map<GrantID, Promise<unknown>>;
+  readonly refreshAnswers: RefreshAnswers;
   readonly consentFields: Pick<
     GrantLimits<unknown>,
     'renderConsentFields' | 'parseConsentFields'

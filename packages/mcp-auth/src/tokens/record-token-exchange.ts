@@ -3,11 +3,12 @@ import { readStoredClientName } from '../sign-in/read-stored-client-name.ts';
 import type { RouteContext } from '../sign-in/route-context.ts';
 import type { OAuthClientID, Requester } from '../types.ts';
 import { readErrorCode } from './read-error-code.ts';
+import type { TokenAnswer } from './types.ts';
 
 interface TokenExchange {
   // The request's form, read only for its client id.
   readonly form: Readonly<URLSearchParams>;
-  readonly response: Response;
+  readonly answer: TokenAnswer;
   readonly path: string;
   readonly requester: Requester;
 }
@@ -49,10 +50,15 @@ export async function recordTokenExchange(
       ? {}
       : { client: { id: clientID, name: await readStoredClientName(ctx.store, clientID) } };
 
-  if (exchange.response.ok) {
+  const response = exchange.answer.response;
+
+  if (response.ok) {
     ctx.security.record({
       kind: 'token_exchange',
       outcome: 'succeeded',
+
+      // Some program refreshes the sign-in and can't save the new tokens.
+      ...(exchange.answer.isReopened ? { reason: 'replaced_token' } : {}),
       path: exchange.path,
       requester: exchange.requester,
       ...client,
@@ -61,7 +67,7 @@ export async function recordTokenExchange(
     return;
   }
 
-  const code = await readErrorCode(exchange.response);
+  const code = await readErrorCode(response);
 
   ctx.security.record({
     kind: 'token_exchange',

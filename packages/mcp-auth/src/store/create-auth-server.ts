@@ -9,12 +9,8 @@ import { deriveTokenHash } from '../utils/derive-token-hash.ts';
 import { createGrantPlugin } from './create-grant-plugin.ts';
 import type { StoreSchema } from './store-schema.ts';
 
-export const ACCESS_TOKEN_SECONDS = 15 * 60;
+export const ACCESS_TOKEN_SECONDS = 24 * 60 * 60;
 export const REFRESH_TOKEN_SECONDS = 30 * 24 * 60 * 60;
-
-// Sessions that share one sign-in each refresh the token they hold, moments apart. For this long, a
-// second refresh with a replaced token gets the first one's answer.
-export const REFRESH_REUSE_SECONDS = 60;
 export const CODE_SECONDS = 10 * 60;
 export const SESSION_SECONDS = 30 * 60;
 
@@ -50,7 +46,10 @@ export function createAuthServer(options: AuthServerOptions) {
     accessTokenExpiresIn: ACCESS_TOKEN_SECONDS,
     refreshTokenExpiresIn: REFRESH_TOKEN_SECONDS,
     codeExpiresIn: CODE_SECONDS,
-    refreshTokenReuseInterval: REFRESH_REUSE_SECONDS,
+
+    // The core repeats an answer itself: better-auth ends the grant of a token
+    // that comes back after its own interval.
+    refreshTokenReuseInterval: 0,
     storeTokens: { hash: (token: string) => Promise.resolve(deriveTokenHash(token)) },
   };
 

@@ -1,4 +1,5 @@
 import { toTagged } from '@zgeoff/std';
+import { buildLiveGrantIDs } from '../store/build-live-grant-ids.ts';
 import type { Store } from '../store/open-store.ts';
 import type { OAuthClientID } from '../types.ts';
 import { parseJSONStrings } from '../utils/parse-json-strings.ts';
@@ -16,16 +17,7 @@ export async function readClientScopes<Scope extends string>(
     .selectFrom('user')
     .select('user.scopes')
     .where('user.clientId', '=', toTagged<OAuthClientID>(clientID))
-    .where((eb) =>
-      eb.exists(
-        eb
-          .selectFrom('oauthRefreshToken')
-          .select('oauthRefreshToken.id')
-          .whereRef('oauthRefreshToken.userId', '=', 'user.id')
-          .where('oauthRefreshToken.revoked', 'is', null)
-          .where('oauthRefreshToken.expiresAt', '>', at),
-      ),
-    )
+    .where('user.id', 'in', buildLiveGrantIDs(store.db, at))
     .execute();
 
   const held = new Set(rows.flatMap((row) => parseJSONStrings(row.scopes ?? '[]') ?? []));

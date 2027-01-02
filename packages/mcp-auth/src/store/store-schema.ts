@@ -56,7 +56,6 @@ export interface StoreSchema {
     readonly createdAt: string;
     readonly revoked: string | null;
     readonly rotatedAt: string | null;
-    readonly rotationReplayExpiresAt: string | null;
   };
   readonly oauthResource: { readonly identifier: string };
 }

@@ -1,4 +1,5 @@
 import { sql } from 'kysely';
+import { buildLiveGrantIDs } from '../store/build-live-grant-ids.ts';
 import type { Store } from '../store/open-store.ts';
 import { removeGrantRows } from '../store/remove-grant-rows.ts';
 
@@ -15,18 +16,7 @@ export async function removeExpired(store: Store): Promise<void> {
     .selectFrom('user')
     .select('user.id')
     .where('user.createdAt', '<', new Date(now - UNUSED_GRANT_MS).toISOString())
-    .where((eb) =>
-      eb.not(
-        eb.exists(
-          eb
-            .selectFrom('oauthRefreshToken')
-            .select('oauthRefreshToken.id')
-            .whereRef('oauthRefreshToken.userId', '=', 'user.id')
-            .where('oauthRefreshToken.revoked', 'is', null)
-            .where('oauthRefreshToken.expiresAt', '>', at),
-        ),
-      ),
-    )
+    .where('user.id', 'not in', buildLiveGrantIDs(store.db, at))
     .execute();
 
   await removeGrantRows(
@@ -34,8 +24,8 @@ export async function removeExpired(store: Store): Promise<void> {
     stale.map((row) => row.id),
   );
 
-  // A rotated refresh token that has not expired stays, so a replay of it
-  // still ends its grant.
+  // A replaced refresh token that has not expired stays: it can still work
+  // again, and it marks the tokens issued before it as stale.
   await store.db.deleteFrom('oauthRefreshToken').where('expiresAt', '<', at).execute();
   await store.db.deleteFrom('oauthAccessToken').where('expiresAt', '<', at).execute();
   await store.db.deleteFrom('session').where('expiresAt', '<', at).execute();

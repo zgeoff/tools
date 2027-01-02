@@ -12,6 +12,7 @@ import { createSignInState } from './sign-in/create-sign-in-state.ts';
 import type { RouteContext } from './sign-in/route-context.ts';
 import { CODE_SECONDS } from './store/create-auth-server.ts';
 import { openStore } from './store/open-store.ts';
+import { createRefreshAnswers } from './tokens/create-refresh-answers.ts';
 import type { Access, MCPAuth, MCPAuthOptions } from './types.ts';
 
 export async function openMCPAuth<Scope extends string, Limits = null>(
@@ -60,6 +61,7 @@ export async function openMCPAuth<Scope extends string, Limits = null>(
     signIns,
     enrollments: createEnrollmentState(options.clock.now),
     refreshes: new Map(),
+    refreshAnswers: createRefreshAnswers(options.clock),
     consentFields: options.grantLimits ?? null,
   } satisfies RouteContext);
 
