@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.14](https://github.com/zgeoff/tools/compare/@zgeoff/mcp-auth@0.5.13...@zgeoff/mcp-auth@0.5.14) (2027-01-02)
+
+
+### Features
+
+* **mcp-auth:** keep a shared sign-in alive when a save fails ([#1070](https://github.com/zgeoff/tools/issues/1070)) ([a22eac7](https://github.com/zgeoff/tools/commit/a22eac76fbba3c87d4e149441ab182838cb2465c))
+
 ## [0.5.13](https://github.com/zgeoff/tools/compare/@zgeoff/mcp-auth@0.5.12...@zgeoff/mcp-auth@0.5.13) (2026-12-28)
 
 
