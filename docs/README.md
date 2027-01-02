@@ -48,10 +48,10 @@ See how the shared files and packages in tools work and what to do when you cont
 - Read
   [0004: The clock interface lives in std](./decisions/0004-the-clock-interface-lives-in-std.md) to
   see why production code takes its clock from `@zgeoff/std` and why `sleep` resolves on abort.
-- Read
-  [0009: A replaced refresh token works again](./decisions/0009-a-replaced-refresh-token-works-again.md)
-  to see why `@zgeoff/mcp-auth` keeps a grant when a replaced refresh token comes back.
 - See why [agents install shared skills](./decisions/0007-agents-install-the-shared-skills.md)
   outside the repo.
 - See why
   [fakes of outside services live in `@zgeoff/testing`](./decisions/0008-fakes-of-outside-services-live-in-testing.md).
+- Read
+  [0009: A replaced refresh token works again](./decisions/0009-a-replaced-refresh-token-works-again.md)
+  to see why `@zgeoff/mcp-auth` keeps a grant when a replaced refresh token comes back.
