@@ -95,11 +95,12 @@ if (page.mode === 'get') {
 
 - **OAuth with PKCE:** for clients the owner adds by name, with passkey sign-in and a consent page.
 - **Rotating refresh tokens:** programs that share a sign-in can refresh the same token within a
-  minute and get the same answer. After that, a replaced token works again until a later token of
-  the grant is used, so a program that refreshes and can't save signs nobody out. Each refresh ends
-  the grant's other unused refresh tokens, and records the reason `replaced_token` when it used a
-  replaced one. A refused token leaves the grant alone. A revoke ends every token of a grant in one
-  delete.
+  minute and get the same answer. After that, a replaced token that hasn't expired works again until
+  a later token of the grant is used. A program that refreshes the saved token and can't save the
+  new one signs nobody out, but one that goes on to refresh the unsaved token can make the saved
+  token stop working. Each successful refresh ends the grant's other unused refresh tokens, and
+  records the reason `replaced_token` when it used a replaced one. A refused token leaves the grant
+  alone. A revoke ends every token of a grant in one delete.
 - **Bearer only:** the token route drops DPoP, and `verify` refuses a token bound to a key.
 - **Service clients:** static tokens or `client_credentials`, with two digests at once for rotation.
   Open the server with `serviceTokens`. To reload from your app's `SIGHUP` handler, call
@@ -113,5 +114,5 @@ For a command that only manages clients, grants and passkeys, call `openMCPAuthA
 
 ## Documentation
 
-Decision records 0001 to 0003 and 0009 in [`docs/decisions/`](../../docs/decisions) give the
+Read decision records 0001 to 0003 and 0009 in [`docs/decisions/`](../../docs/decisions) for the
 reasons.

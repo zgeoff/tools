@@ -39,6 +39,8 @@ See how the shared files and packages in tools work and what to do when you cont
 
 ## Decisions
 
+When a doc doesn't say why something is built as it is, look for a decision record here.
+
 - Read [0001: A grant is a user row](./decisions/0001-a-grant-is-a-user-row.md) to see why
   `@zgeoff/mcp-auth` stores each grant as one better-auth `user` row with cascading deletes.
 - Read [0002: Bearer tokens only](./decisions/0002-bearer-tokens-only.md) to see why

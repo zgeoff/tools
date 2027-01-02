@@ -6,9 +6,9 @@
 
 ## Decision
 
-In `@zgeoff/mcp-auth`, a replaced refresh token works again until a refresh token issued after it is
-used. Each refresh ends the grant's other unused refresh tokens. A refused token never ends the
-grant. An access token lasts 24 hours.
+In `@zgeoff/mcp-auth`, a replaced refresh token that hasn't expired works again until a refresh
+token issued after it is used. Each successful refresh ends the grant's other unused refresh tokens.
+A refused token never ends the grant. An access token lasts 24 hours.
 
 ## Why
 
@@ -19,8 +19,8 @@ grant. An access token lasts 24 hours.
   2027-01). Refusing the token without ending the grant still signs every program out.
 
 OAuth 2.1 advises a server to end the grant when a replaced token comes back, because the token may
-be stolen. This decision departs from that advice. Each server has one owner, and sits on a private
-network or behind a login.
+be stolen. This decision departs from that advice because each server has one owner and sits on a
+private network or behind a login.
 
 ## Accepted risks
 
