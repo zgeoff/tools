@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.39](https://github.com/zgeoff/tools/compare/@zgeoff/agent-hooks@0.3.38...@zgeoff/agent-hooks@0.3.39) (2027-01-02)
+
+
+### Bug Fixes
+
+* **sync:** allow git and edits past the start hook in a conflict ([#1067](https://github.com/zgeoff/tools/issues/1067)) ([f2c1ff8](https://github.com/zgeoff/tools/commit/f2c1ff818c16eb94153829070d0aff9115be03ae))
+
 ## [0.3.38](https://github.com/zgeoff/tools/compare/@zgeoff/agent-hooks@0.3.37...@zgeoff/agent-hooks@0.3.38) (2027-01-01)
 
 
