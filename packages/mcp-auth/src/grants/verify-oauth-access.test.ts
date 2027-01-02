@@ -150,11 +150,26 @@ test('#verifyOAuthAccess revokes the grant and returns null when the app cannot 
   expect(ctx.revoked).toStrictEqual([tokens.grantID]);
 });
 
-test('#verifyOAuthAccess returns null for a token after fifteen minutes', async () => {
+test('#verifyOAuthAccess reads a token after 23 hours', async () => {
   const ctx = await setupTest();
   const tokens = await ctx.authorize(['read']);
 
-  setSystemTime(new Date(Date.now() + 16 * 60_000));
+  setSystemTime(new Date(Date.now() + 23 * 60 * 60_000));
+
+  onTestFinished(() => {
+    setSystemTime();
+  });
+
+  const access = await ctx.auth.verify(tokens.accessToken);
+
+  expect(access).toMatchObject({ grantID: tokens.grantID });
+});
+
+test('#verifyOAuthAccess returns null for a token after a day', async () => {
+  const ctx = await setupTest();
+  const tokens = await ctx.authorize(['read']);
+
+  setSystemTime(new Date(Date.now() + 24 * 60 * 60_000 + 60_000));
 
   onTestFinished(() => {
     setSystemTime();

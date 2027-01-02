@@ -1,3 +1,4 @@
+import { buildLiveGrantIDs } from '../store/build-live-grant-ids.ts';
 import type { Store } from '../store/open-store.ts';
 import { removeGrantRows } from '../store/remove-grant-rows.ts';
 import type { MCPAuthAdmin } from '../types.ts';
@@ -21,16 +22,7 @@ export function buildGrantAdmin(store: Store): MCPAuthAdmin['grants'] {
           'user.lastUsedAt',
           'oauthClient.name as clientName',
         ])
-        .where((eb) =>
-          eb.exists(
-            eb
-              .selectFrom('oauthRefreshToken')
-              .select('oauthRefreshToken.id')
-              .whereRef('oauthRefreshToken.userId', '=', 'user.id')
-              .where('oauthRefreshToken.revoked', 'is', null)
-              .where('oauthRefreshToken.expiresAt', '>', at),
-          ),
-        )
+        .where('user.id', 'in', buildLiveGrantIDs(store.db, at))
         .orderBy('user.createdAt')
         .execute();
 

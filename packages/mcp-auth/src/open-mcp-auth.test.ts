@@ -13,6 +13,7 @@ import { createTestDatabase } from './test-utils/create-test-database.ts';
 import { hookSQLiteStatements } from './test-utils/hook-sqlite-statements.ts';
 import { openTestAuth } from './test-utils/open-test-auth.ts';
 import { readJSONRecord } from './test-utils/read-json-record.ts';
+import { seedInterruptedRefresh } from './test-utils/seed-interrupted-refresh.ts';
 
 // What an app's own Kysely holds: a typed database of its own tables.
 interface AppSchema {
@@ -239,6 +240,17 @@ test('#readClientScopes returns the scopes an OAuth client holds, and null when 
 
   expect(held).toStrictEqual(['read', 'write']);
   expect(none).toBeNull();
+});
+
+test('#readClientScopes returns the scopes of a grant whose only refresh token is replaced and unexpired', async () => {
+  const ctx = await setupTest();
+  const server = await ctx.openGranted();
+
+  await seedInterruptedRefresh(server, server.grant);
+
+  const scopes = await server.auth.readClientScopes(server.grant.clientID);
+
+  expect(scopes).toStrictEqual(['read']);
 });
 
 test('#grants.list never lists a service client', async () => {

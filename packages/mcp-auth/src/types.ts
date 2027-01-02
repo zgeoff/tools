@@ -42,8 +42,8 @@ export interface MCPAuthTables {
   readonly enrollmentToken: string;
 }
 
-// The clock for the times the core stamps itself: sign-ins in progress,
-// enrollments, lastUsedAt and removeExpired. better-auth stamps token, code
+// The clock for the times the core stamps or checks itself: sign-ins in
+// progress, enrollments, refresh answers, lastUsedAt and removeExpired. better-auth stamps token, code
 // and session expiries from Date.now().
 export type Clock = Pick<StdClock, 'now'>;
 
@@ -162,7 +162,7 @@ export interface MCPAuthAdmin {
     readonly remove: (clientID: OAuthClientID) => Promise<number>;
   };
   readonly grants: {
-    // Grants with a live refresh token.
+    // Grants with an unexpired refresh token that is unrevoked or replaced.
     readonly list: () => Promise<GrantView[]>;
 
     // False when no grant row has the ID.

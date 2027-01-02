@@ -1,6 +1,8 @@
+import { stripAccessTokenAuthorizationScheme } from 'better-auth/oauth2';
 import type { RouteContext } from '../sign-in/route-context.ts';
 import { removeGrantRows } from '../store/remove-grant-rows.ts';
 import { deriveTokenHash } from '../utils/derive-token-hash.ts';
+import { hasRepeatedField } from '../utils/has-repeated-field.ts';
 import { readBodyText } from '../utils/read-body-text.ts';
 import { MAX_FORM_BYTES } from '../utils/read-form.ts';
 import { buildBetterAuthRequest } from './build-better-auth-request.ts';
@@ -16,11 +18,28 @@ export async function answerRevokeRequest(ctx: RouteContext, request: Request): 
 
   const form = new URLSearchParams(body);
 
+  // better-auth keeps the last of a repeated field, so it could revoke another
+  // token than the one checked here.
+  if (hasRepeatedField(form, ['token', 'client_id'])) {
+    return buildOAuthError(400, 'invalid_request', 'a parameter is repeated');
+  }
+
+  const token = stripAccessTokenAuthorizationScheme(form.get('token') ?? '');
+
   const owner = await ctx.store.db
     .selectFrom('oauthRefreshToken')
     .select(['userId', 'clientId'])
-    .where('token', '=', deriveTokenHash(form.get('token') ?? ''))
+    .where('token', '=', deriveTokenHash(token))
     .executeTakeFirst();
+
+  // Only the client a refresh token belongs to ends its grant. better-auth marks
+  // the token revoked in a write of its own, and a grant left between the two
+  // writes would still refresh with an older token, so one delete ends it here.
+  if (owner !== undefined && owner.clientId === form.get('client_id')) {
+    await removeGrantRows(ctx.store, [owner.userId]);
+
+    return buildRevokedAnswer();
+  }
 
   const response = await ctx.store.auth.handler(
     buildBetterAuthRequest(ctx.origin, request, { path: '/oauth2/revoke', body }),
@@ -34,14 +53,13 @@ export async function answerRevokeRequest(ctx: RouteContext, request: Request): 
       .catch(() => null);
 
     if (readErrorDescription(refusal) === 'token not found') {
-      return new Response(null, { status: 200, headers: { 'cache-control': 'no-store' } });
+      return buildRevokedAnswer();
     }
   }
 
-  // Only the client a refresh token belongs to ends its grant.
-  if (response.ok && owner !== undefined && owner.clientId === form.get('client_id')) {
-    await removeGrantRows(ctx.store, [owner.userId]);
-  }
-
   return response;
+}
+
+function buildRevokedAnswer(): Response {
+  return new Response(null, { status: 200, headers: { 'cache-control': 'no-store' } });
 }

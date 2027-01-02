@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { authorizeTestClient } from '../test-utils/authorize-test-client.ts';
 import { openTestAuth } from '../test-utils/open-test-auth.ts';
 import { runSignInToConsent } from '../test-utils/run-sign-in-to-consent.ts';
+import { seedInterruptedRefresh } from '../test-utils/seed-interrupted-refresh.ts';
 
 async function setupTest() {
   const server = await openTestAuth();
@@ -27,6 +28,19 @@ test('#grants.list lists a grant with a live refresh token', async () => {
       lastUsedAt: null,
     },
   ]);
+});
+
+test('#grants.list lists a grant over an hour old whose only refresh token is replaced and unexpired', async () => {
+  const ctx = await setupTest();
+  const tokens = await authorizeTestClient(ctx.auth, { scopes: ['read'] });
+
+  await seedInterruptedRefresh(ctx, tokens);
+
+  ctx.clock.advance(61 * 60_000);
+
+  const grants = await ctx.auth.grants.list();
+
+  expect(grants.map((grant) => grant.grantID)).toStrictEqual([tokens.grantID]);
 });
 
 test('#grants.list leaves out a sign-in that has no token yet', async () => {

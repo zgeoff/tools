@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { z } from 'zod';
 import { authorizeTestClient } from '../test-utils/authorize-test-client.ts';
 import { buildFormRequest } from '../test-utils/build-form-request.ts';
 import { buildTestRequester } from '../test-utils/build-test-requester.ts';
@@ -9,8 +10,30 @@ async function setupTest() {
 
   onTestFinished(() => server.close());
 
+  const TokensSchema = z.object({ refresh_token: z.string() });
+
+  const sendRefresh = (clientID: string, refreshToken: string) =>
+    server.auth.routes.token(
+      buildFormRequest(
+        'https://app.example/oauth2/token',
+        new URLSearchParams({
+          grant_type: 'refresh_token',
+          client_id: clientID,
+          refresh_token: refreshToken,
+        }),
+      ),
+      buildTestRequester(),
+    );
+
   return {
     ...server,
+    sendRefresh,
+    refreshToken: async (clientID: string, refreshToken: string) => {
+      const answer = await sendRefresh(clientID, refreshToken);
+      const body: unknown = await answer.json();
+
+      return TokensSchema.parse(body).refresh_token;
+    },
     revoke: (fields: Record<string, string>) =>
       server.auth.routes.revoke(
         buildFormRequest('https://app.example/oauth2/revoke', new URLSearchParams(fields)),
@@ -34,6 +57,56 @@ test('#answerRevokeRequest ends the grant when its client revokes the refresh to
   expect(answer.status).toBe(200);
   expect(access).toBeNull();
   expect(ctx.revoked).toStrictEqual([tokens.grantID]);
+});
+
+test.each([
+  ['the newest token', (_oldest: string, newest: string) => newest],
+  [
+    'the newest token after a Bearer prefix',
+    (_oldest: string, newest: string) => `Bearer ${newest}`,
+  ],
+  ['a replaced token', (oldest: string) => oldest],
+])(
+  '#answerRevokeRequest ends the grant when its client revokes %s, so no older token works',
+  async (_name, pickToken) => {
+    const ctx = await setupTest();
+    const tokens = await authorizeTestClient(ctx.auth, { scopes: ['read'] });
+    const newest = await ctx.refreshToken(tokens.clientID, tokens.refreshToken);
+
+    const answer = await ctx.revoke({
+      token: pickToken(tokens.refreshToken, newest),
+      client_id: tokens.clientID,
+    });
+
+    const replays = await Promise.all([
+      ctx.sendRefresh(tokens.clientID, tokens.refreshToken),
+      ctx.sendRefresh(tokens.clientID, newest),
+    ]);
+
+    const access = await ctx.auth.verify(tokens.accessToken);
+
+    expect(answer.status).toBe(200);
+    expect(replays.map((replay) => replay.status)).toStrictEqual([400, 400]);
+    expect(access).toBeNull();
+    expect(ctx.revoked).toStrictEqual([tokens.grantID]);
+  },
+);
+
+test.each([
+  ['token', 'client_id=one&token=two&token=three'],
+  ['client_id', 'token=one&client_id=two&client_id=three'],
+])('#answerRevokeRequest refuses a repeated %s field', async (_name, form) => {
+  const ctx = await setupTest();
+
+  const answer = await ctx.auth.routes.revoke(
+    buildFormRequest('https://app.example/oauth2/revoke', new URLSearchParams(form)),
+    buildTestRequester(),
+  );
+
+  const body: unknown = await answer.json();
+
+  expect(answer.status).toBe(400);
+  expect(body).toMatchObject({ error: 'invalid_request' });
 });
 
 test('#answerRevokeRequest leaves the grant when another client names the refresh token', async () => {
