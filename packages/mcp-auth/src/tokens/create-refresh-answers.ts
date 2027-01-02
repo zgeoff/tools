@@ -7,7 +7,7 @@ const REFRESH_REUSE_SECONDS = 60;
 interface RefreshAnswer {
   readonly requestBody: string;
   readonly status: number;
-  readonly headers: Headers;
+  readonly headers: [string, string][];
   readonly body: string;
   readonly expiresAtMs: number;
 }
@@ -47,7 +47,7 @@ export function createRefreshAnswers(clock: Clock): RefreshAnswers {
       answers.set(tokenHash, {
         requestBody,
         status: response.status,
-        headers: new Headers(response.headers),
+        headers: [...response.headers.entries()],
         body,
         expiresAtMs: clock.now() + REFRESH_REUSE_SECONDS * 1000,
       });
