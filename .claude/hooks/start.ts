@@ -477,7 +477,7 @@ export function pickRetryOutcome(retry: SpawnResult): RetryOutcome {
 }
 
 const REFUSAL =
-  'To work here, run exactly `bun install` or `bun install --frozen-lockfile` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge or a rebase is unfinished, an edit and a plain `git` command also run, so resolve the conflict first.';
+  'To work here, run exactly `bun install` or `bun install --frozen-lockfile` as its own Bash command, with no cd, pipe, redirect or other flag. While a merge or a rebase is unfinished, an edit and a plain `git` command such as `git add` or `git rebase --continue` also run, so resolve the conflict first.';
 
 // The package reads stdin before it can throw, so a failure after that read finds no payload here
 // and refuses.
@@ -535,29 +535,26 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 
 const READ_ONLY_PROGRAMS = new Set(['cat', 'ls', 'pwd']);
 
+const MERGE_COMMAND =
+  /^git (?:-c core\.editor=true )?(?:add|checkout|cherry-pick|commit|diff|log|merge|reset|restore|revert|rev-parse|rm|show|status)(?: |$)|^git (?:-c core\.editor=true )?rebase --(?:abort|continue|skip)$/u;
+
 const PLAIN_WORDS = /^[\w./@:=+,-]+(?: [\w./@:=+,-]+)*$/u;
 
 // A shell can build a path from a variable, a glob or a substitution, and runs a second command
-// after a line break, so a command passes only as plain words between single spaces. Git can run a
-// program that its config names, so it passes only in an unfinished merge.
+// after a line break, so a command passes only as plain words between single spaces. Options such as
+// git's -c and rebase's --exec run another program, so only git commands that resolve a merge pass.
 function isAllowedCommand(command: string, midMerge: boolean): boolean {
   if (!PLAIN_WORDS.test(command)) {
     return false;
   }
 
-  const [program = '', ...rest] = command.split(' ');
+  const [program = ''] = command.split(' ');
 
-  if (READ_ONLY_PROGRAMS.has(program) || (midMerge && program === 'git')) {
+  if (READ_ONLY_PROGRAMS.has(program) || (midMerge && MERGE_COMMAND.test(command))) {
     return true;
   }
 
-  const [subcommand, ...options] = rest;
-
-  return (
-    program === 'bun' &&
-    subcommand === 'install' &&
-    options.every((option) => option === '--frozen-lockfile')
-  );
+  return /^bun install(?: --frozen-lockfile)*$/u.test(command);
 }
 
 const MERGE_PATHS = 'MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply'.split(' ');
@@ -565,7 +562,10 @@ const MERGE_PATHS = 'MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase
 export function probeUnfinishedMerge(root: string): boolean {
   const git = spawnSync('git', ['-C', root, 'rev-parse', '--absolute-git-dir']);
 
-  return MERGE_PATHS.some((name) => existsSync(path.join(String(git.stdout).trim(), name)));
+  return (
+    git.status === 0 &&
+    MERGE_PATHS.some((name) => existsSync(path.join(String(git.stdout).trim(), name)))
+  );
 }
 
 // Bun also resolves a bare name through each parent folder's node_modules, so a clone nested in
